@@ -1234,8 +1234,9 @@ courant**, pas l'historique du raisonnement.
   auto-hébergé (machine à maintenir) ; réécrire l'historique (arbitrage).
 - **Impact** : réglages hors dépôt : approbation des workflows de tous les contributeurs externes,
   analyse des secrets et protection au push, limite d'interaction à renouveler tous les 6 mois, règle
-  de `main` de DT-054. Un thread ouvert par un tiers bloque le merge, levé à la main. Le filtrage se
-  fait par étape, sans modèle ni consigne : les outils de Claude ne sont pas restreints.
+  de `main` de DT-054. Un thread ouvert par un tiers bloque le merge, levé à la main. Le filtrage
+  combine une étape sans modèle et une consigne de prompt ; les outils de Claude ne sont pas
+  restreints.
 
 ---
 
