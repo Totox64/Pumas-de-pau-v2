@@ -7,7 +7,7 @@ import type {
   EventAttendanceSummaryDto,
   EventDto,
 } from '@pumas/shared-contracts';
-import type { CallerAccess } from '../evenements/scope';
+import { isTeamCoach, type CallerAccess } from '../evenements/scope';
 import { isInvited } from './invitees';
 import type { InviteeRecord } from './invitees';
 
@@ -24,10 +24,6 @@ export interface AttendanceSubject {
 
 /** `event_invitees` rows of one event: userId -> status (`null` = no answer). */
 export type StatusRows = ReadonlyMap<string, AttendanceStatus | null>;
-
-export function isTeamCoach(access: CallerAccess, teamId: string): boolean {
-  return access.coachedTeamIds.has(teamId);
-}
 
 /** The players of a team for its coaches only (`null` for anyone else): id, first and last name. */
 export function buildTeamPlayers(

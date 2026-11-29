@@ -197,5 +197,17 @@ describe('ReferentielService (US002-FRONT — consommation du contrat US002-BACK
       expect(result).toEqual(effectif);
       httpMock.verify();
     });
+
+    it("getEffectif() encode l'identifiant d'équipe", () => {
+      const { service, httpMock } = setup();
+
+      service.getEffectif('a/b').subscribe();
+
+      httpMock.expectOne('/api/teams/a%2Fb/effectif').flush({
+        team: TEAM,
+        players: [],
+      });
+      httpMock.verify();
+    });
   });
 });

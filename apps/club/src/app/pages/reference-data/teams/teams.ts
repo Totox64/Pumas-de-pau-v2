@@ -31,8 +31,8 @@ import { requirementSummary } from '../../../shared/officials/officials-display'
 /**
  * **bureau-admin** screen: CRUD of teams, attached to a category (US-002,
  * AC1). Each team carries a link to its **roster view**
- * (`/referentiel/equipes/:id/effectif`, AC2 — the player appears there without
- * re-entry). Protected by `roleGuard('bureau-admin')` (`app.routes.ts`).
+ * (`/referentiel/equipes/:id/effectif`, AC2 — it lists the team's player
+ * accounts). Protected by `roleGuard('bureau-admin')` (`app.routes.ts`).
  */
 @Component({
   selector: 'app-reference-data-teams',

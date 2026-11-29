@@ -152,6 +152,10 @@ export async function loadPlayerChildren(
 }
 
 /** Teams whose events the caller may read as a player or as a parent of a player. */
+export function isTeamCoach(access: CallerAccess, teamId: string): boolean {
+  return access.coachedTeamIds.has(teamId);
+}
+
 export function relatedTeamIds(access: CallerAccess): ReadonlySet<string> {
   const ids = new Set(access.playedTeamIds);
   for (const child of access.children)

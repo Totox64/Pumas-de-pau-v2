@@ -105,7 +105,7 @@ export class ReferentielService {
    */
   getEffectif(teamId: string): Observable<EffectifDto> {
     return this.http.get<EffectifDto>(
-      `${this.baseUrl}/teams/${teamId}/effectif`,
+      `${this.baseUrl}/teams/${encodeURIComponent(teamId)}/effectif`,
       {
         withCredentials: true,
       },

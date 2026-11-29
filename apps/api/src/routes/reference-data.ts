@@ -13,8 +13,7 @@ import { readJson } from '../http/request';
 import { CategoryRepository } from '../referentiel/categories';
 import { TeamRepository } from '../referentiel/teams';
 import { TeamRosterRepository } from '../referentiel/team-roster';
-import { isTeamCoach } from '../attendance/attendance-access';
-import { resolveAccess } from '../evenements/scope';
+import { isTeamCoach, resolveAccess } from '../evenements/scope';
 import { EffectiveDiplomas } from '../officials/effective-diplomas';
 
 /**

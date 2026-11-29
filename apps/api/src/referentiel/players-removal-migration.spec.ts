@@ -35,7 +35,11 @@ describe('migration 0020 — SQL réel sur une base peuplée', () => {
         string,
         unknown
       >[]
-    ).map(({ player_id: _ignored, ...rest }) => rest);
+    ).map((row) => {
+      const rest = { ...row };
+      delete rest.player_id;
+      return rest;
+    });
 
   beforeEach(() => {
     db = migratedDatabase('0019_attendance.sql');

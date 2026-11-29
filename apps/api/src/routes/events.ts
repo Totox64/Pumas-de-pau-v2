@@ -52,10 +52,7 @@ import {
   seesOfficials,
   type OfficialsIndex,
 } from '../evenements/access';
-import {
-  buildAttendanceSummary,
-  isTeamCoach,
-} from '../attendance/attendance-access';
+import { buildAttendanceSummary } from '../attendance/attendance-access';
 import {
   errorKind,
   eventRefs,
@@ -86,6 +83,7 @@ import { OfficialResponseRepository } from '../evenements/official-responses';
 import { notifyOfficialsAdminsOfPendingMatch } from '../evenements/pending-match-notification';
 import {
   inScope,
+  isTeamCoach,
   relatedTeamIds,
   resolveAccess,
   type CallerAccess,
