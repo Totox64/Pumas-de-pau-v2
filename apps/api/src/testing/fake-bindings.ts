@@ -36,7 +36,6 @@ export interface UserRow {
   last_name: string;
   birth_date: string;
   licence_number: number | null;
-  category_id: string | null;
   player_id: string | null;
   session_generation: number;
   created_at: string;
@@ -1038,7 +1037,6 @@ export class FakeStatement {
         last_name: lastName,
         birth_date: birthDate,
         licence_number: null,
-        category_id: null,
         player_id: null,
         session_generation: 0,
         created_at: ts,
@@ -1079,7 +1077,6 @@ export class FakeStatement {
         last_name: lastName,
         birth_date: birthDate,
         licence_number: null,
-        category_id: null,
         player_id: null,
         session_generation: 0,
         created_at: ts,
@@ -1229,23 +1226,8 @@ export class FakeStatement {
       return { success: true, meta: { changes: row ? 1 : 0 } };
     }
     if (sql.startsWith('UPDATE users SET first_name = ?')) {
-      const [
-        firstName,
-        lastName,
-        birthDate,
-        licence,
-        categoryId,
-        generationBump,
-        id,
-      ] = a as [
-        string,
-        string,
-        string,
-        number | null,
-        string | null,
-        number,
-        string,
-      ];
+      const [firstName, lastName, birthDate, licence, generationBump, id] =
+        a as [string, string, string, number | null, number, string];
       if (
         licence !== null &&
         db.users.some((r) => r.id !== id && r.licence_number === licence)
@@ -1260,7 +1242,6 @@ export class FakeStatement {
         row.last_name = lastName;
         row.birth_date = birthDate;
         row.licence_number = licence;
-        row.category_id = categoryId;
         row.session_generation += generationBump;
         row.updated_at = ts;
       }

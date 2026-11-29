@@ -57,7 +57,6 @@ describe('UserRepository — équipes jouées, SQL réel sur les migrations rée
     lastName: 'Etcheverry',
     birthDate: '1987-07-02',
     licenceNumber: null,
-    categoryId: null,
     teamIds: [],
     roles: ['joueur'],
     playedTeamIds: [],

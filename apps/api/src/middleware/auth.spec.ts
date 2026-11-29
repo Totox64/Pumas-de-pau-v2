@@ -29,7 +29,6 @@ async function seedUser(
     lastName: 'Y',
     birthDate: '1990-01-01',
     licenceNumber: null,
-    categoryId: null,
     teamIds: [],
     roles,
   });
@@ -271,7 +270,6 @@ function harness() {
       lastName: 'B',
       birthDate: '1990-01-01',
       licenceNumber: null,
-      categoryId: null,
       teamIds: [],
       roles,
     });

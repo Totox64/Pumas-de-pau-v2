@@ -60,7 +60,6 @@ const BASE: UpdateAccountRequest = {
   lastName: 'Bidegain',
   birthDate: '1987-07-02',
   licenceNumber: null,
-  categoryId: null,
   teamIds: [],
   roles: [],
 };
@@ -142,7 +141,6 @@ describe('PUT /users/:id', () => {
       json('PUT', {
         ...BASE,
         licenceNumber: 98233,
-        categoryId: 'c1',
         teamIds: ['t1'],
         roles: ['coach', 'officiel'],
       }),
@@ -154,6 +152,20 @@ describe('PUT /users/:id', () => {
     expect(body.account.roles).toEqual(['coach', 'officiel']);
     expect(body.account.teamIds).toEqual(['t1']);
     expect(body.account.licenceNumber).toBe(98233);
+  });
+
+  it('ignore un categoryId encore envoyé (200)', async () => {
+    const h = harness();
+    await seed(h.repo, 'admin@x.fr', ['bureau-admin']);
+    const target = await seed(h.repo, 't@x.fr', []);
+    const admin = await loginAs(h, 'admin@x.fr');
+    const res = await admin(
+      `/api/users/${target}`,
+      json('PUT', { ...BASE, categoryId: 'nope' }),
+    );
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { account: Record<string, unknown> };
+    expect(body.account).not.toHaveProperty('categoryId');
   });
 
   it('400 VALIDATION_ERROR : nom vide, date invalide, rôle inconnu, licence non entière', async () => {
@@ -177,7 +189,7 @@ describe('PUT /users/:id', () => {
     }
   });
 
-  it('404 USER_NOT_FOUND et 404 NOT_FOUND (catégorie / équipe)', async () => {
+  it('404 USER_NOT_FOUND et 404 NOT_FOUND (équipe)', async () => {
     const h = harness();
     await seed(h.repo, 'admin@x.fr', ['bureau-admin']);
     const target = await seed(h.repo, 't@x.fr', []);
@@ -185,18 +197,14 @@ describe('PUT /users/:id', () => {
     expect((await admin('/api/users/ghost', json('PUT', BASE))).status).toBe(
       404,
     );
-    const cat = await admin(
-      `/api/users/${target}`,
-      json('PUT', { ...BASE, categoryId: 'nope' }),
-    );
-    await expect(cat.json()).resolves.toEqual({
-      error: { code: 'NOT_FOUND', message: expect.any(String) },
-    });
     const team = await admin(
       `/api/users/${target}`,
       json('PUT', { ...BASE, teamIds: ['nope'] }),
     );
     expect(team.status).toBe(404);
+    await expect(team.json()).resolves.toEqual({
+      error: { code: 'NOT_FOUND', message: 'Équipe introuvable.' },
+    });
   });
 
   it('409 LICENCE_ALREADY_USED', async () => {
@@ -350,6 +358,8 @@ describe('/users — périmètre officiel-admin', () => {
       accounts: { email: string; diplomas: unknown[] }[];
     };
     expect(Object.keys(all)).toEqual(['accounts']);
+    for (const account of all.accounts)
+      expect(account).not.toHaveProperty('categoryId');
     expect(all.accounts.map((a) => a.email).sort()).toEqual([
       'admin@x.fr',
       'none@x.fr',

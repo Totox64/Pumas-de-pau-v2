@@ -148,7 +148,6 @@ export async function loginAs(
     lastName: 'B',
     birthDate: '1990-01-01',
     licenceNumber: null,
-    categoryId: null,
     teamIds,
     roles,
   });
@@ -201,7 +200,6 @@ async function loginOfficial(
     lastName: 'Off',
     birthDate: '1990-01-01',
     licenceNumber: null,
-    categoryId: null,
     teamIds,
     roles: ['officiel', ...extraRoles],
   });
