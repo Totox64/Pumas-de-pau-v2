@@ -553,22 +553,22 @@ courant**, pas l'historique du raisonnement.
 - 2026-09-20 · actée · liens : DT-001, DT-054 · arbitrage humain
 - **Décision** : `claude-code-review.yml` lance `/superpowers:requesting-code-review` (plugin
   `superpowers@superpowers-dev`, marketplace tiers `obra/superpowers`), sous-agent au premier plan
-  (`CLAUDE_CODE_DISABLE_BACKGROUND_TASKS`) ; findings inline sur `pull_request.head.sha` (pas le
-  merge commit), repli en commentaire général. **Incrémentale** : diff complet au premier passage ou
-  après rebase, puis seuls les fichiers de la PR modifiés depuis le dernier commit reviewé (marqueur
-  `claude-reviewed-sha`, posé par une review menée à terme seulement), sinon rien à relire.
-  **Sans doublon** : un job résout d'abord les threads traités (`needs`) ; un retour déjà remonté
-  n'est pas republié, un pushback le clôt (réponse dans son thread, jamais un neuf). Sans retour
-  restant ni thread ouvert, elle approuve la PR, même sans code à relire (merge auto : DT-054).
-- **Pourquoi** : outillage superpowers en place ; sous-agent en arrière-plan = mort avec le job ;
-  re-review du diff complet à chaque push = nouveaux Minor, la PR ne converge pas.
-- **Écarté** : plugin `code-review@claude-code-plugins` (abandonné) ; pinning sur un tag figé
-  (canal `superpowers-dev` mouvant assumé) ; filtrage des Minor (gardés).
+  (`CLAUDE_CODE_DISABLE_BACKGROUND_TASKS`) ; findings inline sur `pull_request.head.sha`, repli en
+  commentaire général. **Incrémentale** : diff complet au premier passage ou après rebase, puis les
+  fichiers modifiés depuis le dernier commit reviewé (marqueur `claude-reviewed-sha`). **Sans
+  doublon** : un job résout d'abord les threads traités (`needs`, sans Claude si aucun n'est
+  ouvert) ; pas de republication, un pushback clôt le retour. Sans retour ni thread ouvert, elle
+  approuve (merge auto : DT-054). **Confiance** : Claude lit un fichier filtré à Claude et aux
+  `OWNER`/`MEMBER`/`COLLABORATOR` ; une réponse tierce est sans effet.
+- **Pourquoi** : sous-agent en arrière-plan = mort avec le job ; re-review du diff complet à chaque
+  push = nouveaux Minor, la PR ne converge pas ; dépôt public, n'importe qui peut commenter.
+- **Écarté** : `code-review@claude-code-plugins` (abandonné) ; tag figé (canal mouvant) ; Minor filtrés.
 - **Impact** : tiers non épinglé, OAuth token en scope → CI non reproductible, assumé. Dédoublonnage
   et marqueur par prompt ; un marqueur obtenu via `@claude` (`claude.yml`, même compte) rétrécit la
-  review. Périmètre calculé par le script de `main` (testé dans `ci.yml`), review complète si
-  incertain. Passage sans publication = job en échec (review sautée si la PR modifie ce workflow) ;
-  transcription en logs (`show_full_output`, privé).
+  review. Périmètre (complet si incertain) et contexte filtré calculés par les scripts de `main`
+  (testés dans `ci.yml`) ; le prompt impose ce seul fichier. PR de fork non reviewée. Passage sans
+  publication = job en échec (review sautée si la PR modifie ce workflow) ; sorties discrètes, sans
+  transcription en logs : un run s'analyse par ce qu'il publie sur la PR.
 
 ---
 
