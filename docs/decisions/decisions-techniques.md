@@ -313,8 +313,10 @@ courant**, pas l'historique du raisonnement.
 
 ### [DT-020] Conventions CI/CD GitHub Actions
 - 2026-08-16 · actée (révisée 2026-11-11) · liens : DT-003, DT-008, DT-025, DT-026, DT-054
-- **Décision** : SHAs `affected` via `nrwl/nx-set-shas@v4` avec
-  `main-branch-name: main` (sans toucher `nx.json`). Jobs de CD gardés par la
+- **Décision** : la CI tourne sur `pull_request` seulement ; le commit mergé
+  sur `main` est vérifié par `verify` de la CD. SHAs `affected` via
+  `nrwl/nx-set-shas@v4` avec `main-branch-name: main` (sans toucher `nx.json`),
+  base par `git merge-base` sans appel API. Jobs de CD gardés par la
   présence des 4 secrets `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`,
   `AWS_ACCESS_KEY_ID` et `AWS_SECRET_ACCESS_KEY` → `skipped`, jamais rouge ; un
   garde unique par pipeline conditionne l'appel de `_terraform.yml`. CD
@@ -328,7 +330,7 @@ courant**, pas l'historique du raisonnement.
   création des secrets.
 - **Écarté** : modifier `defaultBase` de `nx.json` ; gate d'approbation manuel
   (sur-ingénierie) ; migrations/déploiement par Terraform.
-- **Impact** : IaC et CD pilotées uniquement par les secrets Cloudflare, sans
+- **Impact** : IaC et CD pilotées uniquement par les secrets Cloudflare et R2, sans
   gate manuel additionnel ; à réévaluer si `prod` est instruit.
 
 ### [DT-021] Topologie front ↔ back : same-origin

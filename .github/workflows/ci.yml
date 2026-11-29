@@ -1,5 +1,7 @@
 name: CI
 
+# PR gates only (pull_request): the merged commit on main is verified by the
+# `verify` job of cd.yml, so no CI run on push.
 # CI pipeline (SOCLE-T05): lint + test + build via Nx affected, the tests of the
 # CI's own shell scripts, plus two offline FORMAT gates: Prettier
 # (`prettier --check`, code, DT-036) and Terraform (`fmt -check`).
@@ -12,9 +14,6 @@ name: CI
 
 on:
   pull_request:
-  push:
-    branches:
-      - main
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
@@ -22,10 +21,6 @@ concurrency:
 
 permissions:
   contents: read
-  # `nrwl/nx-set-shas` queries the GitHub API (workflow runs) to find the last
-  # successful run used as the `nx affected` base. Without this permission the
-  # call returns 403 "Resource not accessible by integration" and the CI fails.
-  actions: read
 
 jobs:
   affected:
