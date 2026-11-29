@@ -404,7 +404,7 @@ Saisie des diplômes : la modale `account-diplomas-dialog.ts`
 (`apps/club/src/app/pages/officials/`, `PUT /users/:id/diplomas`) s'ouvre depuis
 l'écran `/officiels`, seul écran de saisie. Le dialogue d'édition de la page
 Comptes (`pages/accounts/account-edit-dialog.ts`, réservé `bureau-admin`) ne
-porte que l'identité, la catégorie, les équipes et les rôles, dont les cases `officiel`/`officiel-admin` ; la liste
+porte que l'identité, la licence, les équipes et les rôles, dont les cases `officiel`/`officiel-admin` ; la liste
 `/comptes` affiche les diplômes en chips, en lecture seule. La modale utilise le
 composant `app-diploma-fields` (`shared/officials/diploma-fields.ts`) : diplômes groupés
 par filière (`diplomasByTrack`) ; chaque ligne affiche une case à cocher

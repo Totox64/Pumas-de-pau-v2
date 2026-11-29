@@ -74,8 +74,8 @@ partagé front/back ([DT-023](../decisions/decisions-techniques.md)).
   n'a pas cette carte.
 - Carte **Mes enfants** (`profile-children`), affichée pour tout compte
   majeur (jamais pour un mineur) : une ligne par enfant effectif, le plus
-  récent d'abord, avec nom, pastille « Mineur » ou « Majeur », âge, catégorie
-  et équipes (sur desktop), état de l'accès (email ou « Sans accès ») et un
+  récent d'abord, avec nom, pastille « Mineur » ou « Majeur », âge et
+  équipes (colonne club ; en compact, la ligne méta ne porte que l'âge, « 13 ans »), état de l'accès (email ou « Sans accès ») et un
   bouton « Gérer ». Sans enfant : « Aucun enfant » et le bouton « Ajouter un
   enfant », grisé avec l'info-bulle « Dix enfants au plus par compte. » à dix
   enfants.
@@ -99,8 +99,8 @@ partagé front/back ([DT-023](../decisions/decisions-techniques.md)).
     confirmation partagée (`ConfirmDialog`). Le mot de passe d'un enfant qui a
     déjà un accès ne se change pas ici : l'enfant le change depuis son profil,
     ou passe par « mot de passe oublié » (DF-020).
-  - **Informations du club**, en lecture seule : catégorie, équipes coachées
-    (compte `coach`), équipes jouées (compte `joueur`), numéro de licence.
+  - **Informations du club**, en lecture seule : rôles, équipes coachées
+    (compte `coach`), équipes jouées (compte `joueur`), numéro de licence, diplômes.
   - **Parents** : le parent connecté (« vous ») et l'autre parent relié, s'il y
     en a un.
   - **Suppression** : dans le menu des actions, confirmation partagée au ton
@@ -124,7 +124,7 @@ partagé front/back ([DT-023](../decisions/decisions-techniques.md)).
 - Carte **Informations du club** (`profile-club-info`), en lecture seule :
   icône de cadenas et phrase « Ces informations sont tenues par le bureau du
   club et ne se modifient pas depuis cette page. » ; rôles en pastilles,
-  catégorie, équipes coachées (avec le rôle `coach`), équipes jouées (avec le rôle `joueur`, « Aucune équipe » si la liste est vide), numéro de licence ; diplômes en lignes (pastille de code
+  équipes coachées (avec le rôle `coach`), équipes jouées (avec le rôle `joueur`, « Aucune équipe » si la liste est vide), numéro de licence ; diplômes en lignes (pastille de code
   court, libellé, « Obtenu le jj/mm/aaaa » ou « Date d'obtention non
   saisie », validité avec point coloré, et échéance « jusqu’au … », « expiré
   le … » ou « sans péremption », rien si la date est manquante). Les diplômes
@@ -150,7 +150,7 @@ Les endpoints `/profil` agissent toujours sur le compte de la session
 
 | Endpoint | Rôle |
 |----------|------|
-| `GET /profil` | `200 {profile}` : identité, `age`, `minor`, rôles, licence, catégorie, équipes coachées (`teams`), équipes jouées (`playedTeams`), diplômes (avec validité), `parents` (prénom et nom, pour un mineur relié) et `children` (`ChildDto`, pour un majeur). |
+| `GET /profil` | `200 {profile}` : identité, `age`, `minor`, rôles, licence, équipes coachées (`teams`), équipes jouées (`playedTeams`), diplômes (avec validité), `parents` (prénom et nom, pour un mineur relié) et `children` (`ChildDto`, pour un majeur). |
 | `PUT /profil` | Remplacement complet de `firstName`, `lastName`, `birthDate`, `email` (+ `currentPassword` si l'email change). Liste blanche de champs. `200 {profile}`. |
 | `PUT /profil/mot-de-passe` | `{currentPassword, newPassword}` ; `204` sans corps. |
 | `POST /profil/enfants` | `{firstName, lastName, birthDate}` : crée un enfant mineur sans accès, relié au parent. `201 {child}`. |
@@ -221,7 +221,7 @@ reçu sur une route publique, il efface seulement la session locale.
 
 ### Règles
 - **Modifiable** : prénom, nom, date de naissance, email, mot de passe.
-  **Lecture seule** : rôles, catégorie, équipes coachées et jouées, licence, diplômes (gérés par le
+  **Lecture seule** : rôles, équipes coachées et jouées, licence, diplômes (gérés par le
   bureau / l'`officiel-admin`), parents.
 - **Passage mineur → majeur refusé** : un mineur ne peut pas saisir une date
   de naissance qui le rendrait majeur (`403 MINOR_TO_ADULT_FORBIDDEN`) ; seul le
@@ -328,4 +328,4 @@ reçu sur une route publique, il efface seulement la session locale.
   [`identite-et-droits.md`](identite-et-droits.md).
 
 ## Dernière mise à jour
-2026-11-21
+2026-11-29

@@ -80,8 +80,8 @@ serveur** comme besoin à la création d'un match de cette équipe puis validé 
 l'`officiel-admin` (seul son dialogue de création le pré-remplit) — voir
 [`officiels.md`](officiels.md).
 
-Une catégorie et une équipe peuvent aussi être référencées par un **compte**
-(catégorie de licence, équipes liées) via la page comptes — voir
+Une équipe peut aussi être référencée par un **compte**
+(équipes coachées et jouées) via la page comptes — voir
 « Garde-fous de suppression » ci-dessous et [`comptes.md`](comptes.md).
 
 ## Contrat d'API
@@ -91,7 +91,7 @@ Défini dans `libs/shared-contracts/src/lib/referentiel.ts`, implémenté dans
 | Endpoint | Protection | Effet |
 |----------|------------|-------|
 | `GET /categories`, `POST /categories` | rôle `bureau-admin` | Liste / crée une catégorie. |
-| `GET \| PUT \| DELETE /categories/:id` | rôle `bureau-admin` | Lit / met à jour / supprime une catégorie. Suppression refusée (`409 CONFLICT`) si des équipes **ou des comptes** la référencent encore. |
+| `GET \| PUT \| DELETE /categories/:id` | rôle `bureau-admin` | Lit / met à jour / supprime une catégorie. Suppression refusée (`409 CONFLICT`, « Catégorie encore rattachée à des équipes. ») si des équipes la rattachent encore. |
 | `GET /teams`, `POST /teams` | rôle `bureau-admin` | Liste / crée une équipe (`categoryId` requis, doit exister sinon `404`). |
 | `GET \| PUT \| DELETE /teams/:id` | rôle `bureau-admin` | Lit / met à jour / supprime une équipe. Suppression refusée si des **événements** y sont rattachés (`409 TEAM_HAS_EVENTS`, voir [`evenements.md`](evenements.md)), ou si des joueurs **ou des comptes** y sont rattachés (`409 CONFLICT`). |
 | `GET /teams/:id/effectif` | rôle `coach` | Roster **complet** de l'équipe (`{ team, players }`), projeté selon les rôles de l'appelant via `projectEffectifForRoles` — un `bureau-admin` **sans** rôle `coach` reçoit `403` (rôles indépendants, pas de hiérarchie). |
@@ -112,11 +112,11 @@ plausible (≤ 150 ans) — durci suite à un finding du gate qualité, et réut
 tel quel pour l'identité des comptes (voir [`comptes.md`](comptes.md)).
 
 ## Garde-fous de suppression (catégorie / équipe rattachée)
-Une catégorie ou une équipe encore référencée par un **compte** (catégorie de
-licence via `users.category_id`, équipes liées via `user_teams`, équipes jouées via `user_played_teams`) ne peut pas
-être supprimée : `DELETE /categories/:id` et `DELETE /teams/:id` renvoient
-`409 CONFLICT` dans ce cas, au même titre que pour les équipes/joueurs déjà
-rattachés (`CategoryRepository.countUsers`, `TeamRepository.countUsers`).
+Une catégorie encore rattachée à des équipes ne peut pas être supprimée :
+`DELETE /categories/:id` renvoie `409 CONFLICT`. Une équipe encore référencée
+par un **compte** (équipes coachées via `user_teams`, équipes jouées via
+`user_played_teams`), des joueurs ou des événements ne peut pas l'être non plus :
+`DELETE /teams/:id` renvoie `409 CONFLICT` (`TeamRepository.countUsers`).
 Une équipe encore rattachée à des **événements** (matchs/entraînements) ne
 peut pas non plus être supprimée : `DELETE /teams/:id` renvoie
 `409 TEAM_HAS_EVENTS` dans ce cas (`TeamRepository.countEvents`), vérifié
@@ -129,7 +129,7 @@ nullable). Les colonnes `first_name`/`last_name`/`birth_date` de `players`
 sont des **données personnelles** ; aucun champ « mineur » stocké (dérivé à
 la lecture, voir plus haut). Index sur `teams.category_id` et
 `players.team_id` pour l'accès effectif par équipe. Les comptes (`users`)
-référencent en plus optionnellement une catégorie et des équipes depuis
+référencent en plus des équipes depuis
 `migrations/0004_comptes.sql` (voir [`comptes.md`](comptes.md)).
 
 ## Écrans front (bureau-admin)
@@ -240,9 +240,9 @@ justifie.
   `apps/club/src/app/pages/reference-data/` (`reference-data-home/`,
   `categories/`, `teams/`, `players/`, `roster/`), `apps/club/src/app/app.routes.ts`.
 - Voir aussi [`comptes.md`](comptes.md) (page comptes, rattachement compte ↔
-  catégorie/équipes), [`evenements.md`](evenements.md) (garde-fou de
+  équipes), [`evenements.md`](evenements.md) (garde-fou de
   suppression d'équipe rattachée à des événements) et
   [`officiels.md`](officiels.md) (besoin par défaut d'une équipe).
 
 ## Dernière mise à jour
-2026-11-21
+2026-11-29
