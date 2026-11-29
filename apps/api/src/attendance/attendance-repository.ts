@@ -4,6 +4,7 @@ import type {
   EventType,
   InviteesMode,
 } from '@pumas/shared-contracts';
+import { TeamRosterRepository } from '../referentiel/team-roster';
 import type { InviteeRecord } from './invitees';
 
 /** A launched upcoming event, as the pass and the notifications read it. */
@@ -51,14 +52,6 @@ FROM ev
 JOIN event_invitees ei ON ei.event_id = ev.id
 JOIN users u ON u.id = ei.user_id
 WHERE NOT (ev.invitees_mode = 'team' AND ev.invitees_frozen_at IS NULL)`;
-
-const TEAM_PLAYERS = `
-SELECT u.id AS user_id, u.first_name, u.last_name
-FROM user_played_teams upt
-JOIN user_roles r ON r.user_id = upt.user_id AND r.role = 'joueur'
-JOIN users u ON u.id = upt.user_id
-WHERE upt.team_id = ?
-ORDER BY u.first_name, u.last_name, u.id`;
 
 const ROWS_OF_EVENT = `
 SELECT event_id, user_id, status FROM event_invitees
@@ -147,7 +140,8 @@ WHERE team_id IN (SELECT value FROM json_each(?))
 ORDER BY starts_at, id LIMIT ?`;
 
 /**
- * SQL of `event_invitees` and of the team players. Every method is ONE
+ * SQL of `event_invitees` (the team players are read through
+ * `TeamRosterRepository`, `referentiel/team-roster.ts`). Every method is ONE
  * statement (a batch for the two `replace*` methods): free tier, DT-002.
  * Tested on real SQLite (`attendance-sql.spec.ts`); the fake D1 of
  * `testing/fake-bindings.ts` also mirrors `ROWS_OF_EVENT`, `ROWS_OF_WINDOW`
@@ -182,14 +176,11 @@ export class AttendanceRepository {
   }
 
   async teamPlayers(teamId: string): Promise<AttendancePersonDto[]> {
-    const { results } = await this.db
-      .prepare(TEAM_PLAYERS)
-      .bind(teamId)
-      .all<{ user_id: string; first_name: string; last_name: string }>();
-    return results.map((r) => ({
-      userId: r.user_id,
-      firstName: r.first_name,
-      lastName: r.last_name,
+    const accounts = await new TeamRosterRepository(this.db).accounts(teamId);
+    return accounts.map((a) => ({
+      userId: a.id,
+      firstName: a.firstName,
+      lastName: a.lastName,
     }));
   }
 

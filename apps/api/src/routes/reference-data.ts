@@ -2,32 +2,30 @@ import { Hono } from 'hono';
 import {
   REFERENTIEL_ERROR_CODES,
   parseRequirement,
-  projectEffectifForRoles,
-  projectPublicEffectif,
   toPublicTeam,
-  validBirthDate,
+  type EffectifDto,
   type OfficialsRequirement,
 } from '@pumas/shared-contracts';
 import type { AppEnv } from '../bindings';
-import { requireRole } from '../middleware/auth';
+import { requireAuth, requireRole } from '../middleware/auth';
 import { error } from '../http/responses';
 import { readJson } from '../http/request';
 import { CategoryRepository } from '../referentiel/categories';
 import { TeamRepository } from '../referentiel/teams';
-import { PlayerRepository } from '../referentiel/players';
+import { TeamRosterRepository } from '../referentiel/team-roster';
+import { isTeamCoach, resolveAccess } from '../evenements/scope';
+import { EffectiveDiplomas } from '../officials/effective-diplomas';
 
 /**
- * Endpoints of the **reference data**: categories / teams / players
- * (US002-BACK).
+ * Endpoints of the **reference data**: categories, teams and team rosters.
  *
  * Authorization through **independent roles on the API side** (DT-006, the
  * front end is never trusted; no hierarchy):
- * - **writes + management reads** restricted to the `bureau-admin` role;
- * - **full roster** (named, minors included) restricted to the `coach` role
- *   (a `bureau-admin` alone has no access);
- * - **projected public read** (`/public/*`) without authentication, through
- *   the **GDPR projection** (`projectEffectifForRoles`, single source of
- *   truth): no personal player data is emitted (US-010).
+ * - **categories and teams CRUD** restricted to the `bureau-admin` role;
+ * - **named roster** (player accounts of a team) restricted to the coaches of
+ *   that team (a `bureau-admin` alone, or a coach of another team, gets 404);
+ * - **public read** (`/public/teams`) without authentication, every team
+ *   projected through `toPublicTeam`: no internal data, no named individual.
  */
 
 /** A non-empty (trimmed) string, or `null`. */
@@ -250,16 +248,12 @@ export const referenceDataRoute = new Hono<AppEnv>()
         'Équipe encore rattachée à des événements.',
       );
     }
-    if (
-      (await repo.countPlayers(id)) > 0 ||
-      (await repo.countUsers(id)) > 0 ||
-      (await repo.countPlayedBy(id)) > 0
-    ) {
+    if ((await repo.countUsers(id)) > 0 || (await repo.countPlayedBy(id)) > 0) {
       return error(
         c,
         409,
         REFERENTIEL_ERROR_CODES.CONFLICT,
-        'Équipe référencée par des joueurs ou des comptes.',
+        'Équipe référencée par des comptes.',
       );
     }
     const deleted = await repo.delete(id);
@@ -273,11 +267,17 @@ export const referenceDataRoute = new Hono<AppEnv>()
     }
     return c.body(null, 204);
   })
-  // Full roster (named, minors included): coach role required.
-  .get('/teams/:id/effectif', requireRole('coach'), async (c) => {
+  // Named roster: the player accounts of the team, for its coaches only.
+  .get('/teams/:id/effectif', requireAuth, async (c) => {
     const id = c.req.param('id');
-    const teams = new TeamRepository(c.env.DB);
-    const team = await teams.findById(id);
+    const access = await resolveAccess(
+      c.env.DB,
+      c.get('session'),
+      EffectiveDiplomas.lazy(c.env.DB),
+    );
+    const team = isTeamCoach(access, id)
+      ? await new TeamRepository(c.env.DB).findById(id)
+      : null;
     if (!team) {
       return error(
         c,
@@ -286,217 +286,13 @@ export const referenceDataRoute = new Hono<AppEnv>()
         'Équipe introuvable.',
       );
     }
-    const players = new PlayerRepository(c.env.DB);
-    // Projection by the current roles (single source of truth, see
-    // `projectEffectifForRoles`); the guard above already requires `coach`, so
-    // the roster is always complete here.
-    const roster = projectEffectifForRoles(
-      await players.listByTeam(id),
-      c.get('session').roles,
-    );
-    return c.json({ team, players: roster }, 200);
+    const players = await new TeamRosterRepository(c.env.DB).players(id);
+    return c.json<EffectifDto>({ team, players }, 200);
   })
 
-  // ── Players (bureau-admin) ─────────────────────────────────────────────────
-  .get('/players', requireRole('bureau-admin'), async (c) => {
-    const repo = new PlayerRepository(c.env.DB);
-    return c.json({ players: await repo.list() }, 200);
-  })
-  .post('/players', requireRole('bureau-admin'), async (c) => {
-    const body = (await readJson(c)) as {
-      firstName?: unknown;
-      lastName?: unknown;
-      birthDate?: unknown;
-      teamId?: unknown;
-    } | null;
-    const firstName = nonEmptyString(body?.firstName);
-    const lastName = nonEmptyString(body?.lastName);
-    const birthDate = validBirthDate(body?.birthDate);
-    if (!firstName || !lastName || !birthDate) {
-      return error(
-        c,
-        400,
-        REFERENTIEL_ERROR_CODES.VALIDATION_ERROR,
-        'firstName, lastName et birthDate (YYYY-MM-DD) sont requis.',
-      );
-    }
-    const teamId = body?.teamId == null ? null : nonEmptyString(body?.teamId);
-    if (teamId) {
-      const teams = new TeamRepository(c.env.DB);
-      if (!(await teams.findById(teamId))) {
-        return error(
-          c,
-          404,
-          REFERENTIEL_ERROR_CODES.NOT_FOUND,
-          'Équipe de rattachement introuvable.',
-        );
-      }
-    }
-    const repo = new PlayerRepository(c.env.DB);
-    const player = await repo.create({
-      firstName,
-      lastName,
-      birthDate,
-      teamId,
-    });
-    return c.json({ player }, 201);
-  })
-  .get('/players/:id', requireRole('bureau-admin'), async (c) => {
-    const repo = new PlayerRepository(c.env.DB);
-    const player = await repo.findById(c.req.param('id'));
-    if (!player) {
-      return error(
-        c,
-        404,
-        REFERENTIEL_ERROR_CODES.NOT_FOUND,
-        'Joueur introuvable.',
-      );
-    }
-    return c.json({ player }, 200);
-  })
-  .put('/players/:id', requireRole('bureau-admin'), async (c) => {
-    const body = (await readJson(c)) as {
-      firstName?: unknown;
-      lastName?: unknown;
-      birthDate?: unknown;
-      teamId?: unknown;
-    } | null;
-    const firstName =
-      body?.firstName === undefined
-        ? undefined
-        : nonEmptyString(body?.firstName);
-    const lastName =
-      body?.lastName === undefined ? undefined : nonEmptyString(body?.lastName);
-    const birthDate =
-      body?.birthDate === undefined
-        ? undefined
-        : validBirthDate(body?.birthDate);
-    if (firstName === null || lastName === null || birthDate === null) {
-      return error(
-        c,
-        400,
-        REFERENTIEL_ERROR_CODES.VALIDATION_ERROR,
-        'Valeurs invalides.',
-      );
-    }
-    const teamId =
-      body?.teamId === undefined
-        ? undefined
-        : body?.teamId === null
-          ? null
-          : nonEmptyString(body?.teamId);
-    if (teamId) {
-      const teams = new TeamRepository(c.env.DB);
-      if (!(await teams.findById(teamId))) {
-        return error(
-          c,
-          404,
-          REFERENTIEL_ERROR_CODES.NOT_FOUND,
-          'Équipe de rattachement introuvable.',
-        );
-      }
-    }
-    const repo = new PlayerRepository(c.env.DB);
-    const player = await repo.update(c.req.param('id'), {
-      firstName,
-      lastName,
-      birthDate,
-      teamId,
-    });
-    if (!player) {
-      return error(
-        c,
-        404,
-        REFERENTIEL_ERROR_CODES.NOT_FOUND,
-        'Joueur introuvable.',
-      );
-    }
-    return c.json({ player }, 200);
-  })
-  .delete('/players/:id', requireRole('bureau-admin'), async (c) => {
-    const repo = new PlayerRepository(c.env.DB);
-    const deleted = await repo.delete(c.req.param('id'));
-    if (!deleted) {
-      return error(
-        c,
-        404,
-        REFERENTIEL_ERROR_CODES.NOT_FOUND,
-        'Joueur introuvable.',
-      );
-    }
-    return c.body(null, 204);
-  })
-  // Player ↔ team attachment (CA2): shows up in the roster without re-entry.
-  .put('/players/:id/team', requireRole('bureau-admin'), async (c) => {
-    const body = await readJson(c);
-    // Object type checked BEFORE the `in` operator: a primitive JSON body
-    // (`42`, `"x"`, `true`) would otherwise throw a TypeError → 500 (Q1).
-    // teamId is required, `null` allowed (detachment).
-    if (typeof body !== 'object' || body === null || !('teamId' in body)) {
-      return error(
-        c,
-        400,
-        REFERENTIEL_ERROR_CODES.VALIDATION_ERROR,
-        'teamId est requis (ou null pour détacher).',
-      );
-    }
-    const raw = (body as { teamId: unknown }).teamId;
-    const teamId = raw === null ? null : nonEmptyString(raw);
-    if (raw !== null && !teamId) {
-      return error(
-        c,
-        400,
-        REFERENTIEL_ERROR_CODES.VALIDATION_ERROR,
-        'teamId invalide.',
-      );
-    }
-    if (teamId) {
-      const teams = new TeamRepository(c.env.DB);
-      if (!(await teams.findById(teamId))) {
-        return error(
-          c,
-          404,
-          REFERENTIEL_ERROR_CODES.NOT_FOUND,
-          'Équipe introuvable.',
-        );
-      }
-    }
-    const repo = new PlayerRepository(c.env.DB);
-    const player = await repo.assignTeam(c.req.param('id'), teamId);
-    if (!player) {
-      return error(
-        c,
-        404,
-        REFERENTIEL_ERROR_CODES.NOT_FOUND,
-        'Joueur introuvable.',
-      );
-    }
-    return c.json({ player }, 200);
-  })
-
-  // ── Projected public read (no auth, GDPR projection applied) ────────────────
+  // ── Public read (no auth, projected through toPublicTeam) ──────────────────
   .get('/public/teams', async (c) => {
     const repo = new TeamRepository(c.env.DB);
     const teams = (await repo.list()).map(toPublicTeam);
     return c.json({ teams }, 200);
-  })
-  .get('/public/teams/:id/effectif', async (c) => {
-    const id = c.req.param('id');
-    const teams = new TeamRepository(c.env.DB);
-    const team = await teams.findById(id);
-    if (!team) {
-      return error(
-        c,
-        404,
-        REFERENTIEL_ERROR_CODES.NOT_FOUND,
-        'Équipe introuvable.',
-      );
-    }
-    const players = new PlayerRepository(c.env.DB);
-    // PO decision E5: the public surface exposes NO named individual (adults
-    // included). Only a **non-named aggregate** (team + number of players) is
-    // serialized, through the single source of truth `projectPublicEffectif`:
-    // « zero personal player data in public » (US-010, DT-006).
-    const body = projectPublicEffectif(team, await players.listByTeam(id));
-    return c.json(body, 200);
   });

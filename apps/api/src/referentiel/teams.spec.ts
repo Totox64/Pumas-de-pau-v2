@@ -1,7 +1,7 @@
 import { TeamRepository } from './teams';
 import { FakeD1Database } from '../testing/fake-bindings';
 
-/** Tests du repository `teams` via le fake D1 dédié (US002-BACK). */
+/** Tests of the `teams` repository through the dedicated fake D1. */
 function repo() {
   const db = new FakeD1Database();
   return { db, teams: new TeamRepository(db as unknown as D1Database) };
@@ -39,22 +39,6 @@ describe('TeamRepository', () => {
     const team = await teams.create('cat-1', 'Équipe A');
     expect(await teams.delete(team.id)).toBe(true);
     expect(await teams.delete(team.id)).toBe(false);
-  });
-
-  it('countPlayers reflète le rattachement des joueurs', async () => {
-    const { db, teams } = repo();
-    const team = await teams.create('cat-1', 'Équipe A');
-    expect(await teams.countPlayers(team.id)).toBe(0);
-    db.players.push({
-      id: 'p1',
-      first_name: 'A',
-      last_name: 'B',
-      birth_date: '2000-01-01',
-      team_id: team.id,
-      created_at: 'now',
-      updated_at: 'now',
-    });
-    expect(await teams.countPlayers(team.id)).toBe(1);
   });
 
   it('countUsers reflète le rattachement des comptes', async () => {

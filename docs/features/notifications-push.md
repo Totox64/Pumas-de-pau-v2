@@ -691,7 +691,7 @@ déclenche le désistement comme dans l'application.
 ### Règle de contenu (DF-006/DF-008)
 Jamais de nominatif de mineur dans `title`/`body` d'une `PushNotification` —
 prolonge la règle déjà actée pour l'affichage public
-([DF-006](../decisions/decisions-fonctionnelles.md#df-006-aucun-joueur-nominatif-en-public--le-nominatif-réservé-aux-comptes-portant-le-rôle-coach)),
+([DF-006](../decisions/decisions-fonctionnelles.md#df-006-aucun-joueur-nominatif-en-public--le-nominatif-réservé-aux-coachs-de-léquipe)),
 non vérifiée mécaniquement : à respecter par construction dans chaque
 émetteur (les payloads sont fixes, ou limités à l'équipe, au type et à la date pour
 « Match à pourvoir » et les émetteurs de présences).
@@ -878,7 +878,7 @@ DT-003, au même titre que `SESSION_SECRET`).
   (notification du bureau à l'inscription, premier émetteur),
   [DF-020](../decisions/decisions-fonctionnelles.md#df-020-mot-de-passe-oublié--lien-de-réinitialisation-remis-par-le-bureau)
   (notification « mot de passe oublié »),
-  [DF-006](../decisions/decisions-fonctionnelles.md#df-006-aucun-joueur-nominatif-en-public--le-nominatif-réservé-aux-comptes-portant-le-rôle-coach)
+  [DF-006](../decisions/decisions-fonctionnelles.md#df-006-aucun-joueur-nominatif-en-public--le-nominatif-réservé-aux-coachs-de-léquipe)
   (règle de contenu prolongée),
   [DF-007](../decisions/decisions-fonctionnelles.md#df-007-officiels--éligibilité-par-diplôme-réponse-sur-un-poste-verrouillage-par-ladmin)
   (règles métier des officiels),

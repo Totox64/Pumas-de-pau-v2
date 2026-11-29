@@ -105,7 +105,7 @@ partagé front/back ([DT-023](../decisions/decisions-techniques.md)).
   - **Suppression** : dans le menu des actions, confirmation partagée au ton
     danger, où il faut saisir `SUPPRIMER`. Ses effets sont ceux d'une
     suppression par le bureau : compte, rôles, équipes et liens supprimés,
-    sessions révoquées, fiche joueur du référentiel conservée.
+    sessions révoquées.
 - Un enfant **devenu majeur et sans accès** reste dans la liste, avec la pastille
   « Majeur » : son dialogue n'offre que « Donner l'accès » (identité, informations
   du club et suppression ne sont plus accessibles au parent). Donner l'accès

@@ -7,7 +7,7 @@ import { TestBed } from '@angular/core/testing';
 import type {
   CategoryDto,
   EffectifDto,
-  PlayerDto,
+  RosterPlayerDto,
   TeamDto,
 } from '@pumas/shared-contracts';
 import { ReferentielService } from './referentiel.service';
@@ -28,15 +28,11 @@ const TEAM: TeamDto = {
   updatedAt: '2026-01-01T00:00:00.000Z',
 };
 
-const PLAYER: PlayerDto = {
+const PLAYER: RosterPlayerDto = {
   id: 'player-1',
   firstName: 'Jean',
   lastName: 'Dupont',
-  birthDate: '1990-05-01',
   isMinor: false,
-  teamId: 'team-1',
-  createdAt: '2026-01-01T00:00:00.000Z',
-  updatedAt: '2026-01-01T00:00:00.000Z',
 };
 
 function setup(): {
@@ -201,106 +197,16 @@ describe('ReferentielService (US002-FRONT — consommation du contrat US002-BACK
       expect(result).toEqual(effectif);
       httpMock.verify();
     });
-  });
 
-  describe('joueurs', () => {
-    it('listPlayers() : GET /players, déballe { players }', () => {
+    it("getEffectif() encode l'identifiant d'équipe", () => {
       const { service, httpMock } = setup();
 
-      let result: PlayerDto[] | undefined;
-      service.listPlayers().subscribe((players) => (result = players));
+      service.getEffectif('a/b').subscribe();
 
-      const req = httpMock.expectOne('/api/players');
-      expect(req.request.method).toBe('GET');
-      req.flush({ players: [PLAYER] });
-
-      expect(result).toEqual([PLAYER]);
-      httpMock.verify();
-    });
-
-    it('createPlayer() : POST /players, déballe { player }', () => {
-      const { service, httpMock } = setup();
-
-      let result: PlayerDto | undefined;
-      service
-        .createPlayer({
-          firstName: 'Jean',
-          lastName: 'Dupont',
-          birthDate: '1990-05-01',
-        })
-        .subscribe((p) => (result = p));
-
-      const req = httpMock.expectOne('/api/players');
-      expect(req.request.method).toBe('POST');
-      expect(req.request.body).toEqual({
-        firstName: 'Jean',
-        lastName: 'Dupont',
-        birthDate: '1990-05-01',
+      httpMock.expectOne('/api/teams/a%2Fb/effectif').flush({
+        team: TEAM,
+        players: [],
       });
-      req.flush({ player: PLAYER }, { status: 201, statusText: 'Created' });
-
-      expect(result).toEqual(PLAYER);
-      httpMock.verify();
-    });
-
-    it('updatePlayer() : PUT /players/:id, déballe { player }', () => {
-      const { service, httpMock } = setup();
-
-      let result: PlayerDto | undefined;
-      service
-        .updatePlayer('player-1', { lastName: 'Durand' })
-        .subscribe((p) => (result = p));
-
-      const req = httpMock.expectOne('/api/players/player-1');
-      expect(req.request.method).toBe('PUT');
-      req.flush({ player: { ...PLAYER, lastName: 'Durand' } });
-
-      expect(result?.lastName).toBe('Durand');
-      httpMock.verify();
-    });
-
-    it('deletePlayer() : DELETE /players/:id', () => {
-      const { service, httpMock } = setup();
-
-      let completed = false;
-      service
-        .deletePlayer('player-1')
-        .subscribe({ complete: () => (completed = true) });
-
-      const req = httpMock.expectOne('/api/players/player-1');
-      expect(req.request.method).toBe('DELETE');
-      req.flush(null, { status: 204, statusText: 'No Content' });
-
-      expect(completed).toBe(true);
-      httpMock.verify();
-    });
-
-    it('assignPlayerTeam() : PUT /players/:id/team avec { teamId }, déballe { player }', () => {
-      const { service, httpMock } = setup();
-
-      let result: PlayerDto | undefined;
-      service
-        .assignPlayerTeam('player-1', 'team-1')
-        .subscribe((p) => (result = p));
-
-      const req = httpMock.expectOne('/api/players/player-1/team');
-      expect(req.request.method).toBe('PUT');
-      expect(req.request.body).toEqual({ teamId: 'team-1' });
-      req.flush({ player: PLAYER });
-
-      expect(result).toEqual(PLAYER);
-      httpMock.verify();
-    });
-
-    it('assignPlayerTeam(null) : détachement — { teamId: null }', () => {
-      const { service, httpMock } = setup();
-
-      service.assignPlayerTeam('player-1', null).subscribe();
-
-      const req = httpMock.expectOne('/api/players/player-1/team');
-      expect(req.request.body).toEqual({ teamId: null });
-      req.flush({ player: { ...PLAYER, teamId: null } });
-
       httpMock.verify();
     });
   });

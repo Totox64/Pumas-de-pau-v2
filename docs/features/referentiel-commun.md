@@ -1,28 +1,27 @@
-# Référentiel commun (catégories, équipes, joueurs)
+# Référentiel commun (catégories, équipes, effectif)
 
 ## Résumé
-Le `bureau-admin` gère un référentiel unique de **catégories**, **équipes** et
-**joueurs** (rattachement joueur ↔ équipe compris), consulté ensuite sans
-re-saisie par toutes les fonctions du club — avec une **projection RGPD** qui
-garantit qu'aucune donnée personnelle de joueur, mineur ou majeur, ne fuit vers
-une surface publique.
+Le `bureau-admin` gère un référentiel unique de **catégories** et d'**équipes**,
+consulté ensuite sans re-saisie par toutes les fonctions du club. L'**effectif**
+d'une équipe est lu à partir des **comptes joueurs** et réservé aux coachs de
+l'équipe ; aucune donnée personnelle de joueur n'est exposée en public.
 
 ## Pourquoi
 Éviter de recréer, story après story, des silos de données pour les
-catégories/équipes/fiches joueurs : le référentiel en est la **source unique**
-(l'effectif affiché ; les présences, elles, s'appuient sur les comptes, DT-064),
-réutilisée par la gestion d'équipe (US-006 à US-009) et par toute vitrine
-publique future. Répond à **US-002**, et porte le volet **cloisonnement
-d'accès** d'**US-010** (confidentialité des données de mineurs, RGPD) — durci
-en cours de sprint par la décision
-[DF-006](../decisions/decisions-fonctionnelles.md#df-006-aucun-joueur-nominatif-en-public--le-nominatif-réservé-aux-comptes-portant-le-rôle-coach).
+catégories et les équipes : le référentiel en est la **source unique**, réutilisée
+par la gestion d'équipe (US-006 à US-009) et par toute vitrine publique future.
+Les joueurs sont des **comptes** (rôle `joueur`, équipes jouées dans
+`user_played_teams`, DF-022, DT-064) : l'effectif, comme les présences, s'appuie
+sur eux. Répond à **US-002**, et porte le volet **cloisonnement d'accès**
+d'**US-010** (confidentialité des données de mineurs, RGPD) — durci en cours de
+sprint par la décision
+[DF-006](../decisions/decisions-fonctionnelles.md#df-006-aucun-joueur-nominatif-en-public--le-nominatif-réservé-aux-coachs-de-léquipe).
 
 ## Politique RGPD — DF-006 (à retenir en priorité)
 **Aucune donnée nominative/personnelle de joueur n'est exposée sur une surface
 publique, ni pour un joueur mineur, ni pour un joueur majeur.** Le nominatif
-(prénom, nom, date de naissance) est réservé aux **comptes portant le rôle
-`coach`**. Une vue publique **non-nominative** de la structure (équipes,
-effectif **compté**) reste admise : c'est le nominatif qui est proscrit en
+(prénom, nom) est réservé aux **coachs de l'équipe**. Une vue publique **non-nominative** de la structure (équipes)
+reste admise : c'est le nominatif qui est proscrit en
 public, pas l'existence d'une vitrine.
 
 Cette règle **durcit** l'hypothèse initiale « seuls les mineurs sont protégés
@@ -33,47 +32,33 @@ alternatives écartées).
 
 Le cloisonnement est appliqué **côté API uniquement** (cohérent
 [DT-006](../decisions/decisions-techniques.md#dt-006-rgpd-et-localisation--tout-en-ue-autorisation-côté-serveur)
-— l'autorisation serveur fait seule autorité), via un **point de projection
-unique** dans `libs/shared-contracts/src/lib/referentiel.ts` :
+— l'autorisation serveur fait seule autorité) :
 
-- `PLAYER_PERSONAL_FIELDS = ['firstName', 'lastName', 'birthDate']` : la liste
-  qui **pilote réellement** l'omission (pas une constante décorative — ajouter
-  un champ à cette liste le retire automatiquement de la projection publique).
-- `stripPersonalFields(player)` : retire ces champs, renvoie une
-  `NonPersonalPlayerDto` (`Omit<PlayerDto, PlayerPersonalField>`).
-- `projectPlayerForRoles(player, roles)` / `projectEffectifForRoles(players,
-  roles)` : projettent un joueur/effectif selon les **rôles** du demandeur
-  (`readonly Role[]`, contrat `auth.ts`) — roster **complet** si `hasRole(roles,
-  'coach')`, projection **sans aucun champ personnel** sinon (y compris pour
-  un `bureau-admin` seul, sans rôle `coach` : les rôles sont **indépendants**,
-  pas hiérarchiques), pour **tout** joueur.
-- `projectPublicEffectif(team, players)` : construit la surface publique de
-  l'effectif comme un **agrégat non-nominatif** — `{ team, playerCount }` —
-  aucun individu n'y est jamais sérialisé, donc aucune fuite possible.
+- La seule surface publique du référentiel est `GET /public/teams`, qui sérialise
+  chaque équipe par `toPublicTeam` (`PublicTeamDto`) : aucun joueur.
+- L'effectif nominatif (`GET /teams/:id/effectif`) exige une session et le
+  coaching de l'équipe ; tout autre appelant reçoit `404`.
+- La date de naissance n'est jamais renvoyée : le statut « mineur » n'est **pas
+  stocké**, il est **dérivé de `users.birth_date` à la lecture** (`isMinorAt`,
+  seuil `MINOR_AGE_THRESHOLD = 18`, années révolues à la date du club
+  Europe/Paris, [DT-034](../decisions/decisions-techniques.md#dt-034-événements-sportifs--table-unique-typée-heure-locale-périmètre-par-équipes), module partagé
+  `libs/shared-contracts/src/lib/birth-date.ts`) — un booléen figé dériverait
+  dans le temps.
 
-Un **invariant de non-fuite** est testé explicitement (mineur **et** majeur) :
-aucune route publique ne peut sérialiser un `PlayerDto` porteur de champs
-personnels.
-
-Le statut « mineur » n'est **pas stocké** en base : il est **dérivé de
-`birthDate` à la lecture** (`isMinorAt`, seuil `MINOR_AGE_THRESHOLD = 18`,
-années révolues à la date du club Europe/Paris, [DT-034](../decisions/decisions-techniques.md#dt-034-événements-sportifs--table-unique-typée-heure-locale-périmètre-par-équipes), module partagé
-`libs/shared-contracts/src/lib/birth-date.ts`)
-— un booléen figé dériverait dans le temps.
-
-## Les 3 entités & le rattachement
+## Les entités & l'effectif
 
 | Entité | Portée | Rattachement |
 |--------|--------|--------------|
 | `CategoryDto` | Catégorie du club (jeunes, séniors, féminines…) | — |
 | `TeamDto` | Équipe | rattachée à une `categoryId` |
-| `PlayerDto` | Joueur (données personnelles + `isMinor` dérivé) | rattaché à une `teamId` (`null` = non affecté) |
+| `RosterPlayerDto` | Joueur d'un effectif : `id` (id du compte), `firstName`, `lastName`, `isMinor` dérivé | compte au rôle `joueur` dont `user_played_teams` contient l'équipe |
 
-Le rattachement joueur ↔ équipe est matérialisé par une **FK simple**
-(`players.team_id`, choix YAGNI) : un joueur rattaché apparaît dans
-l'effectif de son équipe **sans re-saisie ailleurs** (2ᵉ critère
-d'acceptation US-002). Le roster multi-équipes (US-008, à venir) pourra
-introduire une table de liaison sans casser ce schéma. Une équipe porte
+L'effectif d'une équipe (`EffectifDto = { team, players }`) n'est pas saisi : il
+est **lu à partir des comptes** joueurs qui jouent l'équipe, triés par prénom,
+nom puis id. Un joueur ajouté à une équipe depuis la page comptes
+([`comptes.md`](comptes.md)) apparaît donc dans l'effectif **sans re-saisie**
+(2ᵉ critère d'acceptation US-002). Même population que
+`GET /events/teams/:id/joueurs` ([`presences.md`](presences.md)). Une équipe porte
 aussi un **besoin par défaut en officiels** (`TeamDto.officialDefaults`,
 satellite `team_official_defaults`, `null` = pas de défaut), **proposé par le
 serveur** comme besoin à la création d'un match de cette équipe puis validé par
@@ -93,44 +78,32 @@ Défini dans `libs/shared-contracts/src/lib/referentiel.ts`, implémenté dans
 | `GET /categories`, `POST /categories` | rôle `bureau-admin` | Liste / crée une catégorie. |
 | `GET \| PUT \| DELETE /categories/:id` | rôle `bureau-admin` | Lit / met à jour / supprime une catégorie. Suppression refusée (`409 CONFLICT`, « Catégorie encore rattachée à des équipes. ») si des équipes la rattachent encore. |
 | `GET /teams`, `POST /teams` | rôle `bureau-admin` | Liste / crée une équipe (`categoryId` requis, doit exister sinon `404`). |
-| `GET \| PUT \| DELETE /teams/:id` | rôle `bureau-admin` | Lit / met à jour / supprime une équipe. Suppression refusée si des **événements** y sont rattachés (`409 TEAM_HAS_EVENTS`, voir [`evenements.md`](evenements.md)), ou si des joueurs **ou des comptes** y sont rattachés (`409 CONFLICT`). |
-| `GET /teams/:id/effectif` | rôle `coach` | Roster **complet** de l'équipe (`{ team, players }`), projeté selon les rôles de l'appelant via `projectEffectifForRoles` — un `bureau-admin` **sans** rôle `coach` reçoit `403` (rôles indépendants, pas de hiérarchie). |
-| `GET /players`, `POST /players` | rôle `bureau-admin` | Liste / crée un joueur (`firstName`, `lastName`, `birthDate` ISO requis ; `teamId` optionnel dès la création). |
-| `GET \| PUT \| DELETE /players/:id` | rôle `bureau-admin` | Lit / met à jour / supprime un joueur. |
-| `PUT /players/:id/team` | rôle `bureau-admin` | Rattache (ou détache, `teamId: null`) un joueur à une équipe. C'est le mécanisme dédié du CA2 (apparition dans l'effectif sans re-saisie) ; distinct de `teamId` dans `POST/PUT /players` par assignation explicite. |
-| `GET /public/teams` | public (sans auth) | Liste des équipes en `PublicTeamDto` (aucune donnée personnelle — pas de joueurs). |
-| `GET /public/teams/:id/effectif` | public (sans auth) | Effectif public **agrégé non-nominatif** : `PublicEffectifDto = { team, playerCount }`, via `projectPublicEffectif` (DF-006). |
+| `GET \| PUT \| DELETE /teams/:id` | rôle `bureau-admin` | Lit / met à jour / supprime une équipe. Suppression refusée si des **événements** y sont rattachés (`409 TEAM_HAS_EVENTS`, voir [`evenements.md`](evenements.md)), ou si des **comptes** la coachent (`user_teams`) ou la jouent (`user_played_teams`) (`409 CONFLICT`, « Équipe référencée par des comptes. »). |
+| `GET /teams/:id/effectif` | session + coach de l'équipe | `EffectifDto { team, players }` : les comptes joueurs de l'équipe en `RosterPlayerDto` (prénom, nom, `isMinor`), triés par prénom, nom, id. Même règle d'accès que `GET /events/teams/:id/joueurs` (`resolveAccess` + `isTeamCoach`) : tout appelant qui ne coache pas l'équipe, y compris un `bureau-admin` sans rôle `coach`, et toute équipe inconnue reçoivent `404 NOT_FOUND` « Équipe introuvable. ». |
+| `GET /public/teams` | public (sans auth) | Liste des équipes en `PublicTeamDto` via `toPublicTeam` (aucune donnée personnelle — pas de joueurs). |
 
 Codes d'erreur stables (`REFERENTIEL_ERROR_CODES`) : `VALIDATION_ERROR`,
 `NOT_FOUND`, `CONFLICT`, `TEAM_HAS_EVENTS`.
-
-**Validation des dates de naissance** (`validBirthDate`, module partagé
-`birth-date.ts`) : format ISO strict `YYYY-MM-DD`, round-trip ISO (rejette les
-dates calendaires impossibles, ex. `2015-02-30`), pas postérieure à la date
-du club, âge
-plausible (≤ 150 ans) — durci suite à un finding du gate qualité, et réutilisé
-tel quel pour l'identité des comptes (voir [`comptes.md`](comptes.md)).
 
 ## Garde-fous de suppression (catégorie / équipe rattachée)
 Une catégorie encore rattachée à des équipes ne peut pas être supprimée :
 `DELETE /categories/:id` renvoie `409 CONFLICT`. Une équipe encore référencée
 par un **compte** (équipes coachées via `user_teams`, équipes jouées via
-`user_played_teams`) ou des joueurs ne peut pas l'être non plus :
-`DELETE /teams/:id` renvoie `409 CONFLICT` (`TeamRepository.countUsers`).
+`user_played_teams`) ne peut pas l'être non plus : `DELETE /teams/:id` renvoie
+`409 CONFLICT` (`TeamRepository.countUsers`).
 Une équipe encore rattachée à des **événements** (matchs/entraînements) ne
 peut pas non plus être supprimée : `DELETE /teams/:id` renvoie
 `409 TEAM_HAS_EVENTS` dans ce cas (`TeamRepository.countEvents`), vérifié
-avant le garde-fou joueurs/comptes — voir [`evenements.md`](evenements.md).
+avant le garde-fou comptes — voir [`evenements.md`](evenements.md).
 
 ## Modèle de données
 `migrations/0003_referentiel.sql` (additive, ne modifie pas 0001/0002) :
-`categories` → `teams` (FK `category_id`) → `players` (FK `team_id`
-nullable). Les colonnes `first_name`/`last_name`/`birth_date` de `players`
-sont des **données personnelles** ; aucun champ « mineur » stocké (dérivé à
-la lecture, voir plus haut). Index sur `teams.category_id` et
-`players.team_id` pour l'accès effectif par équipe. Les comptes (`users`)
-référencent en plus des équipes depuis
-`migrations/0004_comptes.sql` (voir [`comptes.md`](comptes.md)).
+`categories` → `teams` (FK `category_id`, index `teams.category_id`). Les
+comptes (`users`) référencent des équipes via `user_teams` (coachées) et
+`user_played_teams` (jouées) (voir [`comptes.md`](comptes.md)). L'effectif n'a
+pas de table propre : il est lu dans `user_played_teams`, `user_roles` et
+`users` ; aucun champ « mineur » stocké (dérivé de `users.birth_date` à la
+lecture).
 
 ## Écrans front (bureau-admin)
 `apps/club/src/app/pages/reference-data/**`, consommant le service HTTP
@@ -139,17 +112,16 @@ que `core/auth/auth.service.ts`) :
 
 | Route | Écran | Contenu |
 |-------|-------|---------|
-| `/referentiel` | `reference-data-home` | Accueil : résumé et une carte cliquable par CRUD (même motif que le hub Bureau admin), largeur `wide`. |
+| `/referentiel` | `reference-data-home` | Accueil : résumé « Structure sportive du club : catégories et équipes. » et deux cartes cliquables (Catégories, Équipes), largeur `wide`. |
 | `/referentiel/categories` | `categories` | CRUD catégories. |
-| `/referentiel/equipes` | `teams` | CRUD équipes (rattachées à une catégorie), besoin par défaut en officiels, lien vers l'effectif. |
-| `/referentiel/joueurs` | `players` | CRUD joueurs, rattachement à une équipe, badge « Mineur » (dérivé `isMinor`). |
-| `/referentiel/equipes/:id/effectif` | `roster` | Vue **lecture seule** du roster complet d'une équipe. |
+| `/referentiel/equipes` | `teams` | CRUD équipes (rattachées à une catégorie), besoin par défaut en officiels, lien vers l'effectif sur les seules équipes que l'appelant coache (`coached` de `GET /events/teams`). |
+| `/referentiel/equipes/:id/effectif` | `roster` | Vue **lecture seule** de l'effectif d'une équipe : prénom, nom, pastille « Mineur » ; sans joueur : « Aucun joueur dans cette équipe pour le moment. » |
 
-Les 4 écrans de gestion (catégories, équipes, joueurs, hub) sont protégés par
+Les 3 écrans de gestion (catégories, équipes, hub) sont protégés par
 `canActivate: [roleGuard('bureau-admin')]` ; la vue effectif est protégée par
-`canActivate: [roleGuard('coach')]`, **alignée sur l'exigence de l'endpoint
-back** — les rôles étant indépendants (pas de hiérarchie), un `bureau-admin`
-sans rôle `coach` n'y accède pas. Écrans **mobile-first**, Angular Material,
+`canActivate: [roleGuard('coach')]` ; côté API, seul un coach **de l'équipe**
+y accède (`404` sinon) — les rôles étant indépendants (pas de hiérarchie), un
+`bureau-admin` sans rôle `coach` n'y accède pas. Écrans **mobile-first**, Angular Material,
 thème/tokens système (habillage final via THEME-T02, DT-031) — pas de valeur
 de charte en dur.
 
@@ -158,26 +130,23 @@ Chaque écran s'appuie sur `app-page` (DT-041, voir
 (Bureau admin › Référentiel › <page>) qui tient lieu de retour arrière, h1
 unique, largeur `narrow` (`wide` pour l'accueil en cartes). La vue
 effectif (`roster`) suit le référentiel
-(Bureau admin › Référentiel › Équipes) pour un `bureau-admin` ; un coach sans
-ce rôle, qui n'a pas accès à ces pages, n'a pas de fil d'Ariane. Dans la
-barre, l'entrée « Bureau admin » reste active sur toutes les pages
-`/referentiel/*`.
+(Bureau admin › Référentiel › Équipes) pour un compte `bureau-admin` et `coach` ;
+un coach sans `bureau-admin`, qui n'a pas accès à ces pages, n'a pas de fil
+d'Ariane. Dans la barre, l'entrée « Bureau admin » reste active sur toutes les
+pages `/referentiel/*`.
 
 ## Comment l'utiliser
 
 - **Gérer le référentiel** : se connecter avec un compte portant le rôle
-  `bureau-admin`, aller sur `/referentiel` (hub), puis catégories → équipes →
-  joueurs, dans cet ordre logique (une équipe requiert une catégorie
-  existante).
-- **Rattacher un joueur à une équipe** : depuis l'écran joueurs (ou
-  directement `PUT /players/:id/team { "teamId": "<id>" }` ; `teamId: null`
-  pour détacher).
-- **Consulter un effectif complet** (nominatif) : `GET /teams/:id/effectif`
-  (ou écran `/referentiel/equipes/:id/effectif`), réservé au rôle `coach`.
-- **Consulter la vitrine publique de la structure** (sans donnée
-  personnelle) : `GET /public/teams`, `GET /public/teams/:id/effectif` — pas
-  encore d'écran public dédié à ce sprint (endpoints prêts pour une future
-  vitrine, cf. US-003).
+  `bureau-admin`, aller sur `/referentiel` (hub), puis catégories → équipes
+  (une équipe requiert une catégorie existante).
+- **Ajouter un joueur à une équipe** : depuis la page comptes, donner le rôle
+  `joueur` au compte et lui attribuer l'équipe jouée ([`comptes.md`](comptes.md)).
+- **Consulter un effectif** (nominatif) : `GET /teams/:id/effectif` (ou écran
+  `/referentiel/equipes/:id/effectif`), réservé aux coachs de l'équipe.
+- **Consulter la structure publique** (sans donnée personnelle) :
+  `GET /public/teams` — pas encore d'écran public dédié (endpoint prêt pour une
+  future vitrine, cf. US-003).
 
 ## Volet US-010 (confidentialité des données de mineurs)
 Cette feature livre le **cloisonnement d'accès applicatif** exigé par
@@ -197,15 +166,15 @@ fonctionnelle assumée, à résorber dans un incrément ultérieur si le besoin 
 justifie.
 
 ## Périmètre & limites connues
-- Pas d'écran public consommant `GET /public/teams` /
-  `GET /public/teams/:id/effectif` à ce sprint : les endpoints sont livrés et
-  testés, prêts pour une future vitrine (US-003), mais aucune page front ne
-  les affiche encore.
-- Écart volontaire de sémantique entre `teamId` optionnel dans
-  `POST/PUT /players` (saisie libre à la création/édition) et `teamId`
-  **requis** (avec `null` explicite) dans `PUT /players/:id/team`
-  (assignation dédiée) — signalé et conservé tel quel par l'équipe (faible
-  valeur à unifier).
+- Pas d'écran public consommant `GET /public/teams` : l'endpoint est livré et
+  testé, prêt pour une future vitrine (US-003), mais aucune page front ne
+  l'affiche encore.
+- L'effectif reflète les comptes. Une seule requête lit la liste des joueurs
+  d'une équipe (`referentiel/team-roster.ts`) : l'effectif et les joueurs
+  invitables aux événements (`AttendanceRepository.teamPlayers`) la partagent.
+  La règle « rôle `joueur` + équipe jouée » est aussi écrite dans les requêtes
+  groupées des présences et des événements (une instruction par méthode,
+  DT-002).
 - L'enveloppe d'erreur des routes du référentiel utilise le **helper partagé
   `error()`** (`http/responses.ts`) — source de vérité unique via
   `ErrorResponse<Code>` relogée dans `shared-contracts/src/lib/errors.ts` ;
@@ -219,9 +188,9 @@ justifie.
   du socle (`login`/`register`), pas une régression propre à cette feature.
 
 ## Références
-- Stories : **US-002** (Référentiel commun : catégories, équipes, joueurs) ;
+- Stories : **US-002** (Référentiel commun : catégories, équipes, effectif) ;
   volet cloisonnement de **US-010** (Confidentialité des données de mineurs, RGPD).
-- Décisions fonctionnelles : [DF-006](../decisions/decisions-fonctionnelles.md#df-006-aucun-joueur-nominatif-en-public--le-nominatif-réservé-aux-comptes-portant-le-rôle-coach)
+- Décisions fonctionnelles : [DF-006](../decisions/decisions-fonctionnelles.md#df-006-aucun-joueur-nominatif-en-public--le-nominatif-réservé-aux-coachs-de-léquipe)
   (aucun nominatif en public, mineur comme majeur), [DF-004](../decisions/decisions-fonctionnelles.md#df-004-droits-rgpd-au-mvp--exercice-des-droits-par-process-manuel)
   (exercice des droits = process manuel bureau), [DF-001](../decisions/decisions-fonctionnelles.md)
   (cadre RGPD/mineurs du MVP).
@@ -234,11 +203,12 @@ justifie.
 - Contrat partagé : `libs/shared-contracts/src/lib/referentiel.ts`,
   `libs/shared-contracts/src/lib/birth-date.ts`.
 - Back : `apps/api/src/routes/reference-data.ts`, `apps/api/src/referentiel/`
-  (`categories.ts`, `teams.ts`, `players.ts`), `migrations/0003_referentiel.sql`,
-  `migrations/0006_officiels.sql` (`team_official_defaults`).
+  (`categories.ts`, `teams.ts`, `team-roster.ts`), `migrations/0003_referentiel.sql`,
+  `migrations/0006_officiels.sql` (`team_official_defaults`),
+  `migrations/0021_remove_players.sql`.
 - Front : `apps/club/src/app/core/referentiel/referentiel.service.ts`,
   `apps/club/src/app/pages/reference-data/` (`reference-data-home/`,
-  `categories/`, `teams/`, `players/`, `roster/`), `apps/club/src/app/app.routes.ts`.
+  `categories/`, `teams/`, `roster/`), `apps/club/src/app/app.routes.ts`.
 - Voir aussi [`comptes.md`](comptes.md) (page comptes, rattachement compte ↔
   équipes), [`evenements.md`](evenements.md) (garde-fou de
   suppression d'équipe rattachée à des événements) et

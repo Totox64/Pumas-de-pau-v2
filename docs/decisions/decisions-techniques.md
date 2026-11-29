@@ -74,7 +74,7 @@ courant**, pas l'historique du raisonnement.
 ### [DT-004] Persistance : tout Cloudflare (D1, KV, R2)
 - 2026-08-09 · actée (révisée 2026-09-26) · liens : DT-002, DT-005, DT-006, DF-001, DT-034, DT-038
 - **Décision** : **D1** (location hint Europe) pour comptes/rôles, référentiel
-  (catégories/équipes/joueurs), **événements** (matchs/entraînements), officiels
+  (catégories/équipes), **événements** (matchs/entraînements), officiels
   (`user_diplomas`, `team_official_defaults`, `match_officials`,
   `event_official_responses`), abonnements push (`push_subscriptions`),
   convocations, présence, sélection et contenu éditable de la vitrine ; **KV** pour sessions/jetons, cache, config ; **R2** pour médias et assets
@@ -542,9 +542,9 @@ courant**, pas l'historique du raisonnement.
 - **Écarté** : rôles métier + cercle dérivé (gardait la hiérarchie) ; rôle unique ; colonnes JSON
   (garde-fous hors SQL) ; un endpoint par champ.
 - **Impact** : le contrôle « dernier admin » précède l'écriture (course entre deux admins acceptée,
-  volumétrie DT-005) ; lien compte ↔ fiche joueur (`player_id`) ; diplômes en `user_diplomas`,
+  volumétrie DT-005) ; diplômes en `user_diplomas`,
   écrits par le seul `PUT /users/:id/diplomas`, sans invalidation de session (éligibilité lue à
-  chaque requête) ; `coach` est le seul seuil du nominatif (DF-006). Rôles figés au login (DT-005).
+  chaque requête) ; coach de l'équipe, seul seuil du nominatif (DF-006). Rôles figés au login (DT-005).
 
 ---
 
@@ -1180,9 +1180,9 @@ courant**, pas l'historique du raisonnement.
   l'équipe (`user_played_teams`) tant qu'elle n'est pas figée, puis sur les lignes. Une passe unique,
   `runAttendancePass`, lance, relance et fige ; rejouable, elle est appelée par le Cron et par les
   routes d'évènements. Le dépôt des notifications d'un destinataire tient en une instruction
-  (listes en un paramètre JSON, DT-002) et reste constant pour une série de 367 séances. Les noms ne
-  sortent que de projections pures, jamais d'une route (DF-006). Le module `attendance/` est testé
-  sur SQLite réel ; le faux D1 (DT-028) ne reproduit que les lectures de présences appelées par les
+  (listes en un paramètre JSON, DT-002) et reste constant pour une série de 367 séances. Dans les présences, les noms
+  ne sortent que de projections pures, jamais d'une route (DF-006). Le module
+  `attendance/` est testé sur SQLite réel ; le faux D1 (DT-028) ne reproduit que les lectures de présences appelées par les
   specs des routes d'évènements (résumés, états par fenêtre, évènements avec états, séances lancées).
 - **Pourquoi** : « aussitôt » ne doit pas dépendre du Cron ; deux passes concurrentes ne doivent
   produire qu'une convocation par destinataire ; le free tier borne instructions et CPU (DT-043).
@@ -1191,8 +1191,7 @@ courant**, pas l'historique du raisonnement.
   annulable si l'évènement change) ; Queues (payant, DT-043).
 - **Impact** : migration `0019_attendance.sql` ; contrat `attendance.ts` ; un départ d'équipe purge
   les lignes des évènements non figés ou à venir ; changer le modèle d'invitation touche la passe et le contrat.
-  Les présences reposent sur les comptes (`joueur` + équipes jouées) ; les fiches joueurs du
-  référentiel restent un effectif distinct, sans lien.
+  La page Effectif et les présences reposent sur les mêmes comptes (`joueur` + équipes jouées).
 
 ---
 
@@ -1254,4 +1253,4 @@ courant**, pas l'historique du raisonnement.
 | PO-T9 | Centralisation de `MIN_PASSWORD_LENGTH` | Résolu → DT-023 |
 | PO-T10 | Mise à jour du service worker : une PWA ouverte garde l'ancien bundle tant que l'utilisateur ne recharge pas ; un changement de contrat d'API (premier cas : `officials` refusé par `PUT /events/:id`, DF-010) casse ces clients avec un message trompeur | Résolu → DT-014 (snack-bar « Recharger », dette assumée) |
 | PO-T11 | Protection CSRF au-delà de `SameSite=Lax` (DT-021) : `Lax` admet les requêtes de tout le site `totoshomelab.com` (wildcard → Tunnel du homelab compris) ; aucun contrôle d'`Origin`/`Sec-Fetch-Site` sur les méthodes mutantes, `Content-Type` JSON non exigé, cookie de session sans préfixe `__Host-` | À traiter dans un chantier dédié **avant la production** (PO-T3), ou dès que dev/staging héberge des données réelles. Pistes : middleware Worker refusant POST/PUT/PATCH/DELETE dont l'`Origin` ≠ l'hôte servi (sans `Origin` : refus, ou repli sur `Sec-Fetch-Site: same-origin`), `Content-Type: application/json` exigé, cookie `__Host-` (sessions invalidées au déploiement) |
-| PO-T12 | Durées de conservation et purge des données (RGPD) : la politique de confidentialité affiche « [à compléter : durées par catégorie de données] » et aucune purge (ni procédure, ni automatisme) des anciens membres n'existe : seule la suppression unitaire est possible (`DELETE /users/:id`, `DELETE /players/:id`), et les fiches joueurs (`players`, table distincte) ne sont rattachées à aucun compte (`users.player_id` réservé, jamais renseigné) | Dette, à traiter **avant la production** (PO-T3), avec validation du bureau. Proposition (référentiel CNIL, ligne « Associations : gestion des membres » : pas de conservation après le départ sauf consentement) : comptes et données des membres (identité, date de naissance, e-mail, rôles, équipes, responsables légaux, diplômes et disponibilités des officiels, états de présence aux évènements ; comptes mineurs et responsables légaux sans prolongation) pendant l'adhésion, suppression si non réinscrit à la fin de la période d'inscription de la saison suivante (ex. 31 décembre) ; **fiches joueurs `players`** (nom, prénom, date de naissance ; mineurs sans prolongation) : la non-réinscription d'un compte ne les atteint pas, critère de purge propre à arbitrer avec le bureau (ex. fiche hors effectif ou non reconduite pour la saison) ; mot de passe haché et abonnements push supprimés avec le compte (push : aussi au désabonnement) ; cookie de session 7 jours max (`SESSION_TTL_SECONDS`) ; journaux de l'hébergeur selon Cloudflare (CNIL : 6 mois à 1 an) ; e-mails reçus par le club (boîte Gmail) le temps de traiter la demande ; trace d'une demande d'exercice de droits quelques années (opposition : 3 ans min.). Licences (FFBS) et pièces comptables (10 ans) hors application. À livrer : texte de la section « Durées de conservation », droits manquants de la politique (limitation, directives post-mortem), procédure écrite du bureau pour les demandes reçues par e-mail (répondre uniquement à l'adresse du compte, vérifier qu'un demandeur pour un mineur figure parmi ses responsables légaux) + purge couvrant comptes **et** fiches joueurs, compte avant fiche si le lien `player_id` est un jour alimenté (sa clé bloquerait sinon la suppression de la fiche) (procédure manuelle du bureau en fin de saison sur le modèle de DF-004, à étendre lors de l'arbitrage, puis purge automatique) |
+| PO-T12 | Durées de conservation et purge des données (RGPD) : la politique de confidentialité affiche « [à compléter : durées par catégorie de données] » et aucune purge (ni procédure, ni automatisme) des anciens membres n'existe : seule la suppression unitaire est possible (`DELETE /users/:id`) | Dette, à traiter **avant la production** (PO-T3), avec validation du bureau. Proposition (référentiel CNIL, ligne « Associations : gestion des membres » : pas de conservation après le départ sauf consentement) : comptes et données des membres (identité, date de naissance, e-mail, rôles, équipes, responsables légaux, diplômes et disponibilités des officiels, états de présence aux évènements ; comptes mineurs et responsables légaux sans prolongation) pendant l'adhésion, suppression si non réinscrit à la fin de la période d'inscription de la saison suivante (ex. 31 décembre) ; mot de passe haché et abonnements push supprimés avec le compte (push : aussi au désabonnement) ; cookie de session 7 jours max (`SESSION_TTL_SECONDS`) ; journaux de l'hébergeur selon Cloudflare (CNIL : 6 mois à 1 an) ; e-mails reçus par le club (boîte Gmail) le temps de traiter la demande ; trace d'une demande d'exercice de droits quelques années (opposition : 3 ans min.). Licences (FFBS) et pièces comptables (10 ans) hors application. À livrer : texte de la section « Durées de conservation », droits manquants de la politique (limitation, directives post-mortem), procédure écrite du bureau pour les demandes reçues par e-mail (répondre uniquement à l'adresse du compte, vérifier qu'un demandeur pour un mineur figure parmi ses responsables légaux) + purge des comptes (procédure manuelle du bureau en fin de saison sur le modèle de DF-004, à étendre lors de l'arbitrage, puis purge automatique) |

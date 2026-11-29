@@ -27,7 +27,7 @@ donnent au bureau trois tâches : voir les enfants sans accès, relier un mineur
 qui s'est inscrit seul, et garder la cohérence des liens.
 Voir aussi [DF-001](../decisions/decisions-fonctionnelles.md#df-001-but-profond-du-produit-et-cadre-du-mvp),
 [DF-005](../decisions/decisions-fonctionnelles.md#df-005-un-socle-de-droits-peut-être-accepté-sans-son-écran-dadministration),
-[DF-006](../decisions/decisions-fonctionnelles.md#df-006-aucun-joueur-nominatif-en-public--le-nominatif-réservé-aux-comptes-portant-le-rôle-coach),
+[DF-006](../decisions/decisions-fonctionnelles.md#df-006-aucun-joueur-nominatif-en-public--le-nominatif-réservé-aux-coachs-de-léquipe),
 [DF-007](../decisions/decisions-fonctionnelles.md#df-007-officiels--éligibilité-par-diplôme-réponse-sur-un-poste-verrouillage-par-ladmin),
 [DT-005](../decisions/decisions-techniques.md#dt-005-authentification-maison-sur-honod1).
 
@@ -56,10 +56,10 @@ du club et à votre profil. » (« votre profil » est un lien vers
 aux `bureau-admin`
 ([DF-009](../decisions/decisions-fonctionnelles.md#df-009-notification-du-bureau-à-linscription-dun-nouveau-compte), voir
 [`notifications-push.md`](notifications-push.md)).
-La restriction DF-006 porte sur le **nominatif de l'effectif joueur** (fiche
-joueur) : l'**identité de compte** (prénom, nom, date de naissance, âge)
-affichée par la page comptes est un jeu de données distinct, inhérent à
-l'administration des comptes, et reste visible à tout `bureau-admin` même
+La restriction DF-006 porte sur le **nominatif de l'effectif joueur** :
+l'**identité de compte** (prénom, nom, date de naissance, âge) affichée par la
+page comptes est un jeu de données distinct, inhérent à l'administration des
+comptes, et reste visible à tout `bureau-admin` même
 sans `coach`.
 
 ## Comment ça marche (vue d'ensemble)
@@ -90,9 +90,7 @@ parent : seul un compte de moins de 18 ans sans `parentIds` est signalé.
 ### Modèle de données (`migrations/0004_comptes.sql`, `0006_officiels.sql`)
 `users` gagne `first_name`, `last_name`, `birth_date` (toutes `NOT NULL`),
 `licence_number` (entier, optionnel, **unique** — index partiel sur les
-non-`NULL`) et `player_id`
-(FK optionnelle vers `players`, **réservée, jamais renseignée** par cette
-feature). La colonne `role` et son `CHECK` disparaissent au profit de deux
+non-`NULL`). La colonne `role` et son `CHECK` disparaissent au profit de deux
 tables de liaison : `user_roles(user_id, role)` et `user_teams(user_id,
 team_id)`, toutes deux `ON DELETE CASCADE` sur `users`. La migration
 `0006_officiels.sql` recrée `user_roles` avec un `CHECK` élargi à `officiel`/
@@ -127,10 +125,10 @@ suppression en cascade des deux côtés ; voir [`profil.md`](profil.md).
   porte le rattachement et le détachement d'un parent par le bureau ;
   `family/` (`family-access.ts`, `family-repository.ts`) calcule les liens
   effectifs.
-- `routes/reference-data.ts` : les routes de gestion (CRUD catégories/équipes/
-  joueurs) exigent `requireRole('bureau-admin')`, l'effectif complet
-  `requireRole('coach')` ; la projection RGPD (`projectEffectifForRoles`)
-  prend un `readonly Role[]`.
+- `routes/reference-data.ts` : les routes de gestion (CRUD catégories/équipes)
+  exigent `requireRole('bureau-admin')` ; l'effectif
+  (`GET /teams/:id/effectif`) exige une session puis `isTeamCoach` sur l'équipe
+  (`404` sinon), lu dans `user_played_teams` par `TeamRosterRepository`.
 - `testing/fake-bindings.ts` : fake D1 **unique** couvrant comptes (`users`,
   `user_roles`, `user_teams`) et référentiel, avec `batch()` (dette du double
   fake D1 résorbée, DT-032).
@@ -412,8 +410,7 @@ par `/officiels` (détail dans [`officiels.md`](officiels.md)).
   (DT-062).
 - **Cohérence avec le référentiel** : un compte ne référence le référentiel que par
   ses équipes coachées (`user_teams`) et jouées (`user_played_teams`) : la
-  suppression d'une `team` qui y est rattachée est refusée en `409 CONFLICT`,
-  même règle que pour les équipes rattachées à des joueurs.
+  suppression d'une `team` qui y est rattachée est refusée en `409 CONFLICT`.
 - **Prise d'effet immédiate d'un changement de rôles** : la session fige les
   rôles au login, mais `PUT /users/:id` révoque immédiatement les sessions
   actives du compte dès que son set de rôles change (retrait comme ajout) ;
@@ -464,8 +461,6 @@ par `/officiels` (détail dans [`officiels.md`](officiels.md)).
   expiré, la connexion ramène sur cette même URL.
 
 ## Périmètre & limites connues
-- Pas de lien compte ↔ fiche joueur (`player_id` réservé en base, ni affiché
-  ni éditable) ; pas de création automatique de fiche joueur associée.
 - Pas de création de compte (enfant compris : un enfant est créé par son parent)
   ni de changement d'email depuis la page comptes ;
   le bureau ne choisit jamais le mot de passe d'un membre (il crée seulement
@@ -474,8 +469,7 @@ par `/officiels` (détail dans [`officiels.md`](officiels.md)).
   le bureau peut faire passer un mineur à une date de naissance de majeur.
 - **Chaque rôle porte ses équipes** : `user_teams` pour les équipes coachées
   (rôle `coach`), `user_played_teams` pour les équipes jouées (rôle `joueur`),
-  deux listes indépendantes, **non synchronisées** avec `players.team_id` du
-  référentiel.
+  deux listes indépendantes ; l'effectif d'une équipe lit `user_played_teams`.
 - Pas de pagination ni d'export (volumétrie club, quelques centaines de
   comptes au maximum).
 - Le lien créé par le bureau n'est conservé nulle part en clair et aucune
@@ -499,7 +493,7 @@ par `/officiels` (détail dans [`officiels.md`](officiels.md)).
   (date d'obtention, diplômes effectifs), [DF-011](../decisions/decisions-fonctionnelles.md#df-011-officiels--vue-densemble-des-diplômes-activité-annuelle-validité-réglable)
   (périmètre élargi de l'écran `/officiels`), [DF-001](../decisions/decisions-fonctionnelles.md#df-001-but-profond-du-produit-et-cadre-du-mvp),
   [DF-005](../decisions/decisions-fonctionnelles.md#df-005-un-socle-de-droits-peut-être-accepté-sans-son-écran-dadministration),
-  [DF-006](../decisions/decisions-fonctionnelles.md#df-006-aucun-joueur-nominatif-en-public--le-nominatif-réservé-aux-comptes-portant-le-rôle-coach),
+  [DF-006](../decisions/decisions-fonctionnelles.md#df-006-aucun-joueur-nominatif-en-public--le-nominatif-réservé-aux-coachs-de-léquipe),
   [DF-007](../decisions/decisions-fonctionnelles.md#df-007-officiels--éligibilité-par-diplôme-réponse-sur-un-poste-verrouillage-par-ladmin),
   [DF-009](../decisions/decisions-fonctionnelles.md#df-009-notification-du-bureau-à-linscription-dun-nouveau-compte),
   [DT-005](../decisions/decisions-techniques.md#dt-005-authentification-maison-sur-honod1),

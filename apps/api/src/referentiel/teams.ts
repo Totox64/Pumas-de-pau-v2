@@ -142,15 +142,6 @@ export class TeamRepository {
     return true;
   }
 
-  /** Number of attached players (deletion guard). */
-  async countPlayers(id: string): Promise<number> {
-    const row = await this.db
-      .prepare('SELECT COUNT(*) AS n FROM players WHERE team_id = ?')
-      .bind(id)
-      .first<{ n: number }>();
-    return row?.n ?? 0;
-  }
-
   /** Number of accounts attached to this team (deletion guard). */
   async countUsers(id: string): Promise<number> {
     const row = await this.db

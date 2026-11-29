@@ -55,14 +55,25 @@ function setup(): {
   return { fixture, httpMock };
 }
 
-/** Answers the two initial-load GETs (categories + teams), in any order. */
+/**
+ * Answers the three initial-load GETs (categories, teams, and the caller's
+ * coached teams through `/events/teams`), in any order.
+ */
 function flushInitialLoad(
   httpMock: HttpTestingController,
   categories: CategoryDto[] = [CATEGORY],
   teams: TeamDto[] = [TEAM],
+  coachedIds: readonly string[] = [],
 ): void {
   httpMock.expectOne('/api/categories').flush({ categories });
   httpMock.expectOne('/api/teams').flush({ teams });
+  httpMock.expectOne('/api/events/teams').flush({
+    teams: teams.map((t) => ({
+      ...t,
+      editable: true,
+      coached: coachedIds.includes(t.id),
+    })),
+  });
 }
 
 describe('Teams (écran CRUD bureau-admin — US-002)', () => {
@@ -115,16 +126,54 @@ describe('Teams (écran CRUD bureau-admin — US-002)', () => {
     httpMock.verify();
   });
 
-  it('propose un lien vers la vue effectif de chaque équipe', () => {
+  it("ne propose le lien vers l'effectif que sur les équipes coachées", () => {
     const { fixture, httpMock } = setup();
     fixture.detectChanges();
-    flushInitialLoad(httpMock);
+    flushInitialLoad(
+      httpMock,
+      [CATEGORY],
+      [TEAM, TEAM_WITH_DEFAULTS],
+      ['team-1'],
+    );
     fixture.detectChanges();
 
     const compiled = fixture.nativeElement as HTMLElement;
     expect(
       compiled.querySelector('a[href="/referentiel/equipes/team-1/effectif"]'),
     ).toBeTruthy();
+    expect(
+      compiled.querySelector('a[href="/referentiel/equipes/team-2/effectif"]'),
+    ).toBeNull();
+
+    httpMock.verify();
+  });
+
+  it("garde l'écran utilisable sans lien vers l'effectif quand les équipes coachées ne se chargent pas", () => {
+    const { fixture, httpMock } = setup();
+    fixture.detectChanges();
+    httpMock.expectOne('/api/categories').flush({ categories: [CATEGORY] });
+    httpMock.expectOne('/api/teams').flush({ teams: [TEAM] });
+    httpMock
+      .expectOne('/api/events/teams')
+      .flush(null, { status: 500, statusText: 'Server Error' });
+    fixture.detectChanges();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.textContent).toContain('Équipe 1');
+    expect(compiled.querySelector('a[href$="/effectif"]')).toBeNull();
+    expect(fixture.componentInstance['errorMessage']()).toBeNull();
+
+    httpMock.verify();
+  });
+
+  it("n'affiche aucun lien vers l'effectif quand l'appelant ne coache aucune équipe", () => {
+    const { fixture, httpMock } = setup();
+    fixture.detectChanges();
+    flushInitialLoad(httpMock);
+    fixture.detectChanges();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.querySelector('a[href$="/effectif"]')).toBeNull();
 
     httpMock.verify();
   });

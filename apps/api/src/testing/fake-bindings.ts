@@ -10,7 +10,7 @@ import { LINKED } from '../family/family-repository';
 /**
  * **In-memory** test doubles for the Cloudflare bindings (D1 / KV), DT-016.
  * The Worker's **single** fake D1 (DT-028 debt paid off): `users` +
- * `user_roles` + `user_teams` + `categories` / `partners` / `teams` / `players` /
+ * `user_roles` + `user_teams` + `categories` / `partners` / `teams` /
  * `events` + `diplomas` / `user_diplomas` / `user_parents` / `team_official_defaults` / `match_officials` /
  * `event_official_responses` / `user_played_teams` / `event_invitees` / `push_subscriptions` / `push_outbox`. Not an SQL engine:
  * pattern matching on the queries issued by the repositories.
@@ -36,7 +36,6 @@ export interface UserRow {
   last_name: string;
   birth_date: string;
   licence_number: number | null;
-  player_id: string | null;
   session_generation: number;
   created_at: string;
   updated_at: string;
@@ -84,15 +83,6 @@ interface TeamRow {
   id: string;
   category_id: string;
   name: string;
-  created_at: string;
-  updated_at: string;
-}
-interface PlayerRow {
-  id: string;
-  first_name: string;
-  last_name: string;
-  birth_date: string;
-  team_id: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -251,7 +241,6 @@ export class FakeD1Database {
   readonly passwordResetRequests: PasswordResetRequestRow[] = [];
   readonly passwordResetLinks: PasswordResetLinkRow[] = [];
   readonly teams: TeamRow[] = [];
-  readonly players: PlayerRow[] = [];
   readonly events: EventRow[] = [];
   /** Seeded like migration 0010: every contract diploma with its default duration. */
   readonly diplomas: DiplomaRow[] = OFFICIAL_DIPLOMAS.map((d) => ({
@@ -406,9 +395,6 @@ export class FakeStatement {
     if (sql.includes('COUNT(*) AS n FROM teams WHERE category_id = ?')) {
       return { n: db.teams.filter((t) => t.category_id === a[0]).length } as T;
     }
-    if (sql.includes('COUNT(*) AS n FROM players WHERE team_id = ?')) {
-      return { n: db.players.filter((p) => p.team_id === a[0]).length } as T;
-    }
     if (sql.startsWith('SELECT * FROM categories WHERE id = ?')) {
       return (db.categories.find((r) => r.id === a[0]) ?? null) as T | null;
     }
@@ -420,9 +406,6 @@ export class FakeStatement {
     }
     if (sql.startsWith('SELECT * FROM teams WHERE id = ?')) {
       return (db.teams.find((r) => r.id === a[0]) ?? null) as T | null;
-    }
-    if (sql.startsWith('SELECT * FROM players WHERE id = ?')) {
-      return (db.players.find((r) => r.id === a[0]) ?? null) as T | null;
     }
     if (sql.startsWith('SELECT * FROM events WHERE id = ?')) {
       const row = db.events.find((r) => r.id === a[0]);
@@ -682,18 +665,6 @@ export class FakeStatement {
           x.name.localeCompare(y.name),
         ) as T[],
       };
-    }
-    if (sql.startsWith('SELECT * FROM players WHERE team_id = ?')) {
-      return {
-        results: db.players
-          .filter((p) => p.team_id === a[0])
-          .sort(byLastThenFirst) as T[],
-      };
-    }
-    if (
-      sql.startsWith('SELECT * FROM players ORDER BY last_name, first_name')
-    ) {
-      return { results: [...db.players].sort(byLastThenFirst) as T[] };
     }
     if (
       sql.startsWith(
@@ -1037,7 +1008,6 @@ export class FakeStatement {
         last_name: lastName,
         birth_date: birthDate,
         licence_number: null,
-        player_id: null,
         session_generation: 0,
         created_at: ts,
         updated_at: ts,
@@ -1077,7 +1047,6 @@ export class FakeStatement {
         last_name: lastName,
         birth_date: birthDate,
         licence_number: null,
-        player_id: null,
         session_generation: 0,
         created_at: ts,
         updated_at: ts,
@@ -1533,7 +1502,7 @@ export class FakeStatement {
       );
       return { success: true };
     }
-    // ── categories / teams / players : INSERT/UPDATE/DELETE of the reference data ──
+    // ── categories / teams : INSERT/UPDATE/DELETE of the reference data ──
     if (sql.startsWith('INSERT INTO categories')) {
       const [id, name] = a as [string, string];
       db.categories.push({ id, name, created_at: ts, updated_at: ts });
@@ -1638,56 +1607,6 @@ export class FakeStatement {
     if (sql.startsWith('DELETE FROM teams WHERE id = ?')) {
       removeAll(db.teams, (r) => r.id === a[0]);
       removeAll(db.teamOfficialDefaults, (r) => r.team_id === a[0]);
-      return { success: true };
-    }
-    if (sql.startsWith('INSERT INTO players')) {
-      const [id, firstName, lastName, birthDate, teamId] = a as [
-        string,
-        string,
-        string,
-        string,
-        string | null,
-      ];
-      db.players.push({
-        id,
-        first_name: firstName,
-        last_name: lastName,
-        birth_date: birthDate,
-        team_id: teamId,
-        created_at: ts,
-        updated_at: ts,
-      });
-      return { success: true };
-    }
-    if (sql.startsWith('UPDATE players SET first_name')) {
-      const [firstName, lastName, birthDate, teamId, id] = a as [
-        string,
-        string,
-        string,
-        string | null,
-        string,
-      ];
-      const row = db.players.find((r) => r.id === id);
-      if (row) {
-        row.first_name = firstName;
-        row.last_name = lastName;
-        row.birth_date = birthDate;
-        row.team_id = teamId;
-        row.updated_at = ts;
-      }
-      return { success: true };
-    }
-    if (sql.startsWith('UPDATE players SET team_id')) {
-      const [teamId, id] = a as [string | null, string];
-      const row = db.players.find((r) => r.id === id);
-      if (row) {
-        row.team_id = teamId;
-        row.updated_at = ts;
-      }
-      return { success: true };
-    }
-    if (sql.startsWith('DELETE FROM players WHERE id = ?')) {
-      removeAll(db.players, (r) => r.id === a[0]);
       return { success: true };
     }
     // ── events ────────────────────────────────────────────────────────────

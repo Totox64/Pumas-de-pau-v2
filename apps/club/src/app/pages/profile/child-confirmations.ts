@@ -44,10 +44,6 @@ export function childDeleteConfirmation(
         text: 'Le compte, ses rôles, ses rattachements d’équipes et ses liens avec ses parents sont supprimés.',
       },
       { text: 'Ses sessions ouvertes sont révoquées immédiatement.' },
-      {
-        text: 'Sa fiche joueur du référentiel, si elle existe, est conservée.',
-        kept: true,
-      },
     ],
     confirmWord: 'SUPPRIMER',
     confirmLabel: 'Supprimer',

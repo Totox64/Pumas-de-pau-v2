@@ -22,7 +22,6 @@ import {
   buildAttendance,
   buildAttendanceSummary,
   buildTeamPlayers,
-  isTeamCoach,
   seesAttendance,
   type AnswerRefusal,
 } from '../attendance/attendance-access';
@@ -38,7 +37,11 @@ import {
 import { setInvitees } from '../attendance/set-invitees';
 import { isEditable } from '../evenements/access';
 import { EventRepository } from '../evenements/events';
-import { resolveAccess, type CallerAccess } from '../evenements/scope';
+import {
+  isTeamCoach,
+  resolveAccess,
+  type CallerAccess,
+} from '../evenements/scope';
 import { drainOutbox } from '../push/send';
 import { EffectiveDiplomas } from '../officials/effective-diplomas';
 

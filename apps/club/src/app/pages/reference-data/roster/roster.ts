@@ -10,11 +10,11 @@ import { type Crumb, Page } from '../../../shared/page/page';
 import { REFERENCE_DATA_BREADCRUMB } from '../reference-data-breadcrumb';
 
 /**
- * **Roster** view of a team (US-002, AC2): read-only, no input field. A
- * player attached via the `players` screen **appears here without re-entry**
- * — this is the proof of the acceptance criterion, not a second data source.
- * Protected by `roleGuard('coach')` (`app.routes.ts`), aligned with the back
- * endpoint requirement (`requireRole('coach')`); without a hierarchy, a
+ * **Roster** view of a team (US-002, AC2): read-only, no input field. It lists
+ * the accounts with the `joueur` role that play in the team, so a player added
+ * to the team **appears here without re-entry**. The API only serves it to the
+ * coaches of the team; anyone else gets the error "Équipe introuvable.".
+ * Protected by `roleGuard('coach')` (`app.routes.ts`); without a hierarchy, a
  * `bureau-admin` without the `coach` role cannot access it.
  */
 @Component({
