@@ -15,9 +15,10 @@ on:
   pull_request_review:
     types: [submitted, edited, dismissed]
 
-# The newest event wins: its check run replaces the previous one on the head.
+# Per PR and head commit: a newer event on the same head supersedes the running
+# check; a late event on an older head never cancels the current head's run.
 concurrency:
-  group: merge-approvals-${{ github.event.pull_request.number }}
+  group: merge-approvals-${{ github.event.pull_request.number }}-${{ github.event.pull_request.head.sha }}
   cancel-in-progress: true
 
 permissions:

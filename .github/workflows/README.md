@@ -24,8 +24,9 @@ ouvre la PR l'active juste après sa création
 GitHub merge en squash dès que la règle de `main` est satisfaite (approbation
 de Claude sur le dernier commit, plus celle du propriétaire du dépôt pour une
 PR ouverte par un autre compte, conversations résolues, checks requis verts :
-les 4 jobs de `ci.yml`, `Lint · Test · Build (nx affected)`, `CI scripts
-tests`, `Prettier --check` et `Terraform fmt -check`, et `Merge approvals`).
+les 4 jobs de `ci.yml` (`Lint · Test · Build (nx affected)`,
+`CI scripts tests`, `Prettier --check`, `Terraform fmt -check`) et le job
+`Merge approvals` de `merge-approvals.yml`).
 `merge-approvals.yml` (DT-067) recalcule ces approbations à chaque push et à
 chaque review, avec `.github/scripts/merge-approvals.sh` lu sur `main` ; seul
 l'admin merge sans elles, à la main (contournement au merge, jamais de push
