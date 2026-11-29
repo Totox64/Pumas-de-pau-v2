@@ -107,15 +107,15 @@ pas l'historique du raisonnement.
 - **Écarté** : rejeter le socle (figerait l'incrément) ; considérer l'écran
   implicitement inclus.
 
-### [DF-006] Aucun joueur nominatif en public — le nominatif réservé aux comptes portant le rôle `coach`
+### [DF-006] Aucun joueur nominatif en public — le nominatif réservé aux coachs de l'équipe
 - 2026-09-04 · actée (révisée 2026-11-21) · liens : DF-001, DF-004, DF-022, DT-006, US-002, US-010
 - **Décision** : aucune donnée nominative de joueur (mineur **ou majeur**) en
-  public ; l'effectif nominatif est réservé au rôle `coach`. Cloisonnement
+  public ; l'effectif nominatif est réservé aux coachs de l'équipe. Cloisonnement
   **côté API** : seuls les coachs de l'équipe lisent l'effectif nominatif.
-  Reste permise une forme publique **non-nominative** : structure d'équipe + effectifs agrégés, sans
-  individu nommé. Hors public, les noms des invités d'un évènement (DF-022) sont
-  lisibles par les coachs de l'équipe, les autres invités et les parents d'un invité ;
-  le bureau non coach n'en lit aucun.
+  Reste permise une forme publique **non-nominative** : structure d'équipe +
+  effectifs agrégés, sans individu nommé. Hors public, les noms des invités d'un
+  évènement (DF-022) sont lisibles par les coachs de l'équipe, les autres invités
+  et les parents d'un invité ; le bureau non coach n'en lit aucun.
 - **Pourquoi** : trancher le point E5 du gate archi d'US-002 (projection RGPD du
   référentiel) ; aucun nom en public évite base légale et consentement.
 - **Écarté** : exposer le nominatif des majeurs (base légale, consentement,

@@ -74,7 +74,7 @@ courant**, pas l'historique du raisonnement.
 ### [DT-004] Persistance : tout Cloudflare (D1, KV, R2)
 - 2026-08-09 · actée (révisée 2026-09-26) · liens : DT-002, DT-005, DT-006, DF-001, DT-034, DT-038
 - **Décision** : **D1** (location hint Europe) pour comptes/rôles, référentiel
-  (catégories/équipes/joueurs), **événements** (matchs/entraînements), officiels
+  (catégories/équipes), **événements** (matchs/entraînements), officiels
   (`user_diplomas`, `team_official_defaults`, `match_officials`,
   `event_official_responses`), abonnements push (`push_subscriptions`),
   convocations, présence, sélection et contenu éditable de la vitrine ; **KV** pour sessions/jetons, cache, config ; **R2** pour médias et assets
@@ -1181,8 +1181,8 @@ courant**, pas l'historique du raisonnement.
   l'équipe (`user_played_teams`) tant qu'elle n'est pas figée, puis sur les lignes. Une passe unique,
   `runAttendancePass`, lance, relance et fige ; rejouable, elle est appelée par le Cron et par les
   routes d'évènements. Le dépôt des notifications d'un destinataire tient en une instruction
-  (listes en un paramètre JSON, DT-002) et reste constant pour une série de 367 séances. Les noms ne
-  sortent que de projections pures, jamais d'une route (DF-006). Le module `attendance/` est testé
+  (listes en un paramètre JSON, DT-002) et reste constant pour une série de 367 séances. Dans les présences, les
+  noms ne sortent que de projections pures, jamais d'une route (DF-006). Le module `attendance/` est testé
   sur SQLite réel ; le faux D1 (DT-028) ne reproduit que les lectures de présences appelées par les
   specs des routes d'évènements (résumés, états par fenêtre, évènements avec états, séances lancées).
 - **Pourquoi** : « aussitôt » ne doit pas dépendre du Cron ; deux passes concurrentes ne doivent

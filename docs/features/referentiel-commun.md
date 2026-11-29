@@ -15,7 +15,7 @@ Les joueurs sont des **comptes** (rôle `joueur`, équipes jouées dans
 sur eux. Répond à **US-002**, et porte le volet **cloisonnement d'accès**
 d'**US-010** (confidentialité des données de mineurs, RGPD) — durci en cours de
 sprint par la décision
-[DF-006](../decisions/decisions-fonctionnelles.md#df-006-aucun-joueur-nominatif-en-public--le-nominatif-réservé-aux-comptes-portant-le-rôle-coach).
+[DF-006](../decisions/decisions-fonctionnelles.md#df-006-aucun-joueur-nominatif-en-public--le-nominatif-réservé-aux-coachs-de-léquipe).
 
 ## Politique RGPD — DF-006 (à retenir en priorité)
 **Aucune donnée nominative/personnelle de joueur n'est exposée sur une surface
@@ -130,7 +130,7 @@ Chaque écran s'appuie sur `app-page` (DT-041, voir
 (Bureau admin › Référentiel › <page>) qui tient lieu de retour arrière, h1
 unique, largeur `narrow` (`wide` pour l'accueil en cartes). La vue
 effectif (`roster`) suit le référentiel
-(Bureau admin › Référentiel › Équipes) pour un `bureau-admin` ; un coach sans
+(Bureau admin › Référentiel › Équipes) pour un compte `bureau-admin` et `coach` ; un coach sans
 ce rôle, qui n'a pas accès à ces pages, n'a pas de fil d'Ariane. Dans la
 barre, l'entrée « Bureau admin » reste active sur toutes les pages
 `/referentiel/*`.
@@ -169,10 +169,9 @@ justifie.
 - Pas d'écran public consommant `GET /public/teams` : l'endpoint est livré et
   testé, prêt pour une future vitrine (US-003), mais aucune page front ne
   l'affiche encore.
-- Le référentiel ne crée ni ne modifie aucun joueur : l'effectif reflète les
-  comptes. La requête d'effectif (`team-roster.ts`) et celle des joueurs
-  invitables aux événements (`TEAM_PLAYERS`, `attendance-repository.ts`) sont
-  deux écritures de la même règle, à garder alignées.
+- L'effectif reflète les comptes. Une seule requête lit les joueurs d'une
+  équipe (`referentiel/team-roster.ts`) : l'effectif et les joueurs invitables
+  aux événements (`AttendanceRepository.teamPlayers`) la partagent.
 - L'enveloppe d'erreur des routes du référentiel utilise le **helper partagé
   `error()`** (`http/responses.ts`) — source de vérité unique via
   `ErrorResponse<Code>` relogée dans `shared-contracts/src/lib/errors.ts` ;
@@ -188,7 +187,7 @@ justifie.
 ## Références
 - Stories : **US-002** (Référentiel commun : catégories, équipes, effectif) ;
   volet cloisonnement de **US-010** (Confidentialité des données de mineurs, RGPD).
-- Décisions fonctionnelles : [DF-006](../decisions/decisions-fonctionnelles.md#df-006-aucun-joueur-nominatif-en-public--le-nominatif-réservé-aux-comptes-portant-le-rôle-coach)
+- Décisions fonctionnelles : [DF-006](../decisions/decisions-fonctionnelles.md#df-006-aucun-joueur-nominatif-en-public--le-nominatif-réservé-aux-coachs-de-léquipe)
   (aucun nominatif en public, mineur comme majeur), [DF-004](../decisions/decisions-fonctionnelles.md#df-004-droits-rgpd-au-mvp--exercice-des-droits-par-process-manuel)
   (exercice des droits = process manuel bureau), [DF-001](../decisions/decisions-fonctionnelles.md)
   (cadre RGPD/mineurs du MVP).
