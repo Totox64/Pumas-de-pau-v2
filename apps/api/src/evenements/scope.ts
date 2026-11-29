@@ -151,11 +151,12 @@ export async function loadPlayerChildren(
   return [...byId.values()];
 }
 
-/** Teams whose events the caller may read as a player or as a parent of a player. */
+/** The caller coaches the team (`coachedTeamIds`, empty without the `coach` role). */
 export function isTeamCoach(access: CallerAccess, teamId: string): boolean {
   return access.coachedTeamIds.has(teamId);
 }
 
+/** Teams whose events the caller may read as a player or as a parent of a player. */
 export function relatedTeamIds(access: CallerAccess): ReadonlySet<string> {
   const ids = new Set(access.playedTeamIds);
   for (const child of access.children)

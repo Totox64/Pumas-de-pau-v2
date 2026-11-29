@@ -1,8 +1,8 @@
 import { isMinorAt, type RosterPlayerDto } from '@pumas/shared-contracts';
 
 // The single definition of "the players of a team": accounts with the `joueur`
-// role that play in the team. The birth date is read only to derive `isMinor`
-// for the roster; it is never returned.
+// role that play in the team. The birth date never leaves the API: the roster
+// derives only `isMinor` from it.
 const TEAM_PLAYERS = `
 SELECT u.id, u.first_name, u.last_name, u.birth_date
 FROM user_played_teams upt

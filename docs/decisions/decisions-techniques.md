@@ -1181,9 +1181,9 @@ courant**, pas l'historique du raisonnement.
   l'équipe (`user_played_teams`) tant qu'elle n'est pas figée, puis sur les lignes. Une passe unique,
   `runAttendancePass`, lance, relance et fige ; rejouable, elle est appelée par le Cron et par les
   routes d'évènements. Le dépôt des notifications d'un destinataire tient en une instruction
-  (listes en un paramètre JSON, DT-002) et reste constant pour une série de 367 séances. Dans les présences, les
-  noms ne sortent que de projections pures, jamais d'une route (DF-006). Le module `attendance/` est testé
-  sur SQLite réel ; le faux D1 (DT-028) ne reproduit que les lectures de présences appelées par les
+  (listes en un paramètre JSON, DT-002) et reste constant pour une série de 367 séances. Dans les présences, les noms
+  ne sortent que de projections pures, jamais d'une route (DF-006). Le module
+  `attendance/` est testé sur SQLite réel ; le faux D1 (DT-028) ne reproduit que les lectures de présences appelées par les
   specs des routes d'évènements (résumés, états par fenêtre, évènements avec états, séances lancées).
 - **Pourquoi** : « aussitôt » ne doit pas dépendre du Cron ; deux passes concurrentes ne doivent
   produire qu'une convocation par destinataire ; le free tier borne instructions et CPU (DT-043).

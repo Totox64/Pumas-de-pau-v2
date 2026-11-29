@@ -56,10 +56,10 @@ du club et à votre profil. » (« votre profil » est un lien vers
 aux `bureau-admin`
 ([DF-009](../decisions/decisions-fonctionnelles.md#df-009-notification-du-bureau-à-linscription-dun-nouveau-compte), voir
 [`notifications-push.md`](notifications-push.md)).
-La restriction DF-006 porte sur le **nominatif de l'effectif joueur** : l'**identité de compte**
-(prénom, nom, date de naissance, âge)
-affichée par la page comptes est un jeu de données distinct, inhérent à
-l'administration des comptes, et reste visible à tout `bureau-admin` même
+La restriction DF-006 porte sur le **nominatif de l'effectif joueur** :
+l'**identité de compte** (prénom, nom, date de naissance, âge) affichée par la
+page comptes est un jeu de données distinct, inhérent à l'administration des
+comptes, et reste visible à tout `bureau-admin` même
 sans `coach`.
 
 ## Comment ça marche (vue d'ensemble)
@@ -90,10 +90,9 @@ parent : seul un compte de moins de 18 ans sans `parentIds` est signalé.
 ### Modèle de données (`migrations/0004_comptes.sql`, `0006_officiels.sql`)
 `users` gagne `first_name`, `last_name`, `birth_date` (toutes `NOT NULL`),
 `licence_number` (entier, optionnel, **unique** — index partiel sur les
-non-`NULL`), et `category_id` (FK optionnelle vers `categories`). La colonne `role` et son `CHECK`
-disparaissent au profit de deux
-tables de liaison : `user_roles(user_id, role)` et `user_teams(user_id,
-team_id)`, toutes deux `ON DELETE CASCADE` sur `users`. La migration
+non-`NULL`), et `category_id` (FK optionnelle vers `categories`). La colonne
+`role` et son `CHECK` disparaissent au profit de deux tables de liaison :
+`user_roles(user_id, role)` et `user_teams(user_id, team_id)`, toutes deux `ON DELETE CASCADE` sur `users`. La migration
 `0006_officiels.sql` recrée `user_roles` avec un `CHECK` élargi à `officiel`/
 `officiel-admin` et ajoute `user_diplomas` (donnée personnelle par jointure) ; la migration
 `0010_officiels_validite.sql` y ajoute la date d'obtention (`obtained_at`) et

@@ -20,8 +20,7 @@ sprint par la décision
 ## Politique RGPD — DF-006 (à retenir en priorité)
 **Aucune donnée nominative/personnelle de joueur n'est exposée sur une surface
 publique, ni pour un joueur mineur, ni pour un joueur majeur.** Le nominatif
-(prénom, nom, date de naissance) est réservé aux **comptes portant le rôle
-`coach`**. Une vue publique **non-nominative** de la structure (équipes)
+(prénom, nom, date de naissance) est réservé aux **coachs de l'équipe**. Une vue publique **non-nominative** de la structure (équipes)
 reste admise : c'est le nominatif qui est proscrit en
 public, pas l'existence d'une vitrine.
 
@@ -130,10 +129,10 @@ Chaque écran s'appuie sur `app-page` (DT-041, voir
 (Bureau admin › Référentiel › <page>) qui tient lieu de retour arrière, h1
 unique, largeur `narrow` (`wide` pour l'accueil en cartes). La vue
 effectif (`roster`) suit le référentiel
-(Bureau admin › Référentiel › Équipes) pour un compte `bureau-admin` et `coach` ; un coach sans
-ce rôle, qui n'a pas accès à ces pages, n'a pas de fil d'Ariane. Dans la
-barre, l'entrée « Bureau admin » reste active sur toutes les pages
-`/referentiel/*`.
+(Bureau admin › Référentiel › Équipes) pour un compte `bureau-admin` et `coach` ;
+un coach sans `bureau-admin`, qui n'a pas accès à ces pages, n'a pas de fil
+d'Ariane. Dans la barre, l'entrée « Bureau admin » reste active sur toutes les
+pages `/referentiel/*`.
 
 ## Comment l'utiliser
 
