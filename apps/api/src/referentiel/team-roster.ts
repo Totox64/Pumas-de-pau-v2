@@ -1,7 +1,8 @@
 import { isMinorAt, type RosterPlayerDto } from '@pumas/shared-contracts';
 
-// The single definition of "the players of a team": accounts with the `joueur`
-// role that play in the team. The birth date never leaves the API: the roster
+// "The players of a team" as read by the Effectif page and by
+// `GET /events/teams/:id/joueurs`: accounts with the `joueur` role that play in
+// the team. The birth date never leaves the API: the roster
 // derives only `isMinor` from it.
 const TEAM_PLAYERS = `
 SELECT u.id, u.first_name, u.last_name, u.birth_date
@@ -44,6 +45,7 @@ export class TeamRosterRepository {
     }));
   }
 
+  /** The roster projection: `isMinor` derived at `now`, birth date dropped. */
   async players(
     teamId: string,
     now: Date = new Date(),

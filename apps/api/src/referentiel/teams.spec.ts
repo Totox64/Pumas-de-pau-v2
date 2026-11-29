@@ -1,7 +1,7 @@
 import { TeamRepository } from './teams';
 import { FakeD1Database } from '../testing/fake-bindings';
 
-/** Tests du repository `teams` via le fake D1 dédié (US002-BACK). */
+/** Tests of the `teams` repository through the dedicated fake D1. */
 function repo() {
   const db = new FakeD1Database();
   return { db, teams: new TeamRepository(db as unknown as D1Database) };
