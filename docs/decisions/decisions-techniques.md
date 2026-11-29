@@ -975,11 +975,11 @@ courant**, pas l'historique du raisonnement.
 - **Décision** : la review CI (DT-033) **approuve** la PR (`APPROVE` sur le head, avec son marqueur)
   quand aucun finding nouveau ne subsiste, Minor compris, et qu'aucun thread n'est ouvert. Le merge
   est l'**auto-merge natif** de GitHub, soumis à la règle de `main` : PR obligatoire, 1 approbation,
-  approbations périmées rejetées, approbation du dernier push exigée, conversations résolues,
-  4 checks de `ci.yml` et `Merge approvals` (DT-067), squash seul, suppression et force-push
-  interdits, contournement administrateur au seul merge d'une PR (pas de push direct). Le compte
-  qui ouvre la PR active l'auto-merge dès sa création (`docs/team/process.md`) : le merge, à son
-  nom, pousse sur `main` et lance `cd.yml`.
+  approbations périmées rejetées, approbation du dernier push exigée, revue des propriétaires de
+  code (DT-067), conversations résolues, 4 checks de `ci.yml` et `Merge approvals` (DT-067), squash
+  seul, suppression et force-push interdits, contournement administrateur au seul merge d'une PR.
+  Le compte qui ouvre la PR active l'auto-merge dès sa création (`docs/team/process.md`) : le
+  merge, à son nom, pousse sur `main` et lance `cd.yml`.
 - **Pourquoi** : disponible sur un dépôt public ; supprime un workflow et son script. Un merge par
   `GITHUB_TOKEN` ne déclencherait pas `cd.yml`.
 - **Écarté** : garder `claude-auto-merge.yml` (172 runs/mois, conditions recodées à la main) ;
@@ -1241,19 +1241,21 @@ courant**, pas l'historique du raisonnement.
 - 2026-11-29 · actée · liens : DT-033, DT-054, DT-066 · arbitrage humain
 - **Décision** : `merge-approvals.yml` (job `Merge approvals`, check requis de la règle de `main`)
   recalcule à chaque push et à chaque review, avec `.github/scripts/merge-approvals.sh` lu sur
-  `main` : la dernière review de `claude[bot]` sur le head est son approbation marquée ; si la PR
-  n'est pas ouverte par le propriétaire du dépôt (`github.repository_owner`), la dernière review de
+  `main` : la dernière review de `claude[bot]` sur le head est son approbation marquée ; si l'auteur
+  de la PR n'est pas le propriétaire du dépôt (`github.repository_owner`), la dernière review de
   celui-ci sur le head est aussi une approbation. Toute erreur d'API fait échouer le check. Ce
   script est la seule définition de l'approbation de Claude, reprise par `claude-code-review.yml`.
+  `.github/CODEOWNERS` attribue `.github/` au propriétaire, revue des propriétaires requise.
 - **Pourquoi** : aucune approbation d'un autre compte ne doit remplacer celle de Claude, et une PR
-  d'autrui demande l'accord du propriétaire ; `CODEOWNERS` n'accepte pas une GitHub App.
-- **Écarté** : `CODEOWNERS` et revue des propriétaires (les PR du propriétaire, seul propriétaire
-  requis, seraient bloquées) ; 2 approbations (impossible sur ses PR) ; `required_reviewers`
-  (organisations seulement) ; Claude Approvals (offre Team ou Enterprise).
-- **Impact** : check ajouté au ruleset hors dépôt ; renommer le job impose de le mettre à jour. Une
-  approbation ne vaut que pour le head. Seule sortie sans ces approbations : le merge manuel de
-  l'admin en contournement (review Claude en panne ou à court de quota, PR qui modifie
-  `claude-code-review.yml`, que la review saute). Les PR de fork ne sont jamais mergeables (DT-066).
+  d'autrui demande l'accord du propriétaire. Le YAML d'un workflow vient de la PR : sans
+  `CODEOWNERS`, une PR pourrait réécrire son propre check.
+- **Écarté** : `CODEOWNERS` global (PR du propriétaire, seul propriétaire requis, bloquées) ;
+  2 approbations (impossible sur ses PR) ; `required_reviewers` (organisations seulement) ; Claude
+  Approvals (offre Team ou Enterprise) ; App dédiée publiant le check (clé et workflows à tenir).
+- **Impact** : ruleset hors dépôt ; renommer le job impose de le mettre à jour. Une approbation ne
+  vaut que pour le head. La règle 2 suit l'auteur de la PR, pas le compte qui pousse. Seule sortie
+  sans ces approbations : le merge manuel de l'admin en contournement (review Claude indisponible,
+  PR du propriétaire qui touche `.github/`). Les PR de fork restent bloquées faute de review (DT-066).
 
 ---
 

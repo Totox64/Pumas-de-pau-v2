@@ -57,8 +57,12 @@ DT-067), checks de `ci.yml` verts, conversations résolues. Ce merge pousse sur
   `gh pr merge <n> --disable-auto`. GitHub refuse l'auto-merge sur un brouillon
   et le désactive au retour en brouillon : à la sortie (`gh pr ready <n>`), le
   compte qui a ouvert la PR l'active (`gh pr merge <n> --auto --squash`).
-- **Contournement** : sans ces approbations (review Claude indisponible, PR qui
-  modifie `claude-code-review.yml`), seul l'admin merge, à la main : case de
+- **Fichiers de `.github/`** : ils appartiennent au propriétaire
+  (`.github/CODEOWNERS`, revue des propriétaires requise). Une PR d'un autre
+  compte qui y touche attend son approbation ; une PR du propriétaire qui y
+  touche ne peut pas l'obtenir et passe par le contournement.
+- **Contournement** : sans ces approbations (review Claude indisponible, PR du
+  propriétaire sur `.github/`), seul l'admin merge, à la main : case de
   contournement à la fusion ou `gh pr merge <n> --admin --squash`. Aucun push
   direct sur `main`.
 

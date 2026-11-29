@@ -1,0 +1,6 @@
+# .github/ (workflows, CI scripts, this file) belongs to the repository owner.
+# With "require code owner review" in the `main` ruleset, a PR from another
+# account that touches it needs the owner's approval: the workflow YAML of a PR
+# run comes from the PR itself, so this is what keeps a PR from rewriting the
+# required `Merge approvals` check (DT-067).
+/.github/ @Totox64

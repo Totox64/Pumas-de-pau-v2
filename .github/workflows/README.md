@@ -28,9 +28,11 @@ les 4 jobs de `ci.yml` (`Lint · Test · Build (nx affected)`,
 `CI scripts tests`, `Prettier --check`, `Terraform fmt -check`) et le job
 `Merge approvals` de `merge-approvals.yml`).
 `merge-approvals.yml` (DT-067) recalcule ces approbations à chaque push et à
-chaque review, avec `.github/scripts/merge-approvals.sh` lu sur `main` ; seul
-l'admin merge sans elles, à la main (contournement au merge, jamais de push
-direct). Fait au nom de ce compte, le merge pousse sur `main` et lance
+chaque review, avec `.github/scripts/merge-approvals.sh` lu sur `main`. Le
+YAML d'un workflow vient de la PR : `.github/CODEOWNERS` réserve `.github/` au
+propriétaire (revue des propriétaires requise), pour qu'aucune PR d'un autre
+compte ne réécrive ce check sans son accord. Seul l'admin merge sans ces
+approbations, à la main (contournement au merge, jamais de push direct). Fait au nom de ce compte, le merge pousse sur `main` et lance
 `cd.yml`. Pour garder la main sur une PR :
 brouillon ou
 `gh pr merge <n> --disable-auto` (rejeter l'approbation de Claude ne suffit
