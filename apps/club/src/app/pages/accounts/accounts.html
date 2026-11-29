@@ -114,10 +114,6 @@
             <dd>{{ a.licenceNumber ?? '—' }}</dd>
           </div>
           <div>
-            <dt>Catégorie</dt>
-            <dd>{{ a.categoryId ? categoryName()[a.categoryId] : '—' }}</dd>
-          </div>
-          <div>
             <dt>Équipes coachées</dt>
             <dd>{{ a.teamIds.length ? teamNames(a.teamIds) : '—' }}</dd>
           </div>
@@ -144,7 +140,6 @@
       <table class="accounts__table">
         <!-- One <col> per column: widths in the stylesheet. -->
         <colgroup>
-          <col />
           <col />
           <col />
           <col />
@@ -226,7 +221,6 @@
                 }
               </button>
             </th>
-            <th>Catégorie</th>
             <th>Équipes coachées</th>
             <th>Équipes jouées</th>
             <th>Rôles</th>
@@ -278,17 +272,6 @@
                   context: {
                     $implicit: a.licenceNumber ?? '—',
                     css: 'accounts__licence'
-                  }
-                "
-              ></ng-container>
-            </td>
-            <td>
-              <ng-container
-                *ngTemplateOutlet="
-                  cutLine;
-                  context: {
-                    $implicit: a.categoryId ? categoryName()[a.categoryId] : '—',
-                    css: 'accounts__category'
                   }
                 "
               ></ng-container>

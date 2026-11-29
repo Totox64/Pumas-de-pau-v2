@@ -19,12 +19,7 @@ import {
 import { accountsUrl } from '@pumas/shared-contracts';
 import { EMPTY, NEVER, Subject, of, throwError, type Observable } from 'rxjs';
 import { onTestFinished, vi } from 'vitest';
-import type {
-  AccountDto,
-  CategoryDto,
-  TeamDto,
-  UserDto,
-} from '@pumas/shared-contracts';
+import type { AccountDto, TeamDto, UserDto } from '@pumas/shared-contracts';
 import { AuthService } from '../../core/auth/auth.service';
 import { SnackService } from '../../shared/snack-bar/snack.service';
 import { Accounts } from './accounts';
@@ -48,7 +43,6 @@ const A = (p: Partial<AccountDto>): AccountDto => ({
   birthDate: '1998-03-14',
   age: 28,
   licenceNumber: 104512,
-  categoryId: 'c1',
   teamIds: ['t1'],
   playedTeamIds: [],
   roles: ['coach'],
@@ -70,7 +64,6 @@ const ACCOUNTS = [
     lastName: 'Laborde',
     roles: ['bureau-admin'],
     licenceNumber: 71904,
-    categoryId: null,
     teamIds: [],
   }),
   A({
@@ -79,7 +72,6 @@ const ACCOUNTS = [
     firstName: 'Paul',
     lastName: 'Sallaberry',
     licenceNumber: null,
-    categoryId: null,
     teamIds: [],
     roles: [],
     diplomas: [
@@ -88,14 +80,6 @@ const ACCOUNTS = [
     ],
   }),
 ];
-
-const CATEGORY = (id: string, name: string): CategoryDto => ({
-  id,
-  name,
-  createdAt: '',
-  updatedAt: '',
-});
-const CATEGORIES: CategoryDto[] = [CATEGORY('c1', 'Séniors')];
 
 const CARDS_QUERY = '(max-width: 1199.98px)';
 const LONG_TEAM_NAME = 'Séniors Mixtes Régionale Nouvelle-Aquitaine';
@@ -198,12 +182,7 @@ function expectCut(text: DebugElement, full: string) {
 function setup(
   dialogOpen = vi.fn(),
   queryParams: Record<string, string> = {},
-  {
-    cards = false,
-    accounts = ACCOUNTS,
-    deferTeams = false,
-    categories = CATEGORIES,
-  } = {},
+  { cards = false, accounts = ACCOUNTS, deferTeams = false } = {},
 ) {
   const snack = { show: vi.fn(() => EMPTY) };
   TestBed.configureTestingModule({
@@ -247,7 +226,6 @@ function setup(
   const http = TestBed.inject(HttpTestingController);
   fixture.detectChanges();
   http.expectOne('/api/users').flush({ accounts });
-  http.expectOne('/api/categories').flush({ categories });
   const flushTeams = () => {
     http.expectOne('/api/teams').flush({ teams: TEAMS });
     fixture.detectChanges();
@@ -288,6 +266,20 @@ describe('Comptes (page bureau-admin)', () => {
     expect(tooltip.message).toBe(label);
     await fixture.whenStable();
     expect(button.hasAttribute('aria-describedby')).toBe(false);
+  });
+
+  it('les cartes n’ont pas de ligne Catégorie', () => {
+    const { el } = setup(vi.fn(), {}, { cards: true });
+    const terms = Array.from(el.querySelectorAll('.accounts__card dt')).map(
+      (dt) => dt.textContent?.trim(),
+    );
+    expect(terms).toContain('Licence');
+    expect(terms).not.toContain('Catégorie');
+  });
+
+  it('ne charge pas les catégories du référentiel', () => {
+    const { http } = setup();
+    http.expectNone('/api/categories');
   });
 
   it('cartes (sous 1200 px) : barre de tri par chips et bouton de sens, bouton « Modifier » nommé par compte', () => {
@@ -1262,25 +1254,16 @@ describe('Comptes — email tronqué', () => {
 describe('Comptes — tableau à colonnes fixes', () => {
   const LONG_LAST_NAME = 'Etcheverry-Larrandaburu';
   const LONG_FIRST_NAME = 'Marie-Bernadette-Josèphe';
-  const LONG_CATEGORY = 'Softball Loisir Mixte Adultes';
   const ROWS = [
     A({ id: 'short', lastName: 'Aguirre', firstName: 'Julien' }),
     A({
       id: 'long',
       lastName: LONG_LAST_NAME,
       firstName: LONG_FIRST_NAME,
-      categoryId: 'c2',
     }),
   ];
   async function render(accounts: AccountDto[] = ROWS) {
-    const ctx = setup(
-      vi.fn(),
-      {},
-      {
-        accounts,
-        categories: [...CATEGORIES, CATEGORY('c2', LONG_CATEGORY)],
-      },
-    );
+    const ctx = setup(vi.fn(), {}, { accounts });
     await ctx.fixture.whenStable();
     ctx.fixture.detectChanges();
     return ctx;
@@ -1298,7 +1281,16 @@ describe('Comptes — tableau à colonnes fixes', () => {
     const table = el.querySelector('.accounts__table');
     const cols = table?.querySelectorAll('colgroup > col') ?? [];
     expect(cols).toHaveLength(table?.querySelectorAll('thead th').length ?? -1);
-    expect(cols).toHaveLength(11);
+    expect(cols).toHaveLength(10);
+  });
+
+  it('le tableau n’a pas de colonne Catégorie', async () => {
+    const { el } = await render();
+    const heads = Array.from(el.querySelectorAll('.accounts__table th')).map(
+      (th) => th.textContent?.trim(),
+    );
+    expect(heads).toHaveLength(10);
+    expect(heads).not.toContain('Catégorie');
   });
 
   it('nom : infobulle, focus et aria-label seulement pour le nom coupé', async () => {
@@ -1337,15 +1329,6 @@ describe('Comptes — tableau à colonnes fixes', () => {
     expectCut(long, LONG_FIRST_NAME);
   });
 
-  it('catégorie : infobulle, focus et aria-label seulement pour la catégorie coupée', async () => {
-    mockChipLayout();
-    const { fixture } = await render();
-    const [short, long] = texts(fixture, '.accounts__category');
-    expect(short.nativeElement.textContent.trim()).toBe('Séniors');
-    expectFull(short);
-    expectCut(long, LONG_CATEGORY);
-  });
-
   it('licence : infobulle, focus et aria-label seulement pour le numéro coupé', async () => {
     // Wide digits: 6 fit (12 units), 12 are cut (24 units).
     mockChipLayout().charWidth = 2;
@@ -1357,23 +1340,5 @@ describe('Comptes — tableau à colonnes fixes', () => {
     expect(short.nativeElement.textContent.trim()).toBe('104512');
     expectFull(short);
     expectCut(long, '123456789012');
-  });
-
-  it('sans catégorie : un tiret, sans infobulle', async () => {
-    mockChipLayout();
-    const { fixture } = await render([A({ categoryId: null })]);
-    const [none] = texts(fixture, '.accounts__category');
-    expect(none.nativeElement.textContent.trim()).toBe('—');
-    expectFull(none);
-  });
-
-  it('mesure refaite quand les noms de catégorie changent', async () => {
-    mockChipLayout();
-    const { fixture } = await render();
-    const c = fixture.componentInstance;
-    c['categories'].set([CATEGORY('c1', 'Séniors'), CATEGORY('c2', 'Loisir')]);
-    await fixture.whenStable();
-    fixture.detectChanges();
-    expectFull(texts(fixture, '.accounts__category')[1]);
   });
 });

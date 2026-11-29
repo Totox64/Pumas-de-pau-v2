@@ -45,13 +45,12 @@
   font: var(--mat-sys-body-medium);
 }
 // Column widths, 12 px side padding included; the first name (column 2, with
-// the email) takes the rest. Their sum (1029 px) leaves it 122 px in the
+// the email) takes the rest. Their sum (989 px) leaves it 162 px in the
 // 1151 px inside the frame borders on a 1200 px screen (1153 px frame, 15 px
-// scrollbar gutter), 149 px in the 1178 px inside the full 1180 px frame.
-// In column order: last name, first name, birth date, age, licence, category,
-// coached teams, played teams, roles, diplomas, actions.
-$column-widths:
-  128px, null, 96px, 50px, 80px, 90px, 109px, 109px, 184px, 105px, 78px;
+// scrollbar gutter), 189 px in the 1178 px inside the full 1180 px frame.
+// In column order: last name, first name, birth date, age, licence, coached
+// teams, played teams, roles, diplomas, actions.
+$column-widths: 128px, null, 96px, 50px, 80px, 124px, 124px, 204px, 105px, 78px;
 @for $i from 1 through list.length($column-widths) {
   col:nth-child(#{$i}) {
     width: list.nth($column-widths, $i);
