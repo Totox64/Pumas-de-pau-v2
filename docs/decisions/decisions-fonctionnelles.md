@@ -239,7 +239,7 @@ pas l'historique du raisonnement.
   menu du compte et le bandeau de la page `/en-attente` (compte sans rôle) ; chacun ne voit que le sien.
   Modifiables : prénom, nom, date de naissance, email (mot de passe actuel exigé, effet immédiat,
   sans vérification par lien), mot de passe (bloc dédié ; les autres sessions sont révoquées).
-  Lecture seule : rôles, catégorie, équipes coachées et équipes jouées, licence, diplômes (périmés affichés avec leur statut).
+  Lecture seule : rôles, équipes coachées et équipes jouées, licence, diplômes (périmés affichés avec leur statut).
   Passage mineur → majeur refusé : réservé au bureau sur `/comptes`. Un majeur y lit la liste de ses
   enfants reliés et peut en créer (DF-021) ; un mineur relié y lit le prénom et le nom de ses
   parents, en lecture seule.

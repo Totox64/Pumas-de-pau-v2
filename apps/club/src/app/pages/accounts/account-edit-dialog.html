@@ -73,17 +73,6 @@
         }</mat-form-field
       >
     </div>
-    <mat-form-field appearance="outline"
-      ><mat-label>Catégorie</mat-label>
-      <mat-select formControlName="categoryId"
-        ><mat-option [value]="null">Aucune</mat-option> @for (c of
-        data.categories; track c.id) {
-        <mat-option [value]="c.id">{{ c.name }}</mat-option> }</mat-select
-      >
-      @if (form.controls.categoryId.hasError('server')) {
-      <mat-error>{{ form.controls.categoryId.getError('server') }}</mat-error>
-      }</mat-form-field
-    >
     <fieldset class="account-edit__roles" formGroupName="roles">
       <legend>Rôles <span>— plusieurs possibles, ou aucun</span></legend>
       @for (r of roles; track r) {

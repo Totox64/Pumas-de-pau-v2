@@ -14,7 +14,6 @@ const LEA: ChildDto = {
   age: 13,
   minor: true,
   email: 'lea.etcheverry@exemple.fr',
-  category: null,
   teams: [],
   licenceNumber: null,
   otherParent: null,

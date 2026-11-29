@@ -9,7 +9,6 @@ const USER: AccessUserRecord = {
   lastName: 'B',
   birthDate: '1990-01-01',
   licenceNumber: null,
-  categoryId: null,
   roles: ['coach', 'officiel'],
   teamIds: [],
   playedTeamIds: [],

@@ -53,7 +53,6 @@ describe('administration des partenaires (bureau-admin)', () => {
       lastName: 'Test',
       birthDate: '1990-01-01',
       licenceNumber: null,
-      categoryId: null,
       teamIds: [],
       roles,
     });

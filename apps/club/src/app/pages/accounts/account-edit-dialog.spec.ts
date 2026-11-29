@@ -33,7 +33,6 @@ const ACCOUNT: AccountDto = {
   birthDate: '1987-07-02',
   age: 39,
   licenceNumber: 98233,
-  categoryId: 'c1',
   teamIds: ['t1'],
   playedTeamIds: [],
   roles: ['coach', 'officiel'],
@@ -58,7 +57,6 @@ function setup(
     account,
     accounts: [account, ...accounts],
     isSelf,
-    categories: [{ id: 'c1', name: 'Séniors', createdAt: '', updatedAt: '' }],
     teams: [
       {
         id: 't1',
@@ -110,7 +108,6 @@ describe('AccountEditDialog', () => {
       lastName: 'Bidegain',
       birthDate: '1987-07-02',
       licenceNumber: 98233,
-      categoryId: 'c1',
       teamIds: ['t1'],
       playedTeamIds: [],
       roles: {
@@ -130,7 +127,6 @@ describe('AccountEditDialog', () => {
       lastName: 'Bidegain',
       birthDate: '1987-07-02',
       licenceNumber: null,
-      categoryId: 'c1',
       teamIds: ['t1'],
       playedTeamIds: [],
       roles: ['coach', 'officiel'],
@@ -233,6 +229,55 @@ describe('AccountEditDialog', () => {
     ).toBe('La suppression est désactivée sur votre propre compte.');
     expect(el.textContent).toContain(
       'Vous ne pouvez pas retirer votre propre rôle bureau admin',
+    );
+  });
+
+  it('pas de champ Catégorie', () => {
+    const { el } = setup();
+    const labels = Array.from(el.querySelectorAll('mat-label')).map((l) =>
+      l.textContent?.trim(),
+    );
+    expect(labels).toContain('Numéro de licence');
+    expect(labels).not.toContain('Catégorie');
+  });
+
+  it('404 NOT_FOUND : bandeau « Équipe introuvable »', () => {
+    const { fixture, http, el } = setup();
+    fixture.componentInstance['save']();
+    const req = http.expectOne('/api/users/a');
+    expect(req.request.body).not.toHaveProperty('categoryId');
+    req.flush(
+      { error: { code: 'NOT_FOUND', message: 'x' } },
+      { status: 404, statusText: 'Not Found' },
+    );
+    fixture.detectChanges();
+    const banner = el.querySelector('[data-testid="banner"]')?.textContent;
+    expect(banner).toContain('Équipe introuvable');
+    expect(banner).toContain(
+      'Une équipe choisie n’existe plus dans le référentiel. Choisissez-en une autre.',
+    );
+  });
+
+  it('le bandeau NOT_FOUND s’efface au nouvel envoi, saisie conservée', () => {
+    const { fixture, http, el } = setup();
+    const c = fixture.componentInstance;
+    c['form'].controls.firstName.setValue('Sophia');
+    c['save']();
+    http
+      .expectOne('/api/users/a')
+      .flush(
+        { error: { code: 'NOT_FOUND', message: 'x' } },
+        { status: 404, statusText: 'Not Found' },
+      );
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="banner"]')).not.toBeNull();
+    expect(c['form'].controls.firstName.value).toBe('Sophia');
+
+    c['save']();
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="banner"]')).toBeNull();
+    expect(http.expectOne('/api/users/a').request.body.firstName).toBe(
+      'Sophia',
     );
   });
 

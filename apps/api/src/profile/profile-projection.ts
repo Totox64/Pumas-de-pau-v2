@@ -22,13 +22,11 @@ import {
 import { UserRepository, hasAccess } from '../auth/users';
 import type { AccessUserRecord } from '../auth/users';
 import { DiplomaRepository } from '../officials/diplomas';
-import { CategoryRepository } from '../referentiel/categories';
 import { TeamRepository } from '../referentiel/teams';
 
 export interface ProfileProjectionInput {
   readonly user: AccessUserRecord;
   readonly validityYears: ValidityYears;
-  readonly category: NamedRefDto | null;
   readonly teams: readonly NamedRefDto[];
   readonly playedTeams: readonly NamedRefDto[];
   readonly parents: readonly PersonNameDto[];
@@ -65,7 +63,6 @@ export function toProfileDto(input: ProfileProjectionInput): ProfileDto {
     minor,
     roles: user.roles,
     licenceNumber: user.licenceNumber,
-    category: input.category,
     teams: input.teams,
     playedTeams: input.playedTeams,
     diplomas,
@@ -85,13 +82,11 @@ export async function loadProfile(
 ): Promise<ProfileDto | null> {
   const user = await new UserRepository(env.DB).findById(userId);
   if (!user || !hasAccess(user)) return null;
-  const categories = new CategoryRepository(env.DB);
   const teamRepo = new TeamRepository(env.DB);
   const minor = isMinorAt(user.birthDate, now);
-  const [validityYears, category, teams, playedTeams, parents, children] =
+  const [validityYears, teams, playedTeams, parents, children] =
     await Promise.all([
       new DiplomaRepository(env.DB).validityYears(),
-      user.categoryId ? categories.findById(user.categoryId) : null,
       Promise.all(user.teamIds.map((id) => teamRepo.findById(id))),
       Promise.all(user.playedTeamIds.map((id) => teamRepo.findById(id))),
       minor ? effectiveParentsOf(env.DB, user, now) : [],
@@ -104,7 +99,6 @@ export async function loadProfile(
   return toProfileDto({
     user,
     validityYears,
-    category: category ? { id: category.id, name: category.name } : null,
     teams: teams.flatMap((t) => (t ? [{ id: t.id, name: t.name }] : [])),
     playedTeams: playedTeams.flatMap((t) =>
       t ? [{ id: t.id, name: t.name }] : [],

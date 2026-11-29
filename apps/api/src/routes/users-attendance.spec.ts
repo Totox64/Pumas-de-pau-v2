@@ -32,7 +32,6 @@ describe('convocation regroupée à l’arrivée dans une équipe', () => {
         lastName: 'Nom',
         birthDate: '2000-01-01',
         licenceNumber: null,
-        categoryId: null,
         teamIds: [],
         roles: ['joueur'],
         ...body,

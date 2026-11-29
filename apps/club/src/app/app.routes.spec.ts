@@ -386,7 +386,6 @@ describe('appRoutes — navigation intégrée (critères US-001)', () => {
     );
     expect(router.url).toBe('/comptes');
     httpMock.expectOne('/api/users').flush({ accounts: [] });
-    httpMock.expectOne('/api/categories').flush({ categories: [] });
     httpMock.expectOne('/api/teams').flush({ teams: [] });
 
     TestBed.resetTestingModule();

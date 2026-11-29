@@ -1,7 +1,7 @@
 // "Mes enfants" card (design screens 01 and 10): header with the add button,
 // then one grid row per child (identity, club, access, « Gérer »). In compact
-// the club column goes (the category joins the meta line), « Gérer » moves
-// next to the name and the access chip drops below.
+// the club column goes (the meta line keeps the age), « Gérer » moves next to
+// the name and the access chip drops below.
 .kids__head {
   display: flex;
   align-items: center;

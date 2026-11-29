@@ -8,13 +8,11 @@ import type { Bindings } from '../bindings';
 import { isLastAdminWithAccess } from '../auth/last-admin';
 import { UserRepository, hasAccess } from '../auth/users';
 import type { UserRecord } from '../auth/users';
-import { CategoryRepository } from '../referentiel/categories';
 import { TeamRepository } from '../referentiel/teams';
 import { FamilyRepository } from './family-repository';
 
 export interface ChildProjectionInput {
   readonly child: UserRecord;
-  readonly category: NamedRefDto | null;
   readonly teams: readonly NamedRefDto[];
   readonly otherParent: UserRecord | null;
   readonly lastBureauAdmin: boolean;
@@ -43,7 +41,6 @@ export function toChildDto(input: ChildProjectionInput): ChildDto {
   if (!isMinorAt(child.birthDate, now) && !hasAccess(child)) {
     return {
       ...identity,
-      category: null,
       teams: [],
       licenceNumber: null,
       otherParent: null,
@@ -52,7 +49,6 @@ export function toChildDto(input: ChildProjectionInput): ChildDto {
   }
   return {
     ...identity,
-    category: input.category,
     teams: input.teams,
     licenceNumber: child.licenceNumber,
     otherParent: input.otherParent ? nameOf(input.otherParent) : null,
@@ -73,8 +69,7 @@ export async function loadChildren(
 ): Promise<ChildDto[]> {
   if (children.length === 0) return [];
   const users = new UserRepository(env.DB);
-  const [categories, teams, links, adminCount] = await Promise.all([
-    new CategoryRepository(env.DB).list(),
+  const [teams, links, adminCount] = await Promise.all([
     new TeamRepository(env.DB).list(),
     new FamilyRepository(env.DB).linksOf(children.map((c) => c.id)),
     users.countAdminsWithAccess(),
@@ -97,7 +92,6 @@ export async function loadChildren(
     const otherId = otherIdOf.get(child.id);
     return toChildDto({
       child,
-      category: child.categoryId ? refOf(categories, child.categoryId) : null,
       teams: child.teamIds.flatMap((id) => refOf(teams, id) ?? []),
       otherParent: (otherId && others.get(otherId)) || null,
       lastBureauAdmin: isLastAdminWithAccess(child, adminCount),

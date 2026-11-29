@@ -36,7 +36,7 @@ interface DiplomaLine {
 
 /**
  * "Informations du club" card of the profile page (spec §3.2, design screen
- * 02): roles, category, teams, licence and diplomas, kept by the club office
+ * 02): roles, teams, licence and diplomas, kept by the club office
  * and never editable here. Expired diplomas stay listed with their status.
  */
 @Component({

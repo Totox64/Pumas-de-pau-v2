@@ -47,7 +47,6 @@ import {
   hashResetToken,
 } from '../auth/password-reset-token';
 import { requireAnyRole, requireRole } from '../middleware/auth';
-import { CategoryRepository } from '../referentiel/categories';
 import { TeamRepository } from '../referentiel/teams';
 
 function sameRoles(a: readonly Role[], b: readonly Role[]): boolean {
@@ -70,9 +69,6 @@ function parseUpdate(body: unknown): UpdateAccountRequest | null {
     (typeof licence !== 'number' || !Number.isInteger(licence) || licence < 0)
   )
     return null;
-  const categoryId =
-    b['categoryId'] === null ? null : nonEmpty(b['categoryId']);
-  if (b['categoryId'] !== null && !categoryId) return null;
   const teamIds = b['teamIds'];
   if (
     !Array.isArray(teamIds) ||
@@ -93,7 +89,6 @@ function parseUpdate(body: unknown): UpdateAccountRequest | null {
     lastName,
     birthDate,
     licenceNumber: licence as number | null,
-    categoryId,
     teamIds: [...new Set(teamIds as string[])],
     playedTeamIds:
       playedTeamIds === undefined
@@ -212,17 +207,6 @@ export const usersRoute = new Hono<AppEnv>()
         409,
         AUTH_ERROR_CODES.LICENCE_ALREADY_USED,
         'Numéro de licence déjà utilisé.',
-      );
-    }
-    if (
-      input.categoryId &&
-      !(await new CategoryRepository(c.env.DB).findById(input.categoryId))
-    ) {
-      return error(
-        c,
-        404,
-        AUTH_ERROR_CODES.NOT_FOUND,
-        'Catégorie introuvable.',
       );
     }
     const teams = new TeamRepository(c.env.DB);

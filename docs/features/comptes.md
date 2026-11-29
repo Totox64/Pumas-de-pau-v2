@@ -2,7 +2,7 @@
 
 ## Résumé
 Le `bureau-admin` gère depuis une page `/comptes`, qui lui est **réservée**,
-**tous les comptes** inscrits (identité, licence, catégorie, équipes coachées et jouées, rôles ;
+**tous les comptes** inscrits (identité, licence, équipes coachées et jouées, rôles ;
 diplômes affichés en lecture seule) et peut en supprimer un. Le modèle de droits
 est fait de **rôles indépendants et cumulables** (`coach` /
 `officiel` / `officiel-admin` / `bureau-admin` / `joueur`) plutôt que d'un cercle
@@ -71,7 +71,7 @@ required)`. `UserDto` porte `roles: readonly Role[]` plus l'identité
 (`firstName`, `lastName`, `birthDate`) et `diplomas: readonly DiplomaCode[]`.
 `AccountDto` (page comptes) porte un `email` **facultatif** (`null` = compte
 sans accès) et ajoute `age` (calculé), `parentIds` et `childIds` (liens
-effectifs : parents du plus ancien au plus récent, enfants), `licenceNumber`, `categoryId`, `teamIds` (équipes coachées), `playedTeamIds` (équipes jouées), `diplomas`, `createdAt`,
+effectifs : parents du plus ancien au plus récent, enfants), `licenceNumber`, `teamIds` (équipes coachées), `playedTeamIds` (équipes jouées), `diplomas`, `createdAt`,
 `updatedAt` ; ses `diplomas` sont des `HeldDiplomaDto` (`{ code,
 obtainedAt }`), alors que `UserDto.diplomas` ne liste que les codes des
 diplômes **effectifs** (non périmés). `UsersListResponse` est `{ accounts:
@@ -90,7 +90,7 @@ parent : seul un compte de moins de 18 ans sans `parentIds` est signalé.
 ### Modèle de données (`migrations/0004_comptes.sql`, `0006_officiels.sql`)
 `users` gagne `first_name`, `last_name`, `birth_date` (toutes `NOT NULL`),
 `licence_number` (entier, optionnel, **unique** — index partiel sur les
-non-`NULL`), `category_id` (FK optionnelle vers `categories`) et `player_id`
+non-`NULL`) et `player_id`
 (FK optionnelle vers `players`, **réservée, jamais renseignée** par cette
 feature). La colonne `role` et son `CHECK` disparaissent au profit de deux
 tables de liaison : `user_roles(user_id, role)` et `user_teams(user_id,
@@ -197,14 +197,14 @@ suppression en cascade des deux côtés ; voir [`profil.md`](profil.md).
   horizontalement, colonne Actions et bouton Modifier toujours visibles. Les
   largeurs sont celles des `<col>` d'un `<colgroup>`, fixées dans la feuille
   de style (marges de cellule de 12 px comprises) :
-  Nom 128, Naissance 96, Âge 50, Licence 80, Catégorie 90, Équipes coachées
-  109, Équipes jouées 109, Rôles 184, Diplômes 105, Actions 78 ; Prénom (avec
-  l'email) prend le reste, soit 122 px sur un écran de 1200 px et 149 px dans
-  le cadre complet. C'est la colonne qui borne le contenu : un en-tête trié
+  Nom 128, Naissance 96, Âge 50, Licence 80, Équipes coachées
+  124, Équipes jouées 124, Rôles 204, Diplômes 105, Actions 78 ; Prénom (avec
+  l'email) prend le reste, soit 162 px sur un écran de 1200 px et 189 px dans
+  le cadre complet (10 colonnes). C'est la colonne qui borne le contenu : un en-tête trié
   qui ne tient pas sur une ligne passe sa flèche sous le libellé. Une pastille
   de diplôme ne se coupe pas (« UC Règles » tient sur une ligne).
   Les textes **sur une ligne** d'une cellule (nom, prénom, email, licence,
-  catégorie, pastilles d'équipe) se terminent par « … » à la largeur de la colonne ; dans
+  pastilles d'équipe) se terminent par « … » à la largeur de la colonne ; dans
   les cartes, l'email se coupe à la largeur disponible, à côté du bouton
   Modifier (la carte ne s'élargit pas avec un long email). L'**email** se
   place sous le prénom dans le tableau, sous le nom dans les cartes. **Seulement**
@@ -219,18 +219,18 @@ suppression en cascade des deux côtés ; voir [`profil.md`](profil.md).
   `touch-action: none` et `user-select: none`) : la ligne reste défilable et
   sélectionnable, et l'adresse complète se lit dans le sous-titre de la fenêtre
   de modification (sauf sur son propre compte, sous-titré « Votre compte ») ;
-  nom, prénom, licence, catégorie et équipes coupés se lisent dans les champs
+  nom, prénom, licence et équipes coupés se lisent dans les champs
   de cette même fenêtre.
   La détection de coupe est mesurée en un seul passage (`cutTexts`) pour tous
   ces textes, et refaite quand les comptes affichés changent (ex. un email
-  modifié), à l'arrivée des noms d'équipes et de catégories, de la police web
+  modifié), à l'arrivée des noms d'équipes, de la police web
   et au redimensionnement de la fenêtre. Un
   **mineur non relié** porte une icône d'alerte `link_off`
   (tableau et cartes), avec le libellé « Mineur sans parent relié » au survol
   et pour les lecteurs d'écran. Dans le tableau, le nom est coupé avant
   l'alerte, qui reste sur sa ligne ; sa cible de 44 px déborde sur la fin du
   nom et la marge de cellule pour n'occuper que la place de son icône. L'édition ouvre
-  `AccountEditDialog` (formulaire réactif : identité, licence, catégorie,
+  `AccountEditDialog` (formulaire réactif : identité, licence,
   cinq cases à cocher, une par rôle ; cochés, `coach` ouvre le champ « Équipes
   coachées » et `joueur` le champ « Équipes jouées », chacune sous son rôle) ;
   la case `bureau-admin` est désactivée sur son propre compte. Sous le formulaire, la zone **Parents / Enfants**
@@ -294,7 +294,7 @@ suppression en cascade des deux côtés ; voir [`profil.md`](profil.md).
 | Endpoint | Protection | Effet | Réponses |
 |---|---|---|---|
 | `GET /users` | `bureau-admin` | Liste de tous les comptes : `{ accounts: AccountDto[] }`, chaque compte portant `passwordResetRequestedAt` (demande en attente) et `passwordResetLinkExpiresAt` (lien encore valable), `null` sinon. | `200` |
-| `PUT /users/:id` | `bureau-admin` | Remplace l'intégralité des champs éditables (`UpdateAccountRequest`) : identité, licence, catégorie, équipes coachées (`teamIds`), équipes jouées (`playedTeamIds`, facultatif : absent = inchangées, vidées sans le rôle `joueur`), rôles. Écrit `users` puis resynchronise `user_roles`/`user_teams`/`user_played_teams` (delete + insert) en `batch` D1. Un compte qui gagne le rôle ou une équipe jouée reçoit, hors chemin de réponse, une convocation regroupée pour les évènements déjà lancés de ces équipes (voir [`presences.md`](presences.md)). Si le set de rôles change, révoque les sessions actives du compte. La réponse porte aussi l'état de réinitialisation. | `200 { account }` |
+| `PUT /users/:id` | `bureau-admin` | Remplace l'intégralité des champs éditables (`UpdateAccountRequest`) : identité, licence, équipes coachées (`teamIds`), équipes jouées (`playedTeamIds`, facultatif : absent = inchangées, vidées sans le rôle `joueur`), rôles. Écrit `users` puis resynchronise `user_roles`/`user_teams`/`user_played_teams` (delete + insert) en `batch` D1. Un compte qui gagne le rôle ou une équipe jouée reçoit, hors chemin de réponse, une convocation regroupée pour les évènements déjà lancés de ces équipes (voir [`presences.md`](presences.md)). Si le set de rôles change, révoque les sessions actives du compte. La réponse porte aussi l'état de réinitialisation. | `200 { account }` |
 | `PUT /users/:id/diplomas` | `bureau-admin` **ou** `officiel-admin` | Remplace l'intégralité des diplômes d'un compte, code et date d'obtention (`UpdateDiplomasRequest`, seul chemin d'écriture ; appelé par l'écran `/officiels`, pas par `/comptes`) ; sans révocation de session (éligibilité relue à chaque requête). Périmètre `inOfficialsScope` (compte `officiel`, `coach` ou ayant au moins un diplôme) : un `officiel-admin` ciblant un compte hors périmètre reçoit `404` (pas d'oracle d'existence) ; un compte hors périmètre y entre en recevant le rôle `officiel` ou `coach` (donné par le `bureau-admin` sur `/comptes`). | `200 { diplomas }` |
 | `POST /users/:id/password-reset-link` | `bureau-admin` | Crée un lien de réinitialisation pour le compte (tout compte **avec accès**, y compris le sien ; un compte sans accès répond `409 ACCOUNT_WITHOUT_ACCESS`) : `{ token, expiresAt }`, **le jeton n'est renvoyé que cette fois** (seule son empreinte est stockée). Remplace le lien précédent, efface la demande en attente, `cache-control: no-store`. | `201`, `404 USER_NOT_FOUND` |
 | `DELETE /users/:id/password-reset-request` | `bureau-admin` | Ignore la demande en attente du compte sans créer de lien ; un lien encore valable le reste. Idempotent : un compte sans demande répond aussi `204`. `cache-control: no-store`. | `204`, `404 USER_NOT_FOUND` |
@@ -308,7 +308,7 @@ Codes d'erreur (`AUTH_ERROR_CODES`) :
 |---|---|---|
 | `VALIDATION_ERROR` | 400 | Prénom/nom vide, date de naissance invalide, licence non entière négative, rôle inconnu, `teamIds` non tableau, diplôme inconnu ou en double, date d'obtention invalide ou dans le futur. |
 | `USER_NOT_FOUND` | 404 | Compte cible inexistant (déjà supprimé par un autre membre du bureau), ou hors du périmètre officiels (`inOfficialsScope`) sur `/diplomas`. |
-| `NOT_FOUND` | 404 | `categoryId` ou un `teamIds` référence une catégorie/équipe inexistante. |
+| `NOT_FOUND` | 404 | Une équipe de `teamIds` ou `playedTeamIds` n'existe pas (« Équipe introuvable. »). Le front l'affiche en bandeau d'erreur « Équipe introuvable » : « Une équipe choisie n’existe plus dans le référentiel. Choisissez-en une autre. » |
 | `LICENCE_ALREADY_USED` | 409 | Numéro de licence déjà porté par un autre compte. |
 | `SELF_DEMOTION_FORBIDDEN` | 403 | L'appelant retire `bureau-admin` de son propre compte, ou tente de se supprimer. |
 | `LAST_ADMIN_FORBIDDEN` | 409 | L'opération (retrait du rôle ou suppression) laisserait zéro compte `bureau-admin` avec accès. |
@@ -353,7 +353,7 @@ Codes d'erreur (`AUTH_ERROR_CODES`) :
 ## Comptes enfant : sans accès, parents et enfants (DF-021, DT-062)
 - **Compte sans accès** : un compte sans email ni mot de passe (créé par un
   parent depuis son profil, voir [`profil.md`](profil.md)). Personne ne s'y
-  connecte ; il a identité, rôles, catégorie, équipes et licence comme les
+  connecte ; il a identité, rôles, équipes et licence comme les
   autres, et apparaît dans la liste avec « Sans accès ». Le bureau peut lui
   attribuer un rôle (qui ne sert qu'une fois l'accès donné) mais ne lui donne
   pas d'accès : c'est le rôle du parent. Il ne peut ni se connecter, ni
@@ -388,7 +388,7 @@ Codes d'erreur (`AUTH_ERROR_CODES`) :
 - **Suppression d'un parent** : hors refus `SOLE_PARENT_FORBIDDEN`, ses liens
   sont retirés et ses enfants avec accès redeviennent des mineurs non reliés.
 - Le bureau garde tous ses pouvoirs sur les comptes enfant (identité,
-  catégorie, équipes, licence, rôles, suppression).
+  équipes, licence, rôles, suppression).
 
 `PUT /users/:id` porte l'ensemble des champs éditables hors diplômes, rôles
 compris ; `PUT /users/:id/diplomas` est le seul autre chemin d'écriture, utilisé
@@ -410,15 +410,15 @@ par `/officiels` (détail dans [`officiels.md`](officiels.md)).
   (`HAS_CHILDREN_FORBIDDEN`) sont refusés avant l'écriture ; la course entre
   deux opérations simultanées est acceptée comme pour le dernier `bureau-admin`
   (DT-062).
-- **Cohérence avec le référentiel** : la suppression d'une `category` ou
-  d'une `team` encore rattachée à un compte (`category_id` / `user_teams`)
-  est refusée en `409 CONFLICT`, même règle que pour les catégories/équipes
-  rattachées à des joueurs.
+- **Cohérence avec le référentiel** : un compte ne référence le référentiel que par
+  ses équipes coachées (`user_teams`) et jouées (`user_played_teams`) : la
+  suppression d'une `team` qui y est rattachée est refusée en `409 CONFLICT`,
+  même règle que pour les équipes rattachées à des joueurs.
 - **Prise d'effet immédiate d'un changement de rôles** : la session fige les
   rôles au login, mais `PUT /users/:id` révoque immédiatement les sessions
   actives du compte dès que son set de rôles change (retrait comme ajout) ;
   le compte visé doit se reconnecter et reçoit alors ses rôles à jour. Si
-  seuls l'identité, la licence, la catégorie ou les équipes changent (rôles
+  seuls l'identité, la licence ou les équipes changent (rôles
   inchangés), les sessions sont conservées.
 - **Révocation des sessions à la suppression et au changement de rôles** :
   `DELETE /users/:id` et `PUT /users/:id` (quand les rôles diffèrent)
@@ -521,7 +521,7 @@ par `/officiels` (détail dans [`officiels.md`](officiels.md)).
   `apps/api/src/auth/users.ts`, `apps/api/src/auth/password-reset-repository.ts`,
   `migrations/0004_comptes.sql`, `migrations/0017_password_reset.sql`,
   `migrations/0006_officiels.sql`, `migrations/0013_remove_joueur_role.sql`,
-  `migrations/0018_user_parents.sql`.
+  `migrations/0018_user_parents.sql`, `migrations/0020_drop_user_category.sql`.
 - Front : `apps/club/src/app/core/auth/role.guard.ts`,
   `apps/club/src/app/core/accounts/` (`accounts.service.ts`,
   `account-filters.ts`), `apps/club/src/app/pages/accounts/` (`accounts.ts`,
@@ -535,4 +535,4 @@ par `/officiels` (détail dans [`officiels.md`](officiels.md)).
   diplômes, écran `/officiels`).
 
 ## Dernière mise à jour
-2026-11-28
+2026-11-29

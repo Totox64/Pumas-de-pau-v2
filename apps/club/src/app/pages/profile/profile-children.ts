@@ -76,16 +76,9 @@ export class ProfileChildren {
 
   protected readonly rows = computed<readonly ChildRow[]>(() =>
     this.children().map((child) => {
-      const club = [
-        child.category?.name,
-        child.teams.map((team) => team.name).join(', '),
-      ]
-        .filter((part) => !!part)
-        .join(' · ');
+      const club = child.teams.map((team) => team.name).join(', ');
       const meta = this.compact()
-        ? [`${child.age} ans`, child.category?.name]
-            .filter((part) => !!part)
-            .join(' · ')
+        ? `${child.age} ans`
         : `Naissance ${formatIsoDate(child.birthDate)} · ${child.age} ans`;
       return { child, meta, club };
     }),

@@ -31,7 +31,6 @@ describe('AccountsService', () => {
         lastName: 'B',
         birthDate: '1987-07-02',
         licenceNumber: null,
-        categoryId: null,
         teamIds: [],
         roles: [],
       })

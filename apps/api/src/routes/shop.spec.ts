@@ -83,7 +83,6 @@ describe('GET /api/shop (boutique de l’espace club)', () => {
       lastName: 'Test',
       birthDate: '1990-01-01',
       licenceNumber: null,
-      categoryId: null,
       teamIds: [],
       roles,
     });

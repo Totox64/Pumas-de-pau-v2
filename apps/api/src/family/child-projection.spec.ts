@@ -62,7 +62,7 @@ describe('projection d’un enfant', () => {
       updated_at: '',
     });
     fake.userTeams.push({ user_id: 'kid', team_id: 't1' });
-    Object.assign(userRow('kid'), { category_id: 'c1', licence_number: 4242 });
+    Object.assign(userRow('kid'), { licence_number: 4242 });
     seedLink(fake, 'kid', 'parent');
     seedLink(fake, 'kid', 'other');
 
@@ -76,7 +76,6 @@ describe('projection d’un enfant', () => {
       age: 12,
       minor: true,
       email: 'leo@x.fr',
-      category: { id: 'c1', name: 'U12' },
       teams: [{ id: 't1', name: 'U12 A' }],
       licenceNumber: 4242,
       otherParent: { firstName: 'Paul', lastName: 'Martin' },
@@ -91,7 +90,6 @@ describe('projection d’un enfant', () => {
         'age',
         'minor',
         'email',
-        'category',
         'teams',
         'licenceNumber',
         'otherParent',
@@ -115,12 +113,12 @@ describe('projection d’un enfant', () => {
       id: 'adult',
       minor: false,
       email: null,
-      category: null,
       teams: [],
       licenceNumber: null,
       otherParent: null,
       lastBureauAdmin: false,
     });
+    expect(dto).not.toHaveProperty('category');
   });
 
   it('lastBureauAdmin vrai pour le seul bureau-admin avec accès', async () => {
@@ -152,7 +150,6 @@ describe('projection d’un enfant', () => {
     });
     const dto = toChildDto({
       child: await record('kid'),
-      category: null,
       teams: [],
       otherParent: null,
       lastBureauAdmin: false,

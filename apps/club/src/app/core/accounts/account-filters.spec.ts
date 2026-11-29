@@ -9,7 +9,6 @@ const base: AccountDto = {
   birthDate: '1987-07-02',
   age: 39,
   licenceNumber: 98233,
-  categoryId: null,
   teamIds: [],
   playedTeamIds: [],
   roles: ['coach', 'officiel'],

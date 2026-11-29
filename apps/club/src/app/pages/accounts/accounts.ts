@@ -30,7 +30,6 @@ import {
   isUnlinkedMinor,
   type AccountDto,
   type AccountFilter,
-  type CategoryDto,
   type Role,
   type TeamDto,
 } from '@pumas/shared-contracts';
@@ -119,7 +118,6 @@ export class Accounts implements OnInit {
   private readonly route = inject(ActivatedRoute);
 
   protected readonly accounts = signal<AccountDto[]>([]);
-  protected readonly categories = signal<CategoryDto[]>([]);
   protected readonly teams = signal<TeamDto[]>([]);
   protected readonly loading = signal(true);
   protected readonly errorMessage = signal<string | null>(null);
@@ -150,18 +148,17 @@ export class Accounts implements OnInit {
 
   /**
    * One-line texts (`#cutLine`) cut by the ellipsis: account emails (table and
-   * cards) and, in the table, last and first names, licence numbers,
-   * categories and team chips. Only they get the full-text tooltip, and a
-   * tab stop so the keyboard can show it. A tooltip repeating a visible text
-   * would be noise.
+   * cards) and, in the table, last and first names, licence numbers and team
+   * chips. Only they get the full-text tooltip, and a tab stop so the keyboard
+   * can show it. A tooltip repeating a visible text would be noise.
    * A cut text's aria-label equals its tooltip, so the CDK adds no
    * `aria-describedby` repeating it; screen readers read the full text either
    * way. The label comes with `role="img"`: a generic element cannot be named
    * (ARIA 1.2). The cut depends on the column (or card) width, the text and
-   * the font: re-measured when the shown accounts, the category or the team
-   * names change (raw ids are shown until the teams are loaded), when the web
-   * font replaces the fallback one (`font-display: swap`) and when the window
-   * is resized (the first-name column and a card follow the window width).
+   * the font: re-measured when the shown accounts or the team names change
+   * (raw ids are shown until the teams are loaded), when the web font replaces
+   * the fallback one (`font-display: swap`) and when the window is resized
+   * (the first-name column and a card follow the window width).
    */
   protected readonly cutTexts = signal<ReadonlySet<HTMLElement>>(new Set(), {
     equal: sameElements,
@@ -201,11 +198,10 @@ export class Accounts implements OnInit {
     });
     afterRenderEffect({
       earlyRead: () => {
-        // Tracked: the texts change with the accounts and when the category
-        // and team names arrive, their widths when the web font arrives, the
-        // card width with the window.
+        // Tracked: the texts change with the accounts and when the team names
+        // arrive, their widths when the web font arrives, the card width with
+        // the window.
         this.visible();
-        this.categoryName();
         this.teamName();
         this.fontsLoaded();
         this.resizeCount();
@@ -259,9 +255,6 @@ export class Accounts implements OnInit {
       this.sortDir(),
     ),
   );
-  protected readonly categoryName = computed<Record<string, string>>(() =>
-    Object.fromEntries(this.categories().map((c) => [c.id, c.name])),
-  );
   protected readonly teamName = computed<Record<string, string>>(() =>
     Object.fromEntries(this.teams().map((t) => [t.id, t.name])),
   );
@@ -274,13 +267,6 @@ export class Accounts implements OnInit {
     );
     if (isAccountFilter(filterParam)) this.filter.set(filterParam);
     this.loadAccounts();
-    this.referentialService.listCategories().subscribe({
-      next: (c) => this.categories.set(c),
-      error: () =>
-        this.errorMessage.set(
-          'Impossible de charger les catégories du référentiel.',
-        ),
-    });
     this.referentialService.listTeams().subscribe({
       next: (t) => this.teams.set(t),
       error: () =>
@@ -372,7 +358,6 @@ export class Accounts implements OnInit {
     const data: AccountEditDialogData = {
       account,
       accounts: this.accounts(),
-      categories: this.categories(),
       teams: this.teams(),
       isSelf: this.isSelf(account),
     };

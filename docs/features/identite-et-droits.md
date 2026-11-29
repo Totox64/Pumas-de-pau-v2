@@ -224,7 +224,7 @@ compte au plus, supprimées avec le compte).
 
 ### Back (`apps/api/`)
 - `migrations/0002_auth.sql` puis `migrations/0004_comptes.sql` : table
-  `users` (identité complète, hash/sel/itérations PBKDF2, licence, catégorie),
+  `users` (identité complète, hash/sel/itérations PBKDF2, licence),
   tables de liaison `user_roles` et `user_teams` (équipes coachées) ;
   `migrations/0019_attendance.sql` élargit le `CHECK` de `user_roles` à
   `joueur` et ajoute `user_played_teams` (équipes jouées, propres au rôle
