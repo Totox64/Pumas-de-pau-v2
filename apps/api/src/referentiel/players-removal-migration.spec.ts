@@ -2,9 +2,9 @@ import type { DatabaseSync } from 'node:sqlite';
 import { applyMigration, migratedDatabase } from '../testing/sqlite-d1';
 
 /**
- * Runs the real migration 0021 on a populated database: it rebuilds `users`,
- * a table referenced by many others, so a lost cascade or SET NULL would
- * silently delete data (DF-022, DT-064).
+ * Runs the real migration 0021 on a populated database: it drops a column of
+ * `users`, a table referenced by many others, so a cascade or SET NULL fired
+ * by mistake would silently delete data (DF-022, DT-064).
  */
 describe('migration 0021 — SQL réel sur une base peuplée', () => {
   let db: DatabaseSync;
@@ -100,7 +100,7 @@ describe('migration 0021 — SQL réel sur une base peuplée', () => {
     expect(db.prepare('PRAGMA foreign_key_check').all()).toEqual([]);
   });
 
-  it('supprime players, son index et player_id, sans table de travail', () => {
+  it('supprime players, son index, player_id et sa clé étrangère', () => {
     const columns = (
       db.prepare('PRAGMA table_info(users)').all() as { name: string }[]
     ).map((column) => column.name);
@@ -110,8 +110,10 @@ describe('migration 0021 — SQL réel sur une base peuplée', () => {
     ).map((row) => row.name);
     expect(names).not.toContain('players');
     expect(names).not.toContain('idx_players_team');
-    expect(names).not.toContain('users_new');
-    expect(names.filter((name) => name.startsWith('m21_'))).toEqual([]);
+    const foreignKeys = db.prepare('PRAGMA foreign_key_list(users)').all() as {
+      table: string;
+    }[];
+    expect(foreignKeys.map((fk) => fk.table)).not.toContain('players');
     expect(names).toContain('idx_users_email');
     expect(names).toContain('idx_users_licence');
     const licenceIndex = db

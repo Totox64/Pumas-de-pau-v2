@@ -1192,7 +1192,7 @@ courant**, pas l'historique du raisonnement.
 - **Impact** : migration `0019_attendance.sql` ; contrat `attendance.ts` ; un départ d'équipe purge
   les lignes des évènements non figés ou à venir ; changer le modèle d'invitation touche la passe et le contrat.
   L'effectif de la page Effectif et les présences reposent sur les mêmes comptes (`joueur` + équipes
-  jouées), l'effectif étant réservé aux coachs de l'équipe ; migration `0020_remove_players.sql`.
+  jouées), l'effectif étant réservé aux coachs de l'équipe ; migration `0021_remove_players.sql`.
 
 ---
 
