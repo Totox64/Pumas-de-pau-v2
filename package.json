@@ -1,7 +1,7 @@
 {
   "name": "@pumas/source",
   "version": "0.0.0",
-  "license": "MIT",
+  "license": "UNLICENSED",
   "packageManager": "pnpm@11.22.0",
   "scripts": {
     "dev": "nx run club:serve-stack",
