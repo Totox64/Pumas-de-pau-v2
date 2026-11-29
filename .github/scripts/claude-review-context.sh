@@ -52,8 +52,9 @@ if [ "$comments_truncated" != false ]; then
   exit 1
 fi
 
-# The single trust predicate (kept in sync with the Global Constraints):
-# Claude by identity, otherwise OWNER, MEMBER or COLLABORATOR.
+# The single trust predicate (DT-066): Claude by identity, otherwise OWNER,
+# MEMBER or COLLABORATOR. The association list must stay aligned with the job
+# condition of claude.yml.
 trust_defs='
   def trusted_assoc: . as $a | ["OWNER", "MEMBER", "COLLABORATOR"] | index($a) != null;
   def graphql_claude: (.author.__typename == "Bot") and (.author.login == "claude");

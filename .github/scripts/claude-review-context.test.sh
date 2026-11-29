@@ -3,7 +3,8 @@
 #
 # A fake `gh` prints the JSON fixtures stored in $FAKE_GH_DIR (graphql, reviews,
 # issue comments; REST fixtures have the `--paginate --slurp` shape: an array of
-# pages). Files, not env vars: an env var is capped at 128 KiB.
+# pages). Files, not env vars: an env var is capped at 128 KiB. A call whose
+# arguments contain $FAKE_GH_FAIL fails.
 set -euo pipefail
 
 script="$(cd "$(dirname "$0")" && pwd)/claude-review-context.sh"
@@ -14,6 +15,10 @@ failures=0
 mkdir -p "$work/bin"
 cat >"$work/bin/gh" <<'EOF2'
 #!/usr/bin/env bash
+if [ -n "${FAKE_GH_FAIL:-}" ] && [[ "$*" == *"$FAKE_GH_FAIL"* ]]; then
+  echo "fake gh: simulated failure" >&2
+  exit 1
+fi
 case "$*" in
   *graphql*) cat "$FAKE_GH_DIR/graphql.json" ;;
   *repos/*/reviews*) cat "$FAKE_GH_DIR/reviews.json" ;;
@@ -74,6 +79,7 @@ base_comments='[[
 ]]'
 
 # run_context <graphql> <reviews> <comments>: runs the script; sets $ctx, $out, $stdout, $status.
+# $FAKE_GH_FAIL, when set by the caller, makes the matching gh call fail.
 run_context() {
   ctx="$work/context-$RANDOM$RANDOM.json"
   out="$work/output-$RANDOM$RANDOM"
@@ -84,7 +90,7 @@ run_context() {
   printf '%s' "$2" >"$work/fixtures/reviews.json"
   printf '%s' "$3" >"$work/fixtures/comments.json"
   stdout="$(
-    PATH="$work/bin:$PATH" FAKE_GH_DIR="$work/fixtures" \
+    PATH="$work/bin:$PATH" FAKE_GH_DIR="$work/fixtures" FAKE_GH_FAIL="${FAKE_GH_FAIL:-}" \
       REPO=owner/repo PR_NUMBER=7 CONTEXT_FILE="$ctx" GITHUB_OUTPUT="$out" "$script" 2>&1
   )" || status=$?
 }
@@ -138,6 +144,23 @@ assert_eq "commentaires de thread tronqués -> pas de sortie" 0 "$(grep -c '^cla
 run_context '{"data":null}' "[[]]" "[[]]"
 assert_eq "structure absente -> échec" 1 "$status"
 assert_eq "structure absente -> ::error::" 1 "$(grep -c '^::error::' <<<"$stdout")"
+
+FAKE_GH_FAIL=/reviews run_context "$base_graphql" "$base_reviews" "$base_comments"
+assert_eq "gh en échec -> échec" true "$([ "$status" -ne 0 ] && echo true || echo false)"
+assert_eq "gh en échec -> pas de sortie" 0 "$(grep -c '^claude_open_threads=' "$out" || true)"
+assert_eq "gh en échec -> pas de fichier de contexte" absent "$([ -e "$ctx" ] && echo présent || echo absent)"
+
+impostor_thread="$(thread_node T4 false \
+  "$(comment_node 7 User claude NONE "impostor opens")" \
+  "$(comment_node 8 User owner OWNER "owner reply")")"
+run_context "$(graphql_response false "$impostor_thread")" "[[]]" "[[]]"
+assert_eq "thread ouvert par un User claude -> exit 0" 0 "$status"
+assert_eq "thread ouvert par un User claude : non ouvert par Claude" false \
+  "$(ctx_jq '.threads[] | select(.id=="T4") | .openedByClaude')"
+assert_eq "thread ouvert par un User claude : vidé" 0 \
+  "$(ctx_jq '.threads[] | select(.id=="T4") | .comments | length')"
+assert_eq "thread ouvert par un User claude : non compté" "claude_open_threads=0" \
+  "$(grep '^claude_open_threads=' "$out")"
 
 head -c 200000 /dev/zero | tr '\0' 'x' >"$work/big-body"
 big_comments="$(jq -cn --rawfile b "$work/big-body" '[[{id:30,user:{login:"member"},author_association:"MEMBER",created_at:"2026-01-01T00:00:00Z",body:$b}]]')"
