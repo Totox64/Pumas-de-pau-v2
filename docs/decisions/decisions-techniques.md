@@ -1255,7 +1255,8 @@ courant**, pas l'historique du raisonnement.
 - **Impact** : ruleset hors dépôt ; renommer le job impose de le mettre à jour. Une approbation ne
   vaut que pour le head. La règle 2 suit l'auteur de la PR, pas le compte qui pousse. Seule sortie
   sans ces approbations : le merge manuel de l'admin en contournement (review Claude indisponible,
-  PR du propriétaire qui touche `.github/`). Les PR de fork restent bloquées faute de review (DT-066).
+  PR du propriétaire qui touche `.github/`). Approuver une PR qui touche `.github/`, c'est aussi
+  approuver ses checks. Garantie valable tant que le propriétaire est le seul compte en écriture.
 
 ---
 

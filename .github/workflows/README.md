@@ -32,10 +32,9 @@ chaque review, avec `.github/scripts/merge-approvals.sh` lu sur `main`. Le
 YAML d'un workflow vient de la PR : `.github/CODEOWNERS` réserve `.github/` au
 propriétaire (revue des propriétaires requise), pour qu'aucune PR d'un autre
 compte ne réécrive ce check sans son accord. Seul l'admin merge sans ces
-approbations, à la main (contournement au merge, jamais de push direct). Fait au nom de ce compte, le merge pousse sur `main` et lance
-`cd.yml`. Pour garder la main sur une PR :
-brouillon ou
-`gh pr merge <n> --disable-auto` (rejeter l'approbation de Claude ne suffit
+approbations, à la main (contournement au merge, jamais de push direct). Fait
+au nom de ce compte, le merge pousse sur `main` et lance `cd.yml`. Pour garder
+la main sur une PR : brouillon ou `gh pr merge <n> --disable-auto` (rejeter l'approbation de Claude ne suffit
 pas, elle est redonnée au passage suivant). Un brouillon n'accepte pas
 l'auto-merge : le compte qui a ouvert la PR l'active à sa sortie
 (`gh pr ready <n>`). Relancer `claude-code-review.yml` réévalue une PR sans
