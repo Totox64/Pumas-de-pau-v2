@@ -325,8 +325,9 @@ jobs:
       # resolve-stale-comments, thread resolved by hand). The approval that
       # unblocks the native auto-merge (DT-054) is then due when no thread is
       # open and the latest Claude verdict on the head is not already that
-      # approval (newest claude[bot] review on the head commit, empty COMMENTED
-      # thread replies aside, is APPROVED with that commit's review marker).
+      # approval. That verdict comes from main's merge-approvals.sh
+      # (`claude-verdict`), the single definition shared with the required check
+      # of merge-approvals.yml (DT-067); an unavailable verdict fails the step.
       # Re-running this workflow is how a PR is re-evaluated without a push.
       - name: Check whether an approval is due
         id: approval
@@ -349,16 +350,8 @@ jobs:
               --jq '.data.repository.pullRequest.reviewThreads
                 | if .pageInfo.hasNextPage then "unknown" else (.nodes | map(select(.isResolved | not)) | length) end'
           )
-          verdict=$(
-            gh api --paginate --slurp "repos/$REPO/pulls/$PR_NUMBER/reviews" |
-              jq -r --arg sha "$HEAD_SHA" 'add // [] | map(select(
-                  .user.login == "claude[bot]" and .commit_id == $sha
-                  and (.state != "COMMENTED" or (.body // "") != "")
-                )) | sort_by(.submitted_at) | last
-                | if . != null and .state == "APPROVED"
-                    and ((.body // "") | test("<!-- claude-reviewed-sha: \($sha) -->\\s*\\z"))
-                  then "approved" else "not approved" end'
-          )
+          git show origin/main:.github/scripts/merge-approvals.sh > "$RUNNER_TEMP/merge-approvals.sh"
+          verdict=$(bash "$RUNNER_TEMP/merge-approvals.sh" claude-verdict)
           due=false
           if [ "$open_threads" = 0 ] && [ "$verdict" != approved ]; then due=true; fi
           echo "Open threads: $open_threads, latest Claude verdict on $HEAD_SHA: $verdict -> due=$due"
