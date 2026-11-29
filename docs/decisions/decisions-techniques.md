@@ -975,21 +975,20 @@ courant**, pas l'historique du raisonnement.
 - **Décision** : la review CI (DT-033) **approuve** la PR (`APPROVE` sur le head, avec son marqueur)
   quand aucun finding nouveau ne subsiste, Minor compris, et qu'aucun thread n'est ouvert. Le merge
   est l'**auto-merge natif** de GitHub, soumis à la règle de `main` : PR obligatoire, 1 approbation,
-  approbations périmées rejetées, approbation du dernier push exigée, revue des propriétaires de
-  code, conversations résolues, 4 checks de `ci.yml`, squash seul, contournement administrateur
-  (merge manuel). `.github/CODEOWNERS` liste les chemins mergés à la main : CI/CD, infra, config
-  wrangler, points d'entrée de la CD. Le compte qui ouvre la PR active l'auto-merge dès sa création
+  approbations périmées rejetées, approbation du dernier push exigée, conversations résolues,
+  4 checks de `ci.yml`, squash seul, suppression et force-push interdits, contournement
+  administrateur (merge manuel). Le compte qui ouvre la PR active l'auto-merge dès sa création
   (`docs/team/process.md`) : le merge, à son nom, pousse sur `main` et lance `cd.yml`.
 - **Pourquoi** : disponible sur un dépôt public ; supprime un workflow et son script. Un merge par
   `GITHUB_TOKEN` ne déclencherait pas `cd.yml`.
 - **Écarté** : garder `claude-auto-merge.yml` (172 runs/mois, conditions recodées à la main) ;
   activation par un workflow (`GITHUB_TOKEN`, CD non déclenchée) ; PAT (secret à renouveler).
 - **Impact** : règle et réglages (auto-merge autorisé, branches mergées supprimées) faits hors dépôt
-  par le stakeholder, non versionnés (règle décrite ici) ; `CODEOWNERS` est lu sur `main`. Le merge
-  ignore les gates locaux (reviewers de la session) ; pour garder la main : brouillon ou
-  `--disable-auto`, sans activation à l'ouverture la PR attend. Une approbation ne vaut que pour son
-  commit ; relancer la review réévalue sans push. `ci.yml` ne rejoue pas sur `main` après un merge
-  (`cd.yml` a son `verify`) ; jusqu'à l'apply staging, la chaîne tourne sans humain (dette DT-025).
+  par le stakeholder, non versionnés (règle décrite ici). Le merge ignore les gates locaux
+  (reviewers de la session) ; pour garder la main : brouillon ou `--disable-auto`, sans activation
+  à l'ouverture la PR attend. Une approbation ne vaut que pour son commit ; relancer la review
+  réévalue sans push. `ci.yml` ne rejoue pas sur `main` après un merge (`cd.yml` a son `verify`) ;
+  jusqu'à l'apply staging, la chaîne tourne sans humain (dette DT-025).
 
 ### [DT-055] Relais HelloAsso : endpoint public, cache KV, iframe bornée
 - 2026-11-10 · actée (révisée 2026-11-21) · liens : DF-017, DT-002, DT-006, DT-027, DT-034, DT-049, DT-057, DT-063 · revue humaine
