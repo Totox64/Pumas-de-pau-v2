@@ -1,0 +1,15 @@
+# Paths merged by hand (DT-054): CI/CD, infra, the Worker's Cloudflare config
+# and the deployment entry points the CD runs. The `main` ruleset requires the
+# code owners' review, so a PR touching one of these paths is never merged by
+# the native auto-merge on the Claude approval alone. GitHub reads this file
+# from `main`: a PR cannot loosen its own merge conditions.
+
+/.github/ @Totox64
+/infra/ @Totox64
+wrangler.json @Totox64
+wrangler.jsonc @Totox64
+wrangler.toml @Totox64
+/scripts/tf-plan-guard.mjs @Totox64
+/scripts/wrangler-* @Totox64
+/apps/api/project.json @Totox64
+/apps/api/tools/ @Totox64

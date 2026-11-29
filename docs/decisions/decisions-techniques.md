@@ -312,7 +312,7 @@ courant**, pas l'historique du raisonnement.
   le risque résiduel (dette réévaluable).
 
 ### [DT-020] Conventions CI/CD GitHub Actions
-- 2026-08-16 · actée (révisée 2026-11-11) · liens : DT-003, DT-008, DT-025, DT-026, DT-054
+- 2026-08-16 · actée (révisée 2026-11-29) · liens : DT-003, DT-008, DT-025, DT-026, DT-054
 - **Décision** : la CI tourne sur `pull_request` seulement ; le commit mergé
   sur `main` est vérifié par `verify` de la CD. SHAs `affected` via
   `nrwl/nx-set-shas@v4` avec `main-branch-name: main` (sans toucher `nx.json`),
@@ -320,10 +320,10 @@ courant**, pas l'historique du raisonnement.
   présence des 4 secrets `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`,
   `AWS_ACCESS_KEY_ID` et `AWS_SECRET_ACCESS_KEY` → `skipped`, jamais rouge ; un
   garde unique par pipeline conditionne l'appel de `_terraform.yml`. CD
-  **staging** sur push `main` (dispatch après merge automatique, DT-054) :
-  apply infra (`_terraform.yml`) → migrations D1 (`--remote`, `--env staging`) →
-  deploy Worker (`wrangler deploy --env staging`) ; `pages deploy` des deux
-  fronts (`pumas-club-staging`, `pumas-web-staging`) en parallèle, dépendant
+  **staging** sur push `main` : apply infra (`_terraform.yml`) → migrations D1
+  (`--remote`, `--env staging`) → deploy Worker
+  (`wrangler deploy --env staging`) ; `pages deploy` des deux fronts
+  (`pumas-club-staging`, `pumas-web-staging`) en parallèle, dépendant
   seulement de l'infra. Targets Nx **env-aware** (arg `--environment`, `env`
   réservé par `nx:run-commands` ; wrangler reçoit `--env`). **Node 24** en CI.
 - **Pourquoi** : CI 100 % fonctionnelle sans secret ; CD activée par la seule
@@ -405,7 +405,7 @@ courant**, pas l'historique du raisonnement.
   **Dette** : activation domaines commune dev+staging (pas de dev ON/staging OFF).
 
 ### [DT-025] Apply infra auto par env + wrapper bootstrap + token éphémère
-- 2026-08-26 · actée (révisée 2026-10-25) · liens : DT-003, DT-019, DT-020 · arbitrage humain
+- 2026-08-26 · actée (révisée 2026-11-29) · liens : DT-003, DT-019, DT-020 · arbitrage humain
 - **Décision** : l'`apply` Terraform est **automatique par env** dans les
   pipelines via le workflow réutilisable `_terraform.yml` : cd.yml applique
   `staging` sur push `main`, deploy-pr.yml applique `dev` au dispatch d'une PR.
@@ -552,7 +552,7 @@ courant**, pas l'historique du raisonnement.
 ---
 
 ### [DT-033] Review de PR en CI via superpowers `requesting-code-review`
-- 2026-09-20 · actée · liens : DT-001, DT-054 · arbitrage humain
+- 2026-09-20 · actée (révisée 2026-11-29) · liens : DT-001, DT-054 · arbitrage humain
 - **Décision** : `claude-code-review.yml` lance `/superpowers:requesting-code-review` (plugin
   `superpowers@superpowers-dev`, marketplace tiers `obra/superpowers`), sous-agent au premier plan ;
   findings inline sur `pull_request.head.sha`, repli en commentaire général. **Incrémentale** : diff
@@ -973,25 +973,26 @@ courant**, pas l'historique du raisonnement.
 - **Impact** : migration additive `0015` ; prolonger une série ou changer ses jours demanderait de
   stocker la règle ; le faux D1 réimplémente ces requêtes, testées aussi sur SQLite réel.
 
-### [DT-054] Merge automatique des PR approuvées par la review Claude
-- 2026-11-11 · actée · liens : DT-001, DT-020, DT-025, DT-033 · arbitrage humain
+### [DT-054] Merge automatique natif des PR approuvées par la review Claude
+- 2026-11-11 · actée (révisée 2026-11-29) · liens : DT-001, DT-020, DT-025, DT-033 · arbitrage humain
 - **Décision** : la review CI (DT-033) **approuve** la PR (`APPROVE` sur le head, avec son marqueur)
-  quand aucun finding nouveau ne subsiste, Minor compris, et qu'aucun thread n'est ouvert.
-  `claude-auto-merge.yml` (`workflow_run` de CI et de la review, version de `main`) fait alors un
-  squash « titre (#N) », lance `cd.yml` (`workflow_dispatch`) et supprime la branche. Conditions,
-  sur le head : PR ouverte vers `main`, sans conflit, hors brouillon, hors fork, sans label
-  `no-automerge` ; ni CI/CD, ni infra, ni config wrangler, ni point d'entrée de la CD touchés ;
-  dernière review `claude[bot]` `APPROVED` ; aucun `CHANGES_REQUESTED` ni thread ouvert ; CI verte.
-- **Pourquoi** : dépôt privé sur GitHub Free, donc ni protection de branche ni auto-merge natif. Un
-  merge par `GITHUB_TOKEN` ne déclenche pas les workflows `push` et ne peut pas toucher un workflow.
-- **Écarté** : job dans la review qui attend la CI (re-run vert ignoré) ; PAT pour merger (secret à
-  renouveler) ; seuls Critical/Important bloquants (Minor non traités sur `main`) ; label opt-in.
-- **Impact** : conditions dans `.github/scripts/claude-auto-merge.sh` (testé dans `ci.yml`), qui
-  fait foi. Le merge ignore l'état des gates locaux ; pour garder la main : `no-automerge` ou
-  brouillon. Une approbation ne vaut que pour son commit ; relancer la review réévalue
-  la PR sans push. Un merge refusé car la PR a bougé est abandonné sans erreur. `ci.yml` ne rejoue
-  pas sur `main` après un merge automatique (`cd.yml` a son `verify`) ; jusqu'à l'apply staging,
-  la chaîne tourne sans humain (dette DT-025).
+  quand aucun finding nouveau ne subsiste, Minor compris, et qu'aucun thread n'est ouvert. Le merge
+  est l'**auto-merge natif** de GitHub, soumis à la règle (ruleset) de `main` : PR obligatoire,
+  1 approbation, approbations périmées rejetées et approbation du dernier push exigée, revue des
+  propriétaires de code, conversations résolues, 4 checks de `ci.yml`, squash seul, contournement
+  par le rôle administrateur (merge manuel). `.github/CODEOWNERS` liste les chemins mergés à la
+  main : CI/CD, infra, config wrangler, points d'entrée de la CD. Le compte qui ouvre la PR active
+  l'auto-merge juste après sa création (`docs/team/process.md`) : le merge, à son nom, pousse sur
+  `main` et lance `cd.yml`.
+- **Pourquoi** : disponible sur un dépôt public ; supprime un workflow et son script. Un merge par
+  `GITHUB_TOKEN` ne déclencherait pas `cd.yml`.
+- **Écarté** : garder `claude-auto-merge.yml` (172 runs/mois, conditions recodées à la main) ;
+  activation par un workflow (`GITHUB_TOKEN`, CD non déclenchée) ; PAT (secret à renouveler).
+- **Impact** : règle et réglages (auto-merge autorisé, branches mergées supprimées) faits hors dépôt
+  par le stakeholder ; `CODEOWNERS` est lu sur `main`. Sans activation à l'ouverture, la PR attend ;
+  pour garder la main : brouillon ou `--disable-auto`. Une approbation ne vaut que pour son commit ;
+  relancer la review réévalue la PR sans push. `ci.yml` ne rejoue pas sur `main` après un merge
+  (`cd.yml` a son `verify`) ; jusqu'à l'apply staging, la chaîne tourne sans humain (dette DT-025).
 
 ### [DT-055] Relais HelloAsso : endpoint public, cache KV, iframe bornée
 - 2026-11-10 · actée (révisée 2026-11-21) · liens : DF-017, DT-002, DT-006, DT-027, DT-034, DT-049, DT-057, DT-063 · revue humaine

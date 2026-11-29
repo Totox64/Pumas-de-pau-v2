@@ -18,17 +18,20 @@ il n'est exposé qu'en lancement manuel de `deploy-infra.yml` et sur
 
 **Review et merge automatique des PR** : `claude-code-review.yml` review
 chaque PR (DT-033) et l'**approuve** quand il ne reste aucun retour ni thread
-ouvert. `claude-auto-merge.yml` (DT-054) la merge alors en squash vers
-`main`, lance `cd.yml` et supprime la branche, si la CI est verte sur le même
-commit, sans conflit ni `CHANGES_REQUESTED` en cours, et si la PR n'est ni en
-brouillon, ni issue d'un fork, ni marquée du label `no-automerge`. Une PR qui
-touche la CI/CD, l'infra, la config wrangler ou un point d'entrée de la CD se
-merge toujours à la main (liste : `protected_paths` dans
-`.github/scripts/claude-auto-merge.sh`, qui fait foi pour toutes les
-conditions). Pour garder la main sur une PR : label `no-automerge` ou passage
-en brouillon (rejeter l'approbation de Claude ne suffit pas, elle est redonnée
-au passage suivant). Relancer `claude-code-review.yml` réévalue une PR
-sans nouveau push (pushback accepté, thread résolu, label retiré).
+ouvert. Le merge est l'**auto-merge natif** de GitHub (DT-054) : le compte qui
+ouvre la PR l'active juste après sa création
+(`gh pr merge <n> --auto --squash`, consigne dans `docs/team/process.md`), puis
+GitHub merge en squash dès que la règle de `main` est satisfaite (approbation
+sur le dernier commit, 4 checks de `ci.yml` verts, conversations résolues,
+revue des propriétaires de code). Fait au nom de ce compte, le merge pousse
+sur `main` et lance `cd.yml`. Une PR qui touche un chemin de
+`.github/CODEOWNERS` (CI/CD, infra, config wrangler, points d'entrée de la CD)
+attend la revue du propriétaire et se merge à la main ; ce fichier est lu sur
+`main`, une PR ne l'assouplit pas pour elle-même. Pour garder la main sur une
+PR : brouillon ou `gh pr merge <n> --disable-auto` (rejeter l'approbation de
+Claude ne suffit pas, elle est redonnée au passage suivant). Relancer
+`claude-code-review.yml` réévalue une PR sans nouveau push (pushback accepté,
+thread résolu).
 
 **Reproductibilité** : la CI épingle **pnpm** via le champ `packageManager` de
 `package.json` (corepack) et approuve les scripts de build via

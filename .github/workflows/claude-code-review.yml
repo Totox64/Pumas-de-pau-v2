@@ -258,7 +258,7 @@ jobs:
                  **approuve la PR** — une review `event=APPROVE` sur
                  `commit_id` = HEAD_SHA, sans commentaire inline, dont le `body`
                  est le verdict global en une ligne (une approbation sur ce
-                 commit déclenche le merge automatique de la PR, DT-054) ;
+                 commit débloque l'auto-merge natif de la PR, DT-054) ;
                - sinon, ne crée pas de review : poste uniquement le verdict
                  global en une ligne, en commentaire général (`gh pr comment`),
                  en signalant que les retours précédents restent tels quels.
@@ -323,10 +323,11 @@ jobs:
       # `skip` (no PR file changed since the last completed review): no code to
       # review, but the threads may have been settled since (pushback accepted by
       # resolve-stale-comments, thread resolved by hand). The approval that
-      # triggers the auto-merge (DT-054) is then due when no thread is open and
-      # the latest Claude verdict on the head is not already that approval (same
-      # criterion as claude-auto-merge.sh). Re-running this workflow is how a PR
-      # is re-evaluated without a push.
+      # unblocks the native auto-merge (DT-054) is then due when no thread is
+      # open and the latest Claude verdict on the head is not already that
+      # approval (newest claude[bot] review on the head commit, empty COMMENTED
+      # thread replies aside, is APPROVED with that commit's review marker).
+      # Re-running this workflow is how a PR is re-evaluated without a push.
       - name: Check whether an approval is due
         id: approval
         if: steps.scope.outputs.mode == 'skip'
