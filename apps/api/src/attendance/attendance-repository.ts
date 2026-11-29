@@ -140,7 +140,8 @@ WHERE team_id IN (SELECT value FROM json_each(?))
 ORDER BY starts_at, id LIMIT ?`;
 
 /**
- * SQL of `event_invitees` and of the team players. Every method is ONE
+ * SQL of `event_invitees` (the team players are read through
+ * `TeamRosterRepository`, `referentiel/team-roster.ts`). Every method is ONE
  * statement (a batch for the two `replace*` methods): free tier, DT-002.
  * Tested on real SQLite (`attendance-sql.spec.ts`); the fake D1 of
  * `testing/fake-bindings.ts` also mirrors `ROWS_OF_EVENT`, `ROWS_OF_WINDOW`

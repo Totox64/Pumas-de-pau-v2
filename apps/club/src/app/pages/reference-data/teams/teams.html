@@ -126,6 +126,7 @@
               requirementSummary(team.officialDefaults) : '—' }}</span
             >
             <div matListItemMeta class="reference-data-screen__actions">
+              @if (coachedTeamIds().has(team.id)) {
               <a
                 mat-icon-button
                 [routerLink]="['/referentiel/equipes', team.id, 'effectif']"
@@ -134,6 +135,7 @@
               >
                 <mat-icon>groups</mat-icon>
               </a>
+              }
               <button
                 mat-icon-button
                 type="button"

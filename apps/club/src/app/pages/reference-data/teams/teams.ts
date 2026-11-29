@@ -21,6 +21,7 @@ import {
   type OfficialsRequirement,
   type TeamDto,
 } from '@pumas/shared-contracts';
+import { EventsService } from '../../../core/events/events.service';
 import { apiErrorCode } from '../../../core/http/api-error';
 import { ReferentielService } from '../../../core/referentiel/referentiel.service';
 import { Page } from '../../../shared/page/page';
@@ -30,9 +31,11 @@ import { requirementSummary } from '../../../shared/officials/officials-display'
 
 /**
  * **bureau-admin** screen: CRUD of teams, attached to a category (US-002,
- * AC1). Each team carries a link to its **roster view**
+ * AC1). Each team the caller coaches carries a link to its **roster view**
  * (`/referentiel/equipes/:id/effectif`, AC2 — it lists the team's player
- * accounts). Protected by `roleGuard('bureau-admin')` (`app.routes.ts`).
+ * accounts, served to the team's coaches only, DF-006); the coached teams
+ * come from `GET /events/teams` (`coached`). Protected by
+ * `roleGuard('bureau-admin')` (`app.routes.ts`).
  */
 @Component({
   selector: 'app-reference-data-teams',
@@ -57,10 +60,13 @@ export class Teams implements OnInit {
   protected readonly breadcrumb = REFERENCE_DATA_BREADCRUMB;
 
   private readonly referenceData = inject(ReferentielService);
+  private readonly events = inject(EventsService);
   private readonly formBuilder = inject(NonNullableFormBuilder);
 
   protected readonly categories = signal<CategoryDto[]>([]);
   protected readonly teams = signal<TeamDto[]>([]);
+  /** Teams the caller coaches: only those link to their roster. */
+  protected readonly coachedTeamIds = signal<ReadonlySet<string>>(new Set());
   protected readonly loading = signal(false);
   protected readonly submitting = signal(false);
   protected readonly errorMessage = signal<string | null>(null);
@@ -98,6 +104,14 @@ export class Teams implements OnInit {
       next: (categories) => this.categories.set(categories),
       error: () =>
         this.errorMessage.set('Impossible de charger les catégories.'),
+    });
+    // Without this list no roster link shows: the CRUD stays usable.
+    this.events.listTeams().subscribe({
+      next: (teams) =>
+        this.coachedTeamIds.set(
+          new Set(teams.filter((t) => t.coached).map((t) => t.id)),
+        ),
+      error: () => undefined,
     });
     this.reload();
   }
@@ -183,7 +197,7 @@ export class Teams implements OnInit {
       return "L'équipe porte encore des événements : supprimez-les ou rattachez-les à une autre équipe avant de continuer.";
     }
     if (code === REFERENTIEL_ERROR_CODES.CONFLICT) {
-      return 'Équipe encore référencée par des joueurs : suppression impossible.';
+      return 'Équipe encore référencée par des comptes : suppression impossible.';
     }
     if (code === REFERENTIEL_ERROR_CODES.NOT_FOUND) {
       return 'Équipe ou catégorie introuvable.';

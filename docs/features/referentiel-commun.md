@@ -20,7 +20,7 @@ sprint par la décision
 ## Politique RGPD — DF-006 (à retenir en priorité)
 **Aucune donnée nominative/personnelle de joueur n'est exposée sur une surface
 publique, ni pour un joueur mineur, ni pour un joueur majeur.** Le nominatif
-(prénom, nom, date de naissance) est réservé aux **coachs de l'équipe**. Une vue publique **non-nominative** de la structure (équipes)
+(prénom, nom) est réservé aux **coachs de l'équipe**. Une vue publique **non-nominative** de la structure (équipes)
 reste admise : c'est le nominatif qui est proscrit en
 public, pas l'existence d'une vitrine.
 
@@ -114,7 +114,7 @@ que `core/auth/auth.service.ts`) :
 |-------|-------|---------|
 | `/referentiel` | `reference-data-home` | Accueil : résumé « Structure sportive du club : catégories et équipes. » et deux cartes cliquables (Catégories, Équipes), largeur `wide`. |
 | `/referentiel/categories` | `categories` | CRUD catégories. |
-| `/referentiel/equipes` | `teams` | CRUD équipes (rattachées à une catégorie), besoin par défaut en officiels, lien vers l'effectif. |
+| `/referentiel/equipes` | `teams` | CRUD équipes (rattachées à une catégorie), besoin par défaut en officiels, lien vers l'effectif sur les seules équipes que l'appelant coache (`coached` de `GET /events/teams`). |
 | `/referentiel/equipes/:id/effectif` | `roster` | Vue **lecture seule** de l'effectif d'une équipe : prénom, nom, pastille « Mineur » ; sans joueur : « Aucun joueur dans cette équipe pour le moment. » |
 
 Les 3 écrans de gestion (catégories, équipes, hub) sont protégés par
@@ -169,9 +169,12 @@ justifie.
 - Pas d'écran public consommant `GET /public/teams` : l'endpoint est livré et
   testé, prêt pour une future vitrine (US-003), mais aucune page front ne
   l'affiche encore.
-- L'effectif reflète les comptes. Une seule requête lit les joueurs d'une
-  équipe (`referentiel/team-roster.ts`) : l'effectif et les joueurs invitables
-  aux événements (`AttendanceRepository.teamPlayers`) la partagent.
+- L'effectif reflète les comptes. Une seule requête lit la liste des joueurs
+  d'une équipe (`referentiel/team-roster.ts`) : l'effectif et les joueurs
+  invitables aux événements (`AttendanceRepository.teamPlayers`) la partagent.
+  La règle « rôle `joueur` + équipe jouée » est aussi écrite dans les requêtes
+  groupées des présences et des événements (une instruction par méthode,
+  DT-002).
 - L'enveloppe d'erreur des routes du référentiel utilise le **helper partagé
   `error()`** (`http/responses.ts`) — source de vérité unique via
   `ErrorResponse<Code>` relogée dans `shared-contracts/src/lib/errors.ts` ;
