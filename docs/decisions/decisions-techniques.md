@@ -315,15 +315,15 @@ courant**, pas l'historique du raisonnement.
 - 2026-08-16 · actée (révisée 2026-11-11) · liens : DT-003, DT-008, DT-025, DT-026, DT-054
 - **Décision** : SHAs `affected` via `nrwl/nx-set-shas@v4` avec
   `main-branch-name: main` (sans toucher `nx.json`). Jobs de CD gardés par la
-  présence des secrets `CLOUDFLARE_API_TOKEN` et `CLOUDFLARE_ACCOUNT_ID` →
-  `skipped`, jamais rouge. CD **staging** sur push `main` (dispatch après un
-  merge automatique, DT-054) : apply infra (`_terraform.yml`) → migrations D1
-  (`--remote`, `--env staging`) → deploy Worker (`wrangler deploy --env
-  staging`) ; `pages deploy` des deux fronts (`pumas-club-staging`,
-  `pumas-web-staging`) en parallèle, dépendant seulement de l'infra. Targets Nx
-  **env-aware** (arg `--environment`, `env` étant réservé par `nx:run-commands` ;
-  wrangler reçoit le flag `--env`). Pas de gate d'approbation manuel pour la CD
-  applicative. **Node 24** en CI.
+  présence des 4 secrets `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`,
+  `AWS_ACCESS_KEY_ID` et `AWS_SECRET_ACCESS_KEY` → `skipped`, jamais rouge ; un
+  garde unique par pipeline conditionne l'appel de `_terraform.yml`. CD
+  **staging** sur push `main` (dispatch après merge automatique, DT-054) :
+  apply infra (`_terraform.yml`) → migrations D1 (`--remote`, `--env staging`) →
+  deploy Worker (`wrangler deploy --env staging`) ; `pages deploy` des deux
+  fronts (`pumas-club-staging`, `pumas-web-staging`) en parallèle, dépendant
+  seulement de l'infra. Targets Nx **env-aware** (arg `--environment`, `env`
+  réservé par `nx:run-commands` ; wrangler reçoit `--env`). **Node 24** en CI.
 - **Pourquoi** : CI 100 % fonctionnelle sans secret ; CD activée par la seule
   création des secrets.
 - **Écarté** : modifier `defaultBase` de `nx.json` ; gate d'approbation manuel
@@ -409,18 +409,18 @@ courant**, pas l'historique du raisonnement.
   `staging` sur push `main`, deploy-pr.yml applique `dev` au dispatch d'une PR.
   Plus de gate humain « 2 runs ». `deploy-infra.yml` reste un **wrapper manuel**
   (`workflow_dispatch`, inputs `env` + `mode`) pour le bootstrap et le one-off.
-  Le token Cloudflare est une variable **`ephemeral`** : absent du plan archivé,
-  refourni à l'`apply` par `TF_VAR_` dans le même job.
+  Le token Cloudflare est une variable **`ephemeral`** : absent du plan
+  enregistré, refourni à l'`apply` par `TF_VAR_` dans le même job.
 - **Pourquoi** : staging doit refléter `main` sans intervention ; symétrie dev
   pour tester une PR de bout en bout (infra comprise). Un plan enregistré
-  contient en clair les variables `sensitive`, lisibles via l'artefact.
+  contient en clair les variables `sensitive` ; le plan se lit donc au journal.
 - **Écarté** : gate 2-runs (friction incompatible avec l'auto) ; apply par
   Terraform Cloud ; token lu par le provider dans `CLOUDFLARE_API_TOKEN` (change
   l'usage local, retire la variable déclarée).
-- **Impact** : **dette assumée** — perte du checkpoint humain anti-apply
-  accidentel ; atténuée par garde-fous conservés (backend != local, pas de
-  `destroy`, plan sans delete/replace via `scripts/tf-plan-guard.mjs` sauf input
-  `allow_destroy`, `concurrency` par env, plan archivé, `skipped` sans secrets).
+- **Impact** : **dette assumée** — plus de checkpoint humain anti-apply ;
+  atténuée par : backend != local, pas de `destroy`, plan sans delete/replace
+  (`scripts/tf-plan-guard.mjs`, sauf `allow_destroy`), `concurrency` par env,
+  plan lu dans le journal, `skipped` sans secrets.
 
 ### [DT-026] Déploiement de PR sur l'environnement dev (`deploy-pr.yml`)
 - 2026-09-04 · actée (révisée 2026-10-25) · liens : DT-003, DT-008, DT-020, DT-025

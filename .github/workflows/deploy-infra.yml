@@ -7,7 +7,7 @@ name: Deploy Infra (manuel — bootstrap/one-off)
 # (dev) — DT-025 rewritten. Two modes: plan-only (review) and apply
 # (init/plan/apply in the same run, auto-approve). Safeguards kept: backend !=
 # local, NO delete/replace (the plan guard fails the run unless `allow_destroy`
-# is set), concurrency, archived plan, secrets guard.
+# is set), concurrency, plan printed in the run log, secrets guard.
 
 on:
   workflow_dispatch:
@@ -20,7 +20,7 @@ on:
           - dev
           - staging
       mode:
-        description: 'plan-only (produit/archive le plan) ou apply (init/plan/apply).'
+        description: 'plan-only (produit le plan, lisible dans le journal) ou apply (init/plan/apply).'
         type: choice
         required: true
         default: plan-only
@@ -125,14 +125,6 @@ jobs:
             terraform show -no-color tfplan
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
-      # Archived before the guard so a refused plan can still be reviewed.
-      - name: Archive the plan
-        uses: actions/upload-artifact@v4
-        with:
-          name: tfplan-${{ inputs.env }}
-          path: infra/terraform/tfplan
-          retention-days: 5
-          if-no-files-found: error
       # The plan guard only needs Node (no pnpm install): it reads the JSON
       # rendering of the plan and fails on any delete/replace.
       - name: Setup Node (plan guard)

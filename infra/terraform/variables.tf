@@ -9,11 +9,10 @@ variable "cloudflare_account_id" {
   type        = string
 }
 
-# Ephemeral (Terraform >= 1.10): the value is not written to the saved plan
-# (the tfplan artifact archived by CI), unlike a merely sensitive variable; it
-# must be supplied again at `apply` time (DT-025). Only usable in ephemeral
-# contexts such as the provider block: Terraform rejects it in a resource
-# argument or a root output.
+# Ephemeral (Terraform >= 1.10): the value is not written to a saved plan
+# file, unlike a merely sensitive variable; it must be supplied
+# again at `apply` time (DT-025). Only usable in ephemeral contexts such as the
+# provider block: Terraform rejects it in a resource argument or a root output.
 variable "cloudflare_api_token" {
   description = "Cloudflare API token. Required granular scopes (source of truth: infra/terraform/README.md): Account Cloudflare Pages/Workers Scripts/Workers KV Storage/D1/Workers R2 Storage: Edit + Zone DNS: Edit + Zone Workers Routes: Edit. Secret - never committed (escalation E4)."
   type        = string

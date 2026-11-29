@@ -66,9 +66,9 @@ jobs:
               );
             }
 
-      # Checks the 4 secrets (Cloudflare + R2), mirroring the _terraform.yml
-      # guard: otherwise the dev infra apply would be `skipped` while
-      # d1-migrate/deploy-worker would run against a never-applied infra.
+      # Checks the 4 secrets (Cloudflare + R2). This is the only secrets guard
+      # of the pipeline: it gates the `_terraform.yml` call (infra-dev) and
+      # every deploy job, so the WHOLE deploy path is skipped consistently.
       - name: Check that Cloudflare + R2 secrets are present
         id: check
         env:

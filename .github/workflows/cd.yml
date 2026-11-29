@@ -11,14 +11,15 @@ name: CD
 #     Pages (`wrangler pages deploy`).
 # The staging infra (Terraform) is now applied AUTOMATICALLY in this pipeline
 # (DT-025 rewritten), by reusing the `_terraform.yml` reusable workflow
-# (safeguards kept: non-local backend, no delete/replace, archived plan) — no
-# more manual 2-run gate. `allow_destroy` is deliberately not passed: the plan
+# (safeguards kept: non-local backend, no delete/replace, plan printed in the
+# run log) — no more manual 2-run gate. `allow_destroy` is deliberately not passed: the plan
 # guard always applies here.
 #
 # Escalation E4: as long as the required secrets are not created on the repo
 # (provided by the human), the deploy jobs cleanly degrade to `skipped` (no
 # failure, no deployment). The exact list is authoritative in the `guard` job
-# below (Cloudflare + R2, mirroring `_terraform.yml`). The `verify` job (full
+# below (Cloudflare + R2). It is the only secrets guard of the pipeline and gates
+# the call to `_terraform.yml`. The `verify` job (full
 # lint/test/build) always runs and needs no secret.
 #
 # NOTE (SOCLE-FIX / M1): the `secrets` context is NOT available in a JOB-level
@@ -71,10 +72,9 @@ jobs:
     outputs:
       has_secrets: ${{ steps.check.outputs.has_secrets }}
     steps:
-      # Checks the 4 secrets (Cloudflare + R2), mirroring the _terraform.yml
-      # guard: if R2 is missing, the infra apply would be `skipped` while
-      # d1-migrate/deploy-worker would run against a never-applied infra. So the
-      # WHOLE deploy path is skipped consistently.
+      # Checks the 4 secrets (Cloudflare + R2). This is the only secrets guard
+      # of the pipeline: it gates the `_terraform.yml` call (infra-staging) and
+      # every deploy job, so the WHOLE deploy path is skipped consistently.
       - name: Check that Cloudflare + R2 secrets are present
         id: check
         env:
@@ -94,7 +94,8 @@ jobs:
   # _terraform.yml workflow (safeguards kept). secrets: inherit required.
   infra-staging:
     name: Terraform apply (staging)
-    needs: [verify]
+    needs: [verify, guard]
+    if: needs.guard.outputs.has_secrets == 'true'
     uses: ./.github/workflows/_terraform.yml
     with:
       env: staging
