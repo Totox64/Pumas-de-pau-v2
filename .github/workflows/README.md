@@ -45,6 +45,9 @@ protègent journaux et artefacts.
   `main`, qui écarte tout autre auteur.
 - **Sorties discrètes** : `show_full_output: false` sur toutes les étapes
   `claude-code-action` ; aucun script ne journalise le corps d'un commentaire.
+- **Pas de journal de débogage** : ne jamais relancer les jobs Claude avec
+  la journalisation de débogage ni définir `ACTIONS_STEP_DEBUG` ;
+  `claude-code-action` imprimerait alors toute sa sortie, publique ici.
 - **PR de fork** : ni reviewées (donc jamais approuvées par Claude : ni
   auto-merge, ni merge automatique), ni déployées (`deploy-pr.yml` refuse).
 - **Pas d'artefact de plan** : `terraform plan` reste dans le journal du run.

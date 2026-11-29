@@ -312,7 +312,7 @@ courant**, pas l'historique du raisonnement.
   le risque résiduel (dette réévaluable).
 
 ### [DT-020] Conventions CI/CD GitHub Actions
-- 2026-08-16 · actée (révisée 2026-11-29) · liens : DT-003, DT-008, DT-025, DT-026, DT-054
+- 2026-08-16 · actée (révisée 2026-11-29) · liens : DT-003, DT-008, DT-025, DT-026, DT-054, DT-066
 - **Décision** : la CI tourne sur `pull_request` seulement ; le commit mergé
   sur `main` est vérifié par `verify` de la CD. SHAs `affected` via
   `nrwl/nx-set-shas@v4` avec `main-branch-name: main` (sans toucher `nx.json`),
@@ -977,21 +977,21 @@ courant**, pas l'historique du raisonnement.
 - 2026-11-11 · actée (révisée 2026-11-29) · liens : DT-001, DT-020, DT-025, DT-033 · arbitrage humain
 - **Décision** : la review CI (DT-033) **approuve** la PR (`APPROVE` sur le head, avec son marqueur)
   quand aucun finding nouveau ne subsiste, Minor compris, et qu'aucun thread n'est ouvert. Le merge
-  est l'**auto-merge natif** de GitHub, soumis à la règle (ruleset) de `main` : PR obligatoire,
-  1 approbation, approbations périmées rejetées et approbation du dernier push exigée, revue des
-  propriétaires de code, conversations résolues, 4 checks de `ci.yml`, squash seul, contournement
-  par le rôle administrateur (merge manuel). `.github/CODEOWNERS` liste les chemins mergés à la
-  main : CI/CD, infra, config wrangler, points d'entrée de la CD. Le compte qui ouvre la PR active
-  l'auto-merge juste après sa création (`docs/team/process.md`) : le merge, à son nom, pousse sur
-  `main` et lance `cd.yml`.
+  est l'**auto-merge natif** de GitHub, soumis à la règle de `main` : PR obligatoire, 1 approbation,
+  approbations périmées rejetées, approbation du dernier push exigée, revue des propriétaires de
+  code, conversations résolues, 4 checks de `ci.yml`, squash seul, contournement administrateur
+  (merge manuel). `.github/CODEOWNERS` liste les chemins mergés à la main : CI/CD, infra, config
+  wrangler, points d'entrée de la CD. Le compte qui ouvre la PR active l'auto-merge dès sa création
+  (`docs/team/process.md`) : le merge, à son nom, pousse sur `main` et lance `cd.yml`.
 - **Pourquoi** : disponible sur un dépôt public ; supprime un workflow et son script. Un merge par
   `GITHUB_TOKEN` ne déclencherait pas `cd.yml`.
 - **Écarté** : garder `claude-auto-merge.yml` (172 runs/mois, conditions recodées à la main) ;
   activation par un workflow (`GITHUB_TOKEN`, CD non déclenchée) ; PAT (secret à renouveler).
 - **Impact** : règle et réglages (auto-merge autorisé, branches mergées supprimées) faits hors dépôt
-  par le stakeholder ; `CODEOWNERS` est lu sur `main`. Sans activation à l'ouverture, la PR attend ;
-  pour garder la main : brouillon ou `--disable-auto`. Une approbation ne vaut que pour son commit ;
-  relancer la review réévalue la PR sans push. `ci.yml` ne rejoue pas sur `main` après un merge
+  par le stakeholder, non versionnés (règle décrite ici) ; `CODEOWNERS` est lu sur `main`. Le merge
+  ignore les gates locaux (reviewers de la session) ; pour garder la main : brouillon ou
+  `--disable-auto`, sans activation à l'ouverture la PR attend. Une approbation ne vaut que pour son
+  commit ; relancer la review réévalue sans push. `ci.yml` ne rejoue pas sur `main` après un merge
   (`cd.yml` a son `verify`) ; jusqu'à l'apply staging, la chaîne tourne sans humain (dette DT-025).
 
 ### [DT-055] Relais HelloAsso : endpoint public, cache KV, iframe bornée
@@ -1234,9 +1234,11 @@ courant**, pas l'historique du raisonnement.
   auto-hébergé (machine à maintenir) ; réécrire l'historique (arbitrage).
 - **Impact** : réglages hors dépôt : approbation des workflows de tous les contributeurs externes,
   analyse des secrets et protection au push, limite d'interaction à renouveler tous les 6 mois, règle
-  de `main` de DT-054. Un thread ouvert par un tiers bloque le merge, levé à la main. Le filtrage
-  combine une étape sans modèle et une consigne de prompt ; les outils de Claude ne sont pas
-  restreints.
+  de `main` de DT-054 ; seuls les comptes ayant l'écriture sont invités comme collaborateurs
+  (`COLLABORATOR` couvre aussi lecture et triage). Un thread ouvert par un tiers bloque le merge, levé
+  à la main. Le filtrage combine une étape sans modèle et une consigne de prompt ; les outils de
+  Claude ne sont pas restreints. Déclenché par un compte de confiance, `claude.yml` lit tout le fil de
+  la PR ou de l'issue, commentaires de tiers compris : pas de mention `@claude` sur un contenu tiers.
 
 ---
 
