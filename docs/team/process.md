@@ -171,7 +171,9 @@ la review Claude sur le dernier commit, checks de `ci.yml` verts, conversations
 résolues) ; ce merge pousse sur `main`, ce qui lance `cd.yml`.
 
 - **Garder la main** : ouvrir la PR en brouillon, ou
-  `gh pr merge <n> --disable-auto`.
+  `gh pr merge <n> --disable-auto`. GitHub refuse l'auto-merge sur un brouillon
+  et le désactive au retour en brouillon : à la sortie (`gh pr ready <n>`), le
+  compte qui a ouvert la PR l'active (`gh pr merge <n> --auto --squash`).
 - **Chemins protégés** : une PR qui touche un chemin de `.github/CODEOWNERS`
   (CI/CD, infra, config wrangler, points d'entrée de la CD) attend la revue du
   propriétaire ; elle se merge à la main (contournement administrateur).
