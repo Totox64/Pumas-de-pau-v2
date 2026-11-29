@@ -51,6 +51,9 @@ protègent journaux et artefacts.
 - **Garde unique** : `cd.yml` et `deploy-pr.yml` vérifient les secrets une
   seule fois par pipeline ; sans secrets, toute la chaîne de déploiement est
   `skipped`, jamais rouge.
+- **Store pnpm** : `deploy-pr.yml` passe `save-cache: 'false'` à
+  `.github/actions/setup-pnpm`, qui restaure alors le store sans l'enregistrer :
+  ce run est dans la portée de cache de `main` avec le code non mergé de la PR.
 - **CI sur `pull_request` seulement** : le commit mergé sur `main` est vérifié
   par `verify` de `cd.yml`.
 

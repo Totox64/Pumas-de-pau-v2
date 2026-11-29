@@ -1,21 +1,28 @@
 name: Setup pnpm
 description: >
-  Active Corepack (pnpm épinglé via package.json "packageManager"), installe
-  Node avec cache du store pnpm (clé = hash du pnpm-lock.yaml), puis installe
-  les dépendances en --frozen-lockfile. Les packages sont ainsi téléchargés
-  une seule fois : le store est mis en cache par GitHub Actions et restauré
-  d'un job/run à l'autre, `pnpm install` se contentant alors de lier depuis le
-  store (aucun re-téléchargement réseau).
+  Enables Corepack (pnpm pinned via package.json "packageManager"), installs
+  Node, restores the pnpm store cache (key = hash of pnpm-lock.yaml), then
+  installs the dependencies with --frozen-lockfile. Packages are downloaded
+  once: the store is cached by GitHub Actions and restored from one job/run to
+  the next, `pnpm install` then only links from the store (no network
+  download).
 
-  Corepack est activé AVANT actions/setup-node : le cache `pnpm` a besoin que
-  `pnpm` soit sur le PATH pour résoudre le chemin du store (`pnpm store path`).
+  With `save-cache: 'false'` the store is restored only, never saved: for a job
+  running on a ref whose cache scope must not receive unmerged code
+  (deploy-pr.yml, DT-066).
 
-  N'inclut pas le checkout : les jobs ont des refs différents (HEAD, PR/head).
+  Corepack is enabled BEFORE resolving the store path: `pnpm store path` needs
+  `pnpm` on the PATH.
+
+  Does not include the checkout: jobs use different refs (HEAD, PR/head).
 
 inputs:
   node-version:
-    description: Version de Node.js à installer.
+    description: Node.js version to install.
     default: '24'
+  save-cache:
+    description: "'true' saves the pnpm store cache at the end of the job, 'false' restores it only."
+    default: 'true'
 
 runs:
   using: composite
@@ -24,11 +31,31 @@ runs:
       shell: bash
       run: corepack enable
 
-    - name: Setup Node.js (+ cache du store pnpm)
+    - name: Setup Node.js
       uses: actions/setup-node@v4
       with:
         node-version: ${{ inputs.node-version }}
-        cache: pnpm
+
+    - name: Resolve pnpm store path
+      id: store
+      shell: bash
+      run: echo "path=$(pnpm store path --silent)" >>"$GITHUB_OUTPUT"
+
+    - name: Cache pnpm store (restore + save)
+      if: inputs.save-cache == 'true'
+      uses: actions/cache@v4
+      with:
+        path: ${{ steps.store.outputs.path }}
+        key: pnpm-store-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+        restore-keys: pnpm-store-${{ runner.os }}-
+
+    - name: Restore pnpm store (restore only)
+      if: inputs.save-cache != 'true'
+      uses: actions/cache/restore@v4
+      with:
+        path: ${{ steps.store.outputs.path }}
+        key: pnpm-store-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+        restore-keys: pnpm-store-${{ runner.os }}-
 
     - name: Install dependencies
       shell: bash
