@@ -3,39 +3,35 @@ import { Injectable, inject } from '@angular/core';
 import type { Observable } from 'rxjs';
 import { map } from 'rxjs';
 import type {
-  AssignPlayerTeamInput,
   CategoryDto,
   CategoryInput,
-  CreatePlayerInput,
   CreateTeamInput,
   EffectifDto,
-  PlayerDto,
   TeamDto,
-  UpdatePlayerInput,
   UpdateTeamInput,
 } from '@pumas/shared-contracts';
 import { API_BASE_URL } from '../auth/api-base-url';
 
 /**
- * Consommation du contrat **référentiel** (US002-BACK, `@pumas/shared-contracts`
- * `referentiel.ts`) : catégories / équipes / joueurs, rattachement joueur ↔
- * équipe, vue effectif. Côté API (`requireRole`, DT-006), la plupart des
- * routes exigent le rôle `bureau-admin` — exception : `GET /teams/:id/effectif`
- * exige le rôle `coach`, l'écran qui l'affiche restant lui-même derrière
- * `roleGuard('coach')` (pas de hiérarchie : un `bureau-admin` sans rôle
- * `coach` n'y accède pas). Ce service ne fait qu'appeler l'API avec le cookie de session
- * (`withCredentials: true`, même pattern qu'`AuthService`) ; l'autorisation
- * réelle reste vérifiée par le serveur, jamais ici.
+ * Consumes the **reference data** contract (`@pumas/shared-contracts`
+ * `referentiel.ts`): categories, teams and the team roster view. On the API
+ * side (`requireRole`, DT-006), the category and team routes require the
+ * `bureau-admin` role; `GET /teams/:id/effectif` is served to the team's
+ * coaches only, and the screen that displays it stays behind
+ * `roleGuard('coach')` (no role hierarchy). This service only calls the API
+ * with the session cookie (`withCredentials: true`, same pattern as
+ * `AuthService`); real authorization is always enforced by the server, never
+ * here.
  *
- * Déballe les enveloppes de réponse (`{ category }`, `{ categories }`, …) —
- * les composants d'écran manipulent directement les DTO, jamais l'enveloppe.
+ * Unwraps the response envelopes (`{ category }`, `{ categories }`, ...):
+ * screen components handle the DTOs directly, never the envelope.
  */
 @Injectable({ providedIn: 'root' })
 export class ReferentielService {
   private readonly http = inject(HttpClient);
   private readonly baseUrl = inject(API_BASE_URL);
 
-  // ── Catégories ───────────────────────────────────────────────────────────
+  // ── Categories ───────────────────────────────────────────────────────────
 
   listCategories(): Observable<CategoryDto[]> {
     return this.http
@@ -71,7 +67,7 @@ export class ReferentielService {
     });
   }
 
-  // ── Équipes ──────────────────────────────────────────────────────────────
+  // ── Teams ──────────────────────────────────────────────────────────────
 
   listTeams(): Observable<TeamDto[]> {
     return this.http
@@ -104,10 +100,8 @@ export class ReferentielService {
   }
 
   /**
-   * Effectif complet d'une équipe (CA2 : le joueur rattaché apparaît **sans
-   * re-saisie**). Réservé au rôle `coach` côté API (`requireRole('coach')`) ;
-   * l'écran front est protégé par `roleGuard('coach')`, sans hiérarchie avec
-   * `bureau-admin`.
+   * Roster of a team: the accounts holding the `joueur` role in it. Served to
+   * the team's coaches only; the front screen is behind `roleGuard('coach')`.
    */
   getEffectif(teamId: string): Observable<EffectifDto> {
     return this.http.get<EffectifDto>(
@@ -116,47 +110,5 @@ export class ReferentielService {
         withCredentials: true,
       },
     );
-  }
-
-  // ── Joueurs ──────────────────────────────────────────────────────────────
-
-  listPlayers(): Observable<PlayerDto[]> {
-    return this.http
-      .get<{ players: PlayerDto[] }>(`${this.baseUrl}/players`, {
-        withCredentials: true,
-      })
-      .pipe(map((response) => response.players));
-  }
-
-  createPlayer(input: CreatePlayerInput): Observable<PlayerDto> {
-    return this.http
-      .post<{ player: PlayerDto }>(`${this.baseUrl}/players`, input, {
-        withCredentials: true,
-      })
-      .pipe(map((response) => response.player));
-  }
-
-  updatePlayer(id: string, input: UpdatePlayerInput): Observable<PlayerDto> {
-    return this.http
-      .put<{ player: PlayerDto }>(`${this.baseUrl}/players/${id}`, input, {
-        withCredentials: true,
-      })
-      .pipe(map((response) => response.player));
-  }
-
-  deletePlayer(id: string): Observable<void> {
-    return this.http.delete<void>(`${this.baseUrl}/players/${id}`, {
-      withCredentials: true,
-    });
-  }
-
-  /** Rattachement joueur ↔ équipe (`teamId: null` détache — CA2). */
-  assignPlayerTeam(id: string, teamId: string | null): Observable<PlayerDto> {
-    const input: AssignPlayerTeamInput = { teamId };
-    return this.http
-      .put<{ player: PlayerDto }>(`${this.baseUrl}/players/${id}/team`, input, {
-        withCredentials: true,
-      })
-      .pipe(map((response) => response.player));
   }
 }

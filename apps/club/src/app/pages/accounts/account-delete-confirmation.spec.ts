@@ -23,10 +23,6 @@ describe('accountDeleteConfirmation', () => {
         text: 'Le compte, ses rôles et ses rattachements d’équipes sont supprimés.',
       },
       { text: 'Ses sessions ouvertes sont révoquées immédiatement.' },
-      {
-        text: 'Sa fiche joueur du référentiel, si elle existe, est conservée.',
-        kept: true,
-      },
     ]);
   });
 

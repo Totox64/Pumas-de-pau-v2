@@ -74,7 +74,6 @@ export const PRIVACY_POLICY: LegalDocument = {
           items: [
             'Compte : identité, date de naissance, adresse e-mail et mot de passe, stocké haché.',
             'Rôles au sein du club et équipes.',
-            'Fiches joueurs, y compris mineurs : nom, prénom, date de naissance et équipe.',
             "Comptes des enfants mineurs, créés par leur parent, et lien entre le compte d'un enfant et celui de ses parents.",
             'Officiels : diplômes et disponibilités.',
             'Abonnements aux notifications.',

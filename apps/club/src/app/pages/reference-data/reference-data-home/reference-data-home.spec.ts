@@ -3,7 +3,7 @@ import { provideRouter } from '@angular/router';
 import { ReferenceDataHome } from './reference-data-home';
 
 describe('ReferenceDataHome (hub de navigation bureau-admin — US-002)', () => {
-  it('propose des liens vers les écrans catégories, équipes et joueurs', () => {
+  it('propose des liens vers les écrans catégories et équipes', () => {
     TestBed.configureTestingModule({
       imports: [ReferenceDataHome],
       providers: [provideRouter([])],
@@ -18,9 +18,7 @@ describe('ReferenceDataHome (hub de navigation bureau-admin — US-002)', () => 
     expect(
       compiled.querySelector('a[href="/referentiel/equipes"]'),
     ).toBeTruthy();
-    expect(
-      compiled.querySelector('a[href="/referentiel/joueurs"]'),
-    ).toBeTruthy();
+    expect(compiled.querySelector('a[href="/referentiel/joueurs"]')).toBeNull();
   });
 });
 
@@ -39,14 +37,10 @@ describe('ReferenceDataHome — en-tête de page', () => {
       [...el.querySelectorAll('nav a')].map((a) => a.getAttribute('href')),
     ).toEqual(['/bureau-admin']);
     expect(el.querySelector('.page__summary')?.textContent).toContain(
-      'Structure sportive du club : catégories, équipes et joueurs.',
+      'Structure sportive du club : catégories et équipes.',
     );
     expect(el.querySelector('mat-card-title')).toBeNull();
-    for (const href of [
-      '/referentiel/categories',
-      '/referentiel/equipes',
-      '/referentiel/joueurs',
-    ]) {
+    for (const href of ['/referentiel/categories', '/referentiel/equipes']) {
       expect(el.querySelector(`a[href="${href}"]`)).toBeTruthy();
     }
   });
@@ -86,12 +80,6 @@ describe('ReferenceDataHome — cartes de navigation', () => {
         title: 'Équipes',
         text: 'Équipes par catégorie, officiels par défaut, effectif.',
         cta: 'Gérer les équipes',
-      },
-      {
-        href: '/referentiel/joueurs',
-        title: 'Joueurs',
-        text: 'Fiches des joueurs licenciés et rattachement aux équipes.',
-        cta: 'Gérer les joueurs',
       },
     ]);
   });

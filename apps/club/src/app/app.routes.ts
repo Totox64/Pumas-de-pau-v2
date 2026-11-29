@@ -32,10 +32,10 @@ import { roleGuard } from './core/auth/role.guard';
  *   aligned with `requireAnyRole` on the API),
  *   `/officiels` needs `officiel-admin`.
  * - Reference data (US-002, bureau-admin screens) under `/referentiel/*`:
- *   the hub, then the categories / teams / players CRUD screens
+ *   the hub, then the categories / teams CRUD screens
  *   (`roleGuard('bureau-admin')`), and `/referentiel/equipes/:id/effectif`,
- *   a team roster protected by `roleGuard('coach')` (aligned with the API
- *   endpoint requirement).
+ *   a team roster protected by `roleGuard('coach')` (the API only serves it
+ *   to the team's coaches).
  * - `**`: "not found" page, always last.
  *
  * Every route showing a page carries a `title`: shown in the compact shell
@@ -216,21 +216,14 @@ export const appRoutes: Route[] = [
       import('./pages/reference-data/teams/teams').then((m) => m.Teams),
   },
   {
-    // Team roster. Protected by `coach` (aligned with the API endpoint
-    // requirement — a `bureau-admin` without the `coach` role cannot reach
+    // Team roster. Protected by `coach`; the API only serves it to the
+    // team's coaches (a `bureau-admin` without the `coach` role cannot reach
     // it, independent roles without hierarchy).
     path: 'referentiel/equipes/:id/effectif',
     title: 'Effectif',
     canActivate: [roleGuard('coach')],
     loadComponent: () =>
       import('./pages/reference-data/roster/roster').then((m) => m.Roster),
-  },
-  {
-    path: 'referentiel/joueurs',
-    title: 'Joueurs',
-    canActivate: [roleGuard('bureau-admin')],
-    loadComponent: () =>
-      import('./pages/reference-data/players/players').then((m) => m.Players),
   },
   {
     path: '**',

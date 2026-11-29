@@ -33,7 +33,8 @@ describe('BureauAdminHub', () => {
         '.nav-card__text',
       ),
     ].map((t) => t.textContent?.trim());
-    expect(texts.slice(1)).toEqual([
+    expect(texts).toEqual([
+      'Structure sportive du club.',
       'Documents à télécharger de la page Inscription.',
       'Logos et liens des partenaires, dossier de partenariat.',
     ]);
@@ -88,7 +89,7 @@ describe('BureauAdminHub', () => {
       {
         href: '/referentiel',
         kicker: 'Référentiel',
-        title: 'Équipes, catégories, joueurs',
+        title: 'Catégories et équipes',
         cta: 'Ouvrir le référentiel',
       },
       {

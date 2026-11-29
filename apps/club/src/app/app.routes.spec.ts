@@ -587,7 +587,7 @@ describe('appRoutes — navigation intégrée (critères US-001)', () => {
       expect(router.url).toBe('/access-denied');
     });
 
-    it("(i) un visiteur non connecté est redirigé vers /login sur l'écran joueurs", async () => {
+    it('(i) /referentiel/joueurs affiche la page « introuvable » sans changer l’adresse', async () => {
       const harness = await RouterTestingHarness.create();
 
       await navigateWithSession(
@@ -595,10 +595,13 @@ describe('appRoutes — navigation intégrée (critères US-001)', () => {
         httpMock,
         authService,
         '/referentiel/joueurs',
-        null,
+        ADMIN,
       );
 
-      expect(router.url).toBe('/login?retour=%2Freferentiel%2Fjoueurs');
+      expect(router.url).toBe('/referentiel/joueurs');
+      expect(harness.routeNativeElement?.textContent).toContain(
+        'Page introuvable',
+      );
     });
   });
 });
