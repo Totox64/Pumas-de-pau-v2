@@ -25,11 +25,7 @@ const ROSTER: EffectifDto = {
       id: 'player-1',
       firstName: 'Jean',
       lastName: 'Dupont',
-      birthDate: '1990-05-01',
       isMinor: false,
-      teamId: 'team-1',
-      createdAt: '2026-01-01T00:00:00.000Z',
-      updatedAt: '2026-01-01T00:00:00.000Z',
     },
   ],
 };
@@ -101,7 +97,22 @@ describe('Roster (vue lecture seule d’une équipe — US-002 CA2)', () => {
     fixture.detectChanges();
 
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
-    expect(text).toContain('introuvable');
+    expect(text).toContain('Équipe introuvable.');
+
+    httpMock.verify();
+  });
+
+  it('affiche « Aucun joueur dans cette équipe pour le moment. » pour une équipe vide', () => {
+    const { fixture, httpMock } = setup();
+    fixture.detectChanges();
+
+    httpMock
+      .expectOne('/api/teams/team-1/effectif')
+      .flush({ ...ROSTER, players: [] });
+    fixture.detectChanges();
+
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text).toContain('Aucun joueur dans cette équipe pour le moment.');
 
     httpMock.verify();
   });

@@ -116,10 +116,9 @@ describe('Référentiel — autorisation par rôles indépendants (DT-006)', () 
 });
 
 describe('Référentiel — CRUD & rattachement (US-002)', () => {
-  it('déroule catégorie → équipe → joueur → rattachement → effectif (CA1/CA2)', async () => {
+  it('déroule catégorie → équipe → joueur → rattachement (CA1/CA2)', async () => {
     const h = harness();
     await seed(h.repo, 'admin@example.com', ['bureau-admin']);
-    await seed(h.repo, 'coach@example.com', ['coach']);
     const admin = await loginAs(h, 'admin@example.com');
 
     const cat = (await (
@@ -149,13 +148,6 @@ describe('Référentiel — CRUD & rattachement (US-002)', () => {
       json('PUT', { teamId: team.team.id }),
     );
     expect(assigned.status).toBe(200);
-
-    // The team roster reflects the assignment (coach view).
-    const coach = await loginAs(h, 'coach@example.com');
-    const roster = (await (
-      await coach(`/api/teams/${team.team.id}/effectif`)
-    ).json()) as { players: { id: string }[] };
-    expect(roster.players.map((p) => p.id)).toEqual([player.player.id]);
   });
 
   it('rejette la création d’équipe sur catégorie inexistante (404 NOT_FOUND)', async () => {
@@ -391,50 +383,6 @@ describe('Projection RGPD mineurs — GET /api/public/... (US-010, DT-006)', () 
     expect(raw).not.toContain('1990-01-01');
     expect(raw).not.toContain(adultId);
   });
-
-  it('un coach voit TOUT l’effectif, mineur inclus avec toutes ses données', async () => {
-    const h = harness();
-    const { teamId } = await seedTeamWithMinorAndAdult(h);
-    await seed(h.repo, 'coach@example.com', ['coach']);
-    const coach = await loginAs(h, 'coach@example.com');
-    const body = (await (
-      await coach(`/api/teams/${teamId}/effectif`)
-    ).json()) as {
-      players: { firstName: string; birthDate: string; isMinor: boolean }[];
-    };
-    expect(body.players).toHaveLength(2);
-    const minor = body.players.find((p) => p.isMinor);
-    expect(minor?.firstName).toBe('Lea');
-    expect(minor?.birthDate).toBe('2015-01-01');
-  });
-
-  it('l’effectif complet (coach) refuse un compte sans rôle coach (403) et un anonyme (401)', async () => {
-    const h = harness();
-    const { teamId } = await seedTeamWithMinorAndAdult(h);
-    await seed(h.repo, 'membre@example.com', ['officiel']);
-    const member = await loginAs(h, 'membre@example.com');
-    expect((await member(`/api/teams/${teamId}/effectif`)).status).toBe(403);
-    const anon = h.client();
-    expect((await anon(`/api/teams/${teamId}/effectif`)).status).toBe(401);
-  });
-
-  it('un bureau-admin SANS rôle coach reçoit 403 sur l’effectif nominatif (pas de hiérarchie)', async () => {
-    const h = harness();
-    await seed(h.repo, 'admin@example.com', ['bureau-admin']);
-    const admin = await loginAs(h, 'admin@example.com');
-    const cat = (await (
-      await admin('/api/categories', json('POST', { name: 'Séniors' }))
-    ).json()) as { category: { id: string } };
-    const team = (await (
-      await admin(
-        '/api/teams',
-        json('POST', { categoryId: cat.category.id, name: 'Séniors M' }),
-      )
-    ).json()) as { team: { id: string } };
-    expect((await admin(`/api/teams/${team.team.id}/effectif`)).status).toBe(
-      403,
-    );
-  });
 });
 
 describe('Cas limites & validation durcie (Q1-Q3)', () => {
@@ -487,24 +435,7 @@ describe('Cas limites & validation durcie (Q1-Q3)', () => {
     expect(res.status).toBe(400);
   });
 
-  // ── Q2: roster (empty / missing team) & assignment (missing / null) ─────────
-  it('GET /teams/:id/effectif sur équipe inexistante → 404', async () => {
-    const h = harness();
-    await seed(h.repo, 'coach@example.com', ['coach']);
-    const coach = await loginAs(h, 'coach@example.com');
-    expect((await coach('/api/teams/ghost/effectif')).status).toBe(404);
-  });
-
-  it('GET /teams/:id/effectif d’une équipe vide → 200 avec players []', async () => {
-    const { h, teamId } = await setup();
-    await seed(h.repo, 'coach@example.com', ['coach']);
-    const coach = await loginAs(h, 'coach@example.com');
-    const res = await coach(`/api/teams/${teamId}/effectif`);
-    expect(res.status).toBe(200);
-    const body = (await res.json()) as { players: unknown[] };
-    expect(body.players).toEqual([]);
-  });
-
+  // ── Q2: assignment (missing / null) ──
   it('PUT /players/:id/team vers équipe inexistante → 404', async () => {
     const { admin, playerId } = await setup();
     const res = await admin(

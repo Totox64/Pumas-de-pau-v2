@@ -1,41 +1,42 @@
 /**
- * Contrat d'API du **référentiel** (catégories / équipes / joueurs) — US-002 —
- * et de sa **projection RGPD mineurs** (US-010) — publié dans
- * `libs/shared-contracts` (frontière DT-013 : `web` et `api` ne partagent QUE
- * via cette lib).
+ * API contract of the **reference data** (categories / teams / players) —
+ * US-002 — and of its **minors GDPR projection** (US-010) — published in
+ * `libs/shared-contracts` (DT-013 boundary: `web` and `api` only share through
+ * this lib).
  *
- * Ce fichier est la **source de vérité unique** de :
- * - la forme des DTO internes (rôles autorisés) et publics (non-nominatifs) ;
- * - la **dérivation du statut mineur** (âge < 18, calculé à la lecture) ;
- * - la **règle de projection** « zéro donnée personnelle de joueur en public »,
- *   appliquée **côté API** (DT-006, jamais front-only).
+ * This file is the **single source of truth** for:
+ * - the shape of the internal DTOs (authorized roles) and public ones
+ *   (non-nominative);
+ * - the **derivation of the minor status** (age < 18, computed at read time);
+ * - the rule "zero personal player data in public", applied **on the API
+ *   side** (DT-006, never front-only).
  *
  * ─────────────────────────────────────────────────────────────────────────────
- * POLITIQUE DE PROJECTION RGPD — **ACTÉE par le PO sur E5 (2026-09-04)**. Point
- * de vérité unique : {@link projectPlayerForRoles} / {@link stripPersonalFields}.
- * Principe **non négociable** : **aucune donnée personnelle/nominative d'AUCUN
- * joueur — majeurs INCLUS — ne franchit l'API vers une surface publique**
- * (arbitrage prudent du stakeholder : l'ancienne hypothèse « majeurs exposés
- * nominativement » est **rejetée**).
+ * GDPR PROJECTION POLICY — **SET by the PO on E5 (2026-09-04)**. Single point
+ * of truth: {@link projectPlayerForRoles} / {@link stripPersonalFields}.
+ * **Non-negotiable** principle: **no personal/nominative data of ANY player —
+ * adults INCLUDED — crosses the API towards a public surface** (cautious
+ * stakeholder ruling: the former "adults exposed by name" assumption is
+ * **rejected**).
  *
- *  1. Données personnelles d'un joueur = {@link PLAYER_PERSONAL_FIELDS}
- *     (`firstName`, `lastName`, `birthDate`). Cette liste **pilote réellement**
- *     l'omission (voir {@link stripPersonalFields} : mécanisme = discours, la
- *     constante n'est pas décorative — finding F-US002-1). `id` (UUID opaque),
- *     `isMinor` (booléen dérivé) et les rattachements structurels n'en sont pas.
- *  2. « Mineur » = âge < {@link MINOR_AGE_THRESHOLD} ans, **dérivé de
- *     `birthDate` à la lecture** (pas un booléen figé qui dériverait dans le temps).
- *  3. **Seuil d'autorisation = rôle `coach`** : présence de ce rôle → roster
- *     **complet** ({@link PlayerDto}, tous champs). **En son absence** (un
- *     `bureau-admin` seul ne suffit pas — pas de hiérarchie) → **tous** les
- *     {@link PLAYER_PERSONAL_FIELDS} sont retirés, pour **tout** joueur (majeur
- *     comme mineur) : projection {@link NonPersonalPlayerDto} (aucun nom,
- *     aucune date de naissance).
- *  4. **Surface publique = agrégat non-nominatif** : l'effectif public expose
- *     l'équipe + un **compte de joueurs** ({@link PublicEffectifDto}), **sans
- *     aucun individu nominatif**. Invariant (finding F-US002-4) : aucune route
- *     publique ne sérialise un `PlayerDto` porteur de champs personnels — couvert
- *     par un test de non-fuite explicite (mineurs ET majeurs).
+ *  1. Personal data of a player = {@link PLAYER_PERSONAL_FIELDS}
+ *     (`firstName`, `lastName`, `birthDate`). This list **really drives** the
+ *     omission (see {@link stripPersonalFields}: mechanism = discourse, the
+ *     constant is not decorative — finding F-US002-1). `id` (opaque UUID),
+ *     `isMinor` (derived boolean) and structural links are not personal data.
+ *  2. "Minor" = age < {@link MINOR_AGE_THRESHOLD}, **derived from `birthDate`
+ *     at read time** (not a frozen boolean that would drift over time).
+ *  3. **Authorization threshold = `coach` role**: with that role → **full**
+ *     roster ({@link PlayerDto}, all fields). **Without it** (a `bureau-admin`
+ *     alone is not enough — no hierarchy) → **all** the
+ *     {@link PLAYER_PERSONAL_FIELDS} are removed, for **every** player (adult
+ *     or minor): {@link NonPersonalPlayerDto} projection (no name, no birth
+ *     date).
+ *  4. **Public surface = non-nominative aggregate**: the public roster exposes
+ *     the team + a **player count** ({@link PublicEffectifDto}), **without any
+ *     nominative individual**. Invariant (finding F-US002-4): no public route
+ *     serializes a `PlayerDto` carrying personal fields — covered by an
+ *     explicit non-leak test (minors AND adults).
  * ─────────────────────────────────────────────────────────────────────────────
  */
 
@@ -44,8 +45,8 @@ import type { Role } from './auth';
 import type { OfficialsRequirement } from './officials';
 
 /**
- * Champs considérés comme **données personnelles** d'un joueur (classification
- * RGPD — hypothèse 1). `id` et `isMinor` en sont volontairement exclus.
+ * Fields considered **personal data** of a player (GDPR classification —
+ * assumption 1). `id` and `isMinor` are deliberately excluded.
  */
 export const PLAYER_PERSONAL_FIELDS = [
   'firstName',
@@ -53,12 +54,12 @@ export const PLAYER_PERSONAL_FIELDS = [
   'birthDate',
 ] as const;
 
-/** Un des champs personnels d'un joueur. */
+/** One of the personal fields of a player. */
 export type PlayerPersonalField = (typeof PLAYER_PERSONAL_FIELDS)[number];
 
-// ── DTO internes (rôles autorisés) ──────────────────────────────────────────
+// ── Internal DTOs (authorized roles) ──────────────────────────────────────────
 
-/** Catégorie du club (ex. jeunes, séniors, féminines). */
+/** Club category (e.g. youth, seniors, women). */
 export interface CategoryDto {
   readonly id: string;
   readonly name: string;
@@ -66,21 +67,21 @@ export interface CategoryDto {
   readonly updatedAt: string;
 }
 
-/** Équipe rattachée à une catégorie. */
+/** Team attached to a category. */
 export interface TeamDto {
   readonly id: string;
   readonly categoryId: string;
   readonly name: string;
-  /** Besoin en officiels copié dans un match à sa création ; `null` = pas de défaut. */
+  /** Officials requirement copied into a match at creation; `null` = no default. */
   readonly officialDefaults: OfficialsRequirement | null;
   readonly createdAt: string;
   readonly updatedAt: string;
 }
 
 /**
- * Joueur — **représentation interne complète** (rôles autorisés uniquement).
- * Contient les données personnelles ; `isMinor` est **dérivé** de `birthDate`
- * à la lecture (US-010). N'est **jamais** servie telle quelle au `public`.
+ * Player — **full internal representation** (authorized roles only). Holds
+ * the personal data; `isMinor` is **derived** from `birthDate` at read time
+ * (US-010). **Never** served as is to the `public`.
  */
 export interface PlayerDto {
   readonly id: string;
@@ -93,24 +94,33 @@ export interface PlayerDto {
   readonly updatedAt: string;
 }
 
-/** Effectif complet d'une équipe (rôles autorisés). */
-export interface EffectifDto {
-  readonly team: TeamDto;
-  readonly players: readonly PlayerDto[];
+/** A player account in a team roster; the birth date is never exposed. */
+export interface RosterPlayerDto {
+  /** Id of the account. */
+  readonly id: string;
+  readonly firstName: string;
+  readonly lastName: string;
+  readonly isMinor: boolean;
 }
 
-// ── DTO non-nominatifs / publics ─────────────────────────────────────────────
+/** Full roster of a team (coaches of the team only). */
+export interface EffectifDto {
+  readonly team: TeamDto;
+  readonly players: readonly RosterPlayerDto[];
+}
+
+// ── Non-nominative / public DTOs ─────────────────────────────────────────────
 
 /**
- * Représentation **non-nominative** d'un joueur en l'absence du rôle `coach` :
- * c'est exactement {@link PlayerDto} **privé de tous** ses
- * {@link PLAYER_PERSONAL_FIELDS} (aucun nom, aucune date de naissance). Type
- * dérivé par `Omit` pour que l'ajout d'un futur champ personnel à la liste le
- * retire **automatiquement** ici (mécanisme piloté par la constante).
+ * **Non-nominative** representation of a player without the `coach` role:
+ * exactly {@link PlayerDto} **stripped of all** its
+ * {@link PLAYER_PERSONAL_FIELDS} (no name, no birth date). Derived through
+ * `Omit` so that adding a future personal field to the list removes it
+ * **automatically** here (mechanism driven by the constant).
  */
 export type NonPersonalPlayerDto = Omit<PlayerDto, PlayerPersonalField>;
 
-/** Équipe telle qu'exposée au `public` (aucune donnée personnelle). */
+/** Team as exposed to the `public` (no personal data). */
 export interface PublicTeamDto {
   readonly id: string;
   readonly categoryId: string;
@@ -118,22 +128,22 @@ export interface PublicTeamDto {
 }
 
 /**
- * Effectif **public** d'une équipe : **agrégat non-nominatif** (décision PO E5).
- * Expose l'équipe et le **nombre de joueurs** — **aucun individu nominatif**,
- * ni pour un majeur ni pour un mineur.
+ * **Public** roster of a team: **non-nominative aggregate** (PO decision E5).
+ * Exposes the team and the **player count** — **no nominative individual**,
+ * neither adult nor minor.
  */
 export interface PublicEffectifDto {
   readonly team: PublicTeamDto;
   readonly playerCount: number;
 }
 
-// ── Projection RGPD (point de vérité unique — DT-006, côté API) ──────────────
+// ── GDPR projection (single point of truth — DT-006, API side) ──────────────
 
 /**
- * Retire d'un joueur **tous** les {@link PLAYER_PERSONAL_FIELDS} (finding
- * F-US002-1 : la constante **pilote** l'omission — mécanisme, pas décor).
- * Renvoie une projection {@link NonPersonalPlayerDto} sans nom ni date de
- * naissance. Ajouter un champ à la constante le retire ici sans autre changement.
+ * Removes **all** the {@link PLAYER_PERSONAL_FIELDS} from a player (finding
+ * F-US002-1: the constant **drives** the omission — mechanism, not decoration).
+ * Returns a {@link NonPersonalPlayerDto} projection without name or birth
+ * date. Adding a field to the constant removes it here with no other change.
  */
 export function stripPersonalFields(player: PlayerDto): NonPersonalPlayerDto {
   const copy: Record<string, unknown> = { ...player };
@@ -143,15 +153,16 @@ export function stripPersonalFields(player: PlayerDto): NonPersonalPlayerDto {
   return copy as NonPersonalPlayerDto;
 }
 
-/** Réduit une équipe interne à sa représentation publique. */
+/** Reduces an internal team to its public representation. */
 export function toPublicTeam(team: TeamDto): PublicTeamDto {
   return { id: team.id, categoryId: team.categoryId, name: team.name };
 }
 
 /**
- * Projette **un** joueur selon les rôles du demandeur (point de vérité unique).
- * Rôle `coach` présent : représentation interne complète ; sinon projection
- * **non-nominative** (DF-006 : seuil = coach ; `bureau-admin` seul ne suffit pas).
+ * Projects **one** player according to the caller's roles (single point of
+ * truth). `coach` role present: full internal representation; otherwise
+ * **non-nominative** projection (DF-006: threshold = coach; `bureau-admin`
+ * alone is not enough).
  */
 export function projectPlayerForRoles(
   player: PlayerDto,
@@ -163,7 +174,7 @@ export function projectPlayerForRoles(
   return stripPersonalFields(player);
 }
 
-/** Projette un effectif joueur par joueur via {@link projectPlayerForRoles}. */
+/** Projects a roster player by player through {@link projectPlayerForRoles}. */
 export function projectEffectifForRoles(
   players: readonly PlayerDto[],
   roles: readonly Role[],
@@ -175,9 +186,9 @@ export function projectEffectifForRoles(
 }
 
 /**
- * Construit l'**effectif public** (agrégat non-nominatif — décision PO E5) :
- * l'équipe projetée + le **nombre de joueurs**. **Aucun individu** n'est
- * sérialisé, donc aucune donnée personnelle (de qui que ce soit) ne peut fuir.
+ * Builds the **public roster** (non-nominative aggregate — PO decision E5):
+ * the projected team + the **player count**. **No individual** is serialized,
+ * so no personal data (of anyone) can leak.
  */
 export function projectPublicEffectif(
   team: TeamDto,
@@ -186,48 +197,48 @@ export function projectPublicEffectif(
   return { team: toPublicTeam(team), playerCount: players.length };
 }
 
-// ── Codes d'erreur du référentiel ────────────────────────────────────────────
+// ── Reference data error codes ────────────────────────────────────────────
 
-/** Codes d'erreur stables du référentiel (consommés par le front via le code). */
+/** Stable reference data error codes (consumed by the front end by code). */
 export const REFERENTIEL_ERROR_CODES = {
-  /** Corps de requête invalide (champ manquant / format). */
+  /** Invalid request body (missing field / format). */
   VALIDATION_ERROR: 'VALIDATION_ERROR',
-  /** Ressource cible introuvable. */
+  /** Target resource not found. */
   NOT_FOUND: 'NOT_FOUND',
-  /** Opération en conflit (ex. suppression d'une catégorie encore référencée). */
+  /** Conflicting operation (e.g. deleting a category that is still referenced). */
   CONFLICT: 'CONFLICT',
-  /** Suppression d'une équipe qui porte encore des événements (spec événements). */
+  /** Deleting a team that still has events (events spec). */
   TEAM_HAS_EVENTS: 'TEAM_HAS_EVENTS',
 } as const;
 
-/** Union des codes d'erreur du référentiel. */
+/** Union of the reference data error codes. */
 export type ReferentielErrorCode =
   (typeof REFERENTIEL_ERROR_CODES)[keyof typeof REFERENTIEL_ERROR_CODES];
 
-// ── Corps de requêtes (écriture, réservée bureau-admin) ──────────────────────
+// ── Request bodies (writes, bureau-admin only) ──────────────────────
 
-/** Création / mise à jour d'une catégorie. */
+/** Creation / update of a category. */
 export interface CategoryInput {
   readonly name: string;
 }
 
-/** Création d'une équipe. */
+/** Creation of a team. */
 export interface CreateTeamInput {
   readonly categoryId: string;
   readonly name: string;
-  /** `null` = supprimer, absent = inchangé. */
+  /** `null` = remove, absent = unchanged. */
   readonly officialDefaults?: OfficialsRequirement | null;
 }
 
-/** Mise à jour d'une équipe (champs optionnels). */
+/** Update of a team (optional fields). */
 export interface UpdateTeamInput {
   readonly categoryId?: string;
   readonly name?: string;
-  /** `null` = supprimer, absent = inchangé. */
+  /** `null` = remove, absent = unchanged. */
   readonly officialDefaults?: OfficialsRequirement | null;
 }
 
-/** Création d'un joueur (rattachement d'équipe optionnel dès la création). */
+/** Creation of a player (team assignment optional from creation). */
 export interface CreatePlayerInput {
   readonly firstName: string;
   readonly lastName: string;
@@ -235,7 +246,7 @@ export interface CreatePlayerInput {
   readonly teamId?: string | null;
 }
 
-/** Mise à jour d'un joueur (champs optionnels). */
+/** Update of a player (optional fields). */
 export interface UpdatePlayerInput {
   readonly firstName?: string;
   readonly lastName?: string;
@@ -243,7 +254,7 @@ export interface UpdatePlayerInput {
   readonly teamId?: string | null;
 }
 
-/** Rattachement d'un joueur à une équipe (ou détachement avec `null`). */
+/** Assignment of a player to a team (or detachment with `null`). */
 export interface AssignPlayerTeamInput {
   readonly teamId: string | null;
 }

@@ -10,7 +10,7 @@
     <mat-card>
       <mat-card-content>
         @if (data.players.length === 0) {
-        <p>Aucun joueur rattaché à cette équipe pour le moment.</p>
+        <p>Aucun joueur dans cette équipe pour le moment.</p>
         } @else {
         <mat-list>
           @for (player of data.players; track player.id) {

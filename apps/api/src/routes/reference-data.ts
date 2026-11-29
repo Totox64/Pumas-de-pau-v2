@@ -6,15 +6,20 @@ import {
   projectPublicEffectif,
   toPublicTeam,
   validBirthDate,
+  type EffectifDto,
   type OfficialsRequirement,
 } from '@pumas/shared-contracts';
 import type { AppEnv } from '../bindings';
-import { requireRole } from '../middleware/auth';
+import { requireAuth, requireRole } from '../middleware/auth';
 import { error } from '../http/responses';
 import { readJson } from '../http/request';
 import { CategoryRepository } from '../referentiel/categories';
 import { TeamRepository } from '../referentiel/teams';
 import { PlayerRepository } from '../referentiel/players';
+import { TeamRosterRepository } from '../referentiel/team-roster';
+import { isTeamCoach } from '../attendance/attendance-access';
+import { resolveAccess } from '../evenements/scope';
+import { EffectiveDiplomas } from '../officials/effective-diplomas';
 
 /**
  * Endpoints of the **reference data**: categories / teams / players
@@ -23,8 +28,8 @@ import { PlayerRepository } from '../referentiel/players';
  * Authorization through **independent roles on the API side** (DT-006, the
  * front end is never trusted; no hierarchy):
  * - **writes + management reads** restricted to the `bureau-admin` role;
- * - **full roster** (named, minors included) restricted to the `coach` role
- *   (a `bureau-admin` alone has no access);
+ * - **named roster** (player accounts of a team) restricted to the coaches of
+ *   that team (a `bureau-admin` alone, or a coach of another team, gets 404);
  * - **projected public read** (`/public/*`) without authentication, through
  *   the **GDPR projection** (`projectEffectifForRoles`, single source of
  *   truth): no personal player data is emitted (US-010).
@@ -273,11 +278,17 @@ export const referenceDataRoute = new Hono<AppEnv>()
     }
     return c.body(null, 204);
   })
-  // Full roster (named, minors included): coach role required.
-  .get('/teams/:id/effectif', requireRole('coach'), async (c) => {
+  // Named roster: the player accounts of the team, for its coaches only.
+  .get('/teams/:id/effectif', requireAuth, async (c) => {
     const id = c.req.param('id');
-    const teams = new TeamRepository(c.env.DB);
-    const team = await teams.findById(id);
+    const access = await resolveAccess(
+      c.env.DB,
+      c.get('session'),
+      EffectiveDiplomas.lazy(c.env.DB),
+    );
+    const team = isTeamCoach(access, id)
+      ? await new TeamRepository(c.env.DB).findById(id)
+      : null;
     if (!team) {
       return error(
         c,
@@ -286,15 +297,8 @@ export const referenceDataRoute = new Hono<AppEnv>()
         'Équipe introuvable.',
       );
     }
-    const players = new PlayerRepository(c.env.DB);
-    // Projection by the current roles (single source of truth, see
-    // `projectEffectifForRoles`); the guard above already requires `coach`, so
-    // the roster is always complete here.
-    const roster = projectEffectifForRoles(
-      await players.listByTeam(id),
-      c.get('session').roles,
-    );
-    return c.json({ team, players: roster }, 200);
+    const players = await new TeamRosterRepository(c.env.DB).players(id);
+    return c.json<EffectifDto>({ team, players }, 200);
   })
 
   // ── Players (bureau-admin) ─────────────────────────────────────────────────
