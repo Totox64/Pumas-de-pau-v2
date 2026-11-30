@@ -95,6 +95,11 @@ export class App {
     hasRole(this.auth.roles(), 'bureau-admin'),
   );
 
+  /** Expense reports screen: coach only. */
+  protected readonly isCoach = computed(() =>
+    hasRole(this.auth.roles(), 'coach'),
+  );
+
   protected readonly isOfficialAdmin = computed(() =>
     hasRole(this.auth.roles(), 'officiel-admin'),
   );
@@ -118,7 +123,11 @@ export class App {
    * without a role).
    */
   protected readonly hasNavigation = computed(
-    () => this.canSeeEvents() || this.isBureauAdmin() || this.isOfficialAdmin(),
+    () =>
+      this.canSeeEvents() ||
+      this.isBureauAdmin() ||
+      this.isCoach() ||
+      this.isOfficialAdmin(),
   );
 
   /** URL of the current page, updated after every navigation. */

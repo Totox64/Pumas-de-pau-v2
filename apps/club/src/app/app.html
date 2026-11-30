@@ -63,6 +63,17 @@
       >
         Événements
       </a>
+      } @if (isCoach()) {
+      <a
+        mat-list-item
+        routerLink="/notes-de-frais"
+        routerLinkActive="app-shell__nav-link--active"
+        ariaCurrentWhenActive="page"
+        data-testid="nav-expense-reports"
+        (click)="closeDrawer()"
+      >
+        Notes de frais
+      </a>
       } @if (isOfficialAdmin()) {
       <a
         mat-list-item
@@ -206,6 +217,16 @@
             data-testid="nav-events"
           >
             Événements
+          </a>
+          } @if (isCoach()) {
+          <a
+            routerLink="/notes-de-frais"
+            routerLinkActive="app-shell__nav-link--active"
+            ariaCurrentWhenActive="page"
+            class="app-shell__nav-link"
+            data-testid="nav-expense-reports"
+          >
+            Notes de frais
           </a>
           } @if (isOfficialAdmin()) {
           <a

@@ -567,6 +567,32 @@ describe.each([
       );
     });
 
+    it('un coach voit « Notes de frais » entre « Événements » et « Officiels »', async () => {
+      configureShell({
+        compact,
+        user: { ...COACH, roles: ['coach', 'officiel-admin'] },
+      });
+      const fixture = await render();
+      const link = q(fixture, 'a[data-testid="nav-expense-reports"]');
+      expect(link?.getAttribute('href')).toBe('/notes-de-frais');
+      expect(link?.textContent?.trim()).toBe('Notes de frais');
+      expect(link?.previousElementSibling).toBe(
+        q(fixture, '[data-testid="nav-events"]'),
+      );
+      expect(link?.nextElementSibling).toBe(
+        q(fixture, '[data-testid="nav-officials"]'),
+      );
+    });
+
+    it('un bureau-admin sans rôle coach ne la voit pas', async () => {
+      for (const user of [ADMIN, OFFICIAL_ADMIN, NO_ROLE, null]) {
+        TestBed.resetTestingModule();
+        configureShell({ compact, user });
+        const fixture = await render();
+        expect(q(fixture, '[data-testid="nav-expense-reports"]')).toBeFalsy();
+      }
+    });
+
     it('affiche « Événements » pour tout compte portant un rôle, pas pour un visiteur ni un compte sans rôle', async () => {
       configureShell({ compact });
       let fixture = await render();
@@ -612,7 +638,12 @@ describe.each([
         expect(link?.getAttribute('href')).toBe('/presences');
         expect(link?.textContent?.trim()).toBe('Présences');
         expect(link?.previousElementSibling).toBe(
-          q(fixture, '[data-testid="nav-events"]'),
+          q(
+            fixture,
+            user.roles.includes('coach')
+              ? '[data-testid="nav-expense-reports"]'
+              : '[data-testid="nav-events"]',
+          ),
         );
         expect(link?.nextElementSibling).toBeNull();
       }
@@ -672,6 +703,7 @@ describe.each([
         'Bureau admin',
         'Comptes',
         'Événements',
+        'Notes de frais',
         'Officiels',
         'Présences',
       ]);

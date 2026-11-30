@@ -30,6 +30,7 @@ import { roleGuard } from './core/auth/role.guard';
  *   any role or a player child (`accessGuard`), `/presences` a coach, a player
  *   or a parent of a player child, `/boutique` needs any role (a list,
  *   aligned with `requireAnyRole` on the API),
+ *   `/notes-de-frais` (expense reports of the coach's teams) needs `coach`,
  *   `/officiels` needs `officiel-admin`.
  * - Reference data (US-002, bureau-admin screens) under `/referentiel/*`:
  *   the hub, then the categories / teams CRUD screens
@@ -180,6 +181,17 @@ export const appRoutes: Route[] = [
     canActivate: [roleGuard('bureau-admin')],
     loadComponent: () =>
       import('./pages/accounts/accounts').then((m) => m.Accounts),
+  },
+  {
+    // Expense reports of the coach's teams, aligned with the coach scope of
+    // `/api/expense-reports` on the API.
+    path: 'notes-de-frais',
+    title: 'Notes de frais',
+    canActivate: [roleGuard('coach')],
+    loadComponent: () =>
+      import('./pages/expense-reports/expense-reports').then(
+        (m) => m.ExpenseReports,
+      ),
   },
   {
     // Officials overview (diplomas, activity, validity), aligned with
