@@ -72,13 +72,14 @@ courant**, pas l'historique du raisonnement.
   précisent la frontière.
 
 ### [DT-004] Persistance : tout Cloudflare (D1, KV, R2)
-- 2026-08-09 · actée (révisée 2026-09-26) · liens : DT-002, DT-005, DT-006, DF-001, DT-034, DT-038
+- 2026-08-09 · actée (révisée 2026-11-30) · liens : DT-002, DT-005, DT-006, DF-001, DT-034, DT-038, DT-068
 - **Décision** : **D1** (location hint Europe) pour comptes/rôles, référentiel
   (catégories/équipes), **événements** (matchs/entraînements), officiels
   (`user_diplomas`, `team_official_defaults`, `match_officials`,
   `event_official_responses`), abonnements push (`push_subscriptions`),
-  convocations, présence, sélection et contenu éditable de la vitrine ; **KV** pour sessions/jetons, cache, config ; **R2** pour médias et assets
-  lourds.
+  convocations, présence, sélection, notes de frais et contenu éditable de la vitrine ; **KV** pour
+  sessions/jetons, cache, config ; **R2** pour médias, assets lourds et fichiers privés (tickets des
+  notes de frais, DT-068).
 - **Pourquoi** : la gestion d'équipe exige du relationnel multi-utilisateurs ; la
   vitrine du contenu et des médias ; le tout en free tier et en UE.
 - **Écarté** : BaaS externe (tout-Cloudflare, UE) ; KV comme store principal
@@ -1258,6 +1259,22 @@ courant**, pas l'historique du raisonnement.
   PR du propriétaire qui touche `.github/`). Approuver une PR qui touche `.github/`, c'est aussi
   approuver ses checks. Garantie valable tant que le propriétaire est le seul compte en écriture.
 
+### [DT-068] Notes de frais : tickets privés en R2, plafond de stockage, export dans le navigateur
+- 2026-11-30 · actée · liens : DF-023, DT-002, DT-004, DT-006, DT-022, DT-030, DT-043, DT-056 · arbitrage humain
+- **Décision** : tables `expense_reports`, `expense_report_lines`, `expense_report_tickets`. Tickets sous
+  le préfixe `expense-tickets/` du bucket `MEDIA`, nom généré, servis seulement par
+  `GET /api/expense-reports/:id/tickets/:ticketId` après contrôle du périmètre, `no-store`, URL sans
+  extension. Taille de chaque ticket en D1 ; plafond `EXPENSE_TICKETS_MAX_BYTES` par environnement (8 Go
+  staging, 1 Go dev, absent = 0), ajout refusé s'il ferait dépasser. Photos réduites sur l'appareil
+  (2 000 px, JPEG). Export fabriqué dans le navigateur (`jspdf`, `fflate`, polices Archivo en TTF
+  auto-hébergées), chargé au clic.
+- **Pourquoi** : 10 ms de calcul et 10 Go partagés en free tier.
+- **Écarté** : export par le serveur (10 ms) ; PDF stocké au dépôt (à refaire à chaque modification) ;
+  bucket dédié (infra en plus) ; occupation lue chez Cloudflare (jeton d'API de plus).
+- **Impact** : dépôts simultanés pouvant dépasser le plafond de quelques Mo (marge de 1 Go) ; listes sans
+  pagination (quelques centaines de notes) ; `jspdf` installe des dépendances optionnelles jamais
+  chargées ; le plafond de la production se fixe à son ouverture (PO-T3).
+
 ---
 
 ## Points ouverts / différés
@@ -1275,4 +1292,4 @@ courant**, pas l'historique du raisonnement.
 | PO-T9 | Centralisation de `MIN_PASSWORD_LENGTH` | Résolu → DT-023 |
 | PO-T10 | Mise à jour du service worker : une PWA ouverte garde l'ancien bundle tant que l'utilisateur ne recharge pas ; un changement de contrat d'API (premier cas : `officials` refusé par `PUT /events/:id`, DF-010) casse ces clients avec un message trompeur | Résolu → DT-014 (snack-bar « Recharger », dette assumée) |
 | PO-T11 | Protection CSRF au-delà de `SameSite=Lax` (DT-021) : `Lax` admet les requêtes de tout le site `totoshomelab.com` (wildcard → Tunnel du homelab compris) ; aucun contrôle d'`Origin`/`Sec-Fetch-Site` sur les méthodes mutantes, `Content-Type` JSON non exigé, cookie de session sans préfixe `__Host-` | À traiter dans un chantier dédié **avant la production** (PO-T3), ou dès que dev/staging héberge des données réelles. Pistes : middleware Worker refusant POST/PUT/PATCH/DELETE dont l'`Origin` ≠ l'hôte servi (sans `Origin` : refus, ou repli sur `Sec-Fetch-Site: same-origin`), `Content-Type: application/json` exigé, cookie `__Host-` (sessions invalidées au déploiement) |
-| PO-T12 | Durées de conservation et purge des données (RGPD) : la politique de confidentialité affiche « [à compléter : durées par catégorie de données] » et aucune purge (ni procédure, ni automatisme) des anciens membres n'existe : seule la suppression unitaire est possible (`DELETE /users/:id`) | Dette, à traiter **avant la production** (PO-T3), avec validation du bureau. Proposition (référentiel CNIL, ligne « Associations : gestion des membres » : pas de conservation après le départ sauf consentement) : comptes et données des membres (identité, date de naissance, e-mail, rôles, équipes, responsables légaux, diplômes et disponibilités des officiels, états de présence aux évènements ; comptes mineurs et responsables légaux sans prolongation) pendant l'adhésion, suppression si non réinscrit à la fin de la période d'inscription de la saison suivante (ex. 31 décembre) ; mot de passe haché et abonnements push supprimés avec le compte (push : aussi au désabonnement) ; cookie de session 7 jours max (`SESSION_TTL_SECONDS`) ; journaux de l'hébergeur selon Cloudflare (CNIL : 6 mois à 1 an) ; e-mails reçus par le club (boîte Gmail) le temps de traiter la demande ; trace d'une demande d'exercice de droits quelques années (opposition : 3 ans min.). Licences (FFBS) et pièces comptables (10 ans) hors application. À livrer : texte de la section « Durées de conservation », droits manquants de la politique (limitation, directives post-mortem), procédure écrite du bureau pour les demandes reçues par e-mail (répondre uniquement à l'adresse du compte, vérifier qu'un demandeur pour un mineur figure parmi ses responsables légaux) + purge des comptes (procédure manuelle du bureau en fin de saison sur le modèle de DF-004, à étendre lors de l'arbitrage, puis purge automatique) |
+| PO-T12 | Durées de conservation et purge des données (RGPD) : la politique de confidentialité affiche « [à compléter : durées par catégorie de données] » et aucune purge (ni procédure, ni automatisme) des anciens membres n'existe : seule la suppression unitaire est possible (`DELETE /users/:id`) | Dette, à traiter **avant la production** (PO-T3), avec validation du bureau. Proposition (référentiel CNIL, ligne « Associations : gestion des membres » : pas de conservation après le départ sauf consentement) : comptes et données des membres (identité, date de naissance, e-mail, rôles, équipes, responsables légaux, diplômes et disponibilités des officiels, états de présence aux évènements ; comptes mineurs et responsables légaux sans prolongation) pendant l'adhésion, suppression si non réinscrit à la fin de la période d'inscription de la saison suivante (ex. 31 décembre) ; mot de passe haché et abonnements push supprimés avec le compte (push : aussi au désabonnement) ; cookie de session 7 jours max (`SESSION_TTL_SECONDS`) ; journaux de l'hébergeur selon Cloudflare (CNIL : 6 mois à 1 an) ; e-mails reçus par le club (boîte Gmail) le temps de traiter la demande ; trace d'une demande d'exercice de droits quelques années (opposition : 3 ans min.). Licences (FFBS) et pièces comptables (10 ans) hors application ; les notes de frais et leurs tickets vivent dans l'application jusqu'à leur suppression par le bureau, noms compris après la suppression du compte, l'archive exportée, gardée 10 ans, restant hors application. À livrer : texte de la section « Durées de conservation », droits manquants de la politique (limitation, directives post-mortem), procédure écrite du bureau pour les demandes reçues par e-mail (répondre uniquement à l'adresse du compte, vérifier qu'un demandeur pour un mineur figure parmi ses responsables légaux) + purge des comptes (procédure manuelle du bureau en fin de saison sur le modèle de DF-004, à étendre lors de l'arbitrage, puis purge automatique) |
