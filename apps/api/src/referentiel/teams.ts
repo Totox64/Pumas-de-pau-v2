@@ -168,4 +168,13 @@ export class TeamRepository {
       .first<{ n: number }>();
     return row?.n ?? 0;
   }
+
+  /** Number of attached expense reports (deletion guard). */
+  async countExpenseReports(id: string): Promise<number> {
+    const row = await this.db
+      .prepare('SELECT COUNT(*) AS n FROM expense_reports WHERE team_id = ?')
+      .bind(id)
+      .first<{ n: number }>();
+    return row?.n ?? 0;
+  }
 }

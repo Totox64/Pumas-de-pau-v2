@@ -593,4 +593,21 @@ describe('notes de frais : formulaire, dépôt, modification, suppression', () =
       ).toBe(1);
     });
   });
+
+  describe('DELETE /teams/:id', () => {
+    it('une équipe qui porte une note de frais ne se supprime pas', async () => {
+      h.seed.team('t3', 'U9');
+      h.seed.expenseReport({ id: 'r-t3', teamId: 't3' });
+      await h.loginAs('admin');
+      const res = await h.request('/api/teams/t3', { method: 'DELETE' });
+      expect(res.status).toBe(409);
+      expect(await res.json()).toEqual({
+        error: {
+          code: 'TEAM_HAS_EXPENSE_REPORTS',
+          message: 'Équipe encore rattachée à des notes de frais.',
+        },
+      });
+      expect(count(`SELECT COUNT(*) AS n FROM teams WHERE id = 't3'`)).toBe(1);
+    });
+  });
 });

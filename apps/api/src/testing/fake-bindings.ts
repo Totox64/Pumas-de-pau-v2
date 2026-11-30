@@ -436,6 +436,13 @@ export class FakeStatement {
               ),
       } as T;
     }
+    if (
+      sql.startsWith(
+        'SELECT COUNT(*) AS n FROM expense_reports WHERE team_id = ?',
+      )
+    ) {
+      return { n: 0 } as T;
+    }
     if (sql.startsWith('SELECT COUNT(*) AS n FROM events WHERE team_id = ?')) {
       return { n: db.events.filter((r) => r.team_id === a[0]).length } as T;
     }
