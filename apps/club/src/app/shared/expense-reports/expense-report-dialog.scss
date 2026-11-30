@@ -1,0 +1,165 @@
+// Three blocks in the order of the PDF: trip, expenses, tickets.
+.expense {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  padding-top: var(--space-4);
+}
+.expense__block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.expense__legend {
+  display: flex;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-4);
+  padding: 0;
+  font-family: var(--font-label);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink);
+}
+.expense__count {
+  font-weight: 600;
+  color: var(--grey-700);
+}
+.expense__payee {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+// Type and amount side by side, the removal at the end (its column is kept
+// for a single line so every line lines up).
+.expense__line {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-1) var(--space-3) var(--space-3);
+  border: 1px solid var(--grey-200);
+  border-radius: var(--radius-card);
+  > mat-form-field {
+    margin-right: var(--space-2);
+  }
+}
+.expense__line-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 128px 40px;
+  align-items: start;
+  gap: var(--space-2);
+}
+.expense__amount {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.expense__remove-line {
+  margin-top: var(--space-2);
+}
+.expense__tickets {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: var(--space-3);
+}
+.expense__ticket,
+.expense__add-ticket {
+  position: relative;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-width: 0;
+  aspect-ratio: 3 / 4;
+  padding: var(--space-2);
+  border-radius: var(--radius-card);
+}
+.expense__ticket {
+  background: var(--grey-50);
+  border: 1px solid var(--grey-200);
+}
+.expense__ticket-icon {
+  width: 32px;
+  height: 32px;
+  font-size: 32px;
+  color: var(--grey-700);
+}
+.expense__ticket-name {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 11.5px;
+  color: var(--grey-700);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.expense__ticket-remove {
+  position: absolute;
+  top: 0;
+  right: 0;
+}
+.expense__add-ticket {
+  border: 1.5px dashed var(--pumas-gold-text);
+  background: var(--pumas-gold-pale);
+  color: var(--pumas-gold-text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  &:focus-visible {
+    outline: var(--focus-ring);
+  }
+}
+.expense__add-ticket--blocked {
+  border-color: var(--grey-200);
+  background: var(--grey-50);
+  color: var(--grey-400);
+  cursor: default;
+}
+.expense__add-info {
+  position: absolute;
+  top: var(--space-2);
+  right: var(--space-2);
+  width: 16px;
+  height: 16px;
+  font-size: 16px;
+}
+.expense__error {
+  margin: 0;
+  font: var(--mat-sys-body-small);
+  color: var(--loss);
+}
+.expense__banner {
+  margin: var(--space-4) 0 0;
+  padding: var(--space-3) var(--space-4);
+  background: var(--pumas-gold-pale);
+  border: 1px solid var(--pumas-gold-light);
+  border-radius: var(--radius-card);
+}
+// Total in the bar note: label and amount on one line, spread on mobile.
+.expense__total {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.expense__total-label {
+  font-family: var(--font-label);
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--grey-700);
+}
+.expense__total-amount {
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
