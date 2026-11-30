@@ -40,22 +40,44 @@
   }
   col:nth-child(4),
   col:nth-child(5) {
-    width: 116px;
+    width: 124px;
   }
   col:nth-child(6) {
     width: 84px;
   }
   col:nth-child(7) {
-    width: 60px;
+    width: 72px;
   }
   col:nth-child(8) {
-    width: 108px;
+    width: 130px;
   }
   col:nth-child(9) {
-    width: 92px;
+    width: 96px;
   }
   col:nth-child(10) {
     width: 168px;
+  }
+  // Mockup proportions once the content is wide enough for them.
+  @media (min-width: 1260px) {
+    col:nth-child(1) {
+      width: 100px;
+    }
+    col:nth-child(2) {
+      width: 74px;
+    }
+    col:nth-child(4),
+    col:nth-child(5) {
+      width: 150px;
+    }
+    col:nth-child(6) {
+      width: 100px;
+    }
+    col:nth-child(7) {
+      width: 76px;
+    }
+    col:nth-child(9) {
+      width: 104px;
+    }
   }
 }
 .expense-reports-admin__table th {
@@ -69,6 +91,7 @@
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--grey-700);
+  white-space: nowrap;
 }
 .expense-reports-admin__table td {
   padding: var(--space-2) var(--space-3);
@@ -111,6 +134,9 @@
 .expense-reports-admin__table td.expense-reports-admin__actions {
   white-space: nowrap;
   text-align: right;
+  > * {
+    vertical-align: middle;
+  }
 }
 // Replaces the export button while the archive is being built.
 .expense-reports-admin__exporting {
