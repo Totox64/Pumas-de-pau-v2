@@ -1,0 +1,55 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 220px;
+  font-size: 13px;
+  color: var(--grey-700);
+}
+.storage-meter__text {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  strong {
+    font-weight: 600;
+    color: var(--ink);
+  }
+}
+.storage-meter__icon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  font-size: 16px;
+  line-height: 1;
+  color: var(--grey-700);
+}
+.storage-meter__track {
+  display: block;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--grey-200);
+  overflow: hidden;
+}
+.storage-meter__bar {
+  display: block;
+  height: 100%;
+  background: var(--black);
+}
+
+// Colors by level: pending above the alert ratio, loss once full.
+:host([data-level='alert']) {
+  .storage-meter__icon {
+    color: var(--pending);
+  }
+  .storage-meter__bar {
+    background: var(--pending);
+  }
+}
+:host([data-level='full']) {
+  .storage-meter__icon {
+    color: var(--loss);
+  }
+  .storage-meter__bar {
+    background: var(--loss);
+  }
+}

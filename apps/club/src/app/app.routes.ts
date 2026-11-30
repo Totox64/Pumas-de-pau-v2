@@ -25,7 +25,8 @@ import { roleGuard } from './core/auth/role.guard';
  * - `/profil` (self-service profile) and `/notifications` (per-device Web Push
  *   setting): logged-in users (`authGuard`, no role required).
  * - `roleGuard(role)` routes: `/bureau-admin` and its site pages
- *   (`/bureau-admin/inscription`, `/bureau-admin/partenaires`) need
+ *   (`/bureau-admin/inscription`, `/bureau-admin/partenaires`,
+ *   `/bureau-admin/notes-de-frais`) need
  *   `bureau-admin`, `/comptes` needs `bureau-admin`, `/evenements` needs
  *   any role or a player child (`accessGuard`), `/presences` a coach, a player
  *   or a parent of a player child, `/boutique` needs any role (a list,
@@ -172,6 +173,17 @@ export const appRoutes: Route[] = [
     canActivate: [roleGuard('bureau-admin')],
     loadComponent: () =>
       import('./pages/site-partners/site-partners').then((m) => m.SitePartners),
+  },
+  {
+    // All expense reports, paid / unpaid, export and storage gauge, aligned
+    // with the bureau scope of `/api/expense-reports` on the API.
+    path: 'bureau-admin/notes-de-frais',
+    title: 'Notes de frais',
+    canActivate: [roleGuard('bureau-admin')],
+    loadComponent: () =>
+      import('./pages/expense-reports-admin/expense-reports-admin').then(
+        (m) => m.ExpenseReportsAdmin,
+      ),
   },
   {
     // Accounts management, aligned with `requireRole('bureau-admin')` on the
