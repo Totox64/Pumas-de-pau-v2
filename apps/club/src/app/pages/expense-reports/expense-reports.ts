@@ -10,7 +10,6 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
-import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltip } from '@angular/material/tooltip';
 import { filter, map } from 'rxjs';
@@ -54,7 +53,6 @@ import { Page } from '../../shared/page/page';
 export class ExpenseReports {
   private readonly reportsService = inject(ExpenseReportsService);
   private readonly actions = inject(ExpenseReportActions);
-  private readonly dialog = inject(MatDialog);
   private readonly breakpoints = inject(BreakpointObserver);
   private readonly destroyRef = inject(DestroyRef);
 

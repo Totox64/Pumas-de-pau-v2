@@ -101,6 +101,9 @@
         </button>
         }
         <ng-container
+          *ngTemplateOutlet="rowExport; context: { $implicit: row }"
+        />
+        <ng-container
           *ngTemplateOutlet="rowMenu; context: { $implicit: row }"
         />
       </div>
@@ -195,6 +198,9 @@
           </button>
           }
           <ng-container
+            *ngTemplateOutlet="rowExport; context: { $implicit: row }"
+          />
+          <ng-container
             *ngTemplateOutlet="rowMenu; context: { $implicit: row }"
           />
         </td>
@@ -204,6 +210,29 @@
   </table>
   } }
 </app-page>
+
+<ng-template #rowExport let-row>
+  @if (exportingId() === row.report.id) {
+  <span
+    class="expense-reports-admin__exporting"
+    role="status"
+    aria-label="Export en cours"
+    ><mat-icon>autorenew</mat-icon></span
+  >
+  } @else {
+  <button
+    mat-icon-button
+    type="button"
+    matTooltip="Exporter"
+    matTooltipTouchGestures="off"
+    [attr.aria-label]="row.exportLabel"
+    [disabled]="exportingId() !== null"
+    (click)="export(row.report)"
+  >
+    <mat-icon>download</mat-icon>
+  </button>
+  }
+</ng-template>
 
 <ng-template #rowMenu let-row>
   <button

@@ -6,7 +6,7 @@ import {
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
-import { Subject, of } from 'rxjs';
+import { EMPTY, Subject, of } from 'rxjs';
 import { vi } from 'vitest';
 import type {
   ExpenseReportDetailDto,
@@ -68,7 +68,7 @@ const PAID: ExpenseReportDetailDto = {
 };
 
 type FakeActions = Partial<
-  Record<'pay' | 'unpay' | 'confirmDelete', ReturnType<typeof vi.fn>>
+  Record<'pay' | 'unpay' | 'confirmDelete' | 'export', ReturnType<typeof vi.fn>>
 >;
 
 function setup(
@@ -264,13 +264,48 @@ describe('ExpenseDetailDialog', () => {
       expect(text(button(el, 'close'))).toBe('Fermer');
       expect(text(button(el, 'pay'))).toBe('Marquer payée');
       expect(button(el, 'edit')).toBeNull();
-      expect(await menuLabels(fixture)).toEqual(['Modifier', 'Supprimer']);
+      expect(await menuLabels(fixture)).toEqual([
+        'Modifier',
+        'Exporter',
+        'Supprimer',
+      ]);
+    });
+
+    it('bureau, non payée : « Exporter » est au menu, entre « Modifier » et « Supprimer »', async () => {
+      const { el, fixture, load } = setup('bureau');
+      await load();
+      expect(button(el, 'export')).toBeNull();
+      expect(await menuLabels(fixture)).toEqual([
+        'Modifier',
+        'Exporter',
+        'Supprimer',
+      ]);
+    });
+
+    it('bureau, payée : « Exporter » est l’action principale', async () => {
+      const { el, load } = setup('bureau', 'paid');
+      await load();
+      expect(text(button(el, 'export'))).toBe('Exporter');
+      expect(button(el, 'export')?.className).toContain('mat-mdc-unelevated');
+    });
+
+    it('coach : aucun « Exporter »', async () => {
+      const unpaid = setup('coach');
+      await unpaid.load();
+      expect(button(unpaid.el, 'export')).toBeNull();
+      expect(await menuLabels(unpaid.fixture)).not.toContain('Exporter');
+      TestBed.resetTestingModule();
+      const paid = setup('coach', 'paid');
+      await paid.load();
+      expect(button(paid.el, 'export')).toBeNull();
+      expect(hasMenu(paid.el)).toBe(false);
     });
 
     it('bureau, payée', async () => {
       const { el, fixture, load } = setup('bureau', 'paid');
       await load();
       expect(text(button(el, 'close'))).toBe('Fermer');
+      expect(text(button(el, 'export'))).toBe('Exporter');
       expect(button(el, 'pay')).toBeNull();
       expect(el.querySelector('.app-dialog__note')?.textContent).not.toContain(
         'Payée, plus modifiable',
@@ -330,6 +365,47 @@ describe('ExpenseDetailDialog', () => {
     expect(unpay).toHaveBeenCalledWith('r1');
     expect(text(el.querySelector('app-expense-state'))).toContain('Non payé');
     expect(text(button(el, 'pay'))).toBe('Marquer payée');
+  });
+
+  it('« Exporter » exporte la note ; la fermeture rapporte changed: true', async () => {
+    const exportReport = vi.fn(() => of({ ...PAID, exportedOn: '2026-11-30' }));
+    const { el, close, load, settle } = setup('bureau', 'paid', {
+      export: exportReport,
+    });
+    await load();
+    button(el, 'export')?.click();
+    await settle();
+    expect(exportReport).toHaveBeenCalledWith('r1');
+    button(el, 'close')?.click();
+    expect(close).toHaveBeenCalledWith({ changed: true, edit: false });
+  });
+
+  it('« Exporter » depuis le menu d’une note non payée', async () => {
+    const exportReport = vi.fn(() =>
+      of({ ...REPORT, exportedOn: '2026-11-30' }),
+    );
+    const { el, fixture, close, load, settle } = setup('bureau', 'unpaid', {
+      export: exportReport,
+    });
+    await load();
+    await clickDialogMenuAction(fixture, 'export');
+    await settle();
+    expect(exportReport).toHaveBeenCalledWith('r1');
+    button(el, 'close')?.click();
+    expect(close).toHaveBeenCalledWith({ changed: true, edit: false });
+  });
+
+  it('un export en échec ne change rien', async () => {
+    const exportReport = vi.fn(() => EMPTY);
+    const { el, close, load, settle } = setup('bureau', 'paid', {
+      export: exportReport,
+    });
+    await load();
+    button(el, 'export')?.click();
+    await settle();
+    expect(button(el, 'export')?.disabled).toBe(false);
+    button(el, 'close')?.click();
+    expect(close).toHaveBeenCalledWith({ changed: false, edit: false });
   });
 
   it('« Supprimer » confirmé ferme avec changed: true', async () => {

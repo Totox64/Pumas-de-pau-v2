@@ -18,6 +18,10 @@ import type {
   ExpenseReportsResponse,
 } from '@pumas/shared-contracts';
 import { SnackService } from '../../shared/snack-bar/snack.service';
+import {
+  MOCKUP_REPORT,
+  fontFileBytes,
+} from '../../shared/expense-reports/export/testing';
 import { ExpenseReportsAdmin } from './expense-reports-admin';
 
 const NOTE = (n: Partial<ExpenseReportDto>): ExpenseReportDto => ({
@@ -528,6 +532,100 @@ describe('Notes de frais (page de gestion du bureau)', () => {
     expect(state(RESPONSE)).toBe(false);
   });
 
+  describe('export', () => {
+    const EXPORT_LABEL = `Exporter la note ${LABEL}`;
+    const realCreate = URL.createObjectURL;
+    const realRevoke = URL.revokeObjectURL;
+    let click: ReturnType<typeof vi.spyOn>;
+
+    beforeEach(() => {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async (url: string) => ({
+          ok: true,
+          arrayBuffer: async () => fontFileBytes(url),
+        })),
+      );
+      URL.createObjectURL = vi.fn(() => 'blob:archive');
+      URL.revokeObjectURL = vi.fn();
+      click = vi
+        .spyOn(HTMLAnchorElement.prototype, 'click')
+        .mockImplementation(() => undefined);
+      // The blob URL is released after a delay: dropped with the fake timers.
+      vi.useFakeTimers({ toFake: ['setTimeout'] });
+    });
+
+    afterEach(() => {
+      vi.clearAllTimers();
+      vi.useRealTimers();
+      vi.unstubAllGlobals();
+      URL.createObjectURL = realCreate;
+      URL.revokeObjectURL = realRevoke;
+      click.mockRestore();
+    });
+
+    const exportButtons = (el: HTMLElement) => [
+      ...el.querySelectorAll<HTMLButtonElement>(
+        '[aria-label^="Exporter la note"]',
+      ),
+    ];
+
+    it('chaque ligne porte un bouton d’export avec l’infobulle « Exporter »', () => {
+      const { fixture, el } = setup();
+      expect(exportButtons(el)).toHaveLength(8);
+      const exportButton = el.querySelector<HTMLButtonElement>(
+        `[aria-label="${EXPORT_LABEL}"]`,
+      );
+      expect(exportButton?.querySelector('mat-icon')?.textContent).toBe(
+        'download',
+      );
+      const tip = fixture.debugElement
+        .query(By.css(`[aria-label="${EXPORT_LABEL}"]`))
+        .injector.get(MatTooltip);
+      expect(tip.message).toBe('Exporter');
+    });
+
+    it('pendant l’export, « Export en cours » remplace le bouton, les autres exports sont désactivés, puis la colonne « Exportée » se met à jour', async () => {
+      const { fixture, http, el, rows, snack } = setup();
+      el.querySelector<HTMLButtonElement>(
+        `[aria-label="${EXPORT_LABEL}"]`,
+      )?.click();
+      fixture.detectChanges();
+      const status = rows()[0].querySelector('[role="status"]');
+      expect(status?.getAttribute('aria-label')).toBe('Export en cours');
+      expect(status?.querySelector('mat-icon')?.textContent).toBe('autorenew');
+      expect(el.querySelector(`[aria-label="${EXPORT_LABEL}"]`)).toBeNull();
+      expect(exportButtons(el)).toHaveLength(7);
+      expect(exportButtons(el).every((b) => b.disabled)).toBe(true);
+
+      http.expectOne('/api/expense-reports/r1').flush({
+        report: {
+          ...MOCKUP_REPORT,
+          ...REPORTS[0],
+          tickets: [],
+          ticketCount: 0,
+        },
+      });
+      const put = await vi.waitFor(
+        () => http.expectOne('/api/expense-reports/r1/exported'),
+        { timeout: 10_000 },
+      );
+      put.flush({ report: { ...DETAIL, exportedOn: '2026-11-30' } });
+      fixture.detectChanges();
+      http.expectNone(LIST_URL);
+      expect(click).toHaveBeenCalledTimes(1);
+      expect(snack.show).toHaveBeenCalledWith(
+        expect.objectContaining({ message: 'Archive téléchargée.' }),
+      );
+      expect(rows()[0].querySelector('[role="status"]')).toBeNull();
+      expect(exportButtons(el)).toHaveLength(8);
+      expect(exportButtons(el).some((b) => b.disabled)).toBe(false);
+      expect(clean(rows()[0].querySelectorAll('td')[8].textContent)).toBe(
+        '30/11/2026',
+      );
+    });
+  });
+
   describe('sous 1200 px', () => {
     it('une carte par note', () => {
       const { el } = setup({ cards: true });
@@ -551,6 +649,17 @@ describe('Notes de frais (page de gestion du bureau)', () => {
         ),
       ).toBeTruthy();
       expect(clean(items[4].textContent)).toContain('exportée 21/11/2026');
+    });
+
+    it('le bouton d’export est sous la carte', () => {
+      const { el } = setup({ cards: true });
+      const item = el.querySelector('.expense-reports-admin__item');
+      const exportButton = item?.querySelector(
+        `.expense-reports-admin__actions [aria-label="Exporter la note ${LABEL}"]`,
+      );
+      expect(exportButton?.querySelector('mat-icon')?.textContent).toBe(
+        'download',
+      );
     });
 
     it('une note payée n’offre pas « Marquer payée »', () => {

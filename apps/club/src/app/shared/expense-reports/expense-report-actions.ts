@@ -1,8 +1,12 @@
-import { Injectable, inject } from '@angular/core';
+import { DOCUMENT, Injectable, inject, signal } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 import {
   EMPTY,
   catchError,
+  defer,
+  finalize,
+  forkJoin,
+  from,
   map,
   of,
   switchMap,
@@ -10,12 +14,13 @@ import {
   type Observable,
 } from 'rxjs';
 import { apiErrorCode } from '../../core/http/api-error';
-import type {
-  ExpenseReportDetailDto,
-  ExpenseReportDto,
-  ExpenseReportsResponse,
-  ExpenseScope,
-  ExpenseState,
+import {
+  clubToday,
+  type ExpenseReportDetailDto,
+  type ExpenseReportDto,
+  type ExpenseReportsResponse,
+  type ExpenseScope,
+  type ExpenseState,
 } from '@pumas/shared-contracts';
 import { ExpenseReportsService } from '../../core/expense-reports/expense-reports.service';
 import { openConfirmDialog } from '../dialog/confirm-dialog';
@@ -24,8 +29,11 @@ import { openExpenseDetailDialog } from './expense-report-detail-dialog';
 import { openExpenseReportDialog } from './expense-report-dialog';
 import { expenseReportDeleteConfirmation } from './expense-report-delete-confirmation';
 import { expenseFailureMessage } from './expense-messages';
+import type { ArchiveTicket } from './export/expense-report-archive';
 
 const SNACK_DURATION_MS = 4000;
+const REVOKE_DELAY_MS = 10_000;
+const EXPORT_FAILED_MESSAGE = 'Export impossible, réessayez plus tard.';
 
 /**
  * Actions on an expense report shared by the list and the detail dialog:
@@ -36,6 +44,11 @@ export class ExpenseReportActions {
   private readonly reports = inject(ExpenseReportsService);
   private readonly dialog = inject(MatDialog);
   private readonly snack = inject(SnackService);
+  private readonly document = inject(DOCUMENT);
+
+  private readonly exporting = signal<string | null>(null);
+  /** Id of the report being exported, `null` when no export runs. */
+  readonly exportingId = this.exporting.asReadonly();
 
   /** Emits the updated report; a failure is shown and nothing is emitted. */
   pay(id: string): Observable<ExpenseReportDetailDto> {
@@ -106,6 +119,33 @@ export class ExpenseReportActions {
     });
   }
 
+  /**
+   * Builds the report's archive (PDF and tickets) in the browser, downloads
+   * it, then records the export date; emits the updated report. Any failure
+   * is shown and nothing is emitted (the export date is not recorded).
+   */
+  export(id: string): Observable<ExpenseReportDetailDto> {
+    return defer(() => {
+      this.exporting.set(id);
+      return this.reports.get(id).pipe(
+        switchMap((report) => this.archive(report)),
+        tap(({ fileName, bytes }) => this.download(fileName, bytes)),
+        switchMap(() => this.reports.markExported(id)),
+        tap(() => this.success('Archive téléchargée.')),
+        catchError(() => {
+          this.snack.show({
+            kind: 'error',
+            message: EXPORT_FAILED_MESSAGE,
+            closable: true,
+            duration: SNACK_DURATION_MS,
+          });
+          return EMPTY;
+        }),
+        finalize(() => this.exporting.set(null)),
+      );
+    });
+  }
+
   /** Asks, then deletes; emits whether the report is gone. */
   confirmDelete(report: ExpenseReportDto): Observable<boolean> {
     return openConfirmDialog(
@@ -132,6 +172,45 @@ export class ExpenseReportActions {
         return EMPTY;
       }),
     );
+  }
+
+  /** Fetches every ticket, then zips them with the PDF (module on demand). */
+  private archive(
+    report: ExpenseReportDetailDto,
+  ): Observable<{ fileName: string; bytes: Uint8Array }> {
+    const tickets = report.tickets.map((ticket) =>
+      this.reports.ticketBytes(report.id, ticket.id).pipe(
+        map((buffer) => ({
+          format: ticket.format,
+          bytes: new Uint8Array(buffer),
+        })),
+      ),
+    );
+    return (tickets.length === 0 ? of([]) : forkJoin(tickets)).pipe(
+      switchMap((files) => from(this.zip(report, files))),
+    );
+  }
+
+  /** jsPDF, fflate and the fonts stay out of the initial bundle (DT-022). */
+  private async zip(
+    report: ExpenseReportDetailDto,
+    tickets: readonly ArchiveTicket[],
+  ): Promise<{ fileName: string; bytes: Uint8Array }> {
+    const { expenseReportArchive } =
+      await import('./export/expense-report-archive');
+    return expenseReportArchive(report, tickets, clubToday());
+  }
+
+  private download(fileName: string, bytes: Uint8Array): void {
+    const url = URL.createObjectURL(
+      new Blob([bytes as BlobPart], { type: 'application/zip' }),
+    );
+    const link = this.document.createElement('a');
+    link.href = url;
+    link.download = fileName;
+    link.click();
+    // Released later: some browsers still read the blob after `click()`.
+    setTimeout(() => URL.revokeObjectURL(url), REVOKE_DELAY_MS);
   }
 
   private fail(err: unknown): void {

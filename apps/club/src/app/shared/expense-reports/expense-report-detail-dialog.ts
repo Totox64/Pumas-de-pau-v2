@@ -127,10 +127,22 @@ export class ExpenseDetailDialog {
     testId: 'close',
     run: () => this.close(),
   };
+  private readonly exportAction = computed<DialogAction>(() => ({
+    label: 'Exporter',
+    testId: 'export',
+    disabled: this.busy(),
+    busy: this.busy(),
+    run: () => this.change(this.actions.export(this.data.report.id)),
+  }));
   protected readonly primaryAction = computed<DialogAction | undefined>(() => {
-    if (this.missing() || this.paid()) return undefined;
-    return this.data.scope === 'coach'
-      ? { label: 'Modifier', testId: 'edit', run: () => this.edit() }
+    if (this.missing()) return undefined;
+    if (this.data.scope === 'coach') {
+      return this.paid()
+        ? undefined
+        : { label: 'Modifier', testId: 'edit', run: () => this.edit() };
+    }
+    return this.paid()
+      ? this.exportAction()
       : {
           label: 'Marquer payée',
           testId: 'pay',
@@ -159,7 +171,11 @@ export class ExpenseDetailDialog {
           },
           remove,
         ]
-      : [{ label: 'Modifier', testId: 'edit', run: () => this.edit() }, remove];
+      : [
+          { label: 'Modifier', testId: 'edit', run: () => this.edit() },
+          this.exportAction(),
+          remove,
+        ];
   });
 
   constructor() {
@@ -199,7 +215,7 @@ export class ExpenseDetailDialog {
     this.ref.close({ changed: this.changed, edit: true });
   }
 
-  /** Runs a state change; the report is updated in place. */
+  /** Runs a change (state, export); the report is updated in place. */
   private change(update: Observable<ExpenseReportDetailDto>): void {
     this.busy.set(true);
     update.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({

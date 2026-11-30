@@ -112,6 +112,29 @@
   white-space: nowrap;
   text-align: right;
 }
+// Replaces the export button while the archive is being built.
+.expense-reports-admin__exporting {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  vertical-align: middle;
+  color: var(--pumas-gold-text);
+  mat-icon {
+    animation: expense-reports-admin-spin 1s linear infinite;
+  }
+}
+@keyframes expense-reports-admin-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .expense-reports-admin__exporting mat-icon {
+    animation-duration: 3s;
+  }
+}
 .expense-reports-admin__delete {
   --mat-menu-item-label-text-color: var(--loss);
   --mat-menu-item-icon-color: var(--loss);

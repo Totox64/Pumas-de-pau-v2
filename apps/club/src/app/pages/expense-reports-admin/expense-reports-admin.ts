@@ -12,7 +12,6 @@ import {
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatChipsModule } from '@angular/material/chips';
-import { MatDialog } from '@angular/material/dialog';
 import { MatDividerModule } from '@angular/material/divider';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
@@ -50,9 +49,9 @@ import { StorageMeter } from './storage-meter';
 /**
  * All the club's expense reports, the most recent first (API order), for the
  * bureau: a fixed-column table, cards below 1200 px. Two client-side filters
- * (state, team) combine. A report is paid or unpaid from its row; the other
- * actions (open, edit, delete) sit in the row menu. A payment patches the
- * row, any other change reloads the list.
+ * (state, team) combine. A report is paid or exported from its row; the
+ * other actions (open, edit, unpay, delete) sit in the row menu. A payment or
+ * an export patches the row, any other change reloads the list.
  */
 @Component({
   selector: 'app-expense-reports-admin',
@@ -77,10 +76,10 @@ import { StorageMeter } from './storage-meter';
 export class ExpenseReportsAdmin {
   private readonly reportsService = inject(ExpenseReportsService);
   private readonly actions = inject(ExpenseReportActions);
-  private readonly dialog = inject(MatDialog);
   private readonly breakpoints = inject(BreakpointObserver);
   private readonly destroyRef = inject(DestroyRef);
 
+  protected readonly exportingId = this.actions.exportingId;
   protected readonly breadcrumb = BUREAU_ADMIN_BREADCRUMB;
   protected readonly allChip = ALL_CHIP;
   protected readonly fromChip = fromChip;
@@ -119,6 +118,7 @@ export class ExpenseReportsAdmin {
           paidTip: r.paidOn === null ? '' : `Payé le ${formatDay(r.paidOn)}`,
           exported: formatDay(r.exportedOn),
           payLabel: `Marquer payée la note ${label}`,
+          exportLabel: `Exporter la note ${label}`,
           menuLabel: `Autres actions pour la note ${label}`,
         };
       });
@@ -206,6 +206,14 @@ export class ExpenseReportsAdmin {
   protected unpay(report: ExpenseReportDto): void {
     this.actions
       .unpay(report.id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((updated) => this.replace(updated));
+  }
+
+  /** Downloads the report's archive; its row shows the new export date. */
+  protected export(report: ExpenseReportDto): void {
+    this.actions
+      .export(report.id)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((updated) => this.replace(updated));
   }

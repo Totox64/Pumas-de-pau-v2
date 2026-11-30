@@ -5,12 +5,14 @@ import {
 } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
+import { unzipSync } from 'fflate';
 import { of } from 'rxjs';
 import { vi } from 'vitest';
 import type { ExpenseReportDto } from '@pumas/shared-contracts';
 import { API_BASE_URL } from '../../core/auth/api-base-url';
 import { SnackService } from '../snack-bar/snack.service';
 import { ExpenseReportActions } from './expense-report-actions';
+import { MOCKUP_REPORT, fontFileBytes } from './export/testing';
 
 const REPORT = {
   id: 'r1',
@@ -46,6 +48,15 @@ function setup(confirmed = true) {
     open,
     dialogData: () => data,
   };
+}
+
+/** jsdom's Blob has no `arrayBuffer()`. */
+function blobBytes(blob: Blob): Promise<Uint8Array> {
+  return new Promise((resolve) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(new Uint8Array(reader.result as ArrayBuffer));
+    reader.readAsArrayBuffer(blob);
+  });
 }
 
 describe('ExpenseReportActions', () => {
@@ -168,5 +179,112 @@ describe('ExpenseReportActions', () => {
     expect(show).toHaveBeenCalledWith(
       expect.objectContaining({ kind: 'error' }),
     );
+  });
+
+  describe('export', () => {
+    const BASE = '2026-11-22_U15_Etcheverry-Laurent';
+    let createObjectURL: ReturnType<typeof vi.fn>;
+    let revokeObjectURL: ReturnType<typeof vi.fn>;
+    let click: ReturnType<typeof vi.spyOn>;
+    const realCreate = URL.createObjectURL;
+    const realRevoke = URL.revokeObjectURL;
+
+    beforeEach(() => {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async (url: string) => ({
+          ok: true,
+          arrayBuffer: async () => fontFileBytes(url),
+        })),
+      );
+      createObjectURL = vi.fn(() => 'blob:archive');
+      revokeObjectURL = vi.fn();
+      URL.createObjectURL =
+        createObjectURL as unknown as typeof URL.createObjectURL;
+      URL.revokeObjectURL =
+        revokeObjectURL as unknown as typeof URL.revokeObjectURL;
+      click = vi
+        .spyOn(HTMLAnchorElement.prototype, 'click')
+        .mockImplementation(() => undefined);
+      vi.useFakeTimers({ toFake: ['setTimeout'] });
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+      vi.unstubAllGlobals();
+      URL.createObjectURL = realCreate;
+      URL.revokeObjectURL = realRevoke;
+      click.mockRestore();
+    });
+
+    it('export charge le détail et chaque ticket, télécharge l’archive puis enregistre la date', async () => {
+      const { actions, http, show } = setup();
+      const emitted = vi.fn();
+      actions.export('r1').subscribe(emitted);
+      expect(actions.exportingId()).toBe('r1');
+      http
+        .expectOne('/api/expense-reports/r1')
+        .flush({ report: MOCKUP_REPORT });
+      http.expectNone('/api/expense-reports/r1/exported');
+      for (const [i, id] of ['k1', 'k2', 'k3'].entries()) {
+        const req = http.expectOne(`/api/expense-reports/r1/tickets/${id}`);
+        expect(req.request.responseType).toBe('arraybuffer');
+        req.flush(new Uint8Array([i, i, i]).buffer);
+      }
+      const put = await vi.waitFor(
+        () => http.expectOne('/api/expense-reports/r1/exported'),
+        { timeout: 10_000 },
+      );
+      expect(put.request.method).toBe('PUT');
+      expect(click).toHaveBeenCalledTimes(1);
+      const link = click.mock.contexts[0] as HTMLAnchorElement;
+      expect(link.download).toBe(`${BASE}.zip`);
+      expect(link.href).toBe('blob:archive');
+      expect(revokeObjectURL).not.toHaveBeenCalled();
+      vi.runAllTimers();
+      expect(revokeObjectURL).toHaveBeenCalledWith('blob:archive');
+      const blob = createObjectURL.mock.calls[0][0] as Blob;
+      expect(blob.type).toBe('application/zip');
+      const entries = unzipSync(await blobBytes(blob));
+      expect(Object.keys(entries)).toEqual([
+        `${BASE}_note.pdf`,
+        `${BASE}_ticket-1.jpg`,
+        `${BASE}_ticket-2.pdf`,
+        `${BASE}_ticket-3.jpg`,
+      ]);
+      expect(actions.exportingId()).toBe('r1');
+      const exported = { ...MOCKUP_REPORT, exportedOn: '2026-11-30' };
+      put.flush({ report: exported });
+      expect(emitted).toHaveBeenCalledWith(exported);
+      expect(actions.exportingId()).toBeNull();
+      expect(show).toHaveBeenCalledWith(
+        expect.objectContaining({
+          kind: 'success',
+          message: 'Archive téléchargée.',
+        }),
+      );
+    });
+
+    it('un ticket illisible annule l’export', () => {
+      const { actions, http, show } = setup();
+      const emitted = vi.fn();
+      actions.export('r1').subscribe(emitted);
+      http
+        .expectOne('/api/expense-reports/r1')
+        .flush({ report: MOCKUP_REPORT });
+      http
+        .expectOne('/api/expense-reports/r1/tickets/k2')
+        .flush(new ArrayBuffer(0), { status: 404, statusText: 'Not Found' });
+      http.expectNone('/api/expense-reports/r1/exported');
+      expect(emitted).not.toHaveBeenCalled();
+      expect(click).not.toHaveBeenCalled();
+      expect(actions.exportingId()).toBeNull();
+      expect(show).toHaveBeenCalledWith(
+        expect.objectContaining({
+          kind: 'error',
+          message: 'Export impossible, réessayez plus tard.',
+        }),
+      );
+    });
   });
 });
