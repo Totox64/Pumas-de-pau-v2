@@ -45,6 +45,12 @@ describe('documents publics (fonctions pures)', () => {
   });
 });
 
+it('contentDisposition accepte la variante inline', () => {
+  expect(contentDisposition('reçu.pdf', 'inline')).toBe(
+    `inline; filename="re_u.pdf"; filename*=UTF-8''re%C3%A7u.pdf`,
+  );
+});
+
 describe('documents publics (cache de bord)', () => {
   function memoryCache(initial?: string) {
     const entries = new Map<string, Response>();

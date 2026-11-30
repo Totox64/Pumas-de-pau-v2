@@ -48,6 +48,9 @@ import type { SessionData } from './auth/session';
  * - `HELLOASSO_API_BASE_URL` → HelloAsso API origin (sandbox:
  *   `https://api.helloasso-sandbox.com`). Not secret: `[vars]`; defaults to
  *   `HELLOASSO_DEFAULT_API_BASE_URL`.
+ * - `EXPENSE_TICKETS_MAX_BYTES` → total size, in bytes, allowed for the
+ *   expense report tickets in R2 (DT-068). Not secret: `[vars]` and
+ *   `[env.*.vars]`. Absent or unreadable = 0 = every ticket upload refused.
  */
 export interface Bindings {
   readonly DB: D1Database;

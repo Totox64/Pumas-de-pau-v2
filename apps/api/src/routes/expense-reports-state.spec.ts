@@ -6,6 +6,7 @@ import type {
 import { addDays, clubToday } from '@pumas/shared-contracts';
 import type { Bindings } from '../bindings';
 import type { PushNotification } from '../push/send';
+import { ExpenseReportRepository } from '../expense-reports/expense-reports';
 import { sqliteHarness, type SqliteHarness } from '../testing/sqlite-harness';
 
 // `sendPush` enqueues then drains; only the enqueue is wanted here, so that
@@ -125,7 +126,13 @@ describe('notes de frais : état payé, export, notifications', () => {
 
     it('le texte ne cite aucun nom', async () => {
       await send('both', 'POST', '', input);
-      for (const o of await outbox()) {
+      await send('admin', 'PUT', '/r1/state', { state: 'paid' });
+      const sent = await outbox();
+      expect(sent.map((o) => o.type)).toEqual([
+        'note-de-frais-deposee',
+        'note-de-frais-payee',
+      ]);
+      for (const o of sent) {
         for (const name of ['Anne', 'Etcheverry', 'Claire', 'Duhalde']) {
           expect(o.title).not.toContain(name);
           expect(o.body).not.toContain(name);
@@ -134,8 +141,8 @@ describe('notes de frais : état payé, export, notifications', () => {
     });
 
     it('modifier ou supprimer une note ne notifie personne', async () => {
-      await send('coach1', 'PUT', '/r1', input);
-      await send('coach1', 'DELETE', '/r1');
+      expect((await send('coach1', 'PUT', '/r1', input)).status).toBe(200);
+      expect((await send('coach1', 'DELETE', '/r1')).status).toBe(204);
       expect(await outbox()).toEqual([]);
     });
   });
@@ -217,6 +224,20 @@ describe('notes de frais : état payé, export, notifications', () => {
       expect(
         (await outbox()).filter((o) => o.type === 'note-de-frais-payee'),
       ).toHaveLength(2);
+    });
+
+    it('deux passages à payé rapprochés : un seul payeur, une seule notification', async () => {
+      const repo = new ExpenseReportRepository(h.env.DB);
+      const first = { on: today, by: 'admin', byName: 'Bureau Admin' };
+      expect(await repo.setPaid('r1', first)).toBe(true);
+      expect(
+        await repo.setPaid('r1', { on: today, by: 'both', byName: 'Claire' }),
+      ).toBe(false);
+      const row = h.db
+        .prepare('SELECT paid_by FROM expense_reports WHERE id = ?')
+        .get('r1') as { paid_by: string };
+      expect(row.paid_by).toBe('admin');
+      expect(await repo.setPaid('r1', null)).toBe(true);
     });
 
     it('un coach ne change pas l’état : 403', async () => {

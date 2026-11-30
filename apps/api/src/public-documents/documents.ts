@@ -87,12 +87,15 @@ function encodeRfc8187(value: string): string {
 }
 
 /**
- * `attachment` header: an ASCII fallback name (non printable-ASCII, `"` and
+ * `Content-Disposition` header (`attachment` unless told `inline`): an ASCII fallback name (non printable-ASCII, `"` and
  * `\` replaced by `_`) plus the exact name in `filename*`.
  */
-export function contentDisposition(fileName: string): string {
+export function contentDisposition(
+  fileName: string,
+  disposition: 'attachment' | 'inline' = 'attachment',
+): string {
   const ascii = fileName.replace(/[^\x20-\x7e]|["\\]/g, '_');
-  return `attachment; filename="${ascii}"; filename*=UTF-8''${encodeRfc8187(fileName)}`;
+  return `${disposition}; filename="${ascii}"; filename*=UTF-8''${encodeRfc8187(fileName)}`;
 }
 
 export type DocumentsResult =

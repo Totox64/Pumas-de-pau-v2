@@ -23,6 +23,7 @@ import { registrationDocumentsRoute } from './routes/registration-documents';
 import { partnershipDocumentsRoute } from './routes/partnership-documents';
 import { partnersRoute } from './routes/partners';
 import { publicPartnersRoute } from './routes/public-partners';
+import { expenseReportTicketsRoute } from './routes/expense-report-tickets';
 import { expenseReportsRoute } from './routes/expense-reports';
 
 /**
@@ -77,6 +78,7 @@ export function createApp(): Hono<AppEnv> {
   app.route('/', partnersRoute);
   app.route('/', publicPartnersRoute);
   app.route('/', expenseReportsRoute);
+  app.route('/', expenseReportTicketsRoute);
 
   return app;
 }

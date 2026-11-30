@@ -239,16 +239,40 @@ export class ExpenseReportRepository {
     return result.meta.changes > 0;
   }
 
-  /** Marks the report paid (date, author id and copied name) or unpaid (`null`). */
+  /**
+   * Marks the report unpaid (`null`) or paid (date, author id and copied
+   * name). Paying only touches an unpaid report, so of two concurrent calls
+   * one wins; returns whether a row changed.
+   */
   async setPaid(
     id: string,
     paid: { on: string; by: string; byName: string } | null,
-  ): Promise<void> {
-    await this.db
+  ): Promise<boolean> {
+    const guard = paid ? ' AND paid_on IS NULL' : '';
+    const result = await this.db
       .prepare(
-        `UPDATE expense_reports SET paid_on = ?, paid_by = ?, paid_by_name = ? WHERE id = ?`,
+        `UPDATE expense_reports SET paid_on = ?, paid_by = ?, paid_by_name = ? WHERE id = ?${guard}`,
       )
       .bind(paid?.on ?? null, paid?.by ?? null, paid?.byName ?? null, id)
+      .run();
+    return result.meta.changes > 0;
+  }
+
+  /** Stores a ticket row (its object is already in R2). */
+  async addTicket(reportId: string, t: ExpenseTicketDto): Promise<void> {
+    await this.db
+      .prepare(
+        `INSERT INTO expense_report_tickets (id, report_id, file_name, format, size_bytes)
+         VALUES (?, ?, ?, ?, ?)`,
+      )
+      .bind(t.id, reportId, t.fileName, t.format, t.sizeBytes)
+      .run();
+  }
+
+  async removeTicket(ticketId: string): Promise<void> {
+    await this.db
+      .prepare('DELETE FROM expense_report_tickets WHERE id = ?')
+      .bind(ticketId)
       .run();
   }
 

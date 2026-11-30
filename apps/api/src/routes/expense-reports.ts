@@ -26,7 +26,10 @@ import {
   notifyDepositorOfPayment,
 } from '../expense-reports/expense-notifications';
 import { ExpenseReportRepository } from '../expense-reports/expense-reports';
-import { ticketStorageLimit } from '../expense-reports/ticket-storage';
+import {
+  ticketKey,
+  ticketStorageLimit,
+} from '../expense-reports/ticket-storage';
 import { loadCoachedTeamIds, inScope } from '../evenements/scope';
 import { noStore } from '../http/no-store';
 import { runInBackground } from '../http/background-task';
@@ -182,11 +185,27 @@ export const expenseReportsRoute = new Hono<AppEnv>()
     if (existing.state === 'paid' && !isBureau(c.get('session'))) {
       return paidResponse(c);
     }
+    const bureau = isBureau(c.get('session'));
+    try {
+      if (existing.tickets.length > 0) {
+        await c.env.MEDIA.delete(existing.tickets.map(ticketKey));
+      }
+    } catch (cause) {
+      console.error('Notes de frais: suppression R2 en échec', cause);
+      return error(
+        c,
+        502,
+        CODES.STORAGE_UNAVAILABLE,
+        'Stockage des tickets indisponible, réessayez plus tard.',
+      );
+    }
     const deleted = await new ExpenseReportRepository(c.env.DB).delete(
       existing.id,
-      { unpaidOnly: !isBureau(c.get('session')) },
+      { unpaidOnly: !bureau },
     );
-    return deleted ? c.body(null, 204) : paidResponse(c);
+    if (deleted) return c.body(null, 204);
+    // Only the bureau deletes a paid report: a miss means it already vanished.
+    return bureau ? reportNotFound(c) : paidResponse(c);
   })
   .put('/expense-reports/:id/state', async (c) => {
     const denied = requireBureau(c);
@@ -199,19 +218,22 @@ export const expenseReportsRoute = new Hono<AppEnv>()
     const session = c.get('session');
     if (state === 'unpaid') {
       await repo.setPaid(existing.id, null);
-    } else if (existing.state === 'unpaid') {
-      await repo.setPaid(existing.id, {
+    } else {
+      const changed = await repo.setPaid(existing.id, {
         on: clubToday(),
         by: session.userId,
         byName: await accountName(c.env.DB, session.userId),
       });
-      const depositorId = await repo.createdBy(existing.id);
-      const paid = await loadReport(c, existing.id);
-      if (!(paid instanceof Response)) {
-        runInBackground(
-          c,
-          notifyDepositorOfPayment(c.env, paid, depositorId, session.userId),
-        );
+      // Only the call that made the transition notifies.
+      if (changed) {
+        const depositorId = await repo.createdBy(existing.id);
+        const paid = await loadReport(c, existing.id);
+        if (!(paid instanceof Response)) {
+          runInBackground(
+            c,
+            notifyDepositorOfPayment(c.env, paid, depositorId, session.userId),
+          );
+        }
       }
     }
     return reportResponse(c, existing.id);
@@ -339,13 +361,15 @@ export async function loadReport(
 ): Promise<ExpenseReportDetailDto | Response> {
   const report = await new ExpenseReportRepository(c.env.DB).findById(id);
   const scope = await expenseScope(c.env.DB, c.get('session'));
-  if (!report || !inScope(scope, report.teamId)) {
-    return error(
-      c,
-      404,
-      CODES.EXPENSE_REPORT_NOT_FOUND,
-      'Note de frais introuvable.',
-    );
-  }
+  if (!report || !inScope(scope, report.teamId)) return reportNotFound(c);
   return report;
+}
+
+function reportNotFound(c: Context<AppEnv>): Response {
+  return error(
+    c,
+    404,
+    CODES.EXPENSE_REPORT_NOT_FOUND,
+    'Note de frais introuvable.',
+  );
 }
