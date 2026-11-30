@@ -1,11 +1,13 @@
 import type {
   ExpenseLineDto,
+  ExpenseReportInput,
   ExpenseReportDetailDto,
   ExpenseReportDto,
   ExpenseTicketDto,
   ExpenseTicketFormat,
   ExpenseType,
 } from '@pumas/shared-contracts';
+import { expenseTotal } from '@pumas/shared-contracts';
 import type { TeamScope } from '../evenements/scope';
 
 interface ReportRow {
@@ -149,5 +151,96 @@ export class ExpenseReportRepository {
       )
       .first<{ used: number }>();
     return row?.used ?? 0;
+  }
+
+  /** Inserts a report and its lines in one batch; returns the stored report. */
+  async create(
+    input: ExpenseReportInput,
+    names: { payeeName: string; createdBy: string; createdByName: string },
+  ): Promise<ExpenseReportDetailDto> {
+    const id = crypto.randomUUID();
+    await this.db.batch([
+      this.db
+        .prepare(
+          `INSERT INTO expense_reports (id, team_id, event_id, place, trip_date, payee_user_id,
+                                        payee_name, created_by, created_by_name, total_cents)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        )
+        .bind(
+          id,
+          input.teamId,
+          input.eventId,
+          input.place,
+          input.tripDate,
+          input.payeeUserId,
+          names.payeeName,
+          names.createdBy,
+          names.createdByName,
+          expenseTotal(input.lines),
+        ),
+      this.insertLines(id, input.lines),
+    ]);
+    return this.requireReport(id);
+  }
+
+  /** Rewrites a report and replaces its lines in one batch. */
+  async update(
+    id: string,
+    input: ExpenseReportInput,
+    payeeName: string,
+  ): Promise<ExpenseReportDetailDto> {
+    await this.db.batch([
+      this.db
+        .prepare(
+          `UPDATE expense_reports
+           SET team_id = ?, event_id = ?, place = ?, trip_date = ?, payee_user_id = ?,
+               payee_name = ?, total_cents = ?,
+               updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+           WHERE id = ?`,
+        )
+        .bind(
+          input.teamId,
+          input.eventId,
+          input.place,
+          input.tripDate,
+          input.payeeUserId,
+          payeeName,
+          expenseTotal(input.lines),
+          id,
+        ),
+      this.db
+        .prepare('DELETE FROM expense_report_lines WHERE report_id = ?')
+        .bind(id),
+      this.insertLines(id, input.lines),
+    ]);
+    return this.requireReport(id);
+  }
+
+  /** Deletes the report; its lines and ticket rows go with it (cascade). */
+  async delete(id: string): Promise<void> {
+    await this.db
+      .prepare('DELETE FROM expense_reports WHERE id = ?')
+      .bind(id)
+      .run();
+  }
+
+  /** One statement for any number of lines (`json_each`, keyed by position). */
+  private insertLines(reportId: string, lines: readonly ExpenseLineDto[]) {
+    return this.db
+      .prepare(
+        `INSERT INTO expense_report_lines (report_id, position, type, other_label, amount_cents, comment)
+         SELECT ?, CAST(key AS INTEGER), json_extract(value, '$.type'),
+                json_extract(value, '$.otherLabel'),
+                json_extract(value, '$.amountCents'),
+                json_extract(value, '$.comment')
+         FROM json_each(?)`,
+      )
+      .bind(reportId, JSON.stringify(lines));
+  }
+
+  private async requireReport(id: string): Promise<ExpenseReportDetailDto> {
+    const report = await this.findById(id);
+    if (!report) throw new Error(`Expense report ${id} vanished after write`);
+    return report;
   }
 }

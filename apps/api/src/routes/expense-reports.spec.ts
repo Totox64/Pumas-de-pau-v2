@@ -169,6 +169,15 @@ describe('GET /api/expense-reports (lecture par périmètre)', () => {
     );
   });
 
+  it('un coach sans équipe coachée reçoit des listes vides', async () => {
+    h.seed.account({ id: 'idle-coach', roles: ['coach'] });
+    const res = await list('idle-coach', '?scope=coach');
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as ExpenseReportsResponse;
+    expect(body.reports).toEqual([]);
+    expect(body.teams).toEqual([]);
+  });
+
   it('ni coach ni bureau : 403', async () => {
     expect((await list('player')).status).toBe(403);
     expect((await list('ex-coach')).status).toBe(403);
