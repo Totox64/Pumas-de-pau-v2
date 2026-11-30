@@ -2,7 +2,7 @@ import { LegalDocument } from './legal-content';
 
 export const PRIVACY_POLICY: LegalDocument = {
   heading: 'Politique de confidentialité',
-  updatedOn: '21 novembre 2026',
+  updatedOn: '1er décembre 2026',
   sections: [
     {
       id: 'responsable',
@@ -78,6 +78,7 @@ export const PRIVACY_POLICY: LegalDocument = {
             'Officiels : diplômes et disponibilités.',
             'Abonnements aux notifications.',
             'Présences aux entraînements et aux matchs : réponse présent ou absent de chaque joueur convoqué, donnée par lui-même ou par son parent, ou saisie par le coach de son équipe.',
+            'Notes de frais : nom de la personne à rembourser et de la personne qui dépose la note, déplacement, dépenses et tickets de caisse joints.',
           ],
         },
         {
@@ -178,6 +179,12 @@ export const PRIVACY_POLICY: LegalDocument = {
             "Les présences d'un évènement sont lues par les coachs de l'équipe, par les joueurs convoqués et par leurs parents. Elles sont supprimées avec le compte du joueur et avec l'évènement.",
           ],
         },
+        {
+          kind: 'paragraph',
+          segments: [
+            "Les notes de frais et leurs tickets sont lus par les coachs de l'équipe concernée et par le bureau.",
+          ],
+        },
       ],
     },
     {
@@ -190,6 +197,12 @@ export const PRIVACY_POLICY: LegalDocument = {
             'Durées de conservation : ',
             { placeholder: 'durées par catégorie de données' },
             '.',
+          ],
+        },
+        {
+          kind: 'paragraph',
+          segments: [
+            "Les notes de frais et leurs tickets sont conservés au titre de l'obligation comptable jusqu'à leur suppression par le bureau après archivage, y compris après la suppression du compte des personnes qui y sont nommées.",
           ],
         },
       ],

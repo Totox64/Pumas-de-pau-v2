@@ -107,8 +107,36 @@ describe('contenus légaux', () => {
     expect(list?.items[1]).toContain('navigateur');
   });
 
-  it('la date de mise à jour de la politique est le 21 novembre 2026', () => {
-    expect(PRIVACY_POLICY.updatedOn).toBe('21 novembre 2026');
+  it('la date de mise à jour de la politique est le 1er décembre 2026', () => {
+    expect(PRIVACY_POLICY.updatedOn).toBe('1er décembre 2026');
+  });
+
+  it('la liste des données de l’espace club couvre les notes de frais', () => {
+    const club = PRIVACY_POLICY.sections.find(
+      (s) => s.id === 'donnees-espace-club',
+    );
+    const list = club?.blocks.find((b) => b.kind === 'list');
+    expect(list?.items).toContain(
+      'Notes de frais : nom de la personne à rembourser et de la personne qui dépose la note, déplacement, dépenses et tickets de caisse joints.',
+    );
+  });
+
+  it('la section accès précise qui lit les notes de frais et leurs tickets', () => {
+    const acces = PRIVACY_POLICY.sections.find((s) => s.id === 'acces');
+    const text = flatText({ ...PRIVACY_POLICY, sections: [acces!] });
+    expect(text).toContain(
+      "Les notes de frais et leurs tickets sont lus par les coachs de l'équipe concernée et par le bureau.",
+    );
+  });
+
+  it('la section conservation annonce la conservation comptable des notes de frais', () => {
+    const conservation = PRIVACY_POLICY.sections.find(
+      (s) => s.id === 'conservation',
+    );
+    const text = flatText({ ...PRIVACY_POLICY, sections: [conservation!] });
+    expect(text).toContain(
+      "Les notes de frais et leurs tickets sont conservés au titre de l'obligation comptable jusqu'à leur suppression par le bureau après archivage, y compris après la suppression du compte des personnes qui y sont nommées.",
+    );
   });
 
   it('le site vitrine déclare les seuls formulaires d’inscription HelloAsso, sans boutique', () => {
