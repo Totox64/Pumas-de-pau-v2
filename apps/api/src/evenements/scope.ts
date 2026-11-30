@@ -12,7 +12,7 @@ import type { TeamScope } from './events';
 export type { TeamScope } from './events';
 
 /** Teams the account coaches: `user_teams`, only with the `coach` role. */
-async function loadCoachedTeamIds(
+export async function loadCoachedTeamIds(
   db: D1Database,
   session: SessionData,
 ): Promise<ReadonlySet<string>> {

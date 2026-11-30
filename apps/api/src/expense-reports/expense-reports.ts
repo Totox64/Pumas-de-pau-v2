@@ -1,0 +1,153 @@
+import type {
+  ExpenseLineDto,
+  ExpenseReportDetailDto,
+  ExpenseReportDto,
+  ExpenseTicketDto,
+  ExpenseTicketFormat,
+  ExpenseType,
+} from '@pumas/shared-contracts';
+import type { TeamScope } from '../evenements/scope';
+
+interface ReportRow {
+  id: string;
+  team_id: string;
+  team_name: string;
+  place: string;
+  trip_date: string;
+  event_id: string | null;
+  event_starts_at: string | null;
+  event_location: string | null;
+  payee_user_id: string | null;
+  payee_name: string;
+  created_by_name: string;
+  created_at: string;
+  total_cents: number;
+  paid_on: string | null;
+  paid_by_name: string | null;
+  exported_on: string | null;
+  ticket_count: number;
+}
+
+interface LineRow {
+  type: ExpenseType;
+  other_label: string | null;
+  amount_cents: number;
+  comment: string | null;
+}
+
+interface TicketRow {
+  id: string;
+  file_name: string;
+  format: ExpenseTicketFormat;
+  size_bytes: number;
+}
+
+const SELECT_REPORTS = `
+  SELECT r.id, r.team_id, t.name AS team_name, r.place, r.trip_date, r.event_id,
+         e.starts_at AS event_starts_at, e.location AS event_location,
+         r.payee_user_id, r.payee_name, r.created_by_name, r.created_at,
+         r.total_cents, r.paid_on, r.paid_by_name, r.exported_on,
+         (SELECT COUNT(*) FROM expense_report_tickets k
+           WHERE k.report_id = r.id) AS ticket_count
+  FROM expense_reports r
+  JOIN teams t ON t.id = r.team_id
+  LEFT JOIN events e ON e.id = r.event_id`;
+
+function toDto(row: ReportRow): ExpenseReportDto {
+  return {
+    id: row.id,
+    teamId: row.team_id,
+    teamName: row.team_name,
+    place: row.place,
+    tripDate: row.trip_date,
+    match:
+      row.event_id !== null && row.event_starts_at !== null
+        ? {
+            id: row.event_id,
+            startsAt: row.event_starts_at,
+            location: row.event_location,
+          }
+        : null,
+    payeeUserId: row.payee_user_id,
+    payeeName: row.payee_name,
+    createdByName: row.created_by_name,
+    createdAt: row.created_at,
+    totalCents: row.total_cents,
+    state: row.paid_on === null ? 'unpaid' : 'paid',
+    paidOn: row.paid_on,
+    paidByName: row.paid_by_name,
+    exportedOn: row.exported_on,
+    ticketCount: row.ticket_count,
+  };
+}
+
+/** Expense reports (DF-023, DT-068): D1 access, no authorization decision. */
+export class ExpenseReportRepository {
+  constructor(private readonly db: D1Database) {}
+
+  /** Reports of the teams in `scope`, latest trip first. */
+  async list(scope: TeamScope): Promise<ExpenseReportDto[]> {
+    const order = 'ORDER BY r.trip_date DESC, r.created_at DESC, r.id';
+    const statement =
+      scope === 'all'
+        ? this.db.prepare(`${SELECT_REPORTS} ${order}`)
+        : this.db
+            .prepare(
+              `${SELECT_REPORTS}
+               WHERE r.team_id IN (SELECT value FROM json_each(?)) ${order}`,
+            )
+            .bind(JSON.stringify([...scope]));
+    const { results } = await statement.all<ReportRow>();
+    return results.map(toDto);
+  }
+
+  /** One report with its lines and tickets, or `null`. */
+  async findById(id: string): Promise<ExpenseReportDetailDto | null> {
+    const row = await this.db
+      .prepare(`${SELECT_REPORTS} WHERE r.id = ?`)
+      .bind(id)
+      .first<ReportRow>();
+    if (!row) return null;
+    const [lines, tickets] = await Promise.all([
+      this.db
+        .prepare(
+          `SELECT type, other_label, amount_cents, comment
+           FROM expense_report_lines WHERE report_id = ? ORDER BY position`,
+        )
+        .bind(id)
+        .all<LineRow>(),
+      this.db
+        .prepare(
+          `SELECT id, file_name, format, size_bytes FROM expense_report_tickets
+           WHERE report_id = ? ORDER BY created_at, rowid`,
+        )
+        .bind(id)
+        .all<TicketRow>(),
+    ]);
+    return {
+      ...toDto(row),
+      lines: lines.results.map((l): ExpenseLineDto => ({
+        type: l.type,
+        otherLabel: l.other_label,
+        amountCents: l.amount_cents,
+        comment: l.comment,
+      })),
+      tickets: tickets.results.map((k): ExpenseTicketDto => ({
+        id: k.id,
+        fileName: k.file_name,
+        format: k.format,
+        sizeBytes: k.size_bytes,
+      })),
+    };
+  }
+
+  /** Bytes held by every ticket. */
+  async ticketBytesUsed(): Promise<number> {
+    const row = await this.db
+      .prepare(
+        'SELECT COALESCE(SUM(size_bytes), 0) AS used FROM expense_report_tickets',
+      )
+      .first<{ used: number }>();
+    return row?.used ?? 0;
+  }
+}
