@@ -1,0 +1,36 @@
+:host {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: 14px;
+  color: var(--grey-700);
+  font-variant-numeric: tabular-nums;
+}
+
+.ticket-count__icon {
+  flex: none;
+  font-size: 16px;
+  width: 16px;
+  height: 16px;
+  line-height: 1;
+}
+
+// No ticket: a small pill with a warning triangle in the pending color.
+:host(.ticket-count--none) {
+  height: 26px;
+  padding: 0 var(--space-2);
+  border-radius: 999px;
+  background: var(--grey-50);
+  border: 1px solid var(--grey-200);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+  box-sizing: border-box;
+
+  .ticket-count__icon {
+    font-size: 14px;
+    width: 14px;
+    height: 14px;
+    color: var(--pending);
+  }
+}
