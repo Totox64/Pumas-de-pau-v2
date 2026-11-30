@@ -4,6 +4,7 @@ import type {
   ExpenseReportResponse,
 } from '@pumas/shared-contracts';
 import { addDays, clubToday } from '@pumas/shared-contracts';
+import { ExpenseReportRepository } from '../expense-reports/expense-reports';
 import { sqliteHarness, type SqliteHarness } from '../testing/sqlite-harness';
 
 const today = clubToday();
@@ -464,6 +465,63 @@ describe('notes de frais : formulaire, dépôt, modification, suppression', () =
       }
     });
 
+    it('changer d’équipe revalide la personne : une personne hors du cercle de la nouvelle équipe est refusée', async () => {
+      h.seed.account({
+        id: 'multi',
+        roles: ['coach'],
+        coached: ['t1', 't2'],
+      });
+      const res = await send(
+        'multi',
+        'PUT',
+        '/r1',
+        input({ teamId: 't2', payeeUserId: 'coach1' }),
+      );
+      expect(res.status).toBe(400);
+      expect(await code(res)).toBe('VALIDATION_ERROR');
+    });
+
+    it('changer d’équipe revalide le match : un match de l’ancienne équipe est refusé', async () => {
+      h.db
+        .prepare(`UPDATE expense_reports SET event_id = 'm-93' WHERE id = 'r1'`)
+        .run();
+      const res = await send(
+        'both',
+        'PUT',
+        '/r1',
+        input({
+          teamId: 't2',
+          eventId: 'm-93',
+          payeeUserId: null,
+          payeeName: 'X',
+        }),
+      );
+      expect(res.status).toBe(400);
+      expect(await code(res)).toBe('VALIDATION_ERROR');
+    });
+
+    it('une note payée entre-temps n’est pas modifiée : 409 et rien d’écrit', async () => {
+      const repo = new ExpenseReportRepository(h.env.DB);
+      h.db
+        .prepare(
+          `UPDATE expense_reports SET paid_on = '2026-05-02', paid_by_name = 'Bureau Admin' WHERE id = 'r1'`,
+        )
+        .run();
+      expect(
+        await repo.update(
+          'r1',
+          { ...input(), payeeName: null },
+          'Anne Etcheverry',
+        ),
+      ).toBeNull();
+      const row = h.db
+        .prepare(
+          `SELECT place, (SELECT COUNT(*) FROM expense_report_lines WHERE report_id = 'r1') AS n FROM expense_reports WHERE id = 'r1'`,
+        )
+        .get() as { place: string; n: number };
+      expect(row).toEqual({ place: 'Pau', n: 1 });
+    });
+
     it('vers une équipe non coachée : 403', async () => {
       const res = await send(
         'coach1',
@@ -509,6 +567,15 @@ describe('notes de frais : formulaire, dépôt, modification, suppression', () =
       const res = await send('coach1', 'DELETE', '/paid');
       expect(res.status).toBe(409);
       expect(await code(res)).toBe('EXPENSE_REPORT_PAID');
+    });
+
+    it('le coach ne supprime pas une note payée entre-temps', async () => {
+      const repo = new ExpenseReportRepository(h.env.DB);
+      expect(await repo.delete('paid', { unpaidOnly: true })).toBe(false);
+      expect(await repo.delete('r1', { unpaidOnly: true })).toBe(true);
+      expect(
+        count(`SELECT COUNT(*) AS n FROM expense_reports WHERE id = 'paid'`),
+      ).toBe(1);
     });
 
     it('le bureau supprime une note payée', async () => {

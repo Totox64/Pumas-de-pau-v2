@@ -5,6 +5,7 @@ import {
   clubToday,
   hasRole,
   isExpenseScope,
+  isExpenseState,
   parseExpenseReportInput,
 } from '@pumas/shared-contracts';
 import type {
@@ -20,10 +21,15 @@ import {
   listRecentMatches,
   resolvePayeeName,
 } from '../expense-reports/form-options';
+import {
+  notifyBureauOfNewReport,
+  notifyDepositorOfPayment,
+} from '../expense-reports/expense-notifications';
 import { ExpenseReportRepository } from '../expense-reports/expense-reports';
 import { ticketStorageLimit } from '../expense-reports/ticket-storage';
 import { loadCoachedTeamIds, inScope } from '../evenements/scope';
 import { noStore } from '../http/no-store';
+import { runInBackground } from '../http/background-task';
 import { readJson } from '../http/request';
 import { error } from '../http/responses';
 import { requireAnyRole } from '../middleware/auth';
@@ -57,6 +63,10 @@ import { TeamRepository } from '../referentiel/teams';
  *   report. The person reimbursed must come from `form-options` (or be the one
  *   already stored), the match must be a match of the team.
  * - `DELETE /expense-reports/:id`: delete a report (`204`).
+ * - `PUT /expense-reports/:id/state` (bureau, body `{ state }`): mark paid
+ *   (today, author and name copied; the depositor is notified once, on the
+ *   unpaid to paid transition) or back to unpaid (date and author cleared).
+ * - `PUT /expense-reports/:id/exported` (bureau): records today as export day.
  */
 export const expenseReportsRoute = new Hono<AppEnv>()
   .use('/expense-reports', noStore)
@@ -136,6 +146,7 @@ export const expenseReportsRoute = new Hono<AppEnv>()
       createdBy: session.userId,
       createdByName,
     });
+    runInBackground(c, notifyBureauOfNewReport(c.env, report, session.userId));
     const body: ExpenseReportResponse = { report };
     return c.json(body, 201);
   })
@@ -147,10 +158,12 @@ export const expenseReportsRoute = new Hono<AppEnv>()
     if (!input) return invalid(c);
     const denied = await checkTeam(c, input.teamId);
     if (denied) return denied;
-    const payeeName = await payeeNameFor(c, input, existing);
+    // Stored payee and match are kept only within the same team.
+    const stored = input.teamId === existing.teamId ? existing : null;
+    const payeeName = await payeeNameFor(c, input, stored);
     if (payeeName === null) return invalid(c);
     if (
-      !(await matchAllowed(c, input.eventId, input.teamId, existing.match?.id))
+      !(await matchAllowed(c, input.eventId, input.teamId, stored?.match?.id))
     ) {
       return invalid(c);
     }
@@ -159,6 +172,7 @@ export const expenseReportsRoute = new Hono<AppEnv>()
       input,
       payeeName,
     );
+    if (!report) return paidResponse(c);
     const body: ExpenseReportResponse = { report };
     return c.json(body);
   })
@@ -168,9 +182,69 @@ export const expenseReportsRoute = new Hono<AppEnv>()
     if (existing.state === 'paid' && !isBureau(c.get('session'))) {
       return paidResponse(c);
     }
-    await new ExpenseReportRepository(c.env.DB).delete(existing.id);
-    return c.body(null, 204);
+    const deleted = await new ExpenseReportRepository(c.env.DB).delete(
+      existing.id,
+      { unpaidOnly: !isBureau(c.get('session')) },
+    );
+    return deleted ? c.body(null, 204) : paidResponse(c);
+  })
+  .put('/expense-reports/:id/state', async (c) => {
+    const denied = requireBureau(c);
+    if (denied) return denied;
+    const existing = await loadReport(c, c.req.param('id'));
+    if (existing instanceof Response) return existing;
+    const state = ((await readJson(c)) as { state?: unknown } | null)?.state;
+    if (!isExpenseState(state)) return invalid(c);
+    const repo = new ExpenseReportRepository(c.env.DB);
+    const session = c.get('session');
+    if (state === 'unpaid') {
+      await repo.setPaid(existing.id, null);
+    } else if (existing.state === 'unpaid') {
+      await repo.setPaid(existing.id, {
+        on: clubToday(),
+        by: session.userId,
+        byName: await accountName(c.env.DB, session.userId),
+      });
+      const depositorId = await repo.createdBy(existing.id);
+      const paid = await loadReport(c, existing.id);
+      if (!(paid instanceof Response)) {
+        runInBackground(
+          c,
+          notifyDepositorOfPayment(c.env, paid, depositorId, session.userId),
+        );
+      }
+    }
+    return reportResponse(c, existing.id);
+  })
+  .put('/expense-reports/:id/exported', async (c) => {
+    const denied = requireBureau(c);
+    if (denied) return denied;
+    const existing = await loadReport(c, c.req.param('id'));
+    if (existing instanceof Response) return existing;
+    await new ExpenseReportRepository(c.env.DB).markExported(
+      existing.id,
+      clubToday(),
+    );
+    return reportResponse(c, existing.id);
   });
+
+/** `null` for the bureau, else `403 FORBIDDEN`; checked before any read. */
+function requireBureau(c: Context<AppEnv>): Response | null {
+  return isBureau(c.get('session'))
+    ? null
+    : error(c, 403, AUTH_ERROR_CODES.FORBIDDEN, 'Rôle requis absent.');
+}
+
+/** The stored report as the route response. */
+async function reportResponse(
+  c: Context<AppEnv>,
+  id: string,
+): Promise<Response> {
+  const report = await loadReport(c, id);
+  if (report instanceof Response) return report;
+  const body: ExpenseReportResponse = { report };
+  return c.json(body);
+}
 
 function invalid(c: Context<AppEnv>): Response {
   return error(c, 400, CODES.VALIDATION_ERROR, 'Note de frais invalide.');

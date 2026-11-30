@@ -183,20 +183,23 @@ export class ExpenseReportRepository {
     return this.requireReport(id);
   }
 
-  /** Rewrites a report and replaces its lines in one batch. */
+  /**
+   * Rewrites an unpaid report and replaces its lines in one batch; `null`
+   * (nothing written) when the report is paid, e.g. paid since it was read.
+   */
   async update(
     id: string,
     input: ExpenseReportInput,
     payeeName: string,
-  ): Promise<ExpenseReportDetailDto> {
-    await this.db.batch([
+  ): Promise<ExpenseReportDetailDto | null> {
+    const [updated] = await this.db.batch([
       this.db
         .prepare(
           `UPDATE expense_reports
            SET team_id = ?, event_id = ?, place = ?, trip_date = ?, payee_user_id = ?,
                payee_name = ?, total_cents = ?,
                updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
-           WHERE id = ?`,
+           WHERE id = ? AND paid_on IS NULL`,
         )
         .bind(
           input.teamId,
@@ -209,22 +212,67 @@ export class ExpenseReportRepository {
           id,
         ),
       this.db
-        .prepare('DELETE FROM expense_report_lines WHERE report_id = ?')
-        .bind(id),
+        .prepare(
+          `DELETE FROM expense_report_lines
+           WHERE report_id = ?
+             AND EXISTS (SELECT 1 FROM expense_reports WHERE id = ? AND paid_on IS NULL)`,
+        )
+        .bind(id, id),
       this.insertLines(id, input.lines),
     ]);
-    return this.requireReport(id);
+    return updated.meta.changes > 0 ? this.requireReport(id) : null;
   }
 
-  /** Deletes the report; its lines and ticket rows go with it (cascade). */
-  async delete(id: string): Promise<void> {
-    await this.db
-      .prepare('DELETE FROM expense_reports WHERE id = ?')
+  /**
+   * Deletes the report; its lines and ticket rows go with it (cascade).
+   * `unpaidOnly` leaves a paid report alone; returns whether a row went.
+   */
+  async delete(
+    id: string,
+    options?: { unpaidOnly?: boolean },
+  ): Promise<boolean> {
+    const guard = options?.unpaidOnly ? ' AND paid_on IS NULL' : '';
+    const result = await this.db
+      .prepare(`DELETE FROM expense_reports WHERE id = ?${guard}`)
       .bind(id)
+      .run();
+    return result.meta.changes > 0;
+  }
+
+  /** Marks the report paid (date, author id and copied name) or unpaid (`null`). */
+  async setPaid(
+    id: string,
+    paid: { on: string; by: string; byName: string } | null,
+  ): Promise<void> {
+    await this.db
+      .prepare(
+        `UPDATE expense_reports SET paid_on = ?, paid_by = ?, paid_by_name = ? WHERE id = ?`,
+      )
+      .bind(paid?.on ?? null, paid?.by ?? null, paid?.byName ?? null, id)
       .run();
   }
 
-  /** One statement for any number of lines (`json_each`, keyed by position). */
+  /** Records the day of the last export. */
+  async markExported(id: string, on: string): Promise<void> {
+    await this.db
+      .prepare('UPDATE expense_reports SET exported_on = ? WHERE id = ?')
+      .bind(on, id)
+      .run();
+  }
+
+  /** Account that filed the report; `null` once that account is deleted. */
+  async createdBy(id: string): Promise<string | null> {
+    const row = await this.db
+      .prepare('SELECT created_by FROM expense_reports WHERE id = ?')
+      .bind(id)
+      .first<{ created_by: string | null }>();
+    return row?.created_by ?? null;
+  }
+
+  /**
+   * One statement for any number of lines (`json_each`, keyed by position);
+   * inserts nothing when the report is paid (a concurrent payment).
+   */
   private insertLines(reportId: string, lines: readonly ExpenseLineDto[]) {
     return this.db
       .prepare(
@@ -233,9 +281,10 @@ export class ExpenseReportRepository {
                 json_extract(value, '$.otherLabel'),
                 json_extract(value, '$.amountCents'),
                 json_extract(value, '$.comment')
-         FROM json_each(?)`,
+         FROM json_each(?)
+         WHERE EXISTS (SELECT 1 FROM expense_reports WHERE id = ? AND paid_on IS NULL)`,
       )
-      .bind(reportId, JSON.stringify(lines));
+      .bind(reportId, JSON.stringify(lines), reportId);
   }
 
   private async requireReport(id: string): Promise<ExpenseReportDetailDto> {
