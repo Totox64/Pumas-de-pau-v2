@@ -185,7 +185,7 @@
           #addTicketTooltip="matTooltip"
           [class.expense__add-ticket--blocked]="addTicketReason()"
           [attr.aria-disabled]="addTicketReason() ? 'true' : null"
-          [disabled]="saving()"
+          [disabled]="saving() || processingTicket()"
           [matTooltip]="addTicketReason() ?? ''"
           matTooltipTouchGestures="off"
           (click)="pickTicket(picker, addTicketTooltip)"

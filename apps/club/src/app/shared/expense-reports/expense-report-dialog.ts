@@ -219,6 +219,11 @@ export class ExpenseReportDialog {
   private nextTicketKey = 0;
 
   protected readonly saving = signal(false);
+  /**
+   * A chosen photo is being reduced: its tile is not there yet, so saving
+   * would leave it out while announcing the note saved.
+   */
+  protected readonly processingTicket = signal(false);
   protected readonly banner = signal<string | null>(null);
   protected readonly ticketError = signal<string | null>(null);
 
@@ -278,8 +283,9 @@ export class ExpenseReportDialog {
   protected readonly primaryAction = computed<DialogAction>(() => ({
     label: 'Enregistrer',
     testId: 'save',
-    disabled: this.formStatus() !== 'VALID' || this.saving(),
-    busy: this.saving(),
+    disabled:
+      this.formStatus() !== 'VALID' || this.saving() || this.processingTicket(),
+    busy: this.saving() || this.processingTicket(),
     run: () => this.save(),
   }));
 
@@ -328,8 +334,15 @@ export class ExpenseReportDialog {
     picker.value = '';
     if (!chosen) return;
     const format = expenseTicketFormatOf(chosen.name);
-    const file =
-      format !== null && format !== 'pdf' ? await reduceImage(chosen) : chosen;
+    let file = chosen;
+    if (format !== null && format !== 'pdf') {
+      this.processingTicket.set(true);
+      try {
+        file = await reduceImage(chosen);
+      } finally {
+        this.processingTicket.set(false);
+      }
+    }
     const error = ticketFileError(file);
     this.ticketError.set(error);
     if (error !== null || this.tickets().length >= EXPENSE_TICKETS_MAX) return;
@@ -352,7 +365,7 @@ export class ExpenseReportDialog {
   }
 
   protected save(): void {
-    if (this.form.invalid || this.saving()) return;
+    if (this.form.invalid || this.saving() || this.processingTicket()) return;
     this.banner.set(null);
     this.saving.set(true);
     const input = this.input();

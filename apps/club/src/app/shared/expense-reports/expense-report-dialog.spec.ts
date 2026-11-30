@@ -591,6 +591,38 @@ describe('ExpenseReportDialog — tickets', () => {
     expect(legends(el)[2]).toBe('Tickets 0 / 10');
   });
 
+  it('une photo en cours de réduction bloque l’enregistrement et « Ajouter »', async () => {
+    const { fixture, el, http } = await filled();
+    let release: (file: File) => void = () => undefined;
+    vi.mocked(reduceImage).mockImplementationOnce(
+      () => new Promise<File>((resolve) => (release = resolve)),
+    );
+    const input = el.querySelector<HTMLInputElement>('input[type=file]');
+    Object.defineProperty(input, 'files', {
+      value: [photo('IMG_1.jpg')],
+      configurable: true,
+    });
+    input?.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+
+    expect(save(el)?.disabled).toBe(true);
+    expect(
+      el.querySelector<HTMLButtonElement>('[data-testid="add-ticket"]')
+        ?.disabled,
+    ).toBe(true);
+    save(el)?.click();
+    http.expectNone('/api/expense-reports');
+
+    release(photo('IMG_1.jpg'));
+    await settle(fixture);
+    expect(el.querySelector('[data-testid="ticket"]')).not.toBeNull();
+    expect(save(el)?.disabled).toBe(false);
+    expect(
+      el.querySelector<HTMLButtonElement>('[data-testid="add-ticket"]')
+        ?.disabled,
+    ).toBe(false);
+  });
+
   it('un fichier refusé affiche sa raison sans l’ajouter', async () => {
     const { fixture, el } = await ready();
     await addFile(fixture, el, new File(['x'], 'IMG_1.heic'));
