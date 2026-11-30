@@ -13,6 +13,11 @@ import type {
   ExpenseTicketResponse,
 } from '@pumas/shared-contracts';
 import type { AppEnv } from '../bindings';
+import {
+  loadReport,
+  paidResponse,
+  storageUnavailableResponse,
+} from '../expense-reports/expense-access';
 import { ExpenseReportRepository } from '../expense-reports/expense-reports';
 import {
   ticketContentType,
@@ -21,26 +26,14 @@ import {
 } from '../expense-reports/ticket-storage';
 import { matchesSignature } from '../http/file-signature';
 import { error } from '../http/responses';
-import { contentDisposition } from '../public-documents/documents';
-import { loadReport } from './expense-reports';
+import { contentDisposition } from '../http/content-disposition';
 
 /** Multipart overhead allowed on top of the file itself. */
 const MULTIPART_OVERHEAD_BYTES = 16_384;
 
-const UNAVAILABLE = 'Stockage des tickets indisponible, réessayez plus tard.';
-
-function paid(c: Context<AppEnv>): Response {
-  return error(
-    c,
-    409,
-    CODES.EXPENSE_REPORT_PAID,
-    'Note payée : repassez-la à non payé pour la modifier.',
-  );
-}
-
 function unavailable(c: Context<AppEnv>, cause: unknown): Response {
   console.error('Tickets de notes de frais: stockage en échec', cause);
-  return error(c, 502, CODES.STORAGE_UNAVAILABLE, UNAVAILABLE);
+  return storageUnavailableResponse(c);
 }
 
 function ticketNotFound(c: Context<AppEnv>): Response {
@@ -51,7 +44,7 @@ function ticketNotFound(c: Context<AppEnv>): Response {
 const writableReport = createMiddleware<AppEnv>(async (c, next) => {
   const report = await loadReport(c, c.req.param('id') ?? '');
   if (report instanceof Response) return report;
-  if (report.state === 'paid') return paid(c);
+  if (report.state === 'paid') return paidResponse(c);
   return next();
 });
 
@@ -118,7 +111,7 @@ export const expenseReportTicketsRoute = new Hono<AppEnv>()
     const repo = new ExpenseReportRepository(c.env.DB);
     const report = await loadReport(c, c.req.param('id'));
     if (report instanceof Response) return report;
-    if (report.state === 'paid') return paid(c);
+    if (report.state === 'paid') return paidResponse(c);
     if (report.tickets.length >= EXPENSE_TICKETS_MAX) {
       return error(
         c,
@@ -185,7 +178,7 @@ export const expenseReportTicketsRoute = new Hono<AppEnv>()
   .delete('/expense-reports/:id/tickets/:ticketId', async (c) => {
     const report = await loadReport(c, c.req.param('id'));
     if (report instanceof Response) return report;
-    if (report.state === 'paid') return paid(c);
+    if (report.state === 'paid') return paidResponse(c);
     const ticket = report.tickets.find((t) => t.id === c.req.param('ticketId'));
     if (!ticket) return ticketNotFound(c);
     try {

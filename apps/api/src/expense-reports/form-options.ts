@@ -36,6 +36,23 @@ export async function listRecentMatches(
   }));
 }
 
+/** No match, the match already linked, or a match of the team. */
+export async function matchAllowed(
+  db: D1Database,
+  eventId: string | null,
+  teamId: string,
+  linkedEventId: string | undefined | null,
+): Promise<boolean> {
+  if (eventId === null || eventId === linkedEventId) return true;
+  const row = await db
+    .prepare(
+      `SELECT 1 AS ok FROM events WHERE id = ? AND team_id = ? AND type = 'match'`,
+    )
+    .bind(eventId, teamId)
+    .first();
+  return row !== null;
+}
+
 const GROUP_RANK: Readonly<Record<ExpensePayeeGroup, number>> = {
   coaches: 0,
   players: 1,

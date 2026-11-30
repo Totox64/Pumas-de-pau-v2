@@ -15,9 +15,17 @@ import type {
   ExpenseReportsResponse,
 } from '@pumas/shared-contracts';
 import type { AppEnv } from '../bindings';
-import { expenseScope, isBureau } from '../expense-reports/expense-access';
+import {
+  expenseScope,
+  isBureau,
+  loadReport,
+  paidResponse,
+  reportNotFound,
+  storageUnavailableResponse,
+} from '../expense-reports/expense-access';
 import {
   listPayees,
+  matchAllowed,
   listRecentMatches,
   resolvePayeeName,
 } from '../expense-reports/form-options';
@@ -36,6 +44,7 @@ import { runInBackground } from '../http/background-task';
 import { readJson } from '../http/request';
 import { error } from '../http/responses';
 import { requireAnyRole } from '../middleware/auth';
+import { UserRepository } from '../auth/users';
 import { TeamRepository } from '../referentiel/teams';
 
 /**
@@ -72,7 +81,6 @@ import { TeamRepository } from '../referentiel/teams';
  * - `PUT /expense-reports/:id/exported` (bureau): records today as export day.
  */
 export const expenseReportsRoute = new Hono<AppEnv>()
-  .use('/expense-reports', noStore)
   .use('/expense-reports/*', noStore)
   .use('/expense-reports/*', requireAnyRole('coach', 'bureau-admin'))
   .get('/expense-reports', async (c) => {
@@ -140,10 +148,10 @@ export const expenseReportsRoute = new Hono<AppEnv>()
     const session = c.get('session');
     const payeeName = await payeeNameFor(c, input, null);
     if (payeeName === null) return invalid(c);
-    if (!(await matchAllowed(c, input.eventId, input.teamId, null))) {
+    if (!(await matchAllowed(c.env.DB, input.eventId, input.teamId, null))) {
       return invalid(c);
     }
-    const createdByName = await accountName(c.env.DB, session.userId);
+    const createdByName = await accountName(c, session.userId);
     const report = await new ExpenseReportRepository(c.env.DB).create(input, {
       payeeName,
       createdBy: session.userId,
@@ -166,7 +174,12 @@ export const expenseReportsRoute = new Hono<AppEnv>()
     const payeeName = await payeeNameFor(c, input, stored);
     if (payeeName === null) return invalid(c);
     if (
-      !(await matchAllowed(c, input.eventId, input.teamId, stored?.match?.id))
+      !(await matchAllowed(
+        c.env.DB,
+        input.eventId,
+        input.teamId,
+        stored?.match?.id,
+      ))
     ) {
       return invalid(c);
     }
@@ -192,12 +205,7 @@ export const expenseReportsRoute = new Hono<AppEnv>()
       }
     } catch (cause) {
       console.error('Notes de frais: suppression R2 en échec', cause);
-      return error(
-        c,
-        502,
-        CODES.STORAGE_UNAVAILABLE,
-        'Stockage des tickets indisponible, réessayez plus tard.',
-      );
+      return storageUnavailableResponse(c);
     }
     const deleted = await new ExpenseReportRepository(c.env.DB).delete(
       existing.id,
@@ -222,7 +230,7 @@ export const expenseReportsRoute = new Hono<AppEnv>()
       const changed = await repo.setPaid(existing.id, {
         on: clubToday(),
         by: session.userId,
-        byName: await accountName(c.env.DB, session.userId),
+        byName: await accountName(c, session.userId),
       });
       // Only the call that made the transition notifies.
       if (changed) {
@@ -272,15 +280,6 @@ function invalid(c: Context<AppEnv>): Response {
   return error(c, 400, CODES.VALIDATION_ERROR, 'Note de frais invalide.');
 }
 
-function paidResponse(c: Context<AppEnv>): Response {
-  return error(
-    c,
-    409,
-    CODES.EXPENSE_REPORT_PAID,
-    'Note payée : repassez-la à non payé pour la modifier.',
-  );
-}
-
 /**
  * `null` when the caller may file for `teamId`; else `403 TEAM_FORBIDDEN`
  * (team outside the coach's scope) or `400` (unknown team, bureau).
@@ -327,49 +326,11 @@ async function payeeNameFor(
   );
 }
 
-/** No match, the match already linked, or a match of the team. */
-async function matchAllowed(
+/** First and last name of the account, `''` when it no longer exists. */
+async function accountName(
   c: Context<AppEnv>,
-  eventId: string | null,
-  teamId: string,
-  linkedEventId: string | undefined | null,
-): Promise<boolean> {
-  if (eventId === null || eventId === linkedEventId) return true;
-  const row = await c.env.DB.prepare(
-    `SELECT 1 AS ok FROM events WHERE id = ? AND team_id = ? AND type = 'match'`,
-  )
-    .bind(eventId, teamId)
-    .first();
-  return row !== null;
-}
-
-async function accountName(db: D1Database, userId: string): Promise<string> {
-  const row = await db
-    .prepare('SELECT first_name, last_name FROM users WHERE id = ?')
-    .bind(userId)
-    .first<{ first_name: string; last_name: string }>();
-  return row ? `${row.first_name} ${row.last_name}` : '';
-}
-
-/**
- * The report when it exists and lies in the caller's scope, else the
- * `404 EXPENSE_REPORT_NOT_FOUND` response (same answer for both cases).
- */
-export async function loadReport(
-  c: Context<AppEnv>,
-  id: string,
-): Promise<ExpenseReportDetailDto | Response> {
-  const report = await new ExpenseReportRepository(c.env.DB).findById(id);
-  const scope = await expenseScope(c.env.DB, c.get('session'));
-  if (!report || !inScope(scope, report.teamId)) return reportNotFound(c);
-  return report;
-}
-
-function reportNotFound(c: Context<AppEnv>): Response {
-  return error(
-    c,
-    404,
-    CODES.EXPENSE_REPORT_NOT_FOUND,
-    'Note de frais introuvable.',
-  );
+  userId: string,
+): Promise<string> {
+  const user = await new UserRepository(c.env.DB).findById(userId);
+  return user ? `${user.firstName} ${user.lastName}` : '';
 }
