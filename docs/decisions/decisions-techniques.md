@@ -224,7 +224,7 @@ courant**, pas l'historique du raisonnement.
   chargement (déclarations seulement), sinon le tree-shaking les retire.
 
 ### [DT-014] Stratégie de cache et mise à jour du service worker
-- 2026-08-16 · actée (révisée 2026-11-01) · liens : DT-007, DT-009, DT-022, PO-T4, PO-T10 · arbitrage humain
+- 2026-08-16 · actée (révisée 2026-12-01) · liens : DT-007, DT-009, DT-022, DT-068, PO-T4, PO-T10 · arbitrage humain
 - **Décision** : porte sur le service worker de l'**espace club**
   (`apps/club`), la vitrine n'en a pas (DT-009). Appels API jamais mis en
   cache (toujours le réseau) ; **cache-first** sur les assets versionnés
@@ -1274,7 +1274,10 @@ courant**, pas l'historique du raisonnement.
   bucket dédié (infra en plus) ; occupation lue chez Cloudflare (jeton d'API de plus).
 - **Impact** : dépôts simultanés pouvant dépasser le plafond de quelques Mo (marge de 1 Go) ; listes sans
   pagination (quelques centaines de notes) ; `jspdf` installe des dépendances optionnelles jamais
-  chargées ; le plafond de la production se fixe à son ouverture (PO-T3).
+  chargées ; le service worker du club précharge tous les chunks lazy (DT-014) : chaque PWA installée
+  télécharge le chunk d'export (~130 ko gzip) alors que seul le bureau l'exécute ; la somme des plafonds
+  par environnement doit rester sous les 10 Go gratuits du compte (celui du staging baissera à
+  l'ouverture de la production, PO-T3).
 
 ---
 
