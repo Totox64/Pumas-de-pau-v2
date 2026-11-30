@@ -65,6 +65,7 @@ export interface Bindings {
   readonly HELLOASSO_CLIENT_SECRET?: string;
   readonly HELLOASSO_ORGANIZATION_SLUG?: string;
   readonly HELLOASSO_API_BASE_URL?: string;
+  readonly EXPENSE_TICKETS_MAX_BYTES?: string;
 }
 
 /**

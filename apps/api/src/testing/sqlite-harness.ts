@@ -1,8 +1,10 @@
 import type { DatabaseSync } from 'node:sqlite';
-import { inviteAt } from '@pumas/shared-contracts';
+import { expenseTotal, inviteAt } from '@pumas/shared-contracts';
 import type {
   AttendanceStatus,
   EventType,
+  ExpenseLineDto,
+  ExpenseTicketFormat,
   InviteesMode,
   Role,
 } from '@pumas/shared-contracts';
@@ -11,7 +13,7 @@ import { createSession } from '../auth/session';
 import type { AccessUserRecord } from '../auth/users';
 import type { Bindings } from '../bindings';
 import type { PushNotification } from '../push/transport';
-import { FakeKVNamespace } from './fake-bindings';
+import { FakeKVNamespace, FakeR2Bucket } from './fake-bindings';
 import { genererClesVapid } from './push-keys';
 import { signedCookieFor, TEST_SESSION_SECRET } from './signed-cookie';
 import { asD1, migratedDatabase } from './sqlite-d1';
@@ -20,6 +22,10 @@ export interface SqliteHarness {
   readonly db: DatabaseSync;
   /** `DB` over real SQLite, KV fakes, VAPID test keys. */
   readonly env: Bindings;
+  /** The fake R2 bucket behind `env.MEDIA`. */
+  readonly media: FakeR2Bucket;
+  /** Sets (or, with `undefined`, removes) one binding variable of `env`. */
+  setVar(name: keyof Bindings, value: string | undefined): void;
   request(path: string, init?: RequestInit): Promise<Response>;
   /** Opens a session with the account's current roles (no password hashing). */
   loginAs(userId: string): Promise<void>;
@@ -49,6 +55,7 @@ export interface SqliteHarness {
       mode?: InviteesMode;
       frozenAt?: string | null;
       seriesId?: string | null;
+      location?: string;
     }): void;
     invitee(
       eventId: string,
@@ -56,6 +63,31 @@ export interface SqliteHarness {
       status?: AttendanceStatus | null,
       setByCoach?: boolean,
     ): void;
+    /** One report with its lines; `total_cents` is computed from the lines. */
+    expenseReport(r: {
+      id: string;
+      teamId: string;
+      place?: string;
+      tripDate?: string;
+      eventId?: string | null;
+      payeeUserId?: string | null;
+      payeeName?: string;
+      createdBy?: string | null;
+      createdByName?: string;
+      paid?: { on: string; by: string; byName: string } | null;
+      exportedOn?: string | null;
+      createdAt?: string;
+      lines?: Partial<ExpenseLineDto>[];
+    }): void;
+    /** One ticket row, and its object `expense-tickets/<id>.<format>` in `media`. */
+    ticket(t: {
+      id: string;
+      reportId: string;
+      fileName?: string;
+      format?: ExpenseTicketFormat;
+      sizeBytes?: number;
+      bytes?: Uint8Array;
+    }): void;
     /** One `push_subscriptions` row, so that an enqueue leaves an outbox row. */
     subscription(userId: string): void;
   };
@@ -82,8 +114,11 @@ export async function sqliteHarness(): Promise<SqliteHarness> {
   const app = createApp();
   const vapid = await genererClesVapid();
   const sessions = new FakeKVNamespace();
+  const media = new FakeR2Bucket();
   const env = {
     DB: asD1(db),
+    MEDIA: media,
+    EXPENSE_TICKETS_MAX_BYTES: '1000000000',
     SESSIONS: sessions,
     CACHE: new FakeKVNamespace(),
     SESSION_SECRET: TEST_SESSION_SECRET,
@@ -112,6 +147,12 @@ export async function sqliteHarness(): Promise<SqliteHarness> {
   return {
     db,
     env,
+    media,
+    setVar(name, value) {
+      const vars = env as unknown as Record<string, string | undefined>;
+      if (value === undefined) delete vars[name];
+      else vars[name] = value;
+    },
     async request(path, init = {}) {
       const headers = new Headers(init.headers);
       if (cookie) headers.set('cookie', cookie);
@@ -185,15 +226,16 @@ export async function sqliteHarness(): Promise<SqliteHarness> {
       event(e) {
         const leadDays = e.leadDays ?? 7;
         db.prepare(
-          `INSERT INTO events (id, team_id, type, starts_at, ends_at, invite_lead_days, invite_at,
+          `INSERT INTO events (id, team_id, type, starts_at, ends_at, location, invite_lead_days, invite_at,
                                launched_at, reminder_at, invitees_mode, invitees_frozen_at, series_id)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         ).run(
           e.id,
           e.teamId,
           e.type ?? 'entrainement',
           e.startsAt,
           hourAfter(e.startsAt),
+          e.location ?? null,
           leadDays,
           inviteAt(e.startsAt, leadDays),
           e.launchedAt ?? null,
@@ -207,6 +249,66 @@ export async function sqliteHarness(): Promise<SqliteHarness> {
         db.prepare(
           'INSERT INTO event_invitees (event_id, user_id, status, set_by_coach) VALUES (?, ?, ?, ?)',
         ).run(eventId, userId, status, setByCoach ? 1 : 0);
+      },
+      expenseReport(r) {
+        const lines = (r.lines ?? [{}]).map((l) => ({
+          type: l.type ?? 'fuel',
+          otherLabel: l.otherLabel ?? null,
+          amountCents: l.amountCents ?? 1000,
+          comment: l.comment ?? null,
+        }));
+        const paid = r.paid ?? null;
+        db.prepare(
+          `INSERT INTO expense_reports (id, team_id, event_id, place, trip_date, payee_user_id, payee_name,
+                                        created_by, created_by_name, total_cents, paid_on, paid_by, paid_by_name,
+                                        exported_on, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        ).run(
+          r.id,
+          r.teamId,
+          r.eventId ?? null,
+          r.place ?? 'Pau',
+          r.tripDate ?? '2026-05-01',
+          r.payeeUserId ?? null,
+          r.payeeName ?? 'Personne remboursée',
+          r.createdBy ?? null,
+          r.createdByName ?? 'Déposant',
+          expenseTotal(lines),
+          paid?.on ?? null,
+          paid?.by ?? null,
+          paid?.byName ?? null,
+          r.exportedOn ?? null,
+          r.createdAt ?? '2026-05-01T10:00:00.000Z',
+          r.createdAt ?? '2026-05-01T10:00:00.000Z',
+        );
+        lines.forEach((line, position) => {
+          db.prepare(
+            `INSERT INTO expense_report_lines (report_id, position, type, other_label, amount_cents, comment)
+             VALUES (?, ?, ?, ?, ?, ?)`,
+          ).run(
+            r.id,
+            position,
+            line.type,
+            line.otherLabel,
+            line.amountCents,
+            line.comment,
+          );
+        });
+      },
+      ticket(t) {
+        const format = t.format ?? 'jpg';
+        const bytes = t.bytes ?? new Uint8Array([1, 2, 3]);
+        db.prepare(
+          `INSERT INTO expense_report_tickets (id, report_id, file_name, format, size_bytes)
+           VALUES (?, ?, ?, ?, ?)`,
+        ).run(
+          t.id,
+          t.reportId,
+          t.fileName ?? 'ticket',
+          format,
+          t.sizeBytes ?? bytes.length,
+        );
+        void media.put(`expense-tickets/${t.id}.${format}`, bytes);
       },
       subscription(userId) {
         db.prepare(

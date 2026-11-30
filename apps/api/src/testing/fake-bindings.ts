@@ -2305,9 +2305,9 @@ export class FakeR2Bucket {
     this.objects.set(key, bytes);
   }
 
-  async delete(key: string): Promise<void> {
+  async delete(key: string | string[]): Promise<void> {
     if (this.failingDelete) throw new Error('R2 unavailable');
-    this.objects.delete(key);
+    for (const k of Array.isArray(key) ? key : [key]) this.objects.delete(k);
   }
 
   /** Stored keys, sorted (test assertions). */

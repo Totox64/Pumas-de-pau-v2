@@ -23,6 +23,15 @@ describe('FakeR2Bucket — écriture', () => {
     expect(bucket.keys()).toEqual(['b']);
   });
 
+  it('delete accepte une liste de clés', async () => {
+    const bucket = new FakeR2Bucket();
+    bucket.put('a', 'x');
+    bucket.put('b', 'x');
+    bucket.put('c', 'x');
+    await bucket.delete(['a', 'b']);
+    expect(bucket.keys()).toEqual(['c']);
+  });
+
   it('failingPut et failingDelete jettent sans écrire', async () => {
     const bucket = new FakeR2Bucket();
     bucket.put('k', 'x');
