@@ -5,6 +5,7 @@ import {
   MatDialogRef,
 } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { map, type Observable } from 'rxjs';
 import { ChoiceCards, type ChoiceCard } from './choice-cards';
@@ -43,6 +44,8 @@ export interface ConfirmDialogData {
   readonly paragraphs?: readonly string[];
   readonly items?: readonly ConfirmDialogItem[];
   readonly detail?: ConfirmDialogDetail;
+  /** Alert box with a warning icon, under the detail card. */
+  readonly warning?: string;
   readonly confirmLabel: string;
   /** Word to type before confirming (irreversible actions of high stakes). */
   readonly confirmWord?: string;
@@ -87,7 +90,13 @@ export const GENERIC_FAILURE = 'L’opération a échoué. Réessayez.';
  */
 @Component({
   selector: 'app-confirm-dialog',
-  imports: [ChoiceCards, DialogFrame, MatFormFieldModule, MatInputModule],
+  imports: [
+    ChoiceCards,
+    DialogFrame,
+    MatFormFieldModule,
+    MatIconModule,
+    MatInputModule,
+  ],
   template: `
     <app-dialog-frame
       [title]="data.title"
@@ -129,6 +138,12 @@ export const GENERIC_FAILURE = 'L’opération a échoué. Réessayez.';
             @for (line of detail.lines; track $index) {
               <div class="confirm__meta">{{ line }}</div>
             }
+          </div>
+        }
+        @if (data.warning; as warning) {
+          <div class="confirm__warning" role="alert">
+            <mat-icon class="confirm__warning-icon">warning</mat-icon>
+            <span>{{ warning }}</span>
           </div>
         }
         @if (data.choice; as choice) {
@@ -232,6 +247,19 @@ export const GENERIC_FAILURE = 'L’opération a échoué. Réessayez.';
     .confirm__meta {
       font: var(--mat-sys-body-medium);
       color: var(--grey-700);
+    }
+    .confirm__warning {
+      display: flex;
+      align-items: flex-start;
+      gap: var(--space-2);
+      padding: var(--space-3) var(--space-4);
+      border: 1px solid var(--pumas-gold-light);
+      border-radius: var(--radius-input);
+      background: var(--pumas-gold-pale);
+    }
+    .confirm__warning-icon {
+      flex: none;
+      color: var(--pumas-gold-text);
     }
     .confirm__field {
       width: 100%;

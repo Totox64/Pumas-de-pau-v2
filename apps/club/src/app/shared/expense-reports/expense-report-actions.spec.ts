@@ -1,0 +1,128 @@
+import { provideHttpClient } from '@angular/common/http';
+import {
+  HttpTestingController,
+  provideHttpClientTesting,
+} from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+import { MatDialog } from '@angular/material/dialog';
+import { of } from 'rxjs';
+import { vi } from 'vitest';
+import type { ExpenseReportDto } from '@pumas/shared-contracts';
+import { API_BASE_URL } from '../../core/auth/api-base-url';
+import { SnackService } from '../snack-bar/snack.service';
+import { ExpenseReportActions } from './expense-report-actions';
+
+const REPORT = {
+  id: 'r1',
+  teamName: 'U15',
+  place: 'Stade municipal',
+  tripDate: '2026-11-22',
+  totalCents: 1740,
+  state: 'unpaid',
+  exportedOn: null,
+  ticketCount: 0,
+} as ExpenseReportDto;
+
+function setup(confirmed = true) {
+  const show = vi.fn();
+  let data: { action?: () => unknown } | undefined;
+  const open = vi.fn((_component: unknown, config: { data: typeof data }) => {
+    data = config.data;
+    return { afterClosed: () => of(confirmed) };
+  });
+  TestBed.configureTestingModule({
+    providers: [
+      provideHttpClient(),
+      provideHttpClientTesting(),
+      { provide: API_BASE_URL, useValue: '/api' },
+      { provide: SnackService, useValue: { show } },
+      { provide: MatDialog, useValue: { open } },
+    ],
+  });
+  return {
+    actions: TestBed.inject(ExpenseReportActions),
+    http: TestBed.inject(HttpTestingController),
+    show,
+    open,
+    dialogData: () => data,
+  };
+}
+
+describe('ExpenseReportActions', () => {
+  it('« pay » passe la note à payée et le dit', () => {
+    const { actions, http, show } = setup();
+    const emitted = vi.fn();
+    actions.pay('r1').subscribe(emitted);
+    const req = http.expectOne('/api/expense-reports/r1/state');
+    expect(req.request.method).toBe('PUT');
+    expect(req.request.body).toEqual({ state: 'paid' });
+    req.flush({ report: { id: 'r1', state: 'paid' } });
+    expect(emitted).toHaveBeenCalledWith({ id: 'r1', state: 'paid' });
+    expect(show).toHaveBeenCalledWith(
+      expect.objectContaining({
+        kind: 'success',
+        message: 'Note marquée payée.',
+      }),
+    );
+  });
+
+  it('« unpay » repasse la note à non payée et le dit', () => {
+    const { actions, http, show } = setup();
+    actions.unpay('r1').subscribe();
+    const req = http.expectOne('/api/expense-reports/r1/state');
+    expect(req.request.body).toEqual({ state: 'unpaid' });
+    req.flush({ report: { id: 'r1', state: 'unpaid' } });
+    expect(show).toHaveBeenCalledWith(
+      expect.objectContaining({ message: 'Note repassée à non payé.' }),
+    );
+  });
+
+  it('un 409 montre l’erreur et n’émet rien', () => {
+    const { actions, http, show } = setup();
+    const emitted = vi.fn();
+    const completed = vi.fn();
+    actions.pay('r1').subscribe({ next: emitted, complete: completed });
+    http.expectOne('/api/expense-reports/r1/state').flush(
+      {
+        error: {
+          code: 'EXPENSE_REPORT_PAID',
+          message: 'Note payée',
+        },
+      },
+      { status: 409, statusText: 'Conflict' },
+    );
+    expect(emitted).not.toHaveBeenCalled();
+    expect(completed).toHaveBeenCalled();
+    expect(show).toHaveBeenCalledWith(
+      expect.objectContaining({
+        kind: 'error',
+        message: "Cette note est payée : elle n'est plus modifiable.",
+      }),
+    );
+  });
+
+  it('« confirmDelete » ne supprime qu’après confirmation', () => {
+    const { actions, http, show, dialogData } = setup(true);
+    const result = vi.fn();
+    actions.confirmDelete(REPORT).subscribe(result);
+    http.expectNone('/api/expense-reports/r1');
+    // The confirmation dialog runs the deletion itself.
+    (dialogData()?.action as () => { subscribe: () => void })().subscribe();
+    const req = http.expectOne('/api/expense-reports/r1');
+    expect(req.request.method).toBe('DELETE');
+    req.flush(null);
+    expect(result).toHaveBeenCalledWith(true);
+    expect(show).toHaveBeenCalledWith(
+      expect.objectContaining({ message: 'Note de frais supprimée.' }),
+    );
+  });
+
+  it('« confirmDelete » annulé ne supprime rien et ne dit rien', () => {
+    const { actions, http, show } = setup(false);
+    const result = vi.fn();
+    actions.confirmDelete(REPORT).subscribe(result);
+    http.expectNone('/api/expense-reports/r1');
+    expect(result).toHaveBeenCalledWith(false);
+    expect(show).not.toHaveBeenCalled();
+  });
+});
