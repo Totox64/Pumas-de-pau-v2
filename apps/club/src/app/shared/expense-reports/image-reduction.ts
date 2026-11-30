@@ -39,6 +39,8 @@ export async function reduceImage(
     );
     if (!blob) return file;
     return new File([blob], jpegName(file.name), { type: 'image/jpeg' });
+  } catch {
+    return file;
   } finally {
     bitmap.close();
   }

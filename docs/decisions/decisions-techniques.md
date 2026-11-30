@@ -1264,7 +1264,8 @@ courant**, pas l'historique du raisonnement.
 - **Décision** : tables `expense_reports`, `expense_report_lines`, `expense_report_tickets`. Tickets sous
   le préfixe `expense-tickets/` du bucket `MEDIA`, nom généré, servis seulement par
   `GET /api/expense-reports/:id/tickets/:ticketId` après contrôle du périmètre, `no-store`, URL sans
-  extension. Taille de chaque ticket en D1 ; plafond `EXPENSE_TICKETS_MAX_BYTES` par environnement (8 Go
+  extension (le service worker du club exclut `/api/**` de ses URLs de navigation, pour qu'un ticket ouvert
+  dans un nouvel onglet atteigne l'API). Taille de chaque ticket en D1 ; plafond `EXPENSE_TICKETS_MAX_BYTES` par environnement (8 Go
   staging, 1 Go dev, absent = 0), ajout refusé s'il ferait dépasser. Photos réduites sur l'appareil
   (2 000 px, JPEG). Export fabriqué dans le navigateur (`jspdf`, `fflate`, polices Archivo en TTF
   auto-hébergées), chargé au clic.

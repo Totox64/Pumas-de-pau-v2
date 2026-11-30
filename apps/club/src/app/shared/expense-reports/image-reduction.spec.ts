@@ -88,6 +88,19 @@ describe('reduceImage', () => {
     expect(drawn).toEqual([]);
   });
 
+  it('rend le fichier d’origine quand le dessin échoue, en libérant l’image', async () => {
+    bitmap(4000, 3000);
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+      fillRect: vi.fn(),
+      drawImage: vi.fn(() => {
+        throw new Error('canvas too large');
+      }),
+    } as unknown as CanvasRenderingContext2D);
+    const original = file('photo.png', 'image/png');
+    expect(await reduceImage(original)).toBe(original);
+    expect(closed).toBe(1);
+  });
+
   it('respecte un grand côté demandé', async () => {
     bitmap(1000, 3000);
     await reduceImage(file('long.jpg', 'image/jpeg'), 600);

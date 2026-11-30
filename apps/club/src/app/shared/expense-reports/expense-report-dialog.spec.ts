@@ -841,6 +841,32 @@ describe('ExpenseReportDialog — enregistrement', () => {
     expect(close).toHaveBeenCalledWith(true);
   });
 
+  it('un ticket déjà supprimé ailleurs ne bloque pas les envois suivants', async () => {
+    const { fixture, el, http, close } = await ready({ report: REPORT });
+    el.querySelector<HTMLButtonElement>(
+      '[aria-label="Retirer le ticket IMG_2041.jpg"]',
+    )?.click();
+    fixture.detectChanges();
+    await addFile(fixture, el, photo('IMG_9.jpg'));
+    save(el)?.click();
+    http.expectOne('/api/expense-reports/r1').flush({ report: REPORT });
+    http.expectOne('/api/expense-reports/r1/tickets/k1').flush(
+      {
+        error: {
+          code: 'EXPENSE_TICKET_NOT_FOUND',
+          message: 'Ticket introuvable.',
+        },
+      },
+      { status: 404, statusText: 'Not Found' },
+    );
+    await settle(fixture);
+    http
+      .expectOne('/api/expense-reports/r1/tickets')
+      .flush({ ticket: TICKET('k9', 'IMG_9.jpg') });
+    await settle(fixture);
+    expect(close).toHaveBeenCalledWith(true);
+  });
+
   it('modification : une personne qui n’est plus proposée s’ouvre en « Autre personne… » avec son nom', async () => {
     for (const payeeUserId of [null, 'parti']) {
       const { el, http } = await ready({

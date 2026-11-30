@@ -20,15 +20,19 @@ import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { MatTooltip } from '@angular/material/tooltip';
 import {
+  catchError,
   concat,
   concatMap,
   from,
+  of,
   map,
   tap,
+  throwError,
   type Observable,
   type Subscription,
 } from 'rxjs';
 import {
+  EXPENSE_ERROR_CODES,
   EXPENSE_LINES_MAX,
   EXPENSE_TEXT_MAX,
   EXPENSE_TICKETS_MAX,
@@ -47,6 +51,7 @@ import {
   type NamedRefDto,
 } from '@pumas/shared-contracts';
 import { AuthService } from '../../core/auth/auth.service';
+import { apiErrorCode } from '../../core/http/api-error';
 import { ExpenseReportsService } from '../../core/expense-reports/expense-reports.service';
 import type { DialogAction } from '../dialog/dialog-action';
 import { frameDialogConfig } from '../dialog/dialog-config';
@@ -408,6 +413,12 @@ export class ExpenseReportDialog {
       from(removals).pipe(
         concatMap((ticketId) =>
           this.api.removeTicket(reportId, ticketId).pipe(
+            // Already deleted elsewhere: nothing left to remove.
+            catchError((err: unknown) =>
+              apiErrorCode(err) === EXPENSE_ERROR_CODES.EXPENSE_TICKET_NOT_FOUND
+                ? of(undefined)
+                : throwError(() => err),
+            ),
             tap(() => {
               this.removedTicketIds = this.removedTicketIds.filter(
                 (id) => id !== ticketId,
