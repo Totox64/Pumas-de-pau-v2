@@ -185,6 +185,13 @@ describe('normalizeTicketName', () => {
     expect(name.endsWith('.pdf')).toBe(true);
   });
 
+  it('coupe sans scinder un emoji (résultat bien formé)', () => {
+    const name = normalizeTicketName(`${'a'.repeat(95)}😀😀😀.jpg`);
+    expect(() => encodeURIComponent(name)).not.toThrow();
+    expect([...name].length).toBeLessThanOrEqual(100);
+    expect(name.endsWith('.jpg')).toBe(true);
+  });
+
   it('vaut « ticket » quand il ne reste rien', () => {
     expect(normalizeTicketName('')).toBe('ticket');
     expect(normalizeTicketName('  /  ')).toBe('ticket');

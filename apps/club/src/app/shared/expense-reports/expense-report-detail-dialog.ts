@@ -9,6 +9,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { filter, map, type Observable } from 'rxjs';
 import {
   expenseLineLabel,
+  EXPENSE_ERROR_CODES,
   expenseReportLabel,
   formatEuros,
   type ExpenseReportDetailDto,
@@ -199,7 +200,9 @@ export class ExpenseDetailDialog {
         next: (report) => this.detail.set(report),
         error: (err: unknown) => {
           this.error.set(expenseFailureMessage(err));
-          if (apiErrorCode(err) === 'EXPENSE_REPORT_NOT_FOUND') {
+          if (
+            apiErrorCode(err) === EXPENSE_ERROR_CODES.EXPENSE_REPORT_NOT_FOUND
+          ) {
             this.missing.set(true);
             this.changed = true;
           }

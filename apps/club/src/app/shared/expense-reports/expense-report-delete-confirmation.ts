@@ -1,5 +1,6 @@
 import type { Observable } from 'rxjs';
 import {
+  EXPENSE_ERROR_CODES,
   expenseReportLabel,
   formatEuros,
   type ExpenseReportDto,
@@ -44,7 +45,7 @@ export function expenseReportDeleteConfirmation(
     action,
     // Already deleted elsewhere: the intent is met.
     failureMessage: (err) =>
-      apiErrorCode(err) === 'EXPENSE_REPORT_NOT_FOUND'
+      apiErrorCode(err) === EXPENSE_ERROR_CODES.EXPENSE_REPORT_NOT_FOUND
         ? null
         : expenseFailureMessage(err),
   };

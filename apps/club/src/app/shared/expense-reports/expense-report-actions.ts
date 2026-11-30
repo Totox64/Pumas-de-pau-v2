@@ -3,6 +3,7 @@ import { MatDialog } from '@angular/material/dialog';
 import {
   EMPTY,
   catchError,
+  defaultIfEmpty,
   defer,
   finalize,
   forkJoin,
@@ -16,6 +17,7 @@ import {
 import { apiErrorCode } from '../../core/http/api-error';
 import {
   clubToday,
+  EXPENSE_ERROR_CODES,
   type ExpenseReportDetailDto,
   type ExpenseReportDto,
   type ExpenseReportsResponse,
@@ -70,7 +72,8 @@ export class ExpenseReportActions {
     return this.reports.get(id).pipe(
       catchError((err: unknown) => {
         this.fail(err);
-        if (apiErrorCode(err) === 'EXPENSE_REPORT_NOT_FOUND') onGone();
+        if (apiErrorCode(err) === EXPENSE_ERROR_CODES.EXPENSE_REPORT_NOT_FOUND)
+          onGone();
         return EMPTY;
       }),
     );
@@ -78,8 +81,9 @@ export class ExpenseReportActions {
 
   /**
    * Opens the detail of a report. Emits what the list must do next: reload
-   * (`changed`) or open the form on the loaded `detail` (the user chose to
-   * edit; a failed load is shown and `onGone` runs for a vanished report).
+   * (`changed`, even when the user went on to edit) and/or open the form on
+   * the loaded `detail` (the user chose to edit; a failed load is shown,
+   * `detail` is `null` and `onGone` runs for a vanished report).
    */
   openDetail(
     report: ExpenseReportDto,
@@ -97,7 +101,8 @@ export class ExpenseReportActions {
       switchMap((result) =>
         result.edit
           ? this.loadForEdit(report.id, onGone).pipe(
-              map((detail) => ({ changed: false, detail })),
+              map((detail) => ({ changed: result.changed, detail })),
+              defaultIfEmpty({ changed: result.changed, detail: null }),
             )
           : of({ changed: result.changed, detail: null }),
       ),

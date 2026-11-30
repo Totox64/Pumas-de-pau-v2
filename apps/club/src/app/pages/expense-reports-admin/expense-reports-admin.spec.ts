@@ -507,6 +507,23 @@ describe('Notes de frais (page de gestion du bureau)', () => {
     http.expectOne(LIST_URL).flush(RESPONSE);
   });
 
+  it('« Modifier » depuis le détail après un changement : la liste est rechargée même si le formulaire est annulé', () => {
+    const open = vi
+      .fn()
+      .mockReturnValueOnce(dialogRef({ changed: true, edit: true }))
+      .mockReturnValueOnce(dialogRef(false));
+    const { fixture, http, rows, menuItems } = setup({ open });
+    rows()[0].querySelector<HTMLElement>('[aria-haspopup="menu"]')?.click();
+    fixture.detectChanges();
+    menuItems()
+      .find((i) => i.textContent?.includes('Ouvrir'))
+      ?.click();
+    http.expectOne('/api/expense-reports/r1').flush({ report: DETAIL });
+    expect(open).toHaveBeenCalledTimes(2);
+    http.expectOne(LIST_URL).flush(RESPONSE);
+    http.expectNone(LIST_URL);
+  });
+
   it('« Nouvelle note » ouvre le formulaire en portée bureau avec toutes les équipes', () => {
     const open = vi.fn(() => dialogRef(false));
     const { button } = setup({

@@ -257,10 +257,13 @@ export function normalizeTicketName(raw: string): string {
     .trim();
   if (name === '') return 'ticket';
   const max = EXPENSE_TEXT_MAX.ticketName;
-  if (name.length <= max) return name;
-  const dot = name.lastIndexOf('.');
-  const extension = dot > 0 && name.length - dot <= 10 ? name.slice(dot) : '';
-  return name.slice(0, max - extension.length) + extension;
+  // Cut by code points so a surrogate pair is never split.
+  const points = [...name];
+  if (points.length <= max) return name;
+  const dot = points.lastIndexOf('.');
+  const extension =
+    dot > 0 && points.length - dot <= 10 ? points.slice(dot) : [];
+  return points.slice(0, max - extension.length).join('') + extension.join('');
 }
 
 // ---------------------------------------------------------------- storage

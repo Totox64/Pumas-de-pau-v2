@@ -184,8 +184,8 @@ export class ExpenseReportsAdmin {
       .openDetail(report, 'bureau', this.isCompact(), () => this.load())
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(({ changed, detail }) => {
+        if (changed) this.load();
         if (detail) this.openForm(detail);
-        else if (changed) this.load();
       });
   }
 

@@ -25,7 +25,7 @@ const REPORT = {
   ticketCount: 0,
 } as ExpenseReportDto;
 
-function setup(confirmed = true) {
+function setup(confirmed: unknown = true) {
   const show = vi.fn();
   let data: { action?: () => unknown } | undefined;
   const open = vi.fn((_component: unknown, config: { data: typeof data }) => {
@@ -135,6 +135,39 @@ describe('ExpenseReportActions', () => {
     http.expectNone('/api/expense-reports/r1');
     expect(result).toHaveBeenCalledWith(false);
     expect(show).not.toHaveBeenCalled();
+  });
+
+  describe('openDetail', () => {
+    const open = (actions: ExpenseReportActions, emitted: () => void) =>
+      actions.openDetail(REPORT, 'bureau', false, vi.fn()).subscribe(emitted);
+
+    it('garde « changed » quand l’utilisateur passe à la modification', () => {
+      const { actions, http } = setup({ changed: true, edit: true });
+      const emitted = vi.fn();
+      open(actions, emitted);
+      http.expectOne('/api/expense-reports/r1').flush({ report: { id: 'r1' } });
+      expect(emitted).toHaveBeenCalledWith({
+        changed: true,
+        detail: { id: 'r1' },
+      });
+    });
+
+    it('garde « changed » quand le chargement pour modification échoue', () => {
+      const { actions, http } = setup({ changed: true, edit: true });
+      const emitted = vi.fn();
+      open(actions, emitted);
+      http
+        .expectOne('/api/expense-reports/r1')
+        .flush({}, { status: 500, statusText: 'Server Error' });
+      expect(emitted).toHaveBeenCalledWith({ changed: true, detail: null });
+    });
+
+    it('émet « changed » sans détail quand on ne modifie pas', () => {
+      const { actions } = setup({ changed: true, edit: false });
+      const emitted = vi.fn();
+      open(actions, emitted);
+      expect(emitted).toHaveBeenCalledWith({ changed: true, detail: null });
+    });
   });
 
   it('« loadForEdit » émet le détail', () => {
