@@ -4,9 +4,10 @@
 Un socle Web Push par appareil : l'application tente d'activer les
 notifications de l'appareil à chaque connexion réussie, le compte connecté les
 règle ensuite depuis `/notifications`, et un service interne (`sendPush`) permet aux émetteurs métier d'y envoyer du
-contenu via une file d'envoi D1 vidée par un Cron Trigger ; onze émetteurs
+contenu via une file d'envoi D1 vidée par un Cron Trigger ; treize émetteurs
 métier l'utilisent : « nouveau compte », « mineur sans parent » et « mot de
-passe oublié » (vers les `bureau-admin`),
+passe oublié » (vers les `bureau-admin`), les deux des **notes de frais**
+(« note déposée » vers le bureau, « note payée » vers le déposant),
 « Officiels à valider » (vers les `officiel-admin`), « Match à pourvoir »
 (vers les officiels éligibles) et les six émetteurs des **présences**
 (convocation, relance, évènement modifié, convocation retirée, évènement annulé :
@@ -623,6 +624,22 @@ touche au socle :
 - Les envois ne rejettent jamais et ne loggent que la classe de l'erreur, jamais
   un identifiant de compte ou d'évènement.
 
+### Émetteurs des notes de frais (DF-023, DT-068)
+Deux émetteurs dans `apps/api/src/expense-reports/expense-notifications.ts`,
+lancés via `runInBackground`, jamais rejetés, **sans fenêtre anti-rafale**,
+déposés par `sendPush`. Le corps cite l'équipe, le lieu et le total
+(`<équipe> · <lieu> · <total> €`), **jamais un nom de personne** ; détail
+fonctionnel dans [`notes-de-frais.md`](notes-de-frais.md) :
+- **« Note de frais déposée »** : type `note-de-frais-deposee`, titre « Nouvelle
+  note de frais », vers les `bureau-admin` **sauf le déposant** ; `url`
+  `/bureau-admin/notes-de-frais` (`EXPENSE_REPORTS_BUREAU_URL`) : le clic ouvre la
+  page de gestion du bureau.
+- **« Note de frais payée »** : type `note-de-frais-payee`, titre « Note de frais
+  payée », vers le déposant, sauf s'il a lui-même marqué la note payée ou si son
+  compte n'existe plus ; **sans `url`** (aucune page à ouvrir pour le moment).
+  Seul le passage de non payé à payé notifie.
+Une modification ou une suppression de note ne notifie personne.
+
 ### Boutons de réponse (DT-065, `apps/api/src/push/answer-actions.ts`, `answer-token.ts`)
 Une `PushNotification` peut porter `actions` : **au plus deux** boutons
 `{ action, title, url }`. Le payload ngsw les déclare dans `notification.actions`
@@ -786,12 +803,14 @@ DT-003, au même titre que `SESSION_SECRET`).
   `runInBackground(c, sendPush(c.env, userIds, notification))`.
 
 ## Périmètre & limites connues
-- **Onze émetteurs métier** : « nouveau compte » (`bureau-admin`, DF-009, y
+- **Treize émetteurs métier** : « nouveau compte » (`bureau-admin`, DF-009, y
   compris pour l'enfant créé par un parent, DF-021), « mineur sans parent »
   (`bureau-admin`, DF-009), « Mot de passe oublié » (`bureau-admin`, DF-020), « Officiels à valider »
   (`officiel-admin`) et « Match à pourvoir » (officiels éligibles), ces deux
   derniers étant ceux de DF-010, et les six émetteurs de présences (DF-022, voir
-  [`presences.md`](presences.md)) ; tous passent
+  [`presences.md`](presences.md)), et les deux émetteurs des notes de frais
+  (DF-023, « note déposée » vers le bureau, « note payée » vers le déposant,
+  voir [`notes-de-frais.md`](notes-de-frais.md)) ; tous passent
   par la file. Les émetteurs à contenu commun déposent par `sendPush`
   (`enqueueDeliveries`) ; « Match à pourvoir » et les présences, au contenu
   propre à chaque destinataire, par `enqueuePersonalDeliveries`. L'auto-test
@@ -878,6 +897,8 @@ DT-003, au même titre que `SESSION_SECRET`).
   (notification du bureau à l'inscription, premier émetteur),
   [DF-020](../decisions/decisions-fonctionnelles.md#df-020-mot-de-passe-oublié--lien-de-réinitialisation-remis-par-le-bureau)
   (notification « mot de passe oublié »),
+  [DF-023](../decisions/decisions-fonctionnelles.md#df-023-notes-de-frais-de-déplacement)
+  (notes de frais : deux émetteurs),
   [DF-006](../decisions/decisions-fonctionnelles.md#df-006-aucun-joueur-nominatif-en-public--le-nominatif-réservé-aux-coachs-de-léquipe)
   (règle de contenu prolongée),
   [DF-007](../decisions/decisions-fonctionnelles.md#df-007-officiels--éligibilité-par-diplôme-réponse-sur-un-poste-verrouillage-par-ladmin)
@@ -967,4 +988,4 @@ DT-003, au même titre que `SESSION_SECRET`).
   `ios-not-installed` et le guide de déblocage).
 
 ## Dernière mise à jour
-2026-11-27
+2026-12-01

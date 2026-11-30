@@ -78,12 +78,12 @@ Défini dans `libs/shared-contracts/src/lib/referentiel.ts`, implémenté dans
 | `GET /categories`, `POST /categories` | rôle `bureau-admin` | Liste / crée une catégorie. |
 | `GET \| PUT \| DELETE /categories/:id` | rôle `bureau-admin` | Lit / met à jour / supprime une catégorie. Suppression refusée (`409 CONFLICT`, « Catégorie encore rattachée à des équipes. ») si des équipes la rattachent encore. |
 | `GET /teams`, `POST /teams` | rôle `bureau-admin` | Liste / crée une équipe (`categoryId` requis, doit exister sinon `404`). |
-| `GET \| PUT \| DELETE /teams/:id` | rôle `bureau-admin` | Lit / met à jour / supprime une équipe. Suppression refusée si des **événements** y sont rattachés (`409 TEAM_HAS_EVENTS`, voir [`evenements.md`](evenements.md)), ou si des **comptes** la coachent (`user_teams`) ou la jouent (`user_played_teams`) (`409 CONFLICT`, « Équipe référencée par des comptes. »). |
+| `GET \| PUT \| DELETE /teams/:id` | rôle `bureau-admin` | Lit / met à jour / supprime une équipe. Suppression refusée si des **événements** y sont rattachés (`409 TEAM_HAS_EVENTS`, voir [`evenements.md`](evenements.md)), si des **notes de frais** y sont rattachées (`409 TEAM_HAS_EXPENSE_REPORTS`, voir [`notes-de-frais.md`](notes-de-frais.md)), ou si des **comptes** la coachent (`user_teams`) ou la jouent (`user_played_teams`) (`409 CONFLICT`, « Équipe référencée par des comptes. »). |
 | `GET /teams/:id/effectif` | session + coach de l'équipe | `EffectifDto { team, players }` : les comptes joueurs de l'équipe en `RosterPlayerDto` (prénom, nom, `isMinor`), triés par prénom, nom, id. Même règle d'accès que `GET /events/teams/:id/joueurs` (`resolveAccess` + `isTeamCoach`) : tout appelant qui ne coache pas l'équipe, y compris un `bureau-admin` sans rôle `coach`, et toute équipe inconnue reçoivent `404 NOT_FOUND` « Équipe introuvable. ». |
 | `GET /public/teams` | public (sans auth) | Liste des équipes en `PublicTeamDto` via `toPublicTeam` (aucune donnée personnelle — pas de joueurs). |
 
 Codes d'erreur stables (`REFERENTIEL_ERROR_CODES`) : `VALIDATION_ERROR`,
-`NOT_FOUND`, `CONFLICT`, `TEAM_HAS_EVENTS`.
+`NOT_FOUND`, `CONFLICT`, `TEAM_HAS_EVENTS`, `TEAM_HAS_EXPENSE_REPORTS`.
 
 ## Garde-fous de suppression (catégorie / équipe rattachée)
 Une catégorie encore rattachée à des équipes ne peut pas être supprimée :
@@ -95,6 +95,11 @@ Une équipe encore rattachée à des **événements** (matchs/entraînements) ne
 peut pas non plus être supprimée : `DELETE /teams/:id` renvoie
 `409 TEAM_HAS_EVENTS` dans ce cas (`TeamRepository.countEvents`), vérifié
 avant le garde-fou comptes — voir [`evenements.md`](evenements.md).
+Une équipe qui porte des **notes de frais** ne peut pas non plus être
+supprimée : `DELETE /teams/:id` renvoie `409 TEAM_HAS_EXPENSE_REPORTS`
+(« Équipe encore rattachée à des notes de frais. »,
+`TeamRepository.countExpenseReports`), vérifié après les événements et avant
+les comptes — voir [`notes-de-frais.md`](notes-de-frais.md).
 
 ## Modèle de données
 `migrations/0003_referentiel.sql` (additive, ne modifie pas 0001/0002) :
@@ -211,8 +216,10 @@ justifie.
   `categories/`, `teams/`, `roster/`), `apps/club/src/app/app.routes.ts`.
 - Voir aussi [`comptes.md`](comptes.md) (page comptes, rattachement compte ↔
   équipes), [`evenements.md`](evenements.md) (garde-fou de
-  suppression d'équipe rattachée à des événements) et
+  suppression d'équipe rattachée à des événements),
+  [`notes-de-frais.md`](notes-de-frais.md) (garde-fou de suppression d'équipe
+  portant des notes de frais) et
   [`officiels.md`](officiels.md) (besoin par défaut d'une équipe).
 
 ## Dernière mise à jour
-2026-11-29
+2026-12-01
