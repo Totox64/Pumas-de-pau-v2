@@ -8,6 +8,8 @@ import { GENERIC_FAILURE } from '../dialog/confirm-dialog';
 
 export const STORAGE_FULL_MESSAGE =
   'Stockage des tickets plein : prévenez le bureau.';
+export const LOAD_FAILED_MESSAGE =
+  'Chargement des notes impossible, réessayez plus tard.';
 export const TICKETS_MAX_MESSAGE = '10 tickets au plus';
 export const LINES_MAX_MESSAGE = '50 dépenses au plus';
 

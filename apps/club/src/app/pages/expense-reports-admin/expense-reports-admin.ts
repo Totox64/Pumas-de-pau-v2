@@ -19,7 +19,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatSelectModule } from '@angular/material/select';
 import { MatTooltip } from '@angular/material/tooltip';
-import { filter, map, of, switchMap } from 'rxjs';
+import { filter, map } from 'rxjs';
 import {
   expenseReportLabel,
   formatEuros,
@@ -28,6 +28,7 @@ import {
   type ExpenseReportsResponse,
   type ExpenseState,
 } from '@pumas/shared-contracts';
+import { LOAD_FAILED_MESSAGE } from '../../shared/expense-reports/expense-messages';
 import { ExpenseReportsService } from '../../core/expense-reports/expense-reports.service';
 import {
   ALL_CHIP,
@@ -40,18 +41,11 @@ import {
   formatDay,
   formatShortDay,
 } from '../../shared/expense-reports/expense-display';
-import {
-  openExpenseDetailDialog,
-  type ExpenseDetailResult,
-} from '../../shared/expense-reports/expense-report-detail-dialog';
-import { openExpenseReportDialog } from '../../shared/expense-reports/expense-report-dialog';
 import { ExpenseStatePill } from '../../shared/expense-reports/expense-state';
 import { TicketCount } from '../../shared/expense-reports/ticket-count';
 import { Page } from '../../shared/page/page';
 import { BUREAU_ADMIN_BREADCRUMB } from '../bureau-admin-hub/bureau-admin-breadcrumb';
 import { StorageMeter } from './storage-meter';
-
-const LOAD_FAILED = 'Chargement des notes impossible, réessayez plus tard.';
 
 /**
  * All the club's expense reports, the most recent first (API order), for the
@@ -151,7 +145,17 @@ export class ExpenseReportsAdmin {
     { initialValue: false },
   );
 
-  private readonly cutLines = viewChildren<ElementRef<HTMLElement>>('cutText');
+  private readonly placeTexts =
+    viewChildren<ElementRef<HTMLElement>>('placeText');
+  private readonly payeeTexts =
+    viewChildren<ElementRef<HTMLElement>>('payeeText');
+  private readonly depositorTexts =
+    viewChildren<ElementRef<HTMLElement>>('depositorText');
+  private readonly cutLines = computed(() => [
+    ...this.placeTexts(),
+    ...this.payeeTexts(),
+    ...this.depositorTexts(),
+  ]);
 
   /** Texts cut by the ellipsis: only they get a tooltip. */
   protected readonly cutTexts = injectCutTexts(this.cutLines, () => {
@@ -176,21 +180,9 @@ export class ExpenseReportsAdmin {
   }
 
   protected open(report: ExpenseReportDto): void {
-    openExpenseDetailDialog(this.dialog, this.isCompact(), {
-      report,
-      scope: 'bureau',
-    })
-      .pipe(
-        switchMap((result: ExpenseDetailResult) => {
-          if (result.edit) {
-            return this.actions
-              .loadForEdit(report.id, () => this.load())
-              .pipe(map((detail) => ({ changed: false, detail })));
-          }
-          return of({ changed: result.changed, detail: null });
-        }),
-        takeUntilDestroyed(this.destroyRef),
-      )
+    this.actions
+      .openDetail(report, 'bureau', this.isCompact(), () => this.load())
+      .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(({ changed, detail }) => {
         if (detail) this.openForm(detail);
         else if (changed) this.load();
@@ -240,13 +232,8 @@ export class ExpenseReportsAdmin {
   }
 
   private openForm(report: ExpenseReportDetailDto | null): void {
-    const response = this.response();
-    openExpenseReportDialog(this.dialog, this.isCompact(), {
-      scope: 'bureau',
-      teams: response?.teams ?? [],
-      report,
-      storageFull: response?.ticketStorageFull ?? false,
-    })
+    this.actions
+      .openForm('bureau', this.isCompact(), this.response(), report)
       .pipe(filter(Boolean), takeUntilDestroyed(this.destroyRef))
       .subscribe(() => this.load());
   }
@@ -262,7 +249,7 @@ export class ExpenseReportsAdmin {
           this.loading.set(false);
         },
         error: () => {
-          this.errorMessage.set(LOAD_FAILED);
+          this.errorMessage.set(LOAD_FAILED_MESSAGE);
           this.loading.set(false);
         },
       });

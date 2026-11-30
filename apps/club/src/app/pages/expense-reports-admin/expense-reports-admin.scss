@@ -1,6 +1,7 @@
 @use '../../shared/styles/components' as charter;
 
 @include charter.filter-chips;
+@include charter.filter-bar('expense-reports-admin');
 
 .expense-reports-admin__table,
 .expense-reports-admin__card {
@@ -9,10 +10,6 @@
   border-radius: var(--radius-card);
 }
 .expense-reports-admin__filters {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--space-3) var(--space-4);
   margin-bottom: var(--space-4);
 }
 .expense-reports-admin__team {
@@ -36,29 +33,29 @@
   border-spacing: 0;
   font: var(--mat-sys-body-medium);
   col:nth-child(1) {
-    width: 96px;
+    width: 92px;
   }
   col:nth-child(2) {
-    width: 76px;
+    width: 72px;
   }
   col:nth-child(4),
   col:nth-child(5) {
-    width: 130px;
+    width: 116px;
   }
   col:nth-child(6) {
-    width: 88px;
+    width: 84px;
   }
   col:nth-child(7) {
-    width: 64px;
+    width: 60px;
   }
   col:nth-child(8) {
-    width: 112px;
+    width: 108px;
   }
   col:nth-child(9) {
-    width: 96px;
+    width: 92px;
   }
   col:nth-child(10) {
-    width: 124px;
+    width: 168px;
   }
 }
 .expense-reports-admin__table th {

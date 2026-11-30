@@ -264,6 +264,29 @@ describe('Notes de frais (page de gestion du bureau)', () => {
     expect(stateTips[4]).toBe('Payé le 20/11/2026');
   });
 
+  it('l’infobulle d’un texte coupé ne dépend que de ce texte (lieu, à rembourser, déposant)', () => {
+    const scroll = vi
+      .spyOn(HTMLElement.prototype, 'scrollWidth', 'get')
+      .mockImplementation(function (this: HTMLElement) {
+        return this.classList.contains('expense-reports-admin__person')
+          ? 200
+          : 0;
+      });
+    const { fixture } = setup();
+    fixture.detectChanges();
+    const tips = fixture.debugElement
+      .queryAll(By.directive(MatTooltip))
+      .filter(
+        (d) =>
+          d.nativeElement.classList.contains('expense-reports-admin__person') ||
+          d.nativeElement.classList.contains('expense-reports-admin__place'),
+      )
+      .map((d) => d.injector.get(MatTooltip).disabled);
+    scroll.mockRestore();
+    // Per row: place (not cut), payee and depositor (cut).
+    expect(tips.slice(0, 3)).toEqual([true, false, false]);
+  });
+
   it('propose les filtres par état et par équipe', () => {
     const { el } = setup();
     const group = el.querySelector('[aria-label="Filtrer par état"]');

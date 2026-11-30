@@ -13,7 +13,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltip } from '@angular/material/tooltip';
-import { filter, map, of, switchMap } from 'rxjs';
+import { filter, map } from 'rxjs';
 import {
   expenseReportLabel,
   formatEuros,
@@ -21,23 +21,17 @@ import {
   type ExpenseReportDto,
   type ExpenseReportsResponse,
 } from '@pumas/shared-contracts';
+import { LOAD_FAILED_MESSAGE } from '../../shared/expense-reports/expense-messages';
 import { ExpenseReportsService } from '../../core/expense-reports/expense-reports.service';
 import { injectCutTexts } from '../../shared/cut-text/cut-text';
 import { ExpenseReportActions } from '../../shared/expense-reports/expense-report-actions';
 import { ExpenseStatePill } from '../../shared/expense-reports/expense-state';
-import {
-  openExpenseDetailDialog,
-  type ExpenseDetailResult,
-} from '../../shared/expense-reports/expense-report-detail-dialog';
-import { openExpenseReportDialog } from '../../shared/expense-reports/expense-report-dialog';
 import {
   formatDay,
   formatShortDay,
 } from '../../shared/expense-reports/expense-display';
 import { TicketCount } from '../../shared/expense-reports/ticket-count';
 import { Page } from '../../shared/page/page';
-
-const LOAD_FAILED = 'Chargement des notes impossible, réessayez plus tard.';
 
 /**
  * Expense reports of the coach's teams, the most recent first (API order):
@@ -108,21 +102,9 @@ export class ExpenseReports {
   }
 
   protected open(report: ExpenseReportDto): void {
-    openExpenseDetailDialog(this.dialog, this.isCompact(), {
-      report,
-      scope: 'coach',
-    })
-      .pipe(
-        switchMap((result: ExpenseDetailResult) => {
-          if (result.edit) {
-            return this.actions
-              .loadForEdit(report.id, () => this.load())
-              .pipe(map((detail) => ({ changed: false, detail })));
-          }
-          return of({ changed: result.changed, detail: null });
-        }),
-        takeUntilDestroyed(this.destroyRef),
-      )
+    this.actions
+      .openDetail(report, 'coach', this.isCompact(), () => this.load())
+      .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(({ changed, detail }) => {
         if (detail) this.openForm(detail);
         else if (changed) this.load();
@@ -130,13 +112,8 @@ export class ExpenseReports {
   }
 
   private openForm(report: ExpenseReportDetailDto | null): void {
-    const response = this.response();
-    openExpenseReportDialog(this.dialog, this.isCompact(), {
-      scope: 'coach',
-      teams: response?.teams ?? [],
-      report,
-      storageFull: response?.ticketStorageFull ?? false,
-    })
+    this.actions
+      .openForm('coach', this.isCompact(), this.response(), report)
       .pipe(filter(Boolean), takeUntilDestroyed(this.destroyRef))
       .subscribe(() => this.load());
   }
@@ -152,7 +129,7 @@ export class ExpenseReports {
           this.loading.set(false);
         },
         error: () => {
-          this.errorMessage.set(LOAD_FAILED);
+          this.errorMessage.set(LOAD_FAILED_MESSAGE);
           this.loading.set(false);
         },
       });

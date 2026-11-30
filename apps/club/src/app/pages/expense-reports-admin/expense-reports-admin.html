@@ -142,11 +142,11 @@
         <td>{{ row.report.teamName }}</td>
         <td>
           <button
-            #cutText
+            #placeText
             type="button"
             class="expense-reports-admin__place"
             [matTooltip]="row.report.place"
-            [matTooltipDisabled]="!cutTexts().has(cutText)"
+            [matTooltipDisabled]="!cutTexts().has(placeText)"
             matTooltipTouchGestures="off"
             (click)="open(row.report)"
           >
@@ -154,19 +154,19 @@
           </button>
         </td>
         <td
-          #cutText
+          #payeeText
           class="expense-reports-admin__person"
           [matTooltip]="row.report.payeeName"
-          [matTooltipDisabled]="!cutTexts().has(cutText)"
+          [matTooltipDisabled]="!cutTexts().has(payeeText)"
           matTooltipTouchGestures="off"
         >
           {{ row.report.payeeName }}
         </td>
         <td
-          #cutText
+          #depositorText
           class="expense-reports-admin__person"
           [matTooltip]="row.report.createdByName"
-          [matTooltipDisabled]="!cutTexts().has(cutText)"
+          [matTooltipDisabled]="!cutTexts().has(depositorText)"
           matTooltipTouchGestures="off"
         >
           {{ row.report.createdByName }}

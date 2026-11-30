@@ -1,15 +1,27 @@
 import { Injectable, inject } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
-import { EMPTY, catchError, tap, type Observable } from 'rxjs';
+import {
+  EMPTY,
+  catchError,
+  map,
+  of,
+  switchMap,
+  tap,
+  type Observable,
+} from 'rxjs';
 import { apiErrorCode } from '../../core/http/api-error';
 import type {
   ExpenseReportDetailDto,
   ExpenseReportDto,
+  ExpenseReportsResponse,
+  ExpenseScope,
   ExpenseState,
 } from '@pumas/shared-contracts';
 import { ExpenseReportsService } from '../../core/expense-reports/expense-reports.service';
 import { openConfirmDialog } from '../dialog/confirm-dialog';
 import { SnackService } from '../snack-bar/snack.service';
+import { openExpenseDetailDialog } from './expense-report-detail-dialog';
+import { openExpenseReportDialog } from './expense-report-dialog';
 import { expenseReportDeleteConfirmation } from './expense-report-delete-confirmation';
 import { expenseFailureMessage } from './expense-messages';
 
@@ -49,6 +61,49 @@ export class ExpenseReportActions {
         return EMPTY;
       }),
     );
+  }
+
+  /**
+   * Opens the detail of a report. Emits what the list must do next: reload
+   * (`changed`) or open the form on the loaded `detail` (the user chose to
+   * edit; a failed load is shown and `onGone` runs for a vanished report).
+   */
+  openDetail(
+    report: ExpenseReportDto,
+    scope: ExpenseScope,
+    compact: boolean,
+    onGone: () => void,
+  ): Observable<{
+    changed: boolean;
+    detail: ExpenseReportDetailDto | null;
+  }> {
+    return openExpenseDetailDialog(this.dialog, compact, {
+      report,
+      scope,
+    }).pipe(
+      switchMap((result) =>
+        result.edit
+          ? this.loadForEdit(report.id, onGone).pipe(
+              map((detail) => ({ changed: false, detail })),
+            )
+          : of({ changed: result.changed, detail: null }),
+      ),
+    );
+  }
+
+  /** Opens the form (new report, or `report` to edit); emits when saved. */
+  openForm(
+    scope: ExpenseScope,
+    compact: boolean,
+    list: ExpenseReportsResponse | null,
+    report: ExpenseReportDetailDto | null,
+  ): Observable<boolean> {
+    return openExpenseReportDialog(this.dialog, compact, {
+      scope,
+      teams: list?.teams ?? [],
+      report,
+      storageFull: list?.ticketStorageFull ?? false,
+    });
   }
 
   /** Asks, then deletes; emits whether the report is gone. */
