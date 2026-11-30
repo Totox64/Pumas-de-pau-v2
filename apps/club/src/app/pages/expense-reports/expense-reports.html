@@ -1,6 +1,12 @@
 <!-- apps/club/src/app/pages/expense-reports/expense-reports.html -->
 <app-page heading="Notes de frais">
-  <button pageActions mat-flat-button type="button" (click)="create()">
+  <button
+    pageActions
+    mat-flat-button
+    type="button"
+    [disabled]="!canCreate()"
+    (click)="create()"
+  >
     <mat-icon>add</mat-icon> Nouvelle note
   </button>
 

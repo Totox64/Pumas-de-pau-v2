@@ -1,10 +1,8 @@
 import { BreakpointObserver, Breakpoints } from '@angular/cdk/layout';
-import { DOCUMENT } from '@angular/common';
 import {
   Component,
   DestroyRef,
   ElementRef,
-  afterRenderEffect,
   computed,
   inject,
   signal,
@@ -15,7 +13,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltip } from '@angular/material/tooltip';
-import { EMPTY, filter, fromEvent, map, scan, switchMap } from 'rxjs';
+import { filter, map, of, switchMap } from 'rxjs';
 import {
   expenseReportLabel,
   formatEuros,
@@ -24,6 +22,8 @@ import {
   type ExpenseReportsResponse,
 } from '@pumas/shared-contracts';
 import { ExpenseReportsService } from '../../core/expense-reports/expense-reports.service';
+import { injectCutTexts } from '../../shared/cut-text/cut-text';
+import { ExpenseReportActions } from '../../shared/expense-reports/expense-report-actions';
 import { ExpenseStatePill } from '../../shared/expense-reports/expense-state';
 import {
   openExpenseDetailDialog,
@@ -59,6 +59,7 @@ const LOAD_FAILED = 'Chargement des notes impossible, réessayez plus tard.';
 })
 export class ExpenseReports {
   private readonly reportsService = inject(ExpenseReportsService);
+  private readonly actions = inject(ExpenseReportActions);
   private readonly dialog = inject(MatDialog);
   private readonly breakpoints = inject(BreakpointObserver);
   private readonly destroyRef = inject(DestroyRef);
@@ -85,33 +86,20 @@ export class ExpenseReports {
     { initialValue: false },
   );
 
-  private readonly cutLines = viewChildren<ElementRef<HTMLElement>>('cutText');
-  private readonly resizeCount = toSignal(
-    fromEvent(inject(DOCUMENT).defaultView ?? EMPTY, 'resize').pipe(
-      scan((count) => count + 1, 0),
-    ),
-    { initialValue: 0 },
+  /** « Nouvelle note » needs the teams of a loaded list. */
+  protected readonly canCreate = computed(
+    () => this.response() !== null && this.errorMessage() === null,
   );
 
+  private readonly cutLines = viewChildren<ElementRef<HTMLElement>>('cutText');
+
   /** Places cut by the ellipsis: only they get a tooltip. */
-  protected readonly cutTexts = signal<ReadonlySet<HTMLElement>>(new Set(), {
-    equal: (a, b) => a.size === b.size && [...a].every((el) => b.has(el)),
+  protected readonly cutTexts = injectCutTexts(this.cutLines, () => {
+    this.rows();
+    this.isCompact();
   });
 
   constructor() {
-    afterRenderEffect({
-      earlyRead: () => {
-        this.rows();
-        this.isCompact();
-        this.resizeCount();
-        return new Set(
-          this.cutLines()
-            .map((text) => text.nativeElement)
-            .filter((text) => text.scrollWidth > text.clientWidth),
-        );
-      },
-      write: (cut) => this.cutTexts.set(cut()),
-    });
     this.load();
   }
 
@@ -127,11 +115,11 @@ export class ExpenseReports {
       .pipe(
         switchMap((result: ExpenseDetailResult) => {
           if (result.edit) {
-            return this.reportsService
-              .get(report.id)
+            return this.actions
+              .loadForEdit(report.id, () => this.load())
               .pipe(map((detail) => ({ changed: false, detail })));
           }
-          return [{ changed: result.changed, detail: null }];
+          return of({ changed: result.changed, detail: null });
         }),
         takeUntilDestroyed(this.destroyRef),
       )

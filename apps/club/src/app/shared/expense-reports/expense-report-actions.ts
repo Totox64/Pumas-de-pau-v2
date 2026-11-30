@@ -1,6 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 import { EMPTY, catchError, tap, type Observable } from 'rxjs';
+import { apiErrorCode } from '../../core/http/api-error';
 import type {
   ExpenseReportDetailDto,
   ExpenseReportDto,
@@ -33,6 +34,23 @@ export class ExpenseReportActions {
     return this.changeState(id, 'unpaid', 'Note repassée à non payé.');
   }
 
+  /**
+   * Loads the report to edit. A failure is shown and nothing is emitted;
+   * `onGone` runs when the report no longer exists (the caller reloads its list).
+   */
+  loadForEdit(
+    id: string,
+    onGone: () => void,
+  ): Observable<ExpenseReportDetailDto> {
+    return this.reports.get(id).pipe(
+      catchError((err: unknown) => {
+        this.fail(err);
+        if (apiErrorCode(err) === 'EXPENSE_REPORT_NOT_FOUND') onGone();
+        return EMPTY;
+      }),
+    );
+  }
+
   /** Asks, then deletes; emits whether the report is gone. */
   confirmDelete(report: ExpenseReportDto): Observable<boolean> {
     return openConfirmDialog(
@@ -55,15 +73,19 @@ export class ExpenseReportActions {
     return this.reports.setState(id, state).pipe(
       tap(() => this.success(message)),
       catchError((err: unknown) => {
-        this.snack.show({
-          kind: 'error',
-          message: expenseFailureMessage(err),
-          closable: true,
-          duration: SNACK_DURATION_MS,
-        });
+        this.fail(err);
         return EMPTY;
       }),
     );
+  }
+
+  private fail(err: unknown): void {
+    this.snack.show({
+      kind: 'error',
+      message: expenseFailureMessage(err),
+      closable: true,
+      duration: SNACK_DURATION_MS,
+    });
   }
 
   private success(message: string): void {

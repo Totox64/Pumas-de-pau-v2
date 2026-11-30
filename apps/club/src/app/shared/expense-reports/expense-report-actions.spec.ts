@@ -125,4 +125,48 @@ describe('ExpenseReportActions', () => {
     expect(result).toHaveBeenCalledWith(false);
     expect(show).not.toHaveBeenCalled();
   });
+
+  it('« loadForEdit » émet le détail', () => {
+    const { actions, http } = setup();
+    const emitted = vi.fn();
+    actions.loadForEdit('r1', vi.fn()).subscribe(emitted);
+    http
+      .expectOne('/api/expense-reports/r1')
+      .flush({ report: { id: 'r1', lines: [] } });
+    expect(emitted).toHaveBeenCalledWith({ id: 'r1', lines: [] });
+  });
+
+  it('« loadForEdit » : une note introuvable est signalée et prévient l’appelant', () => {
+    const { actions, http, show } = setup();
+    const emitted = vi.fn();
+    const onGone = vi.fn();
+    actions.loadForEdit('r1', onGone).subscribe(emitted);
+    http
+      .expectOne('/api/expense-reports/r1')
+      .flush(
+        { error: { code: 'EXPENSE_REPORT_NOT_FOUND', message: 'x' } },
+        { status: 404, statusText: 'Not Found' },
+      );
+    expect(emitted).not.toHaveBeenCalled();
+    expect(onGone).toHaveBeenCalledTimes(1);
+    expect(show).toHaveBeenCalledWith(
+      expect.objectContaining({
+        kind: 'error',
+        message: "Cette note n'existe plus.",
+      }),
+    );
+  });
+
+  it('« loadForEdit » : un autre échec est signalé sans prévenir l’appelant', () => {
+    const { actions, http, show } = setup();
+    const onGone = vi.fn();
+    actions.loadForEdit('r1', onGone).subscribe();
+    http
+      .expectOne('/api/expense-reports/r1')
+      .flush({}, { status: 500, statusText: 'Server Error' });
+    expect(onGone).not.toHaveBeenCalled();
+    expect(show).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: 'error' }),
+    );
+  });
 });

@@ -9,6 +9,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { of } from 'rxjs';
 import { vi } from 'vitest';
+import { SnackService } from '../../shared/snack-bar/snack.service';
 import type {
   ExpenseReportDetailDto,
   ExpenseReportDto,
@@ -90,7 +91,7 @@ const DETAIL: ExpenseReportDetailDto = {
 function setup({
   compact = false,
   open = vi.fn(),
-  flush = RESPONSE as ExpenseReportsResponse | null,
+  flush = RESPONSE as ExpenseReportsResponse | null | 'pending',
 } = {}) {
   TestBed.configureTestingModule({
     imports: [ExpenseReports],
@@ -107,7 +108,9 @@ function setup({
       },
     ],
   });
+  const snack = { show: vi.fn() };
   TestBed.overrideProvider(MatDialog, { useValue: { open } });
+  TestBed.overrideProvider(SnackService, { useValue: snack });
   const fixture = TestBed.createComponent(ExpenseReports);
   const http = TestBed.inject(HttpTestingController);
   fixture.detectChanges();
@@ -117,8 +120,14 @@ function setup({
     else req.flush({}, { status: 500, statusText: 'Server Error' });
     fixture.detectChanges();
   };
-  if (flush !== undefined) load(flush);
-  return { fixture, http, load, el: fixture.nativeElement as HTMLElement };
+  if (flush !== 'pending') load(flush);
+  return {
+    fixture,
+    http,
+    load,
+    snack,
+    el: fixture.nativeElement as HTMLElement,
+  };
 }
 
 const dialogRef = (result: unknown) => ({ afterClosed: () => of(result) });
@@ -248,5 +257,57 @@ describe('Notes de frais (page du coach)', () => {
       .flush({ ...RESPONSE, reports: [] });
     fixture.detectChanges();
     expect(el.textContent).toContain('Aucune note de frais.');
+  });
+
+  it('« Nouvelle note » reste désactivé pendant le chargement et après un échec, actif une fois la liste reçue', () => {
+    const state = (flush: ExpenseReportsResponse | null | 'pending') =>
+      [
+        ...setup({ flush }).el.querySelectorAll<HTMLButtonElement>('button'),
+      ].find((b) => b.textContent?.includes('Nouvelle note'))?.disabled;
+    expect(state('pending')).toBe(true);
+    TestBed.resetTestingModule();
+    expect(state(null)).toBe(true);
+    TestBed.resetTestingModule();
+    expect(state(RESPONSE)).toBe(false);
+  });
+
+  it('« Modifier » : le détail introuvable est signalé et la liste rechargée', () => {
+    const open = vi.fn(() => dialogRef({ changed: false, edit: true }));
+    const { el, http, snack, fixture } = setup({ open });
+    el.querySelector<HTMLElement>('tbody tr button')?.click();
+    http
+      .expectOne('/api/expense-reports/r1')
+      .flush(
+        { error: { code: 'EXPENSE_REPORT_NOT_FOUND', message: 'x' } },
+        { status: 404, statusText: 'Not Found' },
+      );
+    expect(open).toHaveBeenCalledTimes(1);
+    expect(snack.show).toHaveBeenCalledWith(
+      expect.objectContaining({
+        kind: 'error',
+        message: "Cette note n'existe plus.",
+      }),
+    );
+    http
+      .expectOne('/api/expense-reports?scope=coach')
+      .flush({ ...RESPONSE, reports: [] });
+    fixture.detectChanges();
+    expect(el.textContent).toContain('Aucune note de frais.');
+  });
+
+  it('« Modifier » : tout autre échec est signalé sans recharger', () => {
+    const open = vi.fn(() => dialogRef({ changed: false, edit: true }));
+    const { el, http, snack } = setup({ open });
+    el.querySelector<HTMLElement>('tbody tr button')?.click();
+    http
+      .expectOne('/api/expense-reports/r1')
+      .flush({}, { status: 500, statusText: 'Server Error' });
+    expect(snack.show).toHaveBeenCalledWith(
+      expect.objectContaining({
+        kind: 'error',
+        message: 'L’opération a échoué. Réessayez.',
+      }),
+    );
+    http.expectNone('/api/expense-reports?scope=coach');
   });
 });
