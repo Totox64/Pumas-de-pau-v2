@@ -98,7 +98,14 @@ const ROW_PAD_Y = 7 * PX;
 
 /** Draws text in mockup units onto a jsPDF document (millimetres). */
 class Painter {
+  /** Every line of text drawn, in order. */
+  readonly texts: PdfTracedBox[] = [];
+
   constructor(readonly doc: jsPDF) {}
+
+  page(): number {
+    return this.doc.getCurrentPageInfo().pageNumber;
+  }
 
   lineHeight(style: TextStyle): number {
     return style.px * PX * LINE_HEIGHT;
@@ -144,6 +151,12 @@ class Painter {
     const baseline = top + (this.lineHeight(style) + CAP_HEIGHT * size) / 2;
     this.doc.setTextColor(style.color);
     this.doc.text(shown, left, baseline, { charSpace: this.charSpace(style) });
+    this.texts.push({
+      page: this.page(),
+      text: shown,
+      top,
+      bottom: top + this.lineHeight(style),
+    });
   }
 
   fill(x: number, y: number, w: number, h: number, color: string): void {
@@ -186,6 +199,32 @@ export function renderExpenseReportPdf(
   model: ExpensePdfModel,
   fonts: PdfFonts,
 ): { bytes: Uint8Array; pageCount: number } {
+  const { bytes, pageCount } = traceExpenseReportPdf(model, fonts);
+  return { bytes, pageCount };
+}
+
+/** A line of text or an expense row, on its page (millimetres from the top). */
+export interface PdfTracedBox {
+  readonly page: number;
+  readonly text: string;
+  readonly top: number;
+  readonly bottom: number;
+}
+
+/** Where things landed: lets the specs check the pagination rules. */
+export interface PdfTrace {
+  /** Lowest point the content may reach, above the footer. */
+  readonly bodyBottom: number;
+  readonly texts: readonly PdfTracedBox[];
+  /** Expense rows; `text` is the row number. */
+  readonly rows: readonly PdfTracedBox[];
+}
+
+/** {@link renderExpenseReportPdf}, with the trace of its layout. */
+export function traceExpenseReportPdf(
+  model: ExpensePdfModel,
+  fonts: PdfFonts,
+): { bytes: Uint8Array; pageCount: number; trace: PdfTrace } {
   const doc = new jsPDF({ unit: 'mm', format: 'a4', compress: true });
   for (const key of FONT_KEYS) {
     doc.addFileToVFS(`${key}.ttf`, binaryString(fonts[key]));
@@ -206,6 +245,7 @@ export function renderExpenseReportPdf(
   // Expenses, page after page.
   const rows = model.rows.map((row) => expenseRowLayout(paint, row));
   const headHeight = 2 * HEAD_PAD_Y + paint.lineHeight(COLUMN_HEAD) + PX;
+  const tracedRows: PdfTracedBox[] = [];
   let index = 0;
   while (index < rows.length) {
     if (y + headHeight + rows[index].height > bodyBottom) y = newPage();
@@ -213,7 +253,14 @@ export function renderExpenseReportPdf(
     y = drawExpensesHead(paint, y);
     // At least one line per page, so the loop always moves on.
     do {
+      const top = y;
       y = drawExpenseRow(paint, rows[index], y, index === rows.length - 1);
+      tracedRows.push({
+        page: paint.page(),
+        text: rows[index].n,
+        top,
+        bottom: y,
+      });
       index++;
     } while (index < rows.length && y + rows[index].height <= bodyBottom);
     paint.frame(MARGIN_X, tableTop, CONTENT_WIDTH, y - tableTop, COLORS.rule);
@@ -232,6 +279,7 @@ export function renderExpenseReportPdf(
   return {
     bytes: new Uint8Array(doc.output('arraybuffer')),
     pageCount,
+    trace: { bodyBottom, texts: paint.texts, rows: tracedRows },
   };
 }
 

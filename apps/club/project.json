@@ -31,12 +31,7 @@
           "includePaths": ["libs/theme/src"]
         },
         "styles": ["apps/club/src/styles.scss"],
-        "allowedCommonJsDependencies": [
-          "core-js",
-          "html2canvas",
-          "raf",
-          "rgbcolor"
-        ]
+        "externalDependencies": ["html2canvas", "canvg", "dompurify"]
       },
       "configurations": {
         "production": {

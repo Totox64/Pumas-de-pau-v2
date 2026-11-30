@@ -5,6 +5,8 @@ import {
   PDF_FONT_URLS,
   loadPdfFonts,
   renderExpenseReportPdf,
+  traceExpenseReportPdf,
+  type PdfTrace,
 } from './expense-report-pdf';
 import { MOCKUP_REPORT, diskFonts, fontFileBytes } from './testing';
 
@@ -51,6 +53,92 @@ describe('renderExpenseReportPdf', () => {
     expect(() =>
       renderExpenseReportPdf(expensePdfModel(report, '2026-11-30'), fonts),
     ).not.toThrow();
+  });
+});
+
+describe('pagination des notes à plusieurs dizaines de dépenses', () => {
+  const long: ExpenseLineDto = {
+    type: 'other',
+    otherLabel: 'Matériel '.repeat(11).trim(),
+    amountCents: 9_999_999,
+    comment: 'Commentaire très long '.repeat(10).slice(0, 200),
+  };
+  const short: ExpenseLineDto = {
+    type: 'toll',
+    otherLabel: null,
+    amountCents: 1240,
+    comment: null,
+  };
+  /** n expenses, long and short ones mixed (rows of varying heights). */
+  const trace = (n: number) =>
+    traceExpenseReportPdf(
+      expensePdfModel(
+        {
+          ...MOCKUP_REPORT,
+          lines: Array.from({ length: n }, (_, i) =>
+            i % 3 === 0 ? long : short,
+          ),
+        },
+        '2026-11-30',
+      ),
+      fonts,
+    );
+  const textsOf = (t: PdfTrace, page: number) =>
+    t.texts.filter((box) => box.page === page).map((box) => box.text);
+
+  /** The rules every exported note follows, whatever its length. */
+  function expectPaginated(n: number, pageCount: number, t: PdfTrace): void {
+    // Each expense once, in order, never across the bottom of the body.
+    expect(t.rows.map((row) => row.text)).toEqual(
+      Array.from({ length: n }, (_, i) => String(i + 1)),
+    );
+    for (const row of t.rows) {
+      expect(row.bottom).toBeLessThanOrEqual(t.bodyBottom);
+      expect(row.bottom).toBeGreaterThan(row.top);
+    }
+    const pagesWithRows = new Set(t.rows.map((row) => row.page));
+    for (let page = 1; page <= pageCount; page++) {
+      const texts = textsOf(t, page);
+      // Club band and footer on every page.
+      expect(texts).toContain('EXPORTÉE LE 30/11/2026');
+      expect(texts).toContain(`Page ${page} / ${pageCount}`);
+      // The table header repeats on every page that carries rows.
+      expect(texts.includes('N°')).toBe(pagesWithRows.has(page));
+    }
+    // Totals per type and the amount to refund together, on the last page.
+    const totals = t.texts.filter((box) =>
+      ['AUTOROUTE', 'HÔTEL', 'TOTAL', 'TOTAL À REMBOURSER'].includes(box.text),
+    );
+    expect(totals).toHaveLength(4);
+    for (const box of totals) {
+      expect(box.page).toBe(pageCount);
+      expect(box.bottom).toBeLessThanOrEqual(t.bodyBottom);
+    }
+    // Every text stays above the footer, except the footer itself.
+    for (const box of t.texts) {
+      if (box.text.startsWith('Page ') || box.text === 'Montants en euros') {
+        continue;
+      }
+      expect(box.bottom).toBeLessThanOrEqual(t.bodyBottom);
+    }
+  }
+
+  it('50 dépenses : pages numérotées, en-tête répété, aucune dépense coupée, totaux ensemble en dernière page', () => {
+    const { pageCount, trace: t } = trace(50);
+    expect(pageCount).toBeGreaterThan(2);
+    expectPaginated(50, pageCount, t);
+  });
+
+  it('les règles tiennent pour d’autres longueurs, totaux avec les dernières dépenses ou seuls sur une nouvelle page', () => {
+    const endings = new Set<string>();
+    for (const n of [1, 7, 14, 30, 49]) {
+      const { pageCount, trace: t } = trace(n);
+      expectPaginated(n, pageCount, t);
+      endings.add(
+        t.rows.some((row) => row.page === pageCount) ? 'with rows' : 'alone',
+      );
+    }
+    expect([...endings].sort()).toEqual(['alone', 'with rows']);
   });
 });
 
