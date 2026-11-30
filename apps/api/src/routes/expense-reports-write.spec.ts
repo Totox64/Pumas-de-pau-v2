@@ -65,8 +65,9 @@ describe('notes de frais : formulaire, dépôt, modification, suppression', () =
       id: 'coach1b',
       firstName: 'Marc',
       lastName: 'Darrigrand',
-      roles: ['coach'],
+      roles: ['coach', 'joueur'],
       coached: ['t1'],
+      played: ['t1'],
     });
     h.seed.account({ id: 'coach2', roles: ['coach'], coached: ['t2'] });
     h.seed.account({
@@ -105,6 +106,7 @@ describe('notes de frais : formulaire, dépôt, modification, suppression', () =
     });
     h.seed.link('p-minor', 'par1');
     h.seed.link('p-minor', 'par2');
+    h.seed.link('p-minor', 'p-adult');
     h.seed.account({
       id: 'p-noaccess',
       lastName: 'Camus',
@@ -203,6 +205,8 @@ describe('notes de frais : formulaire, dépôt, modification, suppression', () =
         ['parents', 'par2'],
         ['parents', 'par3'],
       ]);
+      const ids = body.payees.map((p) => p.userId);
+      expect(new Set(ids).size).toBe(ids.length);
       expect(body.payees[0]).toEqual({
         userId: 'coach1b',
         firstName: 'Marc',
