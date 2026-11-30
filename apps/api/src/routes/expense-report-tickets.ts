@@ -19,10 +19,8 @@ import {
   ticketKey,
   ticketStorageLimit,
 } from '../expense-reports/ticket-storage';
-import { noStore } from '../http/no-store';
 import { matchesSignature } from '../http/file-signature';
 import { error } from '../http/responses';
-import { requireAnyRole } from '../middleware/auth';
 import { contentDisposition } from '../public-documents/documents';
 import { loadReport } from './expense-reports';
 
@@ -73,6 +71,10 @@ const limit = bodyLimit({
  * under `expense-tickets/` and only these routes read them, after the same
  * scope check as the report. Every response is `no-store`.
  *
+ * Session, role and `no-store` come from the middleware that
+ * `expenseReportsRoute` registers on `/expense-reports/*` (mounted first in
+ * `app.ts`): registering them again would resolve the session twice.
+ *
  * - `POST /expense-reports/:id/tickets` (multipart, field `file`): checks, in
  *   order, scope, state, body size, presence and size of the file, format by
  *   extension, signature, ticket count, storage limit; then R2, then D1 (the
@@ -81,13 +83,6 @@ const limit = bodyLimit({
  * - `DELETE /expense-reports/:id/tickets/:ticketId`: removes object and row.
  */
 export const expenseReportTicketsRoute = new Hono<AppEnv>()
-  .use('/expense-reports/:id/tickets', noStore)
-  .use('/expense-reports/:id/tickets/*', noStore)
-  .use('/expense-reports/:id/tickets', requireAnyRole('coach', 'bureau-admin'))
-  .use(
-    '/expense-reports/:id/tickets/*',
-    requireAnyRole('coach', 'bureau-admin'),
-  )
   .post('/expense-reports/:id/tickets', writableReport, limit, async (c) => {
     const form = await c.req.formData().catch(() => null);
     const file = form?.get('file');

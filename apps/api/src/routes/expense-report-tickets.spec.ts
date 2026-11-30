@@ -50,6 +50,7 @@ describe('notes de frais : tickets privés et plafond de stockage', () => {
     h.seed.account({ id: 'coach1', roles: ['coach'], coached: ['t1'] });
     h.seed.account({ id: 'coach2', roles: ['coach'], coached: ['t2'] });
     h.seed.account({ id: 'admin', roles: ['bureau-admin'] });
+    h.seed.account({ id: 'player', roles: ['joueur'] });
     h.seed.expenseReport({ id: 'r1', teamId: 't1', createdBy: 'coach1' });
     h.seed.expenseReport({ id: 'r2', teamId: 't2', createdBy: 'coach2' });
     h.setVar('EXPENSE_TICKETS_MAX_BYTES', '1000000000');
@@ -58,6 +59,27 @@ describe('notes de frais : tickets privés et plafond de stockage', () => {
   });
 
   afterEach(() => vi.restoreAllMocks());
+
+  describe('accès aux routes de tickets', () => {
+    it.each([
+      ['POST', '/r1/tickets'],
+      ['GET', '/r1/tickets/k1'],
+      ['DELETE', '/r1/tickets/k1'],
+    ])(
+      '%s %s : un rôle étranger reçoit 403, no-store',
+      async (method, path) => {
+        const res = await send('player', method, path);
+        expect(res.status).toBe(403);
+        expect(res.headers.get('cache-control')).toBe('no-store');
+      },
+    );
+
+    it('anonyme : 401 en no-store', async () => {
+      const res = await h.request('/api/expense-reports/r1/tickets/k1');
+      expect(res.status).toBe(401);
+      expect(res.headers.get('cache-control')).toBe('no-store');
+    });
+  });
 
   describe('POST /:id/tickets', () => {
     it('un coach ajoute une photo à une note de son équipe', async () => {

@@ -9,6 +9,8 @@ import type {
   ExpensePayeeGroup,
 } from '@pumas/shared-contracts';
 
+const byName = new Intl.Collator('fr');
+
 /**
  * Matches of the team whose date lies in the last 92 days (today included),
  * latest first. Trainings and future matches are not proposed.
@@ -108,8 +110,8 @@ export async function listPayees(
     .sort(
       (a, b) =>
         GROUP_RANK[a.grp] - GROUP_RANK[b.grp] ||
-        a.last_name.localeCompare(b.last_name, 'fr') ||
-        a.first_name.localeCompare(b.first_name, 'fr') ||
+        byName.compare(a.last_name, b.last_name) ||
+        byName.compare(a.first_name, b.first_name) ||
         a.id.localeCompare(b.id),
     )
     .map((r) => ({
