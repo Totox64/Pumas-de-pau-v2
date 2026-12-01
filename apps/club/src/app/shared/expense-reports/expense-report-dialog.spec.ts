@@ -530,7 +530,10 @@ describe('ExpenseReportDialog — formulaire', () => {
     expect(el.textContent).toContain('Le lieu est obligatoire.');
   });
 
-  it('ajoute et retire des dépenses', async () => {
+  // Rendering 50 lines of Material fields takes ~0.5 s alone and several
+  // times that when the api, club and web suites share the CPU: the default
+  // 5 s timeout made this test fail intermittently.
+  it('ajoute et retire des dépenses', { timeout: 20_000 }, async () => {
     const { fixture, el } = await ready();
     const add = el.querySelector<HTMLButtonElement>('[data-testid="add-line"]');
     expect(text(add)).toContain('Ajouter une dépense');
@@ -547,10 +550,9 @@ describe('ExpenseReportDialog — formulaire', () => {
     fixture.detectChanges();
     expect(legends(el)[1]).toBe('Dépenses 1');
 
-    for (let i = 1; i < 50; i++) {
-      add?.click();
-      fixture.detectChanges();
-    }
+    // Clicks need no render (the count is a signal): one render for all.
+    for (let i = 1; i < 50; i++) add?.click();
+    fixture.detectChanges();
     expect(legends(el)[1]).toBe('Dépenses 50');
     expect(el.textContent).not.toContain('/ 50');
     expect(add?.getAttribute('aria-disabled')).toBe('true');
