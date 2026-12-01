@@ -435,7 +435,8 @@ pas l'historique du raisonnement.
   rembourser se choisit parmi l'entourage de l'équipe (coach) ou les comptes majeurs (bureau), ou en nom
   libre, jamais un mineur. Les noms du déposant, de la personne et de qui marque la note payée sont
   recopiés dans la note, conservée jusqu'à sa suppression par le bureau après export. Deux notifications sans nom : déposée (bureau),
-  payée (déposant).
+  payée (déposant). Les tickets joints sont une copie : les originaux sont remis au bureau avant
+  remboursement, ce que le formulaire de note annonce.
 - **Pourquoi** : sortir du PDF et des tickets épars une tâche récurrente des bénévoles.
 - **Écarté** : état « Refusée » et circuit de validation ; rôle trésorier ; dépôt par un parent ;
   indemnité kilométrique ; export par lot ; purge automatique.
