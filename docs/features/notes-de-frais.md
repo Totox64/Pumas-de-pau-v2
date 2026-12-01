@@ -236,7 +236,8 @@ confidentialité de la vitrine, voir [`vitrine.md`](vitrine.md)).
   modification) : en tête, un encart d'avertissement toujours visible, « Les
   tickets joints ne remplacent pas les originaux. Aucun remboursement ne sera
   fait tant que le bureau ne les aura pas reçus. » (carte or pâle, icône
-  `warning` décorative, sans `role="alert"`) ; puis équipe, match
+  `warning` décorative, sans `role="alert"` ; il décrit le dialogue, lu à
+  l'ouverture puisque le focus l'évite) ; puis équipe, match
   facultatif, lieu, date, personne à rembourser, dépenses avec total en direct,
   tickets (photo ou PDF). L'enregistrement envoie la note, puis ses tickets un
   par un : si un ticket échoue, la note reste enregistrée et le formulaire

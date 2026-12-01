@@ -439,7 +439,7 @@ pas l'historique du raisonnement.
   remboursement, ce que le formulaire de note annonce.
 - **Pourquoi** : sortir du PDF et des tickets épars une tâche récurrente des bénévoles.
 - **Écarté** : état « Refusée » et circuit de validation ; rôle trésorier ; dépôt par un parent ;
-  indemnité kilométrique ; export par lot ; purge automatique.
+  indemnité kilométrique ; export par lot ; purge automatique ; suivi de la remise des originaux.
 - **Impact** : premiers fichiers privés de l'application ; une équipe qui porte des notes ne se supprime
   pas ; les noms survivent à la suppression du compte (pièce comptable) ; politique de confidentialité
   mise à jour.

@@ -307,8 +307,9 @@ describe('ExpenseReportDialog — formulaire', () => {
     const expected =
       'Les tickets joints ne remplacent pas les originaux. Aucun remboursement ne sera fait tant que le bureau ne les aura pas reçus.';
     const expectWarning = (el: HTMLElement) => {
-      const warning = el.querySelector('form > :first-child');
-      expect(warning?.classList).toContain('expense__warning');
+      const warning = el.querySelector('[data-testid="originals-warning"]');
+      expect(el.querySelector('form > :first-child')).toBe(warning);
+      expect(warning?.id).toBe('expense-originals-warning');
       expect(text(warning?.querySelector('p'))).toBe(expected);
       expect(text(warning?.querySelector('strong'))).toBe(
         'Les tickets joints ne remplacent pas les originaux.',
@@ -955,7 +956,7 @@ describe('ExpenseReportDialog — enregistrement', () => {
 });
 
 describe('openExpenseReportDialog', () => {
-  it('ouvre le cadre plein écran sur téléphone et rend true seulement si une note a été enregistrée', () => {
+  it('ouvre le cadre plein écran sur téléphone et rend true seulement si une note a été enregistrée, l’avertissement sur les originaux décrit le dialogue', () => {
     const data: ExpenseReportDialogData = {
       scope: 'coach',
       teams: TEAMS,
@@ -983,6 +984,7 @@ describe('openExpenseReportDialog', () => {
           data,
           disableClose: true,
           autoFocus: 'first-tabbable',
+          ariaDescribedBy: 'expense-originals-warning',
         }),
       );
     }
