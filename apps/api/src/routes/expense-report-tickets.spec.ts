@@ -2,12 +2,15 @@ import type {
   ExpenseReportResponse,
   ExpenseTicketResponse,
 } from '@pumas/shared-contracts';
+import { ExpenseReportRepository } from '../expense-reports/expense-reports';
 import { sqliteHarness, type SqliteHarness } from '../testing/sqlite-harness';
 
 const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4]);
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1]);
 const PDF = new TextEncoder().encode('%PDF-1.4 ticket');
 const FULL_MESSAGE = 'Stockage des tickets plein : prévenez le bureau.';
+const PAY_R1 = `UPDATE expense_reports SET paid_on = '2026-05-02', paid_by_name = 'Bureau'
+               WHERE id = 'r1'`;
 
 describe('notes de frais : tickets privés et plafond de stockage', () => {
   let h: SqliteHarness;
@@ -42,6 +45,26 @@ describe('notes de frais : tickets privés et plafond de stockage', () => {
         n: number;
       }
     ).n;
+
+  /** Runs `sql` just before the repository's `method`: a concurrent write. */
+  const racing = (
+    method: 'addTicket' | 'removeTicket' | 'delete',
+    sql: string,
+  ) => {
+    const proto = ExpenseReportRepository.prototype as unknown as Record<
+      string,
+      (...args: unknown[]) => Promise<unknown>
+    >;
+    const original = proto[method];
+    vi.spyOn(proto, method).mockImplementation(function (
+      this: unknown,
+      ...args: unknown[]
+    ) {
+      h.db.exec(sql);
+      return original.apply(this, args);
+    });
+  };
+  const logged = () => vi.mocked(console.error).mock.calls.flat();
 
   beforeEach(async () => {
     h = await sqliteHarness();
@@ -161,6 +184,40 @@ describe('notes de frais : tickets privés et plafond de stockage', () => {
       expect(await code(res)).toBe('EXPENSE_TICKET_LIMIT_REACHED');
       expect(h.media.keys()).toEqual(before);
       expect(count()).toBe(10);
+    });
+
+    it('dixième ticket ajouté entre les contrôles et l’écriture : 409 EXPENSE_TICKET_LIMIT_REACHED, objet retiré', async () => {
+      for (let i = 0; i < 9; i++) {
+        h.seed.ticket({ id: `k${i}`, reportId: 'r1' });
+      }
+      const before = h.media.keys();
+      racing(
+        'addTicket',
+        `INSERT INTO expense_report_tickets (id, report_id, file_name, format, size_bytes)
+         VALUES ('k9', 'r1', 'x.jpg', 'jpg', 10)`,
+      );
+      const res = await upload('coach1', jpg());
+      expect(res.status).toBe(409);
+      expect(await code(res)).toBe('EXPENSE_TICKET_LIMIT_REACHED');
+      expect(h.media.keys()).toEqual(before);
+      expect(count()).toBe(10);
+    });
+
+    it('note payée entre les contrôles et l’écriture : 409 EXPENSE_REPORT_PAID, objet retiré', async () => {
+      racing('addTicket', PAY_R1);
+      const res = await upload('coach1', jpg());
+      expect(res.status).toBe(409);
+      expect(await code(res)).toBe('EXPENSE_REPORT_PAID');
+      expect(h.media.keys()).toEqual([]);
+      expect(count()).toBe(0);
+    });
+
+    it('note supprimée entre les contrôles et l’écriture : 404, objet retiré', async () => {
+      racing('addTicket', `DELETE FROM expense_reports WHERE id = 'r1'`);
+      const res = await upload('coach1', jpg());
+      expect(res.status).toBe(404);
+      expect(await code(res)).toBe('EXPENSE_REPORT_NOT_FOUND');
+      expect(h.media.keys()).toEqual([]);
     });
 
     it('note payée : 409 EXPENSE_REPORT_PAID', async () => {
@@ -371,6 +428,33 @@ describe('notes de frais : tickets privés et plafond de stockage', () => {
       expect(count()).toBe(2);
     });
 
+    it('note payée entre la lecture et la suppression : 409, ticket et objet restent', async () => {
+      racing('removeTicket', PAY_R1);
+      const res = await send('coach1', 'DELETE', '/r1/tickets/k1');
+      expect(res.status).toBe(409);
+      expect(await code(res)).toBe('EXPENSE_REPORT_PAID');
+      expect(count()).toBe(1);
+      expect(h.media.keys()).toEqual(['expense-tickets/k1.jpg']);
+    });
+
+    it('ticket retiré entre la lecture et la suppression : 404 EXPENSE_TICKET_NOT_FOUND', async () => {
+      racing(
+        'removeTicket',
+        `DELETE FROM expense_report_tickets WHERE id = 'k1'`,
+      );
+      const res = await send('coach1', 'DELETE', '/r1/tickets/k1');
+      expect(res.status).toBe(404);
+      expect(await code(res)).toBe('EXPENSE_TICKET_NOT_FOUND');
+    });
+
+    it('R2 en panne : 204, la ligne part, la clé orpheline est journalisée', async () => {
+      h.media.failingDelete = true;
+      const res = await send('coach1', 'DELETE', '/r1/tickets/k1');
+      expect(res.status).toBe(204);
+      expect(count()).toBe(0);
+      expect(logged()).toContainEqual(['expense-tickets/k1.jpg']);
+    });
+
     it('hors périmètre : 404', async () => {
       expect((await send('coach2', 'DELETE', '/r1/tickets/k1')).status).toBe(
         404,
@@ -398,12 +482,40 @@ describe('notes de frais : tickets privés et plafond de stockage', () => {
       expect(count()).toBe(0);
     });
 
-    it('R2 en panne à la suppression : 502, la note et ses tickets restent', async () => {
+    it('R2 en panne : 204, la note part, les clés orphelines sont journalisées', async () => {
       h.media.failingDelete = true;
       const res = await send('coach1', 'DELETE', '/r1');
-      expect(res.status).toBe(502);
+      expect(res.status).toBe(204);
+      expect(count()).toBe(0);
+      expect((await send('coach1', 'GET', '/r1')).status).toBe(404);
+      expect(logged()).toContainEqual([
+        'expense-tickets/k1.jpg',
+        'expense-tickets/k2.pdf',
+      ]);
+    });
+
+    it('un ticket ajouté entre la lecture et la suppression part aussi de R2', async () => {
+      racing(
+        'delete',
+        `INSERT INTO expense_report_tickets (id, report_id, file_name, format, size_bytes)
+         VALUES ('k3', 'r1', 'x.png', 'png', 10)`,
+      );
+      await h.media.put('expense-tickets/k3.png', new Uint8Array([1]));
+      const res = await send('coach1', 'DELETE', '/r1');
+      expect(res.status).toBe(204);
+      expect(h.media.keys()).toEqual([]);
+    });
+
+    it('note payée entre la lecture et la suppression : 409, ses objets R2 restent', async () => {
+      racing('delete', PAY_R1);
+      const res = await send('coach1', 'DELETE', '/r1');
+      expect(res.status).toBe(409);
+      expect(await code(res)).toBe('EXPENSE_REPORT_PAID');
       expect(count()).toBe(2);
-      expect((await send('coach1', 'GET', '/r1')).status).toBe(200);
+      expect(h.media.keys()).toEqual([
+        'expense-tickets/k1.jpg',
+        'expense-tickets/k2.pdf',
+      ]);
     });
   });
 });

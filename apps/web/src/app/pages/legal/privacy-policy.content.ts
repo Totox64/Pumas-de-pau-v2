@@ -78,7 +78,7 @@ export const PRIVACY_POLICY: LegalDocument = {
             'Officiels : diplômes et disponibilités.',
             'Abonnements aux notifications.',
             'Présences aux entraînements et aux matchs : réponse présent ou absent de chaque joueur convoqué, donnée par lui-même ou par son parent, ou saisie par le coach de son équipe.',
-            'Notes de frais : nom de la personne à rembourser et de la personne qui dépose la note, déplacement, dépenses et tickets de caisse joints.',
+            'Notes de frais : nom de la personne à rembourser, de la personne qui dépose la note et de celle qui la marque payée, déplacement, dépenses et tickets de caisse joints.',
           ],
         },
         {

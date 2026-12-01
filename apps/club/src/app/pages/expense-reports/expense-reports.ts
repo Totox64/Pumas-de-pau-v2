@@ -12,7 +12,7 @@ import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltip } from '@angular/material/tooltip';
-import { filter, map } from 'rxjs';
+import { filter, map, type Subscription } from 'rxjs';
 import {
   expenseReportLabel,
   formatEuros,
@@ -55,6 +55,8 @@ export class ExpenseReports {
   private readonly actions = inject(ExpenseReportActions);
   private readonly breakpoints = inject(BreakpointObserver);
   private readonly destroyRef = inject(DestroyRef);
+  /** The list load in progress, if any. */
+  private listRequest?: Subscription;
 
   private readonly response = signal<ExpenseReportsResponse | null>(null);
   protected readonly loading = signal(true);
@@ -116,8 +118,10 @@ export class ExpenseReports {
       .subscribe(() => this.load());
   }
 
+  /** Reloads the list; a newer load cancels the one in progress. */
   private load(): void {
-    this.reportsService
+    this.listRequest?.unsubscribe();
+    this.listRequest = this.reportsService
       .list('coach')
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({

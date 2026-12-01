@@ -18,7 +18,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatSelectModule } from '@angular/material/select';
 import { MatTooltip } from '@angular/material/tooltip';
-import { filter, map } from 'rxjs';
+import { filter, map, type Subscription } from 'rxjs';
 import {
   expenseReportLabel,
   formatEuros,
@@ -78,6 +78,8 @@ export class ExpenseReportsAdmin {
   private readonly actions = inject(ExpenseReportActions);
   private readonly breakpoints = inject(BreakpointObserver);
   private readonly destroyRef = inject(DestroyRef);
+  /** The list load in progress, if any. */
+  private listRequest?: Subscription;
 
   protected readonly exportingId = this.actions.exportingId;
   protected readonly breadcrumb = BUREAU_ADMIN_BREADCRUMB;
@@ -225,8 +227,12 @@ export class ExpenseReportsAdmin {
       .subscribe(() => this.load());
   }
 
-  /** Puts an updated report in place, without reloading the list. */
+  /**
+   * Puts an updated report in place, without reloading the list. A load in
+   * progress may predate the update: it starts again.
+   */
   private replace(updated: ExpenseReportDetailDto): void {
+    if (this.listRequest && !this.listRequest.closed) this.load();
     this.response.update((response) =>
       response === null
         ? null
@@ -246,8 +252,10 @@ export class ExpenseReportsAdmin {
       .subscribe(() => this.load());
   }
 
+  /** Reloads the list; a newer load cancels the one in progress. */
   private load(): void {
-    this.reportsService
+    this.listRequest?.unsubscribe();
+    this.listRequest = this.reportsService
       .list('bureau')
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({

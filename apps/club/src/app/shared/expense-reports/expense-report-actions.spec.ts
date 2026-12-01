@@ -298,6 +298,21 @@ describe('ExpenseReportActions', () => {
       );
     });
 
+    it('la fin d’un export ne masque pas celui qui a pris le relais', () => {
+      const { actions, http } = setup();
+      actions.export('r1').subscribe();
+      actions.export('r2').subscribe();
+      expect(actions.exportingId()).toBe('r2');
+      http
+        .expectOne('/api/expense-reports/r1')
+        .flush({}, { status: 500, statusText: 'Server Error' });
+      expect(actions.exportingId()).toBe('r2');
+      http
+        .expectOne('/api/expense-reports/r2')
+        .flush({}, { status: 500, statusText: 'Server Error' });
+      expect(actions.exportingId()).toBeNull();
+    });
+
     it('un ticket illisible annule l’export', () => {
       const { actions, http, show } = setup();
       const emitted = vi.fn();

@@ -146,7 +146,8 @@ export class ExpenseReportActions {
           });
           return EMPTY;
         }),
-        finalize(() => this.exporting.set(null)),
+        // Another export may have started since: it keeps the indicator.
+        finalize(() => this.exporting.update((v) => (v === id ? null : v))),
       );
     });
   }

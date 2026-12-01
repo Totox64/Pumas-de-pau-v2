@@ -452,6 +452,25 @@ describe('Notes de frais (page de gestion du bureau)', () => {
     expect(rows()).toHaveLength(1);
   });
 
+  it('un paiement pendant un rechargement relance ce rechargement', () => {
+    const open = vi.fn(() => dialogRef(true));
+    const { fixture, http, rows, el, menuItems } = setup({ open });
+    rows()[1].querySelector<HTMLElement>('[aria-haspopup="menu"]')?.click();
+    fixture.detectChanges();
+    menuItems()
+      .find((i) => i.textContent?.includes('Supprimer'))
+      ?.click();
+    const stale = http.expectOne(LIST_URL);
+    el.querySelector<HTMLElement>(
+      `[aria-label="Marquer payée la note ${LABEL}"]`,
+    )?.click();
+    http
+      .expectOne('/api/expense-reports/r1/state')
+      .flush({ report: { ...DETAIL, ...PAID, state: 'paid' } });
+    expect(stale.cancelled).toBe(true);
+    http.expectOne(LIST_URL).flush(RESPONSE);
+  });
+
   it('« Modifier » ouvre le formulaire en portée bureau', () => {
     const open = vi.fn(() => dialogRef(false));
     const { fixture, http, rows, menuItems } = setup({ open });

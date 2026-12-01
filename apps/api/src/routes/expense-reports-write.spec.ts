@@ -571,8 +571,8 @@ describe('notes de frais : formulaire, dépôt, modification, suppression', () =
 
     it('le coach ne supprime pas une note payée entre-temps', async () => {
       const repo = new ExpenseReportRepository(h.env.DB);
-      expect(await repo.delete('paid', { unpaidOnly: true })).toBe(false);
-      expect(await repo.delete('r1', { unpaidOnly: true })).toBe(true);
+      expect(await repo.delete('paid', { unpaidOnly: true })).toBeNull();
+      expect(await repo.delete('r1', { unpaidOnly: true })).toEqual([]);
       expect(
         count(`SELECT COUNT(*) AS n FROM expense_reports WHERE id = 'paid'`),
       ).toBe(1);

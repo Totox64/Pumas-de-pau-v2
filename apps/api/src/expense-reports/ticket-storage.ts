@@ -12,6 +12,23 @@ export function ticketKey(t: {
   return `${EXPENSE_TICKETS_PREFIX}${t.id}.${t.format}`;
 }
 
+/**
+ * Deletes ticket objects whose rows are gone or were never stored. A failure
+ * leaves orphans that only take bucket space, outside the storage limit: it
+ * is logged with their keys, never raised.
+ */
+export async function deleteTicketObjects(
+  bucket: R2Bucket,
+  keys: readonly string[],
+): Promise<void> {
+  if (keys.length === 0) return;
+  try {
+    await bucket.delete([...keys]);
+  } catch (cause) {
+    console.error('Notes de frais : objets R2 orphelins', keys, cause);
+  }
+}
+
 const CONTENT_TYPES: Readonly<Record<ExpenseTicketFormat, string>> = {
   jpg: 'image/jpeg',
   png: 'image/png',

@@ -1274,12 +1274,12 @@ courant**, pas l'historique du raisonnement.
 - **Pourquoi** : 10 ms de calcul et 10 Go partagés en free tier.
 - **Écarté** : export par le serveur (10 ms) ; PDF stocké au dépôt (à refaire à chaque modification) ;
   bucket dédié (infra en plus) ; occupation lue chez Cloudflare (jeton d'API de plus).
-- **Impact** : dépôts simultanés pouvant dépasser le plafond de quelques Mo (marge de 1 Go) ; listes sans
-  pagination (quelques centaines de notes) ; `jspdf` installe des dépendances optionnelles jamais
-  chargées ; renommer le module d'export oblige à mettre à jour `ngsw-config.json` (une spec le
-  garde) ; un poste non rechargé après un déploiement ne peut plus exporter avant de recharger ; la
-  somme des plafonds par environnement doit rester sous les 10 Go gratuits du compte (celui du
-  staging baissera à l'ouverture de la production, PO-T3).
+- **Impact** : dépôts simultanés pouvant dépasser le plafond de quelques Mo (marge de 1 Go) ; suppression en
+  D1 d'abord, un échec R2 laissant des objets orphelins journalisés, hors plafond, retirés à la main ; listes
+  sans pagination (quelques centaines de notes) ; `jspdf` installe des dépendances optionnelles jamais
+  chargées ; renommer le module d'export oblige à mettre à jour `ngsw-config.json` (une spec le garde) ; un
+  poste non rechargé après un déploiement ne peut plus exporter ; la somme des plafonds par environnement doit
+  rester sous les 10 Go gratuits du compte (staging à baisser à l'ouverture de la production, PO-T3).
 
 ---
 

@@ -117,7 +117,7 @@ describe('contenus légaux', () => {
     );
     const list = club?.blocks.find((b) => b.kind === 'list');
     expect(list?.items).toContain(
-      'Notes de frais : nom de la personne à rembourser et de la personne qui dépose la note, déplacement, dépenses et tickets de caisse joints.',
+      'Notes de frais : nom de la personne à rembourser, de la personne qui dépose la note et de celle qui la marque payée, déplacement, dépenses et tickets de caisse joints.',
     );
   });
 

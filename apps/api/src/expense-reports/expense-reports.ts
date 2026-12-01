@@ -7,7 +7,7 @@ import type {
   ExpenseTicketFormat,
   ExpenseType,
 } from '@pumas/shared-contracts';
-import { expenseTotal } from '@pumas/shared-contracts';
+import { EXPENSE_TICKETS_MAX, expenseTotal } from '@pumas/shared-contracts';
 import type { TeamScope } from '../evenements/scope';
 
 interface ReportRow {
@@ -225,18 +225,28 @@ export class ExpenseReportRepository {
 
   /**
    * Deletes the report; its lines and ticket rows go with it (cascade).
-   * `unpaidOnly` leaves a paid report alone; returns whether a row went.
+   * `unpaidOnly` leaves a paid report alone. Returns the tickets deleted with
+   * it, read in the same transaction (their R2 objects are the caller's), or
+   * `null` when no report went.
    */
   async delete(
     id: string,
     options?: { unpaidOnly?: boolean },
-  ): Promise<boolean> {
+  ): Promise<readonly Pick<ExpenseTicketDto, 'id' | 'format'>[] | null> {
     const guard = options?.unpaidOnly ? ' AND paid_on IS NULL' : '';
-    const result = await this.db
-      .prepare(`DELETE FROM expense_reports WHERE id = ?${guard}`)
-      .bind(id)
-      .run();
-    return result.meta.changes > 0;
+    const [tickets, deleted] = await this.db.batch([
+      this.db
+        .prepare(
+          'SELECT id, format FROM expense_report_tickets WHERE report_id = ?',
+        )
+        .bind(id),
+      this.db
+        .prepare(`DELETE FROM expense_reports WHERE id = ?${guard}`)
+        .bind(id),
+    ]);
+    return deleted.meta.changes > 0
+      ? (tickets.results as Pick<ExpenseTicketDto, 'id' | 'format'>[])
+      : null;
   }
 
   /**
@@ -258,22 +268,47 @@ export class ExpenseReportRepository {
     return result.meta.changes > 0;
   }
 
-  /** Stores a ticket row (its object is already in R2). */
-  async addTicket(reportId: string, t: ExpenseTicketDto): Promise<void> {
-    await this.db
+  /**
+   * Stores a ticket row (its object is already in R2) when the report is
+   * unpaid and below the ticket limit at write time; returns whether it was
+   * stored.
+   */
+  async addTicket(reportId: string, t: ExpenseTicketDto): Promise<boolean> {
+    const result = await this.db
       .prepare(
         `INSERT INTO expense_report_tickets (id, report_id, file_name, format, size_bytes)
-         VALUES (?, ?, ?, ?, ?)`,
+         SELECT ?, ?, ?, ?, ?
+         WHERE EXISTS (SELECT 1 FROM expense_reports WHERE id = ? AND paid_on IS NULL)
+           AND (SELECT COUNT(*) FROM expense_report_tickets WHERE report_id = ?) < ?`,
       )
-      .bind(t.id, reportId, t.fileName, t.format, t.sizeBytes)
+      .bind(
+        t.id,
+        reportId,
+        t.fileName,
+        t.format,
+        t.sizeBytes,
+        reportId,
+        reportId,
+        EXPENSE_TICKETS_MAX,
+      )
       .run();
+    return result.meta.changes > 0;
   }
 
-  async removeTicket(ticketId: string): Promise<void> {
-    await this.db
-      .prepare('DELETE FROM expense_report_tickets WHERE id = ?')
-      .bind(ticketId)
+  /**
+   * Deletes a ticket row of an unpaid report; returns whether it went (not
+   * when the report was paid or the ticket removed since it was read).
+   */
+  async removeTicket(reportId: string, ticketId: string): Promise<boolean> {
+    const result = await this.db
+      .prepare(
+        `DELETE FROM expense_report_tickets
+         WHERE id = ? AND report_id = ?
+           AND EXISTS (SELECT 1 FROM expense_reports WHERE id = ? AND paid_on IS NULL)`,
+      )
+      .bind(ticketId, reportId, reportId)
       .run();
+    return result.meta.changes > 0;
   }
 
   /** Records the day of the last export. */

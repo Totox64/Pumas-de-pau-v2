@@ -259,6 +259,18 @@ describe('Notes de frais (page du coach)', () => {
     expect(el.textContent).toContain('Aucune note de frais.');
   });
 
+  it('un nouveau rechargement annule celui en cours', () => {
+    const open = vi.fn(() => dialogRef({ changed: true, edit: false }));
+    const { el, http, fixture } = setup({ open });
+    el.querySelector<HTMLElement>('tbody tr button')?.click();
+    el.querySelector<HTMLElement>('tbody tr button')?.click();
+    const [first, second] = http.match('/api/expense-reports?scope=coach');
+    expect(first.cancelled).toBe(true);
+    second.flush({ ...RESPONSE, reports: [] });
+    fixture.detectChanges();
+    expect(el.textContent).toContain('Aucune note de frais.');
+  });
+
   it('« Nouvelle note » reste désactivé pendant le chargement et après un échec, actif une fois la liste reçue', () => {
     const state = (flush: ExpenseReportsResponse | null | 'pending') =>
       [

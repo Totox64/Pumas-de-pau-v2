@@ -111,8 +111,15 @@ note par personne si plusieurs ont avancé des frais).
 - **Contrôles à l'ajout** (dans cet ordre) : périmètre (404), état (409), taille
   du corps, présence et taille du fichier, format par extension, signature du
   contenu (`matchesSignature`, comme les documents publics), nombre de tickets,
-  plafond de stockage. Puis R2, puis D1 : si la ligne D1 échoue, l'objet R2
-  est retiré.
+  plafond de stockage. Puis R2, puis D1 : l'insertion revérifie que la note
+  est non payée et sous les 10 tickets (deux envois simultanés, un paiement
+  entre-temps) ; si la ligne échoue ou est refusée, l'objet R2 est retiré.
+- **Suppression** (d'un ticket ou d'une note) : D1 d'abord, gardée par l'état
+  « non payée » (pour un ticket, toujours ; pour une note, quand c'est un
+  coach qui la supprime), puis R2. Une note payée entre-temps garde donc ses
+  justificatifs (`409`). Un échec R2 après la
+  suppression D1 laisse des objets orphelins, journalisés avec leurs clés :
+  ils n'occupent que de la place dans le bucket, hors du calcul du plafond.
 - **Photos réduites sur l'appareil** avant l'envoi (`reduceImage` : grand côté
   ramené à 2 000 px, JPEG qualité 0,85, fond blanc) ; un PDF part tel quel ;
   une image non décodable part telle quelle.
@@ -151,7 +158,7 @@ Toutes les routes (`apps/api/src/routes/expense-reports.ts`,
 | `PUT /api/expense-reports/:id/exported` | `bureau-admin` | Enregistre la date du jour comme dernier export. |
 | `POST /api/expense-reports/:id/tickets` | périmètre | Multipart, champ `file` (`201`). |
 | `GET /api/expense-reports/:id/tickets/:ticketId` | périmètre | Le fichier. |
-| `DELETE /api/expense-reports/:id/tickets/:ticketId` | périmètre | Retire objet et ligne (`204`). |
+| `DELETE /api/expense-reports/:id/tickets/:ticketId` | périmètre | Retire ligne et objet (`204`). |
 
 Codes d'erreur (`EXPENSE_ERROR_CODES`) : `VALIDATION_ERROR` (400),
 `TEAM_FORBIDDEN` (403, équipe hors du périmètre du coach),
@@ -160,8 +167,8 @@ Codes d'erreur (`EXPENSE_ERROR_CODES`) : `VALIDATION_ERROR` (400),
 `EXPENSE_TICKET_LIMIT_REACHED` (409, 10 tickets), `STORAGE_FULL` (409),
 `EXPENSE_TICKET_TOO_LARGE` (413), `EXPENSE_TICKET_TYPE_REJECTED` et
 `EXPENSE_TICKET_CONTENT_REJECTED` (400), `STORAGE_UNAVAILABLE` (502, R2 ou D1
-en échec). Un échec R2 à la suppression d'une note la laisse en place. Le
-refus des routes réservées au bureau (état, export) vient avant toute lecture.
+en échec à la lecture ou à l'ajout d'un ticket). Le refus des routes
+réservées au bureau (état, export) vient avant toute lecture.
 Le contrat partagé (types, validation `parseExpenseReportInput`, bornes,
 formats, codes) est dans `libs/shared-contracts/src/lib/expense-reports.ts`.
 
@@ -231,6 +238,9 @@ confidentialité de la vitrine, voir [`vitrine.md`](vitrine.md)).
   par un : si un ticket échoue, la note reste enregistrée et le formulaire
   reste ouvert pour réessayer.
 - **Ouvrir un ticket** : depuis le détail, dans un nouvel onglet.
+- **Détail** : tant qu'un paiement, un retour à non payé ou un export lancé
+  depuis le détail est en cours, il ne se ferme pas (« Fermer », Échap et le
+  fond sont inactifs), pour que l'action aboutisse et que la liste suive.
 - **Régler la limite de stockage** : éditer `EXPENSE_TICKETS_MAX_BYTES` dans
   `apps/api/wrangler.toml` (octets, par environnement) et livrer.
 - **Supprimer une équipe** qui porte des notes : refusé

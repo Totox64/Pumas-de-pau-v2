@@ -20,6 +20,7 @@ import {
 } from '../expense-reports/expense-access';
 import { ExpenseReportRepository } from '../expense-reports/expense-reports';
 import {
+  deleteTicketObjects,
   ticketContentType,
   ticketKey,
   ticketStorageLimit,
@@ -38,6 +39,29 @@ function unavailable(c: Context<AppEnv>, cause: unknown): Response {
 
 function ticketNotFound(c: Context<AppEnv>): Response {
   return error(c, 404, CODES.EXPENSE_TICKET_NOT_FOUND, 'Ticket introuvable.');
+}
+
+function ticketLimitResponse(c: Context<AppEnv>): Response {
+  return error(
+    c,
+    409,
+    CODES.EXPENSE_TICKET_LIMIT_REACHED,
+    'Nombre maximal de tickets atteint.',
+  );
+}
+
+/**
+ * Answers a guarded ticket write that touched nothing: the report, read
+ * again, is gone (404), paid (409), or else `otherwise` applies.
+ */
+async function refusedWrite(
+  c: Context<AppEnv>,
+  reportId: string,
+  otherwise: (c: Context<AppEnv>) => Response,
+): Promise<Response> {
+  const report = await loadReport(c, reportId);
+  if (report instanceof Response) return report;
+  return report.state === 'paid' ? paidResponse(c) : otherwise(c);
 }
 
 /** Scope (404) and state (409) are decided before the body is read. */
@@ -70,10 +94,12 @@ const limit = bodyLimit({
  *
  * - `POST /expense-reports/:id/tickets` (multipart, field `file`): checks, in
  *   order, scope, state, body size, presence and size of the file, format by
- *   extension, signature, ticket count, storage limit; then R2, then D1 (the
- *   object is removed when the row fails).
+ *   extension, signature, ticket count, storage limit; then R2, then D1, whose
+ *   insert checks state and ticket count again (the object is removed when
+ *   the row fails or is refused).
  * - `GET /expense-reports/:id/tickets/:ticketId`: the file, `inline`.
- * - `DELETE /expense-reports/:id/tickets/:ticketId`: removes object and row.
+ * - `DELETE /expense-reports/:id/tickets/:ticketId`: removes the row (only
+ *   from an unpaid report), then the object; an object left behind is logged.
  */
 export const expenseReportTicketsRoute = new Hono<AppEnv>()
   .post('/expense-reports/:id/tickets', writableReport, limit, async (c) => {
@@ -113,12 +139,7 @@ export const expenseReportTicketsRoute = new Hono<AppEnv>()
     if (report instanceof Response) return report;
     if (report.state === 'paid') return paidResponse(c);
     if (report.tickets.length >= EXPENSE_TICKETS_MAX) {
-      return error(
-        c,
-        409,
-        CODES.EXPENSE_TICKET_LIMIT_REACHED,
-        'Nombre maximal de tickets atteint.',
-      );
+      return ticketLimitResponse(c);
     }
     if (
       (await repo.ticketBytesUsed()) + bytes.length >
@@ -143,11 +164,17 @@ export const expenseReportTicketsRoute = new Hono<AppEnv>()
     } catch (cause) {
       return unavailable(c, cause);
     }
+    let stored: boolean;
     try {
-      await repo.addTicket(report.id, ticket);
+      stored = await repo.addTicket(report.id, ticket);
     } catch (cause) {
-      await c.env.MEDIA.delete(key).catch(() => undefined);
+      await deleteTicketObjects(c.env.MEDIA, [key]);
       return unavailable(c, cause);
+    }
+    if (!stored) {
+      // Paid or full since the checks above.
+      await deleteTicketObjects(c.env.MEDIA, [key]);
+      return refusedWrite(c, report.id, ticketLimitResponse);
     }
     const body: ExpenseTicketResponse = { ticket };
     return c.json(body, 201);
@@ -181,11 +208,11 @@ export const expenseReportTicketsRoute = new Hono<AppEnv>()
     if (report.state === 'paid') return paidResponse(c);
     const ticket = report.tickets.find((t) => t.id === c.req.param('ticketId'));
     if (!ticket) return ticketNotFound(c);
-    try {
-      await c.env.MEDIA.delete(ticketKey(ticket));
-    } catch (cause) {
-      return unavailable(c, cause);
-    }
-    await new ExpenseReportRepository(c.env.DB).removeTicket(ticket.id);
+    const removed = await new ExpenseReportRepository(c.env.DB).removeTicket(
+      report.id,
+      ticket.id,
+    );
+    if (!removed) return refusedWrite(c, report.id, ticketNotFound);
+    await deleteTicketObjects(c.env.MEDIA, [ticketKey(ticket)]);
     return c.body(null, 204);
   });

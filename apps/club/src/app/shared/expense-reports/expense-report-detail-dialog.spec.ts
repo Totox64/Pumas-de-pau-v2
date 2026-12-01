@@ -333,6 +333,30 @@ describe('ExpenseDetailDialog', () => {
     expect(close).toHaveBeenLastCalledWith({ changed: false, edit: false });
   });
 
+  it('pendant une action, « Fermer », Échap et le fond ne ferment pas', async () => {
+    const paying = new Subject<ExpenseReportDetailDto>();
+    const pay = vi.fn(() => paying);
+    const { el, close, backdrop, keydown, load, settle } = setup(
+      'bureau',
+      'unpaid',
+      { pay },
+    );
+    await load();
+    button(el, 'pay')?.click();
+    await settle();
+    expect(button(el, 'close')?.disabled).toBe(true);
+    button(el, 'close')?.click();
+    keydown.next(new KeyboardEvent('keydown', { key: 'Escape' }));
+    backdrop.next(new MouseEvent('click'));
+    expect(close).not.toHaveBeenCalled();
+    paying.next(PAID);
+    paying.complete();
+    await settle();
+    expect(button(el, 'close')?.disabled).toBe(false);
+    button(el, 'close')?.click();
+    expect(close).toHaveBeenCalledWith({ changed: true, edit: false });
+  });
+
   it('« Modifier » ferme avec { changed: false, edit: true }', async () => {
     const { el, close, load } = setup('coach');
     await load();

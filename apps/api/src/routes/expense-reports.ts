@@ -21,7 +21,6 @@ import {
   loadReport,
   paidResponse,
   reportNotFound,
-  storageUnavailableResponse,
 } from '../expense-reports/expense-access';
 import {
   listPayees,
@@ -35,6 +34,7 @@ import {
 } from '../expense-reports/expense-notifications';
 import { ExpenseReportRepository } from '../expense-reports/expense-reports';
 import {
+  deleteTicketObjects,
   ticketKey,
   ticketStorageLimit,
 } from '../expense-reports/ticket-storage';
@@ -199,21 +199,14 @@ export const expenseReportsRoute = new Hono<AppEnv>()
       return paidResponse(c);
     }
     const bureau = isBureau(c.get('session'));
-    try {
-      if (existing.tickets.length > 0) {
-        await c.env.MEDIA.delete(existing.tickets.map(ticketKey));
-      }
-    } catch (cause) {
-      console.error('Notes de frais: suppression R2 en échec', cause);
-      return storageUnavailableResponse(c);
-    }
     const deleted = await new ExpenseReportRepository(c.env.DB).delete(
       existing.id,
       { unpaidOnly: !bureau },
     );
-    if (deleted) return c.body(null, 204);
     // Only the bureau deletes a paid report: a miss means it already vanished.
-    return bureau ? reportNotFound(c) : paidResponse(c);
+    if (!deleted) return bureau ? reportNotFound(c) : paidResponse(c);
+    await deleteTicketObjects(c.env.MEDIA, deleted.map(ticketKey));
+    return c.body(null, 204);
   })
   .put('/expense-reports/:id/state', async (c) => {
     const denied = requireBureau(c);

@@ -91,7 +91,7 @@ export class ExpenseDetailDialog {
   /** Refusal of the loading (the report may be gone). */
   protected readonly error = signal<string | null>(null);
   private readonly missing = signal(false);
-  private readonly busy = signal(false);
+  protected readonly busy = signal(false);
 
   protected readonly title = computed(() => expenseReportLabel(this.report()));
   protected readonly meta = computed(() =>
@@ -123,11 +123,19 @@ export class ExpenseDetailDialog {
     () => this.data.scope === 'coach' && this.paid() && !this.missing(),
   );
 
-  protected readonly exitAction: DialogAction = {
+  /** An action in progress keeps the dialog open: closing would drop it. */
+  protected readonly exitAction = computed<DialogAction>(() => ({
     label: 'Fermer',
     testId: 'close',
+    disabled: this.busy(),
     run: () => this.close(),
-  };
+  }));
+  private readonly editAction = computed<DialogAction>(() => ({
+    label: 'Modifier',
+    testId: 'edit',
+    disabled: this.busy(),
+    run: () => this.edit(),
+  }));
   private readonly exportAction = computed<DialogAction>(() => ({
     label: 'Exporter',
     testId: 'export',
@@ -138,9 +146,7 @@ export class ExpenseDetailDialog {
   protected readonly primaryAction = computed<DialogAction | undefined>(() => {
     if (this.missing()) return undefined;
     if (this.data.scope === 'coach') {
-      return this.paid()
-        ? undefined
-        : { label: 'Modifier', testId: 'edit', run: () => this.edit() };
+      return this.paid() ? undefined : this.editAction();
     }
     return this.paid()
       ? this.exportAction()
@@ -172,16 +178,13 @@ export class ExpenseDetailDialog {
           },
           remove,
         ]
-      : [
-          { label: 'Modifier', testId: 'edit', run: () => this.edit() },
-          this.exportAction(),
-          remove,
-        ];
+      : [this.editAction(), this.exportAction(), remove];
   });
 
   constructor() {
     // Opened with `disableClose`: Escape and backdrop clicks go through
-    // `close()`, so every close path reports `changed`.
+    // `close()`, so every close path reports `changed` and waits for the
+    // action in progress.
     this.ref
       .backdropClick()
       .pipe(takeUntilDestroyed())
@@ -211,10 +214,12 @@ export class ExpenseDetailDialog {
   }
 
   protected close(): void {
+    if (this.busy()) return;
     this.ref.close({ changed: this.changed, edit: false });
   }
 
   private edit(): void {
+    if (this.busy()) return;
     this.ref.close({ changed: this.changed, edit: true });
   }
 

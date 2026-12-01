@@ -310,12 +310,13 @@ partenaires : DF-019.
   qu'aucun fichier n'est envoyé, l'encart ne montre que l'e-mail.
 - **Politique de confidentialité et notes de frais** (mise à jour du 1er
   décembre 2026, DF-023) : la section « Données de l'espace club » liste les
-  notes de frais (nom de la personne à rembourser et de la personne qui dépose
-  la note, déplacement, dépenses, tickets de caisse joints), « Accès aux
-  données » précise qu'elles sont lues par les coachs de l'équipe concernée et
-  par le bureau, et « Durées de conservation » qu'elles sont conservées au
-  titre de l'obligation comptable jusqu'à leur suppression par le bureau après
-  archivage, y compris après la suppression du compte des personnes nommées
+  notes de frais (nom de la personne à rembourser, de la personne qui dépose
+  la note et de celle qui la marque payée, déplacement, dépenses, tickets de
+  caisse joints), « Accès aux données » précise qu'elles sont lues par les
+  coachs de l'équipe concernée et par le bureau, et « Durées de conservation »
+  qu'elles sont conservées au titre de l'obligation comptable jusqu'à leur
+  suppression par le bureau après archivage, y compris après la suppression du
+  compte des personnes nommées
   (voir [notes-de-frais.md](notes-de-frais.md)).
 - **Compléter une page légale** : remplacer le marqueur « [à compléter : durées
   par catégorie de données] » de `privacy-policy.content.ts` une fois les

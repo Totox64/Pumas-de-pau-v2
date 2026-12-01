@@ -433,8 +433,8 @@ pas l'historique du raisonnement.
   changés par le bureau seul, réversibles. Les coachs de l'équipe et le bureau déposent, modifient et
   suppriment une note non payée ; une note payée est figée, le bureau seul la supprime. La personne à
   rembourser se choisit parmi l'entourage de l'équipe (coach) ou les comptes majeurs (bureau), ou en nom
-  libre, jamais un mineur. Les noms du déposant et de la personne sont recopiés dans la note, conservée
-  jusqu'à sa suppression par le bureau après export. Deux notifications sans nom : déposée (bureau),
+  libre, jamais un mineur. Les noms du déposant, de la personne et de qui marque la note payée sont
+  recopiés dans la note, conservée jusqu'à sa suppression par le bureau après export. Deux notifications sans nom : déposée (bureau),
   payée (déposant).
 - **Pourquoi** : sortir du PDF et des tickets épars une tâche récurrente des bénévoles.
 - **Écarté** : état « Refusée » et circuit de validation ; rôle trésorier ; dépôt par un parent ;
