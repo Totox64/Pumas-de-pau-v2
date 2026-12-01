@@ -1266,20 +1266,20 @@ courant**, pas l'historique du raisonnement.
   le préfixe `expense-tickets/` du bucket `MEDIA`, nom généré, servis seulement par
   `GET /api/expense-reports/:id/tickets/:ticketId` après contrôle du périmètre, `no-store`, URL sans
   extension (le service worker du club exclut `/api/**` de ses URLs de navigation, pour qu'un ticket ouvert
-  dans un nouvel onglet atteigne l'API). Taille de chaque ticket en D1 ; plafond `EXPENSE_TICKETS_MAX_BYTES` par environnement (8 Go
-  staging, 1 Go dev, absent = 0), ajout refusé s'il ferait dépasser. Photos réduites sur l'appareil
-  (2 000 px, JPEG). Export fabriqué dans le navigateur (`jspdf`, `fflate`, polices Archivo en TTF
-  auto-hébergées), chargé au clic ; son chunk, nommé `expense-report-archive-*` (`namedChunks`), sort du
-  préchargement du service worker et n'est mis en cache qu'à sa première utilisation.
-- **Pourquoi** : 10 ms de calcul et 10 Go partagés en free tier.
-- **Écarté** : export par le serveur (10 ms) ; PDF stocké au dépôt (à refaire à chaque modification) ;
-  bucket dédié (infra en plus) ; occupation lue chez Cloudflare (jeton d'API de plus).
-- **Impact** : dépôts simultanés pouvant dépasser le plafond de quelques Mo (marge de 1 Go) ; suppression en
-  D1 d'abord, un échec R2 laissant des objets orphelins journalisés, hors plafond, retirés à la main ; listes
-  sans pagination (quelques centaines de notes) ; `jspdf` installe des dépendances optionnelles jamais
-  chargées ; renommer le module d'export oblige à mettre à jour `ngsw-config.json` (une spec le garde) ; un
-  poste non rechargé après un déploiement ne peut plus exporter ; la somme des plafonds par environnement doit
-  rester sous les 10 Go gratuits du compte (staging à baisser à l'ouverture de la production, PO-T3).
+  dans un nouvel onglet atteigne l'API). Taille de chaque ticket en D1 ; plafond `EXPENSE_TICKETS_MAX_BYTES`
+  par environnement, 1 Go dans chacun (production comprise à son ouverture, PO-T3 ; absent = 0), ajout
+  refusé s'il ferait dépasser. Photos réduites sur l'appareil (2 000 px, JPEG). Export fabriqué dans le
+  navigateur (`jspdf`, `fflate`, polices Archivo en TTF auto-hébergées), chargé au clic ; son chunk, nommé
+  `expense-report-archive-*` (`namedChunks`), sort du préchargement du service worker et n'est mis en cache
+  qu'à sa première utilisation.
+- **Pourquoi** : 10 ms de calcul et 10 Go en free tier, partagés par tous les environnements et les autres fichiers.
+- **Écarté** : export serveur (10 ms) ; PDF stocké au dépôt (à refaire à chaque modification) ; bucket dédié
+  (infra en plus) ; occupation lue chez Cloudflare (jeton d'API) ; plafond en constante (non réglable).
+- **Impact** : dépôts simultanés pouvant dépasser le plafond de quelques Mo ; suppression en D1 d'abord, un
+  échec R2 laissant des objets orphelins journalisés, hors plafond, retirés à la main ; listes sans pagination
+  (quelques centaines de notes) ; `jspdf` installe des dépendances optionnelles jamais chargées ; renommer le
+  module d'export oblige à mettre à jour `ngsw-config.json` (une spec le garde) ; un poste non rechargé après
+  un déploiement ne peut plus exporter.
 
 ---
 
