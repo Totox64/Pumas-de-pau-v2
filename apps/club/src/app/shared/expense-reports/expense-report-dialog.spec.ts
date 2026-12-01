@@ -303,6 +303,30 @@ describe('ExpenseReportDialog — formulaire', () => {
     several.http.expectNone((r) => r.url.includes('form-options'));
   });
 
+  it('avertissement sur les tickets originaux en tête du formulaire, en création comme en modification', async () => {
+    const expected =
+      'Les tickets joints ne remplacent pas les originaux. Aucun remboursement ne sera fait tant que le bureau ne les aura pas reçus.';
+    const expectWarning = (el: HTMLElement) => {
+      const warning = el.querySelector('form > :first-child');
+      expect(warning?.classList).toContain('expense__warning');
+      expect(text(warning?.querySelector('p'))).toBe(expected);
+      expect(text(warning?.querySelector('strong'))).toBe(
+        'Les tickets joints ne remplacent pas les originaux.',
+      );
+      expect(warning?.getAttribute('role')).toBeNull();
+      const icon = warning?.querySelector('mat-icon');
+      expect(text(icon)).toBe('warning');
+      expect(icon?.getAttribute('aria-hidden')).toBe('true');
+    };
+
+    const creation = await setup();
+    expectWarning(creation.el);
+    creation.http.expectOne(OPTIONS_URL('t1')).flush(OPTIONS);
+
+    const edition = await ready({ report: REPORT });
+    expectWarning(edition.el);
+  });
+
   it('en portée coach, le coach est la personne par défaut, suffixée (vous)', async () => {
     const { fixture, el } = await ready();
     const payee = control(el, 'payee')[0];
