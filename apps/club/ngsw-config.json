@@ -13,7 +13,21 @@
       "name": "app",
       "installMode": "prefetch",
       "resources": {
-        "files": ["/index.html", "/manifest.webmanifest", "/*.css", "/*.js"]
+        "files": [
+          "/index.html",
+          "/manifest.webmanifest",
+          "/*.css",
+          "/*.js",
+          "!/expense-report-archive-*.js"
+        ]
+      }
+    },
+    {
+      "name": "expense-report-export",
+      "installMode": "lazy",
+      "updateMode": "lazy",
+      "resources": {
+        "files": ["/expense-report-archive-*.js"]
       }
     },
     {

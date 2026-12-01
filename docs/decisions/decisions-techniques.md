@@ -228,7 +228,8 @@ courant**, pas l'historique du raisonnement.
 - **Décision** : porte sur le service worker de l'**espace club**
   (`apps/club`), la vitrine n'en a pas (DT-009). Appels API jamais mis en
   cache (toujours le réseau) ; **cache-first** sur les assets versionnés
-  (JS/CSS/fonts/icônes) ; invalidation du service worker à chaque déploiement
+  (JS/CSS/fonts/icônes), préchargés sauf le chunk d'export des notes de frais
+  (DT-068) ; invalidation du service worker à chaque déploiement
   via le mécanisme standard `@angular/service-worker` (`ngsw.json` régénéré
   avec hashes à chaque build de prod), sans dispositif ad hoc. Pas d'usage
   hors-ligne des données au-delà de l'app shell. Une nouvelle version prête
@@ -1260,7 +1261,7 @@ courant**, pas l'historique du raisonnement.
   approuver ses checks. Garantie valable tant que le propriétaire est le seul compte en écriture.
 
 ### [DT-068] Notes de frais : tickets privés en R2, plafond de stockage, export dans le navigateur
-- 2026-11-30 · actée · liens : DF-023, DT-002, DT-004, DT-006, DT-022, DT-030, DT-043, DT-056 · arbitrage humain
+- 2026-11-30 · actée (révisée 2026-12-01) · liens : DF-023, DT-002, DT-004, DT-006, DT-014, DT-022, DT-030, DT-043, DT-056 · arbitrage humain
 - **Décision** : tables `expense_reports`, `expense_report_lines`, `expense_report_tickets`. Tickets sous
   le préfixe `expense-tickets/` du bucket `MEDIA`, nom généré, servis seulement par
   `GET /api/expense-reports/:id/tickets/:ticketId` après contrôle du périmètre, `no-store`, URL sans
@@ -1268,16 +1269,17 @@ courant**, pas l'historique du raisonnement.
   dans un nouvel onglet atteigne l'API). Taille de chaque ticket en D1 ; plafond `EXPENSE_TICKETS_MAX_BYTES` par environnement (8 Go
   staging, 1 Go dev, absent = 0), ajout refusé s'il ferait dépasser. Photos réduites sur l'appareil
   (2 000 px, JPEG). Export fabriqué dans le navigateur (`jspdf`, `fflate`, polices Archivo en TTF
-  auto-hébergées), chargé au clic.
+  auto-hébergées), chargé au clic ; son chunk, nommé `expense-report-archive-*` (`namedChunks`), sort du
+  préchargement du service worker et n'est mis en cache qu'à sa première utilisation.
 - **Pourquoi** : 10 ms de calcul et 10 Go partagés en free tier.
 - **Écarté** : export par le serveur (10 ms) ; PDF stocké au dépôt (à refaire à chaque modification) ;
   bucket dédié (infra en plus) ; occupation lue chez Cloudflare (jeton d'API de plus).
 - **Impact** : dépôts simultanés pouvant dépasser le plafond de quelques Mo (marge de 1 Go) ; listes sans
   pagination (quelques centaines de notes) ; `jspdf` installe des dépendances optionnelles jamais
-  chargées ; le service worker du club précharge tous les chunks lazy (DT-014) : chaque PWA installée
-  télécharge le chunk d'export (~130 ko gzip) alors que seul le bureau l'exécute ; la somme des plafonds
-  par environnement doit rester sous les 10 Go gratuits du compte (celui du staging baissera à
-  l'ouverture de la production, PO-T3).
+  chargées ; renommer le module d'export oblige à mettre à jour `ngsw-config.json` (une spec le
+  garde) ; un poste non rechargé après un déploiement ne peut plus exporter avant de recharger ; la
+  somme des plafonds par environnement doit rester sous les 10 Go gratuits du compte (celui du
+  staging baissera à l'ouverture de la production, PO-T3).
 
 ---
 

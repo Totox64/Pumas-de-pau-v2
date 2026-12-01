@@ -172,7 +172,10 @@ tier) et le PDF reflète toujours l'état courant de la note.
 1. Le navigateur lit la note et télécharge chacun de ses tickets (`ticketBytes`).
 2. Le module `export/expense-report-archive` est **chargé à la demande**
    (`import()`), avec `jspdf`, `fflate` et les polices : rien n'alourdit le
-   premier chargement (DT-022).
+   premier chargement (DT-022). Son chunk, `expense-report-archive-<hash>.js`
+   (`namedChunks`), est exclu du préchargement du service worker
+   (`ngsw-config.json`) : seul un poste qui exporte le télécharge, puis le
+   garde en cache.
 3. Les quatre polices **Archivo TTF** (400, 600, 700 et Narrow 700), servies
    par l'application elle-même sous `/theme/fonts/…` (jsPDF n'embarque que du
    TTF, aucun CDN, DT-006/DT-030), sont lues puis embarquées dans le PDF.
