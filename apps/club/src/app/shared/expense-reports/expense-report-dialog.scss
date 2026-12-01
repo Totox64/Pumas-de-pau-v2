@@ -5,6 +5,35 @@
   gap: var(--space-6);
   padding-top: var(--space-4);
 }
+// Always visible warning, before the trip: tinted card with the gold icon, the
+// same as the registration documents and partners warnings.
+.expense__warning {
+  display: flex;
+  gap: var(--space-3);
+  padding: 14px var(--space-4);
+  background: var(--pumas-gold-pale);
+  border: 1px solid var(--pumas-gold-light);
+  border-radius: var(--radius-card);
+  font-size: 14px;
+  line-height: 22px;
+
+  mat-icon {
+    flex: none;
+    width: 18px;
+    height: 18px;
+    margin-top: 2px;
+    font-size: 18px;
+    color: var(--pumas-gold-text);
+  }
+
+  p {
+    margin: 0;
+  }
+
+  strong {
+    font-weight: 600;
+  }
+}
 .expense__block {
   display: flex;
   flex-direction: column;

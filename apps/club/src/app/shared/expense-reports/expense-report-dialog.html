@@ -7,6 +7,18 @@
   (closeRequested)="cancel()"
 >
   <form [formGroup]="form" (ngSubmit)="save()" novalidate class="expense">
+    <div
+      class="expense__warning"
+      [id]="originalsWarningId"
+      data-testid="originals-warning"
+    >
+      <mat-icon aria-hidden="true">warning</mat-icon>
+      <p>
+        <strong>Les tickets joints ne remplacent pas les originaux.</strong>
+        Aucun remboursement ne sera fait tant que le bureau ne les aura pas
+        reçus.
+      </p>
+    </div>
     <fieldset class="expense__block">
       <legend class="expense__legend">Déplacement</legend>
       <mat-form-field appearance="outline" subscriptSizing="dynamic"

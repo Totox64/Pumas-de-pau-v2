@@ -303,6 +303,31 @@ describe('ExpenseReportDialog — formulaire', () => {
     several.http.expectNone((r) => r.url.includes('form-options'));
   });
 
+  it('avertissement sur les tickets originaux en tête du formulaire, en création comme en modification', async () => {
+    const expected =
+      'Les tickets joints ne remplacent pas les originaux. Aucun remboursement ne sera fait tant que le bureau ne les aura pas reçus.';
+    const expectWarning = (el: HTMLElement) => {
+      const warning = el.querySelector('[data-testid="originals-warning"]');
+      expect(el.querySelector('form > :first-child')).toBe(warning);
+      expect(warning?.id).toBe('expense-originals-warning');
+      expect(text(warning?.querySelector('p'))).toBe(expected);
+      expect(text(warning?.querySelector('strong'))).toBe(
+        'Les tickets joints ne remplacent pas les originaux.',
+      );
+      expect(warning?.getAttribute('role')).toBeNull();
+      const icon = warning?.querySelector('mat-icon');
+      expect(text(icon)).toBe('warning');
+      expect(icon?.getAttribute('aria-hidden')).toBe('true');
+    };
+
+    const creation = await setup();
+    expectWarning(creation.el);
+    creation.http.expectOne(OPTIONS_URL('t1')).flush(OPTIONS);
+
+    const edition = await ready({ report: REPORT });
+    expectWarning(edition.el);
+  });
+
   it('en portée coach, le coach est la personne par défaut, suffixée (vous)', async () => {
     const { fixture, el } = await ready();
     const payee = control(el, 'payee')[0];
@@ -931,7 +956,7 @@ describe('ExpenseReportDialog — enregistrement', () => {
 });
 
 describe('openExpenseReportDialog', () => {
-  it('ouvre le cadre plein écran sur téléphone et rend true seulement si une note a été enregistrée', () => {
+  it('ouvre le cadre plein écran sur téléphone et rend true seulement si une note a été enregistrée, l’avertissement sur les originaux décrit le dialogue', () => {
     const data: ExpenseReportDialogData = {
       scope: 'coach',
       teams: TEAMS,
@@ -959,6 +984,7 @@ describe('openExpenseReportDialog', () => {
           data,
           disableClose: true,
           autoFocus: 'first-tabbable',
+          ariaDescribedBy: 'expense-originals-warning',
         }),
       );
     }

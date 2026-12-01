@@ -78,6 +78,8 @@ export interface ExpenseReportDialogData {
 
 /** Choice of the payee select besides a user id. */
 const OTHER_PAYEE = 'other';
+/** Id of the originals warning, which describes the dialog. */
+const ORIGINALS_WARNING_ID = 'expense-originals-warning';
 
 const LINE_TYPES: readonly { value: ExpenseType | ''; label: string }[] = [
   { value: '', label: 'Choisir…' },
@@ -165,6 +167,7 @@ export class ExpenseReportDialog {
   protected readonly ticketsMax = EXPENSE_TICKETS_MAX;
   protected readonly ticketAccept = TICKET_ACCEPT;
   protected readonly linesMaxMessage = LINES_MAX_MESSAGE;
+  protected readonly originalsWarningId = ORIGINALS_WARNING_ID;
   protected readonly matchLabel = matchOptionLabel;
   /** « Montant invalide » only for an unreadable amount, as soon as typed. */
   protected readonly amountMatcher: ErrorStateMatcher = {
@@ -566,6 +569,8 @@ export function openExpenseReportDialog(
         data,
         disableClose: true,
         autoFocus: 'first-tabbable',
+        // Read on opening: focus skips the warning, which decides the refund.
+        ariaDescribedBy: ORIGINALS_WARNING_ID,
       },
     )
     .afterClosed()

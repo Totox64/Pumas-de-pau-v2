@@ -232,7 +232,12 @@ confidentialité de la vitrine, voir [`vitrine.md`](vitrine.md)).
   (ouvrir, modifier, repasser à non payé, supprimer). Table à colonnes fixes dès
   1200 px, cartes en dessous. La suppression passe par la confirmation
   partagée, qui signale une note payée jamais exportée.
-- **Formulaire** (dialogue partagé par les deux pages) : équipe, match
+- **Formulaire** (dialogue partagé par les deux pages, création et
+  modification) : en tête, un encart d'avertissement toujours visible, « Les
+  tickets joints ne remplacent pas les originaux. Aucun remboursement ne sera
+  fait tant que le bureau ne les aura pas reçus. » (carte or pâle, icône
+  `warning` décorative, sans `role="alert"` ; il décrit le dialogue, lu à
+  l'ouverture puisque le focus l'évite) ; puis équipe, match
   facultatif, lieu, date, personne à rembourser, dépenses avec total en direct,
   tickets (photo ou PDF). L'enregistrement envoie la note, puis ses tickets un
   par un : si un ticket échoue, la note reste enregistrée et le formulaire
@@ -252,6 +257,8 @@ confidentialité de la vitrine, voir [`vitrine.md`](vitrine.md)).
   indemnité kilométrique, export par lot, totaux par saison ou équipe, purge
   automatique. La personne remboursée n'a pas accès à la note si elle n'est ni
   coach de l'équipe ni membre du bureau.
+- La remise des originaux au bureau est annoncée par l'encart du formulaire
+  mais non suivie : ni case à cocher ni état « originaux reçus ».
 - Listes sans pagination ; filtres de la page du bureau appliqués côté client.
 - Plafond de stockage dépassable de quelques Mo par des dépôts simultanés.
 - `jspdf` installe des dépendances optionnelles jamais chargées par
