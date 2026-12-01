@@ -51,8 +51,9 @@ au nom de ce compte dès que la règle de `main` est satisfaite : approbation su
 le dernier commit, checks de `ci.yml` verts, conversations résolues. Sur une
 PR du propriétaire du dépôt (`Totox64`), l'approbation est celle de la review
 Claude. Sur une PR d'un autre compte, aucune review Claude ne tourne : le
-propriétaire reçoit une demande de review automatique et c'est son
-approbation qui compte (DT-067). Ce merge pousse sur `main`, ce qui lance
+propriétaire est demandé en review automatiquement. La règle n'impose pas qui
+approuve : tant que le propriétaire est le seul compte en écriture, c'est lui
+(DT-067). Ce merge pousse sur `main`, ce qui lance
 `cd.yml`.
 
 - **Garder la main** : ouvrir la PR en brouillon, ou

@@ -25,8 +25,9 @@ ouvert. Sur une PR d'un autre compte, aucune review Claude ne tourne : le job
 qui ouvre la PR l'active juste après sa création
 (`gh pr merge <n> --auto --squash`, consigne dans `docs/team/process.md`), puis
 GitHub merge en squash dès que la règle de `main` est satisfaite (1 approbation
-sur le dernier commit : celle de Claude pour une PR du propriétaire, celle du
-propriétaire pour une PR d'un autre compte ; conversations résolues ; checks
+sur le dernier commit, de n'importe quel compte en écriture : celle de Claude
+pour une PR du propriétaire, celle du propriétaire, demandé en review, pour une
+PR d'un autre compte ; conversations résolues ; checks
 requis verts : les 4 jobs de `ci.yml` (`Lint · Test · Build (nx affected)`,
 `CI scripts tests`, `Prettier --check`, `Terraform fmt -check`)).
 L'approbation de Claude est définie par `.github/scripts/claude-verdict.sh`, lu

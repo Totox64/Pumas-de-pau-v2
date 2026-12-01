@@ -551,7 +551,7 @@ courant**, pas l'historique du raisonnement.
 ---
 
 ### [DT-033] Review de PR en CI via superpowers `requesting-code-review`
-- 2026-09-20 · actée (révisée 2026-11-29) · liens : DT-001, DT-054 · arbitrage humain
+- 2026-09-20 · actée (révisée 2026-12-01) · liens : DT-001, DT-054, DT-067 · arbitrage humain
 - **Décision** : `claude-code-review.yml` lance `/superpowers:requesting-code-review` (plugin
   `superpowers@superpowers-dev`, marketplace tiers `obra/superpowers`), sous-agent au premier plan ;
   findings inline sur `pull_request.head.sha`, repli en commentaire général. **Incrémentale** : diff
@@ -567,9 +567,9 @@ courant**, pas l'historique du raisonnement.
 - **Impact** : tiers non épinglé, OAuth token en scope → CI non reproductible, assumé. Dédoublonnage
   et marqueur par prompt ; un marqueur obtenu via `@claude` (`claude.yml`, même compte) rétrécit la
   review. Périmètre (complet si incertain) et contexte filtré calculés par les scripts de `main`
-  (testés dans `ci.yml`) ; le prompt impose ce seul fichier. PR de fork non reviewée. Passage sans
-  publication = job en échec (review sautée si la PR modifie ce workflow) ; sorties discrètes, sans
-  transcription en logs : un run s'analyse par ce qu'il publie sur la PR.
+  (testés dans `ci.yml`) ; le prompt impose ce seul fichier. PR de fork ou d'autrui non reviewée
+  (DT-067). Passage sans publication = job en échec (review sautée si la PR modifie ce workflow) ;
+  sorties discrètes, sans transcription en logs : un run s'analyse par ce qu'il publie sur la PR.
 
 ---
 
@@ -1253,11 +1253,12 @@ courant**, pas l'historique du raisonnement.
 - **Écarté** : job d'aiguillage en `needs` (sa panne bloquerait aussi la review du propriétaire) ;
   workflow séparé (règle répartie sur deux fichiers) ; 2 approbations (impossible sur ses PR) ;
   `required_reviewers` (organisations seulement) ; Claude Approvals (offre Team ou Enterprise).
-- **Impact** : relâchement assumé, la règle de `main` exige 1 approbation sans dire de qui : sur une
-  PR du propriétaire, celle d'un autre compte en écriture suffirait à la place de celle de Claude.
-  Garantie valable tant que le propriétaire est le seul compte en écriture. Une PR du propriétaire
-  qui touche `.github/` se merge en contournement admin. Un échec de la demande de review rend le
-  job rouge ; ce n'est pas un check requis.
+- **Impact** : relâchement assumé, la règle de `main` exige 1 approbation sans dire de qui : celle
+  d'un autre compte en écriture suffirait à la place de Claude (PR du propriétaire) ou du
+  propriétaire, seulement demandé en review (PR d'un autre compte). L'aiguillage suit l'auteur de la
+  PR, pas le compte qui pousse. Garantie valable tant que le propriétaire est le seul compte en
+  écriture. Une PR du propriétaire qui touche `.github/` se merge en contournement admin. Un échec de
+  la demande de review rend le job rouge ; ce n'est pas un check requis.
 
 ### [DT-068] Notes de frais : tickets privés en R2, plafond de stockage, export dans le navigateur
 - 2026-11-30 · actée (révisée 2026-12-01) · liens : DF-023, DT-002, DT-004, DT-006, DT-014, DT-022, DT-030, DT-043, DT-056 · arbitrage humain
