@@ -47,11 +47,13 @@ Bloquants corrigés → gates bloqués relancés → tous verts → commit / mer
 
 Juste après `gh pr create`, le compte qui ouvre la PR active l'auto-merge
 natif : `gh pr merge <n> --auto --squash` (DT-054). GitHub merge alors la PR
-au nom de ce compte dès que la règle de `main` est satisfaite : approbation de
-la review Claude sur le dernier commit, plus celle du propriétaire du dépôt
-(`Totox64`) pour une PR ouverte par un autre compte (check `Merge approvals`,
-DT-067), checks de `ci.yml` verts, conversations résolues. Ce merge pousse sur
-`main`, ce qui lance `cd.yml`.
+au nom de ce compte dès que la règle de `main` est satisfaite : approbation sur
+le dernier commit, checks de `ci.yml` verts, conversations résolues. Sur une
+PR du propriétaire du dépôt (`Totox64`), l'approbation est celle de la review
+Claude. Sur une PR d'un autre compte, aucune review Claude ne tourne : le
+propriétaire reçoit une demande de review automatique et c'est son
+approbation qui compte (DT-067). Ce merge pousse sur `main`, ce qui lance
+`cd.yml`.
 
 - **Garder la main** : ouvrir la PR en brouillon, ou
   `gh pr merge <n> --disable-auto`. GitHub refuse l'auto-merge sur un brouillon
