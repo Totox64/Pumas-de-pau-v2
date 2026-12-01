@@ -85,6 +85,9 @@ jobs:
       - name: claude-review-context tests
         run: .github/scripts/claude-review-context.test.sh
 
+      - name: claude-verdict tests
+        run: .github/scripts/claude-verdict.test.sh
+
       - name: merge-approvals tests
         run: .github/scripts/merge-approvals.test.sh
 
