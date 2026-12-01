@@ -108,22 +108,22 @@ pas l'historique du raisonnement.
   implicitement inclus.
 
 ### [DF-006] Aucun joueur nominatif en public — le nominatif réservé aux coachs de l'équipe
-- 2026-09-04 · actée (révisée 2026-11-21) · liens : DF-001, DF-004, DF-022, DT-006, US-002, US-010
+- 2026-09-04 · actée (révisée 2026-11-30) · liens : DF-001, DF-004, DF-022, DF-023, DT-006, US-002, US-010
 - **Décision** : aucune donnée nominative de joueur (mineur **ou majeur**) en
   public ; l'effectif nominatif d'une équipe n'est servi, **côté API**, qu'après
   le contrôle « coach de l'équipe ». Reste permise une forme publique
   **non-nominative** : structure d'équipe + effectifs agrégés, sans individu
   nommé. Hors public, les noms des invités d'un évènement (DF-022) sont lisibles
   par les coachs de l'équipe, les autres invités et les parents d'un invité ; le
-  bureau non coach n'en lit aucun.
+  bureau non coach n'en lit aucun. Le coach d'une équipe lit les noms des parents reliés à ses joueurs
+  pour désigner la personne à rembourser d'une note de frais (DF-023).
 - **Pourquoi** : trancher le point E5 du gate archi d'US-002 (cloisonnement RGPD
   du référentiel) ; aucun nom en public évite base légale et consentement.
 - **Écarté** : exposer le nominatif des majeurs (base légale, consentement,
   frontière mineur/majeur à maintenir : disproportionné) ; interdire toute vue publique de la structure (la vue
   non-nominative a une valeur vitrine et ne porte pas de donnée personnelle).
 - **Impact** : critère d'acceptation ajouté à US-002 et US-010 (aucun nom de
-  joueur sur une surface publique, back ET front) ; étend DF-001 (« aucune donnée
-  de mineur en public » → « aucun joueur nominatif en public ») ; DF-004 inchangé
+  joueur sur une surface publique, back ET front) ; étend DF-001 ; DF-004 inchangé
   et complémentaire ; un `bureau-admin` sans rôle `coach` ne voit pas le
   nominatif de l'effectif joueur ni des présences (seuil : coach de l'équipe) ;
   l'identité des *comptes* (page comptes) est un jeu distinct et reste visible.
@@ -150,25 +150,25 @@ pas l'historique du raisonnement.
   des réponses réservé à l'admin ; validité des diplômes : DF-011.
 
 ### [DF-008] Notifications push activées à la connexion
-- 2026-09-25 · actée (révisée 2026-11-27) · liens : DF-006, DF-007, DF-009, DF-010, DF-020, DF-022, DT-006, DT-038, DT-065 · arbitrage humain
+- 2026-09-25 · actée (révisée 2026-11-30) · liens : DF-006, DF-007, DF-009, DF-010, DF-020, DF-022, DF-023, DT-006, DT-038, DT-065 · arbitrage humain
 - **Décision** : socle de notifications push dont les émetteurs métier sont la notification du
   bureau à l'inscription et celle du mineur sans parent relié (DF-009), les deux du volet officiels
   des matchs (DF-010), « mot de passe oublié » (DF-020) et les six émetteurs des présences (DF-022 :
-  convocation, relance, modifié, désistement, retirée, annulé), sans nom. À chaque connexion réussie
-  depuis `/login`, l'appareil est réabonné sans message si la permission est déjà accordée (rattaché
-  au compte connecté) ; sinon la fenêtre native du navigateur s'ouvre une fois par appareil, avec un
-  repli « Activer » si elle n'a pas pu s'ouvrir. Un message confirme l'activation après un oui
-  seulement. Gestion manuelle sur `/notifications` ; sa désactivation est retenue par l'appareil
-  (plus de réabonnement automatique tant que personne ne réactive). La déconnexion désabonne
-  l'appareil ; connexion, déconnexion et ouverture de l'app sans session ferment ses notifications.
-  Aucun nominatif de mineur (DF-006) ; seul un `type` transite.
-- **Pourquoi** : les notifications n'atteignaient pas leurs destinataires faute de
-  démarche ; sur un appareil partagé, le compte suivant ne doit pas recevoir celles du précédent.
-- **Écarté** : activation manuelle seule ; proposition maison avant la fenêtre native ;
-  reproposer à chaque connexion ; désactivation valable jusqu'à la prochaine connexion ;
-  opt-in par compte ; catégories filtrables (YAGNI).
-- **Impact** : tout futur émetteur respecte l'absence de nominatif de mineur ; aucune
-  granularité de catégorie n'existe ; les boutons de réponse ont des libellés fixes, sans nom.
+  convocation, relance, modifié, désistement, retirée, annulé), les deux des notes de frais (DF-023 :
+  déposée, payée), sans nom. À chaque connexion réussie depuis `/login`, l'appareil est réabonné sans
+  message si la permission est déjà accordée (rattaché au compte connecté) ; sinon la fenêtre native du
+  navigateur s'ouvre une fois par appareil, avec un repli « Activer » si elle n'a pas pu s'ouvrir. Un
+  message confirme l'activation après un oui seulement. Gestion manuelle sur `/notifications` ; sa désactivation est retenue par l'appareil (plus
+  de réabonnement automatique tant que personne ne réactive). La déconnexion désabonne l'appareil ;
+  connexion, déconnexion et ouverture sans session ferment ses notifications. Aucun nominatif de
+  mineur (DF-006) ; seul un `type` transite.
+- **Pourquoi** : les notifications n'atteignaient pas leurs destinataires faute de démarche ; sur un
+  appareil partagé, le compte suivant ne doit pas recevoir celles du précédent.
+- **Écarté** : activation manuelle seule ; proposition maison avant la fenêtre native ; reproposer à
+  chaque connexion ; désactivation valable jusqu'à la prochaine connexion ; opt-in par compte ;
+  catégories filtrables (YAGNI).
+- **Impact** : tout futur émetteur respecte l'absence de nominatif de mineur ; aucune granularité de
+  catégorie ; boutons de réponse à libellés fixes, sans nom.
 
 ### [DF-009] Notification du bureau à l'inscription d'un nouveau compte
 - 2026-10-07 · actée · liens : DF-008, DF-021, DT-032, DT-038, DT-043 · arbitrage humain
@@ -424,3 +424,21 @@ pas l'historique du raisonnement.
   réponse après le début (le coach saisit).
 - **Impact** : les noms des invités suivent DF-006 ; six notifications sans nom (DF-008) ; la durée de
   conservation des états de présence reste à arbitrer (PO-T12).
+
+### [DF-023] Notes de frais de déplacement
+- 2026-11-30 · actée · liens : DF-001, DF-006, DF-008, DT-068 · arbitrage humain
+- **Décision** : une note par déplacement et par personne à rembourser ; une ligne par dépense (type
+  Autoroute, Location, Essence, Hôtel ou saisi à la main ; montant ; commentaire) ; totaux par type et
+  total calculés, les types saisis à la main regroupés sous « Autres ». Deux états, Non payé et Payé,
+  changés par le bureau seul, réversibles. Les coachs de l'équipe et le bureau déposent, modifient et
+  suppriment une note non payée ; une note payée est figée, le bureau seul la supprime. La personne à
+  rembourser se choisit parmi l'entourage de l'équipe (coach) ou les comptes majeurs (bureau), ou en nom
+  libre, jamais un mineur. Les noms du déposant, de la personne et de qui marque la note payée sont
+  recopiés dans la note, conservée jusqu'à sa suppression par le bureau après export. Deux notifications sans nom : déposée (bureau),
+  payée (déposant).
+- **Pourquoi** : sortir du PDF et des tickets épars une tâche récurrente des bénévoles.
+- **Écarté** : état « Refusée » et circuit de validation ; rôle trésorier ; dépôt par un parent ;
+  indemnité kilométrique ; export par lot ; purge automatique.
+- **Impact** : premiers fichiers privés de l'application ; une équipe qui porte des notes ne se supprime
+  pas ; les noms survivent à la suppression du compte (pièce comptable) ; politique de confidentialité
+  mise à jour.

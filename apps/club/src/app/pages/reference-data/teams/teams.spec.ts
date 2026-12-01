@@ -220,6 +220,29 @@ describe('Teams (écran CRUD bureau-admin — US-002)', () => {
 
     httpMock.verify();
   });
+  it('affiche un message dédié quand l’équipe porte encore des notes de frais (TEAM_HAS_EXPENSE_REPORTS)', () => {
+    const { fixture, httpMock } = setup();
+    fixture.detectChanges();
+    flushInitialLoad(httpMock);
+    fixture.detectChanges();
+
+    fixture.componentInstance['remove'](TEAM);
+
+    httpMock
+      .expectOne('/api/teams/team-1')
+      .flush(
+        { error: { code: 'TEAM_HAS_EXPENSE_REPORTS', message: 'x' } },
+        { status: 409, statusText: 'Conflict' },
+      );
+    fixture.detectChanges();
+
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text).toContain(
+      "L'équipe porte encore des notes de frais : supprimez-les avant de continuer.",
+    );
+
+    httpMock.verify();
+  });
 });
 
 describe('Teams — officiels par défaut', () => {

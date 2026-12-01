@@ -1,0 +1,101 @@
+<!-- apps/club/src/app/pages/expense-reports/expense-reports.html -->
+<app-page heading="Notes de frais">
+  <button
+    pageActions
+    mat-flat-button
+    type="button"
+    [disabled]="!canCreate()"
+    (click)="create()"
+  >
+    <mat-icon>add</mat-icon> Nouvelle note
+  </button>
+
+  @if (errorMessage()) {
+  <p class="expense-reports__error" role="alert">{{ errorMessage() }}</p>
+  } @else if (loading()) {
+  <p>Chargement…</p>
+  } @else if (rows().length === 0) {
+  <p class="expense-reports__empty">Aucune note de frais.</p>
+  } @else if (isCompact()) {
+  <ul class="expense-reports__cards">
+    @for (row of rows(); track row.report.id) {
+    <li>
+      <button
+        type="button"
+        class="expense-reports__card"
+        (click)="open(row.report)"
+      >
+        <span class="expense-reports__card-head">
+          <span class="expense-reports__card-identity">
+            <span class="expense-reports__card-title">{{ row.label }}</span>
+            <span class="expense-reports__card-meta"
+              >{{ row.shortDay }} · {{ row.report.payeeName }}</span
+            >
+          </span>
+          <span class="expense-reports__total">{{ row.total }}</span>
+        </span>
+        <span class="expense-reports__card-foot">
+          <app-expense-state [state]="row.report.state" />
+          <app-ticket-count [count]="row.report.ticketCount" />
+        </span>
+      </button>
+    </li>
+    }
+  </ul>
+  } @else {
+  <div class="expense-reports__table-wrap">
+    <table
+      class="expense-reports__table"
+      aria-label="Notes de frais de mes équipes"
+    >
+      <colgroup>
+        <col />
+        <col />
+        <col />
+        <col />
+        <col />
+        <col />
+        <col />
+      </colgroup>
+      <thead>
+        <tr>
+          <th>Date</th>
+          <th>Équipe</th>
+          <th>Lieu</th>
+          <th>À rembourser</th>
+          <th class="expense-reports__num">Total</th>
+          <th>Tickets</th>
+          <th>État</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (row of rows(); track row.report.id) {
+        <tr>
+          <td class="expense-reports__day">{{ row.day }}</td>
+          <td>{{ row.report.teamName }}</td>
+          <td>
+            <button
+              #cutText
+              type="button"
+              class="expense-reports__place"
+              [matTooltip]="row.report.place"
+              [matTooltipDisabled]="!cutTexts().has(cutText)"
+              matTooltipTouchGestures="off"
+              (click)="open(row.report)"
+            >
+              {{ row.report.place }}
+            </button>
+          </td>
+          <td class="expense-reports__payee">{{ row.report.payeeName }}</td>
+          <td class="expense-reports__num expense-reports__total">
+            {{ row.total }}
+          </td>
+          <td><app-ticket-count [count]="row.report.ticketCount" /></td>
+          <td><app-expense-state [state]="row.report.state" /></td>
+        </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+  }
+</app-page>

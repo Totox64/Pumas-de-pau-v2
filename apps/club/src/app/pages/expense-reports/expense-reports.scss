@@ -1,0 +1,150 @@
+.expense-reports__table-wrap,
+.expense-reports__card {
+  background: var(--white);
+  border: 1px solid var(--grey-200);
+  border-radius: var(--radius-card);
+}
+.expense-reports__table-wrap {
+  overflow-x: auto;
+}
+// Fixed layout: each column has the width of its <col>, a longer text is cut
+// ("…"); the place (column 3) takes the rest. In column order: date, team,
+// place, payee, total, tickets, state.
+.expense-reports__table {
+  width: 100%;
+  min-width: 760px;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font: var(--mat-sys-body-medium);
+  col:nth-child(1) {
+    width: 100px;
+  }
+  col:nth-child(2) {
+    width: 64px;
+  }
+  col:nth-child(4) {
+    width: 170px;
+  }
+  col:nth-child(5) {
+    width: 100px;
+  }
+  col:nth-child(6) {
+    width: 76px;
+  }
+  col:nth-child(7) {
+    width: 132px;
+  }
+}
+.expense-reports__table th {
+  text-align: left;
+  padding: var(--space-3);
+  background: var(--grey-50);
+  border-bottom: 1px solid var(--grey-200);
+  font-family: var(--font-label);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--grey-700);
+}
+.expense-reports__table td {
+  padding: var(--space-4) var(--space-3);
+  border-bottom: 1px solid var(--grey-50);
+  vertical-align: middle;
+}
+.expense-reports__table .expense-reports__num {
+  text-align: right;
+}
+.expense-reports__day {
+  color: var(--grey-700);
+  font-variant-numeric: tabular-nums;
+}
+.expense-reports__total {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+// The payee is cut by the ellipsis in its column.
+.expense-reports__table td.expense-reports__payee {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+// The place opens the detail, cut by the ellipsis too.
+.expense-reports__place {
+  all: unset;
+  box-sizing: border-box;
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-weight: 500;
+  cursor: pointer;
+  &:focus-visible {
+    outline: var(--focus-ring);
+    outline-offset: 2px;
+  }
+}
+.expense-reports__empty {
+  color: var(--grey-400);
+  font: var(--mat-sys-body-small);
+}
+.expense-reports__error {
+  color: var(--mat-sys-error);
+}
+// Cards below 960 px: the whole card opens the detail.
+.expense-reports__cards {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.expense-reports__card {
+  all: unset;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 44px;
+  padding: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  background: var(--white);
+  border: 1px solid var(--grey-200);
+  border-radius: var(--radius-card);
+  cursor: pointer;
+  &:focus-visible {
+    outline: var(--focus-ring);
+    outline-offset: 2px;
+  }
+}
+.expense-reports__card-head,
+.expense-reports__card-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+.expense-reports__card-foot {
+  align-items: center;
+}
+.expense-reports__card-identity {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.expense-reports__card-title {
+  font-weight: 600;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.expense-reports__card-meta {
+  font: var(--mat-sys-body-small);
+  color: var(--grey-700);
+}
+.expense-reports__card .expense-reports__total {
+  flex-shrink: 0;
+}

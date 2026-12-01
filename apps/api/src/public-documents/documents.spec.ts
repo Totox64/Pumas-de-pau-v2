@@ -2,7 +2,6 @@ import { describe, expect, it, vi } from 'vitest';
 import { FakeR2Bucket } from '../testing/fake-bindings';
 import type { EdgeCache } from '../http/edge-cache';
 import {
-  contentDisposition,
   documentsCacheKey,
   listPublicDocuments,
   parseDocumentFileName,
@@ -36,12 +35,6 @@ describe('documents publics (fonctions pures)', () => {
     ]) {
       expect(parseDocumentFileName(name)).toBeNull();
     }
-  });
-
-  it('contentDisposition garde un nom ASCII et le nom exact en UTF-8', () => {
-    expect(contentDisposition('Attestation de santé (majeur).pdf')).toBe(
-      `attachment; filename="Attestation de sant_ (majeur).pdf"; filename*=UTF-8''Attestation%20de%20sant%C3%A9%20%28majeur%29.pdf`,
-    );
   });
 });
 

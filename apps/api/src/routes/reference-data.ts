@@ -248,6 +248,14 @@ export const referenceDataRoute = new Hono<AppEnv>()
         'Équipe encore rattachée à des événements.',
       );
     }
+    if ((await repo.countExpenseReports(id)) > 0) {
+      return error(
+        c,
+        409,
+        REFERENTIEL_ERROR_CODES.TEAM_HAS_EXPENSE_REPORTS,
+        'Équipe encore rattachée à des notes de frais.',
+      );
+    }
     if ((await repo.countUsers(id)) > 0 || (await repo.countPlayedBy(id)) > 0) {
       return error(
         c,

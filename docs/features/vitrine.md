@@ -308,6 +308,16 @@ partenaires : DF-019.
   préfixe `partnership/` du bucket `MEDIA` (`pumas-media-<env>`). Son nom
   d'affichage est le libellé du lien. Visible sous 6 minutes environ ; tant
   qu'aucun fichier n'est envoyé, l'encart ne montre que l'e-mail.
+- **Politique de confidentialité et notes de frais** (mise à jour du 1er
+  décembre 2026, DF-023) : la section « Données de l'espace club » liste les
+  notes de frais (nom de la personne à rembourser, de la personne qui dépose
+  la note et de celle qui la marque payée, déplacement, dépenses, tickets de
+  caisse joints), « Accès aux données » précise qu'elles sont lues par les
+  coachs de l'équipe concernée et par le bureau, et « Durées de conservation »
+  qu'elles sont conservées au titre de l'obligation comptable jusqu'à leur
+  suppression par le bureau après archivage, y compris après la suppression du
+  compte des personnes nommées
+  (voir [notes-de-frais.md](notes-de-frais.md)).
 - **Compléter une page légale** : remplacer le marqueur « [à compléter : durées
   par catégorie de données] » de `privacy-policy.content.ts` une fois les
   durées validées par le bureau.
@@ -379,6 +389,6 @@ partenaires : DF-019.
   `day-events.ts`, `month-day-cell.ts`)
 - `infra/terraform/` (`pages.tf`, `worker.tf`, `variables.tf`),
   `scripts/tf-plan-guard.mjs`, `.github/workflows/`
-- Décisions : DT-006, DT-007, DT-009, DT-013, DT-021, DT-022, DT-024, DT-025, DT-026, DT-030, DT-031, DT-049, DT-050, DT-051, DT-052, DT-055, DT-056, DT-058, DT-063, DF-014, DF-015, DF-017, DF-019
+- Décisions : DT-006, DT-007, DT-009, DT-013, DT-021, DT-022, DT-024, DT-025, DT-026, DT-030, DT-031, DT-049, DT-050, DT-051, DT-052, DT-055, DT-056, DT-058, DT-063, DF-014, DF-015, DF-017, DF-019, DF-023
 
-Dernière mise à jour : 2026-11-21
+Dernière mise à jour : 2026-12-01

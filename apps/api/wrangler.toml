@@ -71,6 +71,10 @@ META_FACEBOOK_PAGE_ID = "628171470692791"
 META_INSTAGRAM_ACCOUNT_ID = "17841437173443177"
 HELLOASSO_ORGANIZATION_SLUG = "pumas-de-pau"
 HELLOASSO_API_BASE_URL = "https://api.helloasso.com"
+# Total ticket storage in bytes (DT-068): the free R2 tier is 10 GB for the
+# whole account, shared by every environment. The production value is to be
+# set when it opens (PO-T3).
+EXPENSE_TICKETS_MAX_BYTES = "1000000000"
 
 # ── Cron Trigger : vidage de la file push (push_outbox, DT-043) chaque
 #    minute, handler `scheduled` de src/main.ts. Cle heritee par [env.dev] et
@@ -132,6 +136,8 @@ META_FACEBOOK_PAGE_ID = "628171470692791"
 META_INSTAGRAM_ACCOUNT_ID = "17841437173443177"
 HELLOASSO_ORGANIZATION_SLUG = "pumas-de-pau"
 HELLOASSO_API_BASE_URL = "https://api.helloasso.com"
+# Total ticket storage in bytes (DT-068).
+EXPENSE_TICKETS_MAX_BYTES = "1000000000"
 
 [[env.dev.d1_databases]]
 binding = "DB"
@@ -170,6 +176,8 @@ META_FACEBOOK_PAGE_ID = "628171470692791"
 META_INSTAGRAM_ACCOUNT_ID = "17841437173443177"
 HELLOASSO_ORGANIZATION_SLUG = "pumas-de-pau"
 HELLOASSO_API_BASE_URL = "https://api.helloasso.com"
+# Total ticket storage in bytes (DT-068).
+EXPENSE_TICKETS_MAX_BYTES = "8000000000"
 
 [[env.staging.d1_databases]]
 binding = "DB"

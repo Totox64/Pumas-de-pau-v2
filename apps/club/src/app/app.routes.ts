@@ -25,11 +25,13 @@ import { roleGuard } from './core/auth/role.guard';
  * - `/profil` (self-service profile) and `/notifications` (per-device Web Push
  *   setting): logged-in users (`authGuard`, no role required).
  * - `roleGuard(role)` routes: `/bureau-admin` and its site pages
- *   (`/bureau-admin/inscription`, `/bureau-admin/partenaires`) need
+ *   (`/bureau-admin/inscription`, `/bureau-admin/partenaires`,
+ *   `/bureau-admin/notes-de-frais`) need
  *   `bureau-admin`, `/comptes` needs `bureau-admin`, `/evenements` needs
  *   any role or a player child (`accessGuard`), `/presences` a coach, a player
  *   or a parent of a player child, `/boutique` needs any role (a list,
  *   aligned with `requireAnyRole` on the API),
+ *   `/notes-de-frais` (expense reports of the coach's teams) needs `coach`,
  *   `/officiels` needs `officiel-admin`.
  * - Reference data (US-002, bureau-admin screens) under `/referentiel/*`:
  *   the hub, then the categories / teams CRUD screens
@@ -173,6 +175,17 @@ export const appRoutes: Route[] = [
       import('./pages/site-partners/site-partners').then((m) => m.SitePartners),
   },
   {
+    // All expense reports, paid / unpaid, export and storage gauge, aligned
+    // with the bureau scope of `/api/expense-reports` on the API.
+    path: 'bureau-admin/notes-de-frais',
+    title: 'Notes de frais',
+    canActivate: [roleGuard('bureau-admin')],
+    loadComponent: () =>
+      import('./pages/expense-reports-admin/expense-reports-admin').then(
+        (m) => m.ExpenseReportsAdmin,
+      ),
+  },
+  {
     // Accounts management, aligned with `requireRole('bureau-admin')` on the
     // API.
     path: 'comptes',
@@ -180,6 +193,17 @@ export const appRoutes: Route[] = [
     canActivate: [roleGuard('bureau-admin')],
     loadComponent: () =>
       import('./pages/accounts/accounts').then((m) => m.Accounts),
+  },
+  {
+    // Expense reports of the coach's teams, aligned with the coach scope of
+    // `/api/expense-reports` on the API.
+    path: 'notes-de-frais',
+    title: 'Notes de frais',
+    canActivate: [roleGuard('coach')],
+    loadComponent: () =>
+      import('./pages/expense-reports/expense-reports').then(
+        (m) => m.ExpenseReports,
+      ),
   },
   {
     // Officials overview (diplomas, activity, validity), aligned with

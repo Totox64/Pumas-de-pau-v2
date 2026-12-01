@@ -1,5 +1,5 @@
 import { BreakpointObserver, Breakpoints } from '@angular/cdk/layout';
-import { DOCUMENT, DatePipe, NgTemplateOutlet } from '@angular/common';
+import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import {
   Component,
   ElementRef,
@@ -33,7 +33,7 @@ import {
   type Role,
   type TeamDto,
 } from '@pumas/shared-contracts';
-import { EMPTY, type Observable, from, fromEvent, map, scan } from 'rxjs';
+import { map } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
 import {
   ROLE_LABELS,
@@ -62,6 +62,11 @@ import {
   type AccountEditDialogData,
   type AccountEditDialogResult,
 } from './account-edit-dialog';
+import {
+  injectCutTexts,
+  injectFontsLoaded,
+  injectResizeCount,
+} from '../../shared/cut-text/cut-text';
 import { fitRoleCount, type RoleFitWidths } from './fit-role-count';
 
 /**
@@ -130,21 +135,8 @@ export class Accounts implements OnInit {
 
   private readonly roleBoxes = viewChildren<ElementRef<HTMLElement>>('roleBox');
 
-  /** Count of window resizes, followed so that what follows the window
-   * width (a card, the first name column) is measured again. */
-  private readonly resizeCount = toSignal(
-    windowResizes(inject(DOCUMENT).defaultView).pipe(
-      scan((count) => count + 1, 0),
-    ),
-    { initialValue: 0 },
-  );
-
-  /** True once the web fonts are loaded (stays false in jsdom, which has no
-   * `document.fonts`). */
-  private readonly fontsLoaded = toSignal(
-    from(inject(DOCUMENT).fonts?.ready ?? EMPTY).pipe(map(() => true)),
-    { initialValue: false },
-  );
+  private readonly resizeCount = injectResizeCount();
+  private readonly fontsLoaded = injectFontsLoaded();
 
   /**
    * One-line texts (`#cutLine`) cut by the ellipsis: account emails (table and
@@ -160,8 +152,9 @@ export class Accounts implements OnInit {
    * the fallback one (`font-display: swap`) and when the window is resized
    * (the first-name column and a card follow the window width).
    */
-  protected readonly cutTexts = signal<ReadonlySet<HTMLElement>>(new Set(), {
-    equal: sameElements,
+  protected readonly cutTexts = injectCutTexts(this.cutLines, () => {
+    this.visible();
+    this.teamName();
   });
 
   /**
@@ -195,23 +188,6 @@ export class Accounts implements OnInit {
         );
       },
       write: (fits) => this.roleFits.set(fits()),
-    });
-    afterRenderEffect({
-      earlyRead: () => {
-        // Tracked: the texts change with the accounts and when the team names
-        // arrive, their widths when the web font arrives, the card width with
-        // the window.
-        this.visible();
-        this.teamName();
-        this.fontsLoaded();
-        this.resizeCount();
-        return new Set(
-          this.cutLines()
-            .map((text) => text.nativeElement)
-            .filter((text) => text.scrollWidth > text.clientWidth),
-        );
-      },
-      write: (cut) => this.cutTexts.set(cut()),
     });
   }
 
@@ -493,17 +469,6 @@ export class Accounts implements OnInit {
     if (this.sortKey() !== key) return null;
     return this.sortDir() === 'asc' ? 'arrow_upward' : 'arrow_downward';
   }
-}
-
-function sameElements(
-  a: ReadonlySet<HTMLElement>,
-  b: ReadonlySet<HTMLElement>,
-): boolean {
-  return a.size === b.size && [...a].every((element) => b.has(element));
-}
-
-function windowResizes(view: Window | null): Observable<Event> {
-  return view ? fromEvent(view, 'resize') : EMPTY;
 }
 
 function sameCounts(

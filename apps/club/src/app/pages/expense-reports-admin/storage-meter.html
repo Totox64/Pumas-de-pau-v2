@@ -1,0 +1,17 @@
+<span class="storage-meter__text">
+  @if (level() !== 'normal') {
+  <mat-icon class="storage-meter__icon">warning</mat-icon>
+  }
+  <span><strong>{{ used() }}</strong> utilisés sur {{ limit() }}</span>
+</span>
+<span
+  class="storage-meter__track"
+  role="meter"
+  aria-label="Stockage des tickets"
+  aria-valuemin="0"
+  [attr.aria-valuemax]="storage().limitBytes"
+  [attr.aria-valuenow]="valueNow()"
+  [attr.aria-valuetext]="valueText()"
+>
+  <span class="storage-meter__bar" [style.width.%]="percent()"></span>
+</span>

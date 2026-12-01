@@ -2,7 +2,7 @@ import { Component } from '@angular/core';
 import { NavCard } from '../../shared/nav-card/nav-card';
 import { Page } from '../../shared/page/page';
 
-/** Hub of the bureau space (design screen 01): Référentiel, Inscription and Partenaires cards. */
+/** Hub of the bureau space (design screen 01): Référentiel, Inscription, Partenaires and Notes de frais cards. */
 @Component({
   selector: 'app-bureau-admin-hub',
   imports: [NavCard, Page],

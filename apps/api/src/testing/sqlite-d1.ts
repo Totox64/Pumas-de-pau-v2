@@ -41,8 +41,9 @@ export function migratedDatabase(upTo?: string): DatabaseSync {
 
 /**
  * The part of the D1 API that the repository uses, over real statements: like
- * D1, `run()` reports `meta.changes` and a batch runs in one transaction and
- * returns one result per statement.
+ * D1, `run()` reports `meta.changes` (and the rows of a statement that returns
+ * some) and a batch runs in one transaction and returns one result per
+ * statement.
  */
 export function asD1(db: DatabaseSync): D1Database {
   const statement = (sql: string, args: SQLInputValue[] = []) => ({
@@ -50,7 +51,15 @@ export function asD1(db: DatabaseSync): D1Database {
     all: async () => ({ results: db.prepare(sql).all(...args) }),
     first: async () => db.prepare(sql).get(...args) ?? null,
     run: async () => {
-      const { changes } = db.prepare(sql).run(...args);
+      const prepared = db.prepare(sql);
+      // A statement that returns rows (SELECT, RETURNING) carries them, as in
+      // D1, where a batch hands each statement's rows back.
+      if (prepared.columns().length > 0) {
+        const results = prepared.all(...args);
+        const changes = /^\s*select\b/i.test(sql) ? 0 : results.length;
+        return { success: true, results, meta: { changes } };
+      }
+      const { changes } = prepared.run(...args);
       return { success: true, meta: { changes: Number(changes) } };
     },
   });

@@ -1,0 +1,269 @@
+<!-- apps/club/src/app/pages/expense-reports-admin/expense-reports-admin.html -->
+<app-page heading="Notes de frais" [breadcrumb]="breadcrumb">
+  @if (storage(); as meter) {
+  <app-storage-meter pageActions [storage]="meter" />
+  }
+  <button
+    pageActions
+    mat-flat-button
+    type="button"
+    [disabled]="!canCreate()"
+    (click)="create()"
+  >
+    <mat-icon>add</mat-icon> Nouvelle note
+  </button>
+
+  @if (errorMessage()) {
+  <p class="expense-reports-admin__error" role="alert">{{ errorMessage() }}</p>
+  } @else if (loading()) {
+  <p>Chargement…</p>
+  } @else {
+  <div class="expense-reports-admin__filters">
+    <mat-chip-listbox
+      aria-label="Filtrer par état"
+      [value]="stateFilter() ?? allChip"
+      (change)="
+        keepAllChipSelected($event, stateFilter() === null) ||
+          setState(fromChip($event.value))
+      "
+    >
+      <mat-chip-option [value]="allChip" [selected]="stateFilter() === null"
+        >Toutes</mat-chip-option
+      >
+      <mat-chip-option value="unpaid" [selected]="stateFilter() === 'unpaid'"
+        >Non payé</mat-chip-option
+      >
+      <mat-chip-option value="paid" [selected]="stateFilter() === 'paid'"
+        >Payé</mat-chip-option
+      >
+    </mat-chip-listbox>
+    <mat-form-field
+      appearance="outline"
+      subscriptSizing="dynamic"
+      class="expense-reports-admin__team"
+    >
+      <mat-select
+        aria-label="Filtrer par équipe"
+        [value]="teamFilter() ?? allChip"
+        (selectionChange)="setTeam(fromChip($event.value))"
+      >
+        <mat-option [value]="allChip">Toutes les équipes</mat-option>
+        @for (team of teams(); track team.id) {
+        <mat-option [value]="team.id">{{ team.name }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+    <span class="expense-reports-admin__count" role="status"
+      >{{ countLabel() }}</span
+    >
+  </div>
+
+  @if (rows().length === 0) {
+  <p class="expense-reports-admin__empty">Aucune note ne correspond.</p>
+  } @else if (useCards()) {
+  <ul class="expense-reports-admin__cards">
+    @for (row of rows(); track row.report.id) {
+    <li class="expense-reports-admin__item">
+      <button
+        type="button"
+        class="expense-reports-admin__card"
+        (click)="open(row.report)"
+      >
+        <span class="expense-reports-admin__card-head">
+          <span class="expense-reports-admin__card-identity">
+            <span class="expense-reports-admin__card-title"
+              >{{ row.label }}</span
+            >
+            <span class="expense-reports-admin__card-meta"
+              >{{ row.shortDay }} · {{ row.report.payeeName }}</span
+            >
+          </span>
+          <span class="expense-reports-admin__total">{{ row.total }}</span>
+        </span>
+        <span class="expense-reports-admin__card-foot">
+          <app-expense-state [state]="row.report.state" />
+          <app-ticket-count [count]="row.report.ticketCount" />
+        </span>
+        <span class="expense-reports-admin__card-meta"
+          >Déposée par {{ row.report.createdByName }} · exportée {{ row.exported
+          }}</span
+        >
+      </button>
+      <div class="expense-reports-admin__actions">
+        @if (row.report.state === 'unpaid') {
+        <button
+          mat-button
+          type="button"
+          [attr.aria-label]="row.payLabel"
+          (click)="pay(row.report)"
+        >
+          <mat-icon>check</mat-icon> Marquer payée
+        </button>
+        }
+        <ng-container
+          *ngTemplateOutlet="rowExport; context: { $implicit: row }"
+        />
+        <ng-container
+          *ngTemplateOutlet="rowMenu; context: { $implicit: row }"
+        />
+      </div>
+    </li>
+    }
+  </ul>
+  } @else {
+  <table class="expense-reports-admin__table" aria-label="Notes de frais">
+    <colgroup>
+      <col />
+      <col />
+      <col />
+      <col />
+      <col />
+      <col />
+      <col />
+      <col />
+      <col />
+      <col />
+    </colgroup>
+    <thead>
+      <tr>
+        <th>Date</th>
+        <th>Équipe</th>
+        <th>Lieu</th>
+        <th>À rembourser</th>
+        <th>Déposant</th>
+        <th class="expense-reports-admin__num">Total</th>
+        <th>Tickets</th>
+        <th>État</th>
+        <th>Exportée</th>
+        <th>Actions</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (row of rows(); track row.report.id) {
+      <tr>
+        <td class="expense-reports-admin__day">{{ row.day }}</td>
+        <td>{{ row.report.teamName }}</td>
+        <td>
+          <button
+            #placeText
+            type="button"
+            class="expense-reports-admin__place"
+            [matTooltip]="row.report.place"
+            [matTooltipDisabled]="!cutTexts().has(placeText)"
+            matTooltipTouchGestures="off"
+            (click)="open(row.report)"
+          >
+            {{ row.report.place }}
+          </button>
+        </td>
+        <td
+          #payeeText
+          class="expense-reports-admin__person"
+          [matTooltip]="row.report.payeeName"
+          [matTooltipDisabled]="!cutTexts().has(payeeText)"
+          matTooltipTouchGestures="off"
+        >
+          {{ row.report.payeeName }}
+        </td>
+        <td
+          #depositorText
+          class="expense-reports-admin__person"
+          [matTooltip]="row.report.createdByName"
+          [matTooltipDisabled]="!cutTexts().has(depositorText)"
+          matTooltipTouchGestures="off"
+        >
+          {{ row.report.createdByName }}
+        </td>
+        <td class="expense-reports-admin__num expense-reports-admin__total">
+          {{ row.total }}
+        </td>
+        <td><app-ticket-count [count]="row.report.ticketCount" /></td>
+        <td
+          class="expense-reports-admin__state"
+          [matTooltip]="row.paidTip"
+          matTooltipTouchGestures="off"
+        >
+          <app-expense-state [state]="row.report.state" />
+        </td>
+        <td class="expense-reports-admin__day">{{ row.exported }}</td>
+        <td class="expense-reports-admin__actions">
+          @if (row.report.state === 'unpaid') {
+          <button
+            mat-button
+            type="button"
+            [attr.aria-label]="row.payLabel"
+            (click)="pay(row.report)"
+          >
+            Payer
+          </button>
+          }
+          <ng-container
+            *ngTemplateOutlet="rowExport; context: { $implicit: row }"
+          />
+          <ng-container
+            *ngTemplateOutlet="rowMenu; context: { $implicit: row }"
+          />
+        </td>
+      </tr>
+      }
+    </tbody>
+  </table>
+  } }
+</app-page>
+
+<ng-template #rowExport let-row>
+  @if (exportingId() === row.report.id) {
+  <span
+    class="expense-reports-admin__exporting"
+    role="status"
+    aria-label="Export en cours"
+    ><mat-icon>autorenew</mat-icon></span
+  >
+  } @else {
+  <button
+    mat-icon-button
+    type="button"
+    matTooltip="Exporter"
+    matTooltipTouchGestures="off"
+    [attr.aria-label]="row.exportLabel"
+    [disabled]="exportingId() !== null"
+    (click)="export(row.report)"
+  >
+    <mat-icon>download</mat-icon>
+  </button>
+  }
+</ng-template>
+
+<ng-template #rowMenu let-row>
+  <button
+    mat-icon-button
+    type="button"
+    [attr.aria-label]="row.menuLabel"
+    [matMenuTriggerFor]="menu"
+  >
+    <mat-icon>more_vert</mat-icon>
+  </button>
+  <mat-menu #menu="matMenu">
+    <button mat-menu-item type="button" (click)="open(row.report)">
+      <mat-icon>open_in_new</mat-icon>Ouvrir
+    </button>
+    @if (row.report.state === 'unpaid') {
+    <button mat-menu-item type="button" (click)="edit(row.report)">
+      <mat-icon>edit</mat-icon>Modifier
+    </button>
+    } @else {
+    <button mat-menu-item type="button" (click)="unpay(row.report)">
+      <mat-icon>undo</mat-icon>Repasser à non payé
+    </button>
+    }
+    <mat-divider />
+    <button
+      mat-menu-item
+      type="button"
+      class="expense-reports-admin__delete"
+      (click)="remove(row.report)"
+    >
+      <mat-icon>delete</mat-icon>Supprimer
+    </button>
+  </mat-menu>
+</ng-template>

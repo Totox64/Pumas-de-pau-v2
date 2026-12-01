@@ -1,0 +1,221 @@
+<app-dialog-frame
+  kicker="Notes de frais"
+  [title]="title()"
+  [exitAction]="exitAction()"
+  [primaryAction]="primaryAction()"
+  [closeDisabled]="saving()"
+  (closeRequested)="cancel()"
+>
+  <form [formGroup]="form" (ngSubmit)="save()" novalidate class="expense">
+    <fieldset class="expense__block">
+      <legend class="expense__legend">Déplacement</legend>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic"
+        ><mat-label>Équipe</mat-label>
+        <mat-select formControlName="teamId">
+          @for (t of teams; track t.id) {
+          <mat-option [value]="t.id">{{ t.name }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic"
+        ><mat-label>Match</mat-label>
+        <mat-select formControlName="eventId">
+          <mat-option value="">Aucun match</mat-option>
+          @for (m of matches(); track m.id) {
+          <mat-option [value]="m.id">{{ matchLabel(m) }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic"
+        ><mat-label>Lieu</mat-label
+        ><input
+          matInput
+          formControlName="place"
+          [attr.maxlength]="textMax.place"
+        />
+        @if (form.controls.place.hasError('required')) {
+        <mat-error>Le lieu est obligatoire.</mat-error>
+        }
+      </mat-form-field>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic"
+        ><mat-label>Date du déplacement</mat-label
+        ><input matInput type="date" formControlName="tripDate"
+      /></mat-form-field>
+      <div class="expense__payee">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic"
+          ><mat-label>Personne à rembourser</mat-label>
+          <mat-select formControlName="payee">
+            @for (g of payeeGroups(); track g.label) {
+            <mat-optgroup [label]="g.label">
+              @for (p of g.people; track p.id) {
+              <mat-option [value]="p.id">{{ p.name }}</mat-option>
+              }
+            </mat-optgroup>
+            }
+            <mat-option value="other">Autre personne…</mat-option>
+          </mat-select>
+        </mat-form-field>
+        @if (form.controls.payee.value === 'other') {
+        <mat-form-field appearance="outline" subscriptSizing="dynamic"
+          ><input
+            matInput
+            formControlName="payeeName"
+            aria-label="Nom de la personne à rembourser"
+            placeholder="Prénom Nom"
+            [attr.maxlength]="textMax.payeeName"
+        /></mat-form-field>
+        }
+      </div>
+    </fieldset>
+
+    <fieldset class="expense__block" formArrayName="lines">
+      <legend class="expense__legend">
+        Dépenses <span class="expense__count">{{ lineCount() }}</span>
+      </legend>
+      @for (line of lines.controls; track line; let i = $index) {
+      <div class="expense__line" [formGroupName]="i">
+        <div class="expense__line-head">
+          <mat-form-field appearance="outline" subscriptSizing="dynamic"
+            ><mat-label>Type</mat-label>
+            <mat-select formControlName="type">
+              @for (t of lineTypes; track t.value) {
+              <mat-option [value]="t.value">{{ t.label }}</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic"
+            ><mat-label>Montant</mat-label
+            ><input
+              matInput
+              class="expense__amount"
+              formControlName="amount"
+              inputmode="decimal"
+              placeholder="0,00"
+              autocomplete="off"
+              [errorStateMatcher]="amountMatcher"
+            /><span matTextSuffix>€</span>
+            @if (line.controls.amount.hasError('amount')) {
+            <mat-error>Montant invalide</mat-error>
+            }
+          </mat-form-field>
+          @if (lines.length > 1) {
+          <button
+            mat-icon-button
+            type="button"
+            class="expense__remove-line"
+            [attr.aria-label]="'Retirer la dépense ' + (i + 1)"
+            (click)="removeLine(i)"
+          >
+            <mat-icon>delete</mat-icon>
+          </button>
+          }
+        </div>
+        @if (line.controls.type.value === 'other') {
+        <mat-form-field appearance="outline" subscriptSizing="dynamic"
+          ><mat-label>Type de dépense</mat-label
+          ><input
+            matInput
+            formControlName="otherLabel"
+            placeholder="Parking, repas, péage de pont…"
+            [attr.maxlength]="textMax.otherLabel"
+          />
+          @if (line.controls.otherLabel.hasError('required')) {
+          <mat-error>Précisez le type.</mat-error>
+          }
+        </mat-form-field>
+        }
+        <mat-form-field appearance="outline" subscriptSizing="dynamic"
+          ><mat-label>Commentaire</mat-label
+          ><input
+            matInput
+            formControlName="comment"
+            [attr.maxlength]="textMax.comment"
+        /></mat-form-field>
+      </div>
+      }
+      <div>
+        <button
+          mat-button
+          type="button"
+          data-testid="add-line"
+          #addLineTooltip="matTooltip"
+          [disabled]="linesFull()"
+          [disabledInteractive]="linesFull()"
+          [matTooltip]="linesFull() ? linesMaxMessage : ''"
+          matTooltipTouchGestures="off"
+          (click)="addLine(addLineTooltip)"
+        >
+          <mat-icon>add</mat-icon>Ajouter une dépense
+        </button>
+      </div>
+    </fieldset>
+
+    <fieldset class="expense__block">
+      <legend class="expense__legend">
+        Tickets
+        <span class="expense__count"
+          >{{ tickets().length }} / {{ ticketsMax }}</span
+        >
+      </legend>
+      <div class="expense__tickets">
+        @for (t of tickets(); track t.key) {
+        <div class="expense__ticket" data-testid="ticket">
+          <mat-icon class="expense__ticket-icon"
+            >{{ t.pdf ? 'picture_as_pdf' : 'image' }}</mat-icon
+          >
+          <span class="expense__ticket-name" data-testid="ticket-name"
+            >{{ t.name }}</span
+          >
+          <button
+            mat-icon-button
+            type="button"
+            class="expense__ticket-remove"
+            [attr.aria-label]="'Retirer le ticket ' + t.name"
+            [disabled]="saving()"
+            (click)="removeTicket(t)"
+          >
+            <mat-icon>close</mat-icon>
+          </button>
+        </div>
+        }
+        <button
+          type="button"
+          class="expense__add-ticket"
+          data-testid="add-ticket"
+          #addTicketTooltip="matTooltip"
+          [class.expense__add-ticket--blocked]="addTicketReason()"
+          [attr.aria-disabled]="addTicketReason() ? 'true' : null"
+          [disabled]="saving() || processingTicket()"
+          [matTooltip]="addTicketReason() ?? ''"
+          matTooltipTouchGestures="off"
+          (click)="pickTicket(picker, addTicketTooltip)"
+        >
+          <mat-icon>photo_camera</mat-icon>Ajouter @if (data.storageFull) {
+          <mat-icon class="expense__add-info">info</mat-icon>
+          }
+        </button>
+      </div>
+      <input
+        #picker
+        type="file"
+        hidden
+        [accept]="ticketAccept"
+        (change)="ticketChosen(picker)"
+      />
+      @if (ticketError(); as error) {
+      <p class="expense__error" role="alert" data-testid="ticket-error">
+        {{ error }}
+      </p>
+      }
+    </fieldset>
+  </form>
+  @if (banner(); as message) {
+  <p class="expense__banner" role="alert" data-testid="server-banner">
+    {{ message }}
+  </p>
+  }
+  <span appDialogNote class="expense__total"
+    ><span class="expense__total-label">Total</span>
+    <span class="expense__total-amount">{{ total() }}</span></span
+  >
+</app-dialog-frame>

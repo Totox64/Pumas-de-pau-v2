@@ -75,6 +75,8 @@ export const REFERENTIEL_ERROR_CODES = {
   CONFLICT: 'CONFLICT',
   /** Deleting a team that still has events (events spec). */
   TEAM_HAS_EVENTS: 'TEAM_HAS_EVENTS',
+  /** Deleting a team that still has expense reports. */
+  TEAM_HAS_EXPENSE_REPORTS: 'TEAM_HAS_EXPENSE_REPORTS',
 } as const;
 
 /** Union of the reference data error codes. */

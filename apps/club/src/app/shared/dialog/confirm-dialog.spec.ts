@@ -164,6 +164,31 @@ describe('ConfirmDialog — choix', () => {
 });
 
 describe('ConfirmDialog', () => {
+  it('affiche l’encart d’avertissement sous la carte de détail', () => {
+    const { el } = setup({
+      title: 'Supprimer ?',
+      detail: { heading: 'U15', lines: ['22/11/2026'] },
+      warning: 'Cette note n’a jamais été exportée.',
+      confirmLabel: 'Supprimer',
+    });
+    const alert = el.querySelector('[role="alert"]');
+    const card = el.querySelector('.confirm__card');
+    expect(alert?.textContent).toContain('Cette note n’a jamais été exportée.');
+    expect(alert?.querySelector('mat-icon')?.textContent).toBe('warning');
+    expect(
+      card!.compareDocumentPosition(alert!) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it('n’affiche aucun encart sans avertissement', () => {
+    const { el } = setup({
+      title: 'Supprimer ?',
+      detail: { heading: 'U15', lines: [] },
+      confirmLabel: 'Supprimer',
+    });
+    expect(el.querySelector('[role="alert"]')).toBeNull();
+  });
+
   it('shows the title, kicker, paragraphs, items and detail card', () => {
     const { el, button } = setup({
       kicker: 'Suppression définitive',

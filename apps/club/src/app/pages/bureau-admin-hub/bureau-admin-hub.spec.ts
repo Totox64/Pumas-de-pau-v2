@@ -3,7 +3,7 @@ import { provideRouter } from '@angular/router';
 import { BureauAdminHub } from './bureau-admin-hub';
 
 describe('BureauAdminHub', () => {
-  it('propose le Référentiel, l’Inscription et les Partenaires, sans doublon du lien Comptes du menu', () => {
+  it('propose le Référentiel, l’Inscription et les Partenaires, les Notes de frais, sans doublon du lien Comptes du menu', () => {
     TestBed.configureTestingModule({
       imports: [BureauAdminHub],
       providers: [provideRouter([])],
@@ -18,10 +18,13 @@ describe('BureauAdminHub', () => {
     expect(
       el.querySelector('a[href="/bureau-admin/partenaires"]'),
     ).toBeTruthy();
+    expect(
+      el.querySelector('a[href="/bureau-admin/notes-de-frais"]'),
+    ).toBeTruthy();
     expect(el.querySelector('a[href="/comptes"]')).toBeNull();
   });
 
-  it('décrit les deux cartes de la vitrine', () => {
+  it('décrit chaque carte', () => {
     TestBed.configureTestingModule({
       imports: [BureauAdminHub],
       providers: [provideRouter([])],
@@ -37,6 +40,7 @@ describe('BureauAdminHub', () => {
       'Structure sportive du club.',
       'Documents à télécharger de la page Inscription.',
       'Logos et liens des partenaires, dossier de partenariat.',
+      'Remboursement des déplacements, tickets et export.',
     ]);
   });
 
@@ -60,7 +64,9 @@ describe('BureauAdminHub', () => {
     expect(
       (fixture.nativeElement as HTMLElement).querySelector('.page__summary')
         ?.textContent,
-    ).toContain('Référentiel sportif du club et contenus de la vitrine.');
+    ).toContain(
+      'Référentiel sportif, contenus de la vitrine et notes de frais.',
+    );
   });
 
   it('présente chaque destination comme une carte cliquable avec titre et appel à l’action', () => {
@@ -103,6 +109,12 @@ describe('BureauAdminHub', () => {
         kicker: 'Vitrine',
         title: 'Partenaires',
         cta: 'Gérer les partenaires',
+      },
+      {
+        href: '/bureau-admin/notes-de-frais',
+        kicker: 'Trésorerie',
+        title: 'Notes de frais',
+        cta: 'Gérer les notes',
       },
     ]);
   });

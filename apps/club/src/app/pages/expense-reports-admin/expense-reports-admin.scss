@@ -1,0 +1,237 @@
+@use '../../shared/styles/components' as charter;
+
+@include charter.filter-chips;
+@include charter.filter-bar('expense-reports-admin');
+
+.expense-reports-admin__table,
+.expense-reports-admin__card {
+  background: var(--white);
+  border: 1px solid var(--grey-200);
+  border-radius: var(--radius-card);
+}
+.expense-reports-admin__filters {
+  margin-bottom: var(--space-4);
+}
+.expense-reports-admin__team {
+  width: 200px;
+  --mat-form-field-container-height: 40px;
+  --mat-form-field-container-vertical-padding: 8px;
+}
+.expense-reports-admin__count {
+  margin-left: auto;
+  font: var(--mat-sys-body-small);
+  color: var(--grey-700);
+}
+// Fixed layout, no horizontal scroll down to 1180 px: each column has the
+// width of its <col>, a longer text is cut ("…"); the place (column 3) takes
+// the rest. In column order: date, team, place, payee, depositor, total,
+// tickets, state, exported, actions.
+.expense-reports-admin__table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 0;
+  font: var(--mat-sys-body-medium);
+  col:nth-child(1) {
+    width: 92px;
+  }
+  col:nth-child(2) {
+    width: 72px;
+  }
+  col:nth-child(4),
+  col:nth-child(5) {
+    width: 124px;
+  }
+  col:nth-child(6) {
+    width: 84px;
+  }
+  col:nth-child(7) {
+    width: 72px;
+  }
+  col:nth-child(8) {
+    width: 130px;
+  }
+  col:nth-child(9) {
+    width: 96px;
+  }
+  col:nth-child(10) {
+    width: 168px;
+  }
+  // Mockup proportions once the content is wide enough for them.
+  @media (min-width: 1260px) {
+    col:nth-child(1) {
+      width: 100px;
+    }
+    col:nth-child(2) {
+      width: 74px;
+    }
+    col:nth-child(4),
+    col:nth-child(5) {
+      width: 150px;
+    }
+    col:nth-child(6) {
+      width: 100px;
+    }
+    col:nth-child(7) {
+      width: 76px;
+    }
+    col:nth-child(9) {
+      width: 104px;
+    }
+  }
+}
+.expense-reports-admin__table th {
+  text-align: left;
+  padding: var(--space-3);
+  background: var(--grey-50);
+  border-bottom: 1px solid var(--grey-200);
+  font-family: var(--font-label);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--grey-700);
+  white-space: nowrap;
+}
+.expense-reports-admin__table td {
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--grey-50);
+  vertical-align: middle;
+}
+.expense-reports-admin__table .expense-reports-admin__num {
+  text-align: right;
+}
+.expense-reports-admin__day {
+  color: var(--grey-700);
+  font-variant-numeric: tabular-nums;
+}
+.expense-reports-admin__total {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+// Persons are cut by the ellipsis in their column.
+.expense-reports-admin__table td.expense-reports-admin__person {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+// The place opens the detail, cut by the ellipsis too.
+.expense-reports-admin__place {
+  all: unset;
+  box-sizing: border-box;
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-weight: 500;
+  cursor: pointer;
+  &:focus-visible {
+    outline: var(--focus-ring);
+    outline-offset: 2px;
+  }
+}
+.expense-reports-admin__table td.expense-reports-admin__actions {
+  white-space: nowrap;
+  text-align: right;
+  > * {
+    vertical-align: middle;
+  }
+}
+// Replaces the export button while the archive is being built.
+.expense-reports-admin__exporting {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  vertical-align: middle;
+  color: var(--pumas-gold-text);
+  mat-icon {
+    animation: expense-reports-admin-spin 1s linear infinite;
+  }
+}
+@keyframes expense-reports-admin-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .expense-reports-admin__exporting mat-icon {
+    animation-duration: 3s;
+  }
+}
+.expense-reports-admin__delete {
+  --mat-menu-item-label-text-color: var(--loss);
+  --mat-menu-item-icon-color: var(--loss);
+}
+.expense-reports-admin__empty {
+  color: var(--grey-400);
+  font: var(--mat-sys-body-small);
+}
+.expense-reports-admin__error {
+  color: var(--mat-sys-error);
+}
+// Cards below 1200 px: the card opens the detail, the actions sit under it.
+.expense-reports-admin__cards {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.expense-reports-admin__card {
+  all: unset;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 44px;
+  padding: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  background: var(--white);
+  border: 1px solid var(--grey-200);
+  border-radius: var(--radius-card);
+  cursor: pointer;
+  &:focus-visible {
+    outline: var(--focus-ring);
+    outline-offset: 2px;
+  }
+}
+.expense-reports-admin__card-head,
+.expense-reports-admin__card-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+.expense-reports-admin__card-foot {
+  align-items: center;
+}
+.expense-reports-admin__card-identity {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.expense-reports-admin__card-title {
+  font-weight: 600;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.expense-reports-admin__card-meta {
+  font: var(--mat-sys-body-small);
+  color: var(--grey-700);
+}
+.expense-reports-admin__card .expense-reports-admin__total {
+  flex-shrink: 0;
+}
+.expense-reports-admin__item > .expense-reports-admin__actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  margin-top: var(--space-1);
+}

@@ -20,6 +20,29 @@ Licence **SIL OFL 1.1** copiée telle quelle dans chaque dossier de famille
 (`archivo/LICENSE.txt`, `archivo-narrow/LICENSE.txt`) — condition de la
 licence pour toute redistribution du binaire de police.
 
+## TTF du PDF des notes de frais
+
+```
+archivo/archivo-400-normal.ttf
+archivo/archivo-600-normal.ttf
+archivo/archivo-700-normal.ttf
+archivo-narrow/archivo-narrow-700-normal.ttf
+```
+
+- **Usage** : polices embarquées dans le PDF des notes de frais, fabriqué
+  dans le navigateur au moment de l'export (`PDF_FONT_URLS`,
+  `apps/club/src/app/shared/expense-reports/export/expense-report-pdf.ts`).
+  jsPDF n'embarque que du **TTF** : les `.woff2` ci-dessus ne lui servent
+  pas. Ces fichiers ne sont lus qu'à l'export, jamais par une feuille de
+  style.
+- **Provenance** : TTF statiques extraits des paquets npm
+  `@expo-google-fonts/archivo` (`Archivo_400Regular.ttf`,
+  `Archivo_600SemiBold.ttf`, `Archivo_700Bold.ttf`) et
+  `@expo-google-fonts/archivo-narrow` (`ArchivoNarrow_700Bold.ttf`), v0.4.2,
+  renommés selon la convention du dossier — **pas** ajoutés aux dépendances
+  de `package.json`.
+- **Licence** : SIL OFL 1.1, déjà présente dans chaque dossier de famille.
+
 ## Material Icons (BUG001-T01, DT-030)
 
 ```

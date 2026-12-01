@@ -30,7 +30,9 @@
         "stylePreprocessorOptions": {
           "includePaths": ["libs/theme/src"]
         },
-        "styles": ["apps/club/src/styles.scss"]
+        "styles": ["apps/club/src/styles.scss"],
+        "externalDependencies": ["html2canvas", "canvg", "dompurify"],
+        "namedChunks": true
       },
       "configurations": {
         "production": {

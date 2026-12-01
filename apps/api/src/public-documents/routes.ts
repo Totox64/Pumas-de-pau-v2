@@ -7,8 +7,8 @@ import type {
 import type { AppEnv } from '../bindings';
 import { openEdgeCache } from '../http/edge-cache';
 import { error } from '../http/responses';
+import { contentDisposition } from '../http/content-disposition';
 import {
-  contentDisposition,
   documentContentType,
   documentsCacheKey,
   documentsLabel,

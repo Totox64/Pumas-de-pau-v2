@@ -1,9 +1,11 @@
 import type {
+  ExpenseTicketFormat,
   PartnerLogoExtension,
   PublicDocumentExtension,
 } from '@pumas/shared-contracts';
 
-export type SignedExtension = PublicDocumentExtension | PartnerLogoExtension;
+export type SignedExtension =
+  PublicDocumentExtension | PartnerLogoExtension | ExpenseTicketFormat;
 
 const ZIP = [0x50, 0x4b, 0x03, 0x04];
 const PNG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
