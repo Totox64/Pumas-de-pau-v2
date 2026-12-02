@@ -20,7 +20,7 @@
     width: 100px;
   }
   col:nth-child(2) {
-    width: 64px;
+    width: 120px;
   }
   col:nth-child(4) {
     width: 170px;
@@ -63,7 +63,8 @@
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
-// The payee is cut by the ellipsis in its column.
+// The team and the payee are cut by the ellipsis in their column.
+.expense-reports__table td.expense-reports__team-name,
 .expense-reports__table td.expense-reports__payee {
   overflow: hidden;
   white-space: nowrap;

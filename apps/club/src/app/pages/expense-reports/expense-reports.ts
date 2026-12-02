@@ -85,9 +85,16 @@ export class ExpenseReports {
     () => this.response() !== null && this.errorMessage() === null,
   );
 
-  private readonly cutLines = viewChildren<ElementRef<HTMLElement>>('cutText');
+  private readonly teamTexts =
+    viewChildren<ElementRef<HTMLElement>>('teamText');
+  private readonly placeTexts =
+    viewChildren<ElementRef<HTMLElement>>('placeText');
+  private readonly cutLines = computed(() => [
+    ...this.teamTexts(),
+    ...this.placeTexts(),
+  ]);
 
-  /** Places cut by the ellipsis: only they get a tooltip. */
+  /** Texts cut by the ellipsis (team, place): only they get a tooltip. */
   protected readonly cutTexts = injectCutTexts(this.cutLines, () => {
     this.rows();
     this.isCompact();

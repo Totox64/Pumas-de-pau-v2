@@ -6,6 +6,8 @@ import {
 } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
+import { MatTooltip } from '@angular/material/tooltip';
+import { By } from '@angular/platform-browser';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { of } from 'rxjs';
 import { vi } from 'vitest';
@@ -166,6 +168,28 @@ describe('Notes de frais (page du coach)', () => {
       [...rows].map((r) => r.querySelectorAll('td')[1].textContent?.trim()),
     ).toEqual(['U15', 'U12', 'U15', 'U12']);
     expect(el.querySelector('.expense-reports__card')).toBeNull();
+  });
+
+  it('l’infobulle d’un texte coupé ne dépend que de ce texte (équipe, lieu)', () => {
+    const scroll = vi
+      .spyOn(HTMLElement.prototype, 'scrollWidth', 'get')
+      .mockImplementation(function (this: HTMLElement) {
+        return this.classList.contains('expense-reports__team-name') ? 200 : 0;
+      });
+    const { fixture } = setup();
+    fixture.detectChanges();
+    const tips = fixture.debugElement
+      .queryAll(By.directive(MatTooltip))
+      .filter(
+        (d) =>
+          d.nativeElement.classList.contains('expense-reports__team-name') ||
+          d.nativeElement.classList.contains('expense-reports__place'),
+      )
+      .map((d) => d.injector.get(MatTooltip));
+    scroll.mockRestore();
+    // First row: team (cut), place (not cut).
+    expect(tips.slice(0, 2).map((t) => t.disabled)).toEqual([false, true]);
+    expect(tips[0].message).toBe('U15');
   });
 
   it('en compact, une carte par note', () => {
