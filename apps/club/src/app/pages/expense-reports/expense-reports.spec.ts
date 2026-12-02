@@ -170,11 +170,12 @@ describe('Notes de frais (page du coach)', () => {
     expect(el.querySelector('.expense-reports__card')).toBeNull();
   });
 
-  it('l’infobulle d’un texte coupé ne dépend que de ce texte (équipe, lieu)', () => {
+  /** First row tooltips (team, place) when only `cutClass` overflows. */
+  function firstRowTips(cutClass: string): MatTooltip[] {
     const scroll = vi
       .spyOn(HTMLElement.prototype, 'scrollWidth', 'get')
       .mockImplementation(function (this: HTMLElement) {
-        return this.classList.contains('expense-reports__team-name') ? 200 : 0;
+        return this.classList.contains(cutClass) ? 200 : 0;
       });
     const { fixture } = setup();
     fixture.detectChanges();
@@ -187,9 +188,19 @@ describe('Notes de frais (page du coach)', () => {
       )
       .map((d) => d.injector.get(MatTooltip));
     scroll.mockRestore();
-    // First row: team (cut), place (not cut).
-    expect(tips.slice(0, 2).map((t) => t.disabled)).toEqual([false, true]);
-    expect(tips[0].message).toBe('U15');
+    return tips.slice(0, 2);
+  }
+
+  it('une équipe coupée porte son infobulle, le lieu entier n’en a pas', () => {
+    const [team, place] = firstRowTips('expense-reports__team-name');
+    expect([team.disabled, place.disabled]).toEqual([false, true]);
+    expect(team.message).toBe('U15');
+  });
+
+  it('un lieu coupé porte son infobulle, l’équipe entière n’en a pas', () => {
+    const [team, place] = firstRowTips('expense-reports__place');
+    expect([team.disabled, place.disabled]).toEqual([true, false]);
+    expect(place.message).toBe('Stade municipal, Oloron-Sainte-Marie');
   });
 
   it('en compact, une carte par note', () => {
