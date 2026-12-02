@@ -452,9 +452,12 @@ describe('Comptes (page bureau-admin)', () => {
       click = vi
         .spyOn(HTMLAnchorElement.prototype, 'click')
         .mockImplementation(() => undefined);
+      // `downloadFile` releases the URL 10 s later: never a real timer.
+      vi.useFakeTimers({ toFake: ['setTimeout'] });
     });
 
     afterEach(() => {
+      vi.useRealTimers();
       URL.createObjectURL = realCreate;
       URL.revokeObjectURL = realRevoke;
       click.mockRestore();
