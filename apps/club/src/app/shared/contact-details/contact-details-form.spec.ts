@@ -37,6 +37,10 @@ describe('phoneValidator', () => {
   it('refuse un numéro incomplet', () => {
     expect(check('06 45 21 78')).toEqual({ phone: true });
   });
+
+  it('refuse le 0 de tête après +33', () => {
+    expect(check('+33 06 45 21 78 90')).toEqual({ phone: true });
+  });
 });
 
 describe('postalCodeValidator', () => {

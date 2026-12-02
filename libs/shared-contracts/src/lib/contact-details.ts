@@ -48,7 +48,8 @@ export const EMPTY_CONTACT_DETAILS: ContactDetailsDto = {
 };
 
 const FRENCH_PHONE = /^0\d{9}$/;
-const INTERNATIONAL_PHONE = /^\+\d{8,15}$/;
+/** +E.164; a French number keeps no trunk 0 after +33. */
+const INTERNATIONAL_PHONE = /^\+(?!330)\d{8,15}$/;
 
 /** Phone without spaces, dots and dashes when valid (French or +E.164), else null. */
 export function normalizePhone(input: string): string | null {
@@ -85,12 +86,15 @@ function readText(value: unknown, max: number): string | undefined {
   return text;
 }
 
+/** Cap on a typed phone or postal code before normalization. */
+const RAW_INPUT_MAX = 40;
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 function parsePhone(value: unknown): string | null | undefined {
-  const text = readText(value, 40);
+  const text = readText(value, RAW_INPUT_MAX);
   if (text === undefined) return undefined;
   if (text === '') return null;
   return normalizePhone(text) ?? undefined;
@@ -100,7 +104,7 @@ function parseAddress(value: unknown): PostalAddressDto | null | undefined {
   if (value === null) return null;
   if (!isRecord(value)) return undefined;
   const street = readText(value['street'], CONTACT_TEXT_MAX.street);
-  const postalCode = readText(value['postalCode'], 40);
+  const postalCode = readText(value['postalCode'], RAW_INPUT_MAX);
   const city = readText(value['city'], CONTACT_TEXT_MAX.city);
   if (street === undefined || postalCode === undefined || city === undefined) {
     return undefined;
@@ -118,7 +122,7 @@ function parseEnteredContacts(value: unknown): EnteredContactDto[] | undefined {
   for (const item of value as unknown[]) {
     if (!isRecord(item)) return undefined;
     const name = readText(item['name'], CONTACT_TEXT_MAX.contactName);
-    const rawPhone = readText(item['phone'], 40);
+    const rawPhone = readText(item['phone'], RAW_INPUT_MAX);
     if (name === undefined || rawPhone === undefined) return undefined;
     if (!name && !rawPhone) continue;
     const phone = normalizePhone(rawPhone);
