@@ -268,27 +268,35 @@ describe('Notes de frais (page de gestion du bureau)', () => {
     expect(stateTips[4]).toBe('Payé le 20/11/2026');
   });
 
-  it('l’infobulle d’un texte coupé ne dépend que de ce texte (lieu, à rembourser, déposant)', () => {
+  it('l’infobulle d’un texte coupé ne dépend que de ce texte (équipe, lieu, à rembourser, déposant)', () => {
+    const cutClasses = [
+      'expense-reports-admin__team-name',
+      'expense-reports-admin__person',
+    ];
     const scroll = vi
       .spyOn(HTMLElement.prototype, 'scrollWidth', 'get')
       .mockImplementation(function (this: HTMLElement) {
-        return this.classList.contains('expense-reports-admin__person')
-          ? 200
-          : 0;
+        return cutClasses.some((c) => this.classList.contains(c)) ? 200 : 0;
       });
     const { fixture } = setup();
     fixture.detectChanges();
     const tips = fixture.debugElement
       .queryAll(By.directive(MatTooltip))
-      .filter(
-        (d) =>
-          d.nativeElement.classList.contains('expense-reports-admin__person') ||
-          d.nativeElement.classList.contains('expense-reports-admin__place'),
+      .filter((d) =>
+        [...cutClasses, 'expense-reports-admin__place'].some((c) =>
+          d.nativeElement.classList.contains(c),
+        ),
       )
-      .map((d) => d.injector.get(MatTooltip).disabled);
+      .map((d) => d.injector.get(MatTooltip));
     scroll.mockRestore();
-    // Per row: place (not cut), payee and depositor (cut).
-    expect(tips.slice(0, 3)).toEqual([true, false, false]);
+    // Per row: team (cut), place (not cut), payee and depositor (cut).
+    expect(tips.slice(0, 4).map((t) => t.disabled)).toEqual([
+      false,
+      true,
+      false,
+      false,
+    ]);
+    expect(tips[0].message).toBe('U15');
   });
 
   it('propose les filtres par état et par équipe', () => {

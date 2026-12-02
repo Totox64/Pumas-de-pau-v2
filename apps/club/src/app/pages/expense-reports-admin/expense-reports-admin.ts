@@ -147,6 +147,8 @@ export class ExpenseReportsAdmin {
     { initialValue: false },
   );
 
+  private readonly teamTexts =
+    viewChildren<ElementRef<HTMLElement>>('teamText');
   private readonly placeTexts =
     viewChildren<ElementRef<HTMLElement>>('placeText');
   private readonly payeeTexts =
@@ -154,6 +156,7 @@ export class ExpenseReportsAdmin {
   private readonly depositorTexts =
     viewChildren<ElementRef<HTMLElement>>('depositorText');
   private readonly cutLines = computed(() => [
+    ...this.teamTexts(),
     ...this.placeTexts(),
     ...this.payeeTexts(),
     ...this.depositorTexts(),

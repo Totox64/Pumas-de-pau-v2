@@ -142,7 +142,15 @@
       @for (row of rows(); track row.report.id) {
       <tr>
         <td class="expense-reports-admin__day">{{ row.day }}</td>
-        <td>{{ row.report.teamName }}</td>
+        <td
+          #teamText
+          class="expense-reports-admin__team-name"
+          [matTooltip]="row.report.teamName"
+          [matTooltipDisabled]="!cutTexts().has(teamText)"
+          matTooltipTouchGestures="off"
+        >
+          {{ row.report.teamName }}
+        </td>
         <td>
           <button
             #placeText
