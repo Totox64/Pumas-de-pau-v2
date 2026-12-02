@@ -3,10 +3,10 @@ import type { ChildIdentityRequest } from '@pumas/shared-contracts';
 import type { StoredPassword } from '../auth/password';
 import { passwordResetCleanupStatements } from '../auth/password-reset-repository';
 import type { SqlCondition } from '../auth/password-reset-repository';
+import { UPDATED_AT } from '../auth/updated-at';
 import {
   EmailAlreadyUsedError,
   JSON_IDS,
-  UPDATED_AT,
   isUniqueViolation,
 } from '../auth/users';
 import { EFFECTIVE_CHILDREN_COUNT_SQL } from './family-rules';

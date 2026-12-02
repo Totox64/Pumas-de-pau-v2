@@ -1,10 +1,7 @@
 import type { StoredPassword } from '../auth/password';
 import { passwordResetCleanupStatements } from '../auth/password-reset-repository';
-import {
-  EmailAlreadyUsedError,
-  UPDATED_AT,
-  isUniqueViolation,
-} from '../auth/users';
+import { UPDATED_AT } from '../auth/updated-at';
+import { EmailAlreadyUsedError, isUniqueViolation } from '../auth/users';
 
 /** Editable identity of the signed-in account (full replacement, DT-032). */
 export interface ProfileIdentity {

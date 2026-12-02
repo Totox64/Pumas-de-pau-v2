@@ -1,4 +1,3 @@
-import type { ContactDetailsRow } from '../contact-details/contact-details-sql';
 import {
   DEFAULT_VALIDITY_YEARS,
   OFFICIAL_DIPLOMAS,
@@ -6,6 +5,7 @@ import {
   inviteAt,
 } from '@pumas/shared-contracts';
 import type { DiplomaCode } from '@pumas/shared-contracts';
+import type { ContactDetailsRow } from '../contact-details/contact-details-sql';
 import { LINKED } from '../family/family-repository';
 
 /**

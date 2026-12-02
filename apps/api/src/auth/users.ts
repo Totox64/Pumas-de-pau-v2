@@ -1,18 +1,19 @@
 import { DIPLOMA_CODES, ageAt, clubNow, isRole } from '@pumas/shared-contracts';
 import type {
   AccountDto,
+  ContactDetails,
   DiplomaCode,
   HeldDiplomaDto,
   Role,
   UpdateAccountRequest,
   UserDto,
 } from '@pumas/shared-contracts';
-import type { ContactDetails } from '@pumas/shared-contracts';
 import {
   contactDetailsOf,
   type ContactDetailsRow,
 } from '../contact-details/contact-details-sql';
 import type { StoredPassword } from './password';
+import { UPDATED_AT } from './updated-at';
 
 /**
  * Access to the `users` / `user_roles` / `user_teams` tables (D1). Encapsulates
@@ -213,9 +214,6 @@ export class LicenceAlreadyUsedError extends Error {
     this.name = 'LicenceAlreadyUsedError';
   }
 }
-
-import { UPDATED_AT } from './updated-at';
-export { UPDATED_AT };
 
 /**
  * D1 error raised by a `UNIQUE` constraint on exactly `column` (e.g.
