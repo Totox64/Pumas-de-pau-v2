@@ -1,3 +1,4 @@
+import type { ContactDetailsRow } from '../contact-details/contact-details-sql';
 import {
   DEFAULT_VALIDITY_YEARS,
   OFFICIAL_DIPLOMAS,
@@ -25,7 +26,7 @@ import { LINKED } from '../family/family-repository';
  * event_official_responses / event_invitees.
  */
 
-export interface UserRow {
+export interface UserRow extends ContactDetailsRow {
   id: string;
   /** `null` = account without access (DF-021). */
   email: string | null;
@@ -1015,6 +1016,14 @@ export class FakeStatement {
         last_name: lastName,
         birth_date: birthDate,
         licence_number: null,
+        phone: null,
+        address_street: null,
+        address_postal_code: null,
+        address_city: null,
+        emergency_contact1_name: null,
+        emergency_contact1_phone: null,
+        emergency_contact2_name: null,
+        emergency_contact2_phone: null,
         session_generation: 0,
         created_at: ts,
         updated_at: ts,
@@ -1054,6 +1063,14 @@ export class FakeStatement {
         last_name: lastName,
         birth_date: birthDate,
         licence_number: null,
+        phone: null,
+        address_street: null,
+        address_postal_code: null,
+        address_city: null,
+        emergency_contact1_name: null,
+        emergency_contact1_phone: null,
+        emergency_contact2_name: null,
+        emergency_contact2_phone: null,
         session_generation: 0,
         created_at: ts,
         updated_at: ts,

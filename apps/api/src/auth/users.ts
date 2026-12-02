@@ -7,6 +7,11 @@ import type {
   UpdateAccountRequest,
   UserDto,
 } from '@pumas/shared-contracts';
+import type { ContactDetails } from '@pumas/shared-contracts';
+import {
+  contactDetailsOf,
+  type ContactDetailsRow,
+} from '../contact-details/contact-details-sql';
 import type { StoredPassword } from './password';
 
 /**
@@ -28,6 +33,8 @@ export interface UserRecord {
   readonly playedTeamIds: string[];
   /** Held diplomas with their obtained date, in contract order. */
   readonly diplomas: HeldDiplomaDto[];
+  /** Phone, address and typed emergency contacts (DF-024). */
+  readonly contactDetails: ContactDetails;
   /** `null` exactly when {@link email} is `null`. */
   readonly password: StoredPassword | null;
   /** Bumped to invalidate every session issued before (DT-005). */
@@ -58,7 +65,7 @@ export type UpdateAccountInput = Omit<UpdateAccountRequest, 'playedTeamIds'> & {
   readonly playedTeamIds: readonly string[];
 };
 
-interface UserRow {
+interface UserRow extends ContactDetailsRow {
   id: string;
   email: string | null;
   password_hash: string | null;
@@ -106,6 +113,7 @@ function toRecord(
     teamIds,
     playedTeamIds,
     diplomas,
+    contactDetails: contactDetailsOf(row),
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     password:
@@ -206,8 +214,8 @@ export class LicenceAlreadyUsedError extends Error {
   }
 }
 
-/** `SET` fragment stamping `users.updated_at`, shared by the repositories writing `users`. */
-export const UPDATED_AT = "updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')";
+import { UPDATED_AT } from './updated-at';
+export { UPDATED_AT };
 
 /**
  * D1 error raised by a `UNIQUE` constraint on exactly `column` (e.g.
