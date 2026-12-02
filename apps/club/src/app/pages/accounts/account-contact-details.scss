@@ -1,3 +1,5 @@
+@use '../../shared/styles/components' as charter;
+
 // "Coordonnées" / "Contacts d'urgence" zones of the account dialog (design
 // screen 05 B): set apart by a rule like the "Parents" and "Mot de passe"
 // zones that follow them.
@@ -77,19 +79,9 @@
 .account-contact-details__phone {
   margin-left: auto;
 }
-// Same mark as the profile's badges (`.contact-details__tag`).
 .account-contact-details__tag {
-  padding: 3px 7px;
-  border-radius: var(--radius-card);
-  background: var(--pumas-gold-pale);
-  border: 1px solid var(--pumas-gold-light);
-  font-family: var(--font-label);
-  font-size: 10.5px;
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  @include charter.badge;
   white-space: nowrap;
-  color: var(--ink);
 }
 
 .account-contact-details__none {

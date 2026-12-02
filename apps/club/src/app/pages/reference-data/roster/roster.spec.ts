@@ -32,7 +32,10 @@ const ROSTER: EffectifDto = {
   ],
 };
 
-function setup(roles: readonly Role[] = ['coach']): {
+function setup(
+  roles: readonly Role[] = ['coach'],
+  query: Record<string, string> = {},
+): {
   fixture: ReturnType<typeof TestBed.createComponent<Roster>>;
   httpMock: HttpTestingController;
 } {
@@ -47,7 +50,10 @@ function setup(roles: readonly Role[] = ['coach']): {
       {
         provide: ActivatedRoute,
         useValue: {
-          snapshot: { paramMap: convertToParamMap({ id: 'team-1' }) },
+          snapshot: {
+            paramMap: convertToParamMap({ id: 'team-1' }),
+            queryParamMap: convertToParamMap(query),
+          },
         },
       },
     ],
@@ -134,21 +140,6 @@ describe('Roster — en-tête de page', () => {
     );
   });
 
-  it("pour un coach sans rôle bureau, n'a pas de fil d'Ariane ni aucun lien vers le référentiel", () => {
-    const { fixture, httpMock } = setup(['coach']);
-    fixture.detectChanges();
-    httpMock.expectOne('/api/teams/team-1/effectif').flush(ROSTER);
-    fixture.detectChanges();
-
-    const el = fixture.nativeElement as HTMLElement;
-    expect(el.querySelector('nav')).toBeNull();
-    expect(
-      [...el.querySelectorAll('a')].some((a) =>
-        (a.getAttribute('href') ?? '').startsWith('/referentiel'),
-      ),
-    ).toBe(false);
-  });
-
   it("pour un bureau-admin coach, suit le référentiel jusqu'aux équipes", () => {
     const { fixture, httpMock } = setup(['bureau-admin', 'coach']);
     fixture.detectChanges();
@@ -159,5 +150,148 @@ describe('Roster — en-tête de page', () => {
     expect(
       [...el.querySelectorAll('nav a')].map((a) => a.getAttribute('href')),
     ).toEqual(['/bureau-admin', '/referentiel', '/referentiel/equipes']);
+  });
+
+  const crumbHrefs = (el: HTMLElement) =>
+    [...el.querySelectorAll('nav a')].map((a) => a.getAttribute('href'));
+
+  it('venu de « Mes équipes » (?depuis=mes-equipes), suit « Mes équipes » même pour un bureau-admin', () => {
+    const { fixture, httpMock } = setup(['bureau-admin', 'coach'], {
+      depuis: 'mes-equipes',
+    });
+    fixture.detectChanges();
+    httpMock.expectOne('/api/teams/team-1/effectif').flush(ROSTER);
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    expect(crumbHrefs(el)).toEqual(['/mes-equipes']);
+    expect(el.querySelector('nav a')?.textContent?.trim()).toBe('Mes équipes');
+  });
+
+  it('sans paramètre, un coach sans rôle bureau suit « Mes équipes », sans lien vers le référentiel', () => {
+    const { fixture, httpMock } = setup(['coach']);
+    fixture.detectChanges();
+    httpMock.expectOne('/api/teams/team-1/effectif').flush(ROSTER);
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    expect(crumbHrefs(el)).toEqual(['/mes-equipes']);
+    expect(
+      [...el.querySelectorAll('a')].some((a) =>
+        (a.getAttribute('href') ?? '').startsWith('/referentiel'),
+      ),
+    ).toBe(false);
+  });
+});
+
+describe('Roster — téléphone et contacts d’urgence des joueurs (DF-024)', () => {
+  const PLAYERS: EffectifDto = {
+    ...ROSTER,
+    players: [
+      {
+        id: 'player-1',
+        firstName: 'Iban',
+        lastName: 'Duhalde',
+        isMinor: true,
+        phone: '0712345678',
+        emergencyContacts: [
+          { name: 'Maite Irigoyen', phone: '0687654321', parentId: null },
+          { name: 'Sophie Duhalde', phone: '0644556677', parentId: 'parent-1' },
+        ],
+      },
+      {
+        id: 'player-2',
+        firstName: 'Noé',
+        lastName: 'Castets',
+        isMinor: true,
+        phone: null,
+        emergencyContacts: [],
+      },
+    ],
+  };
+
+  function render(payload: unknown = PLAYERS): HTMLElement {
+    const { fixture, httpMock } = setup();
+    fixture.detectChanges();
+    httpMock.expectOne('/api/teams/team-1/effectif').flush(payload as object);
+    fixture.detectChanges();
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  const rows = (el: HTMLElement) => [
+    ...el.querySelectorAll<HTMLElement>('.roster__player'),
+  ];
+  const text = (node: Element | null | undefined) =>
+    (node?.textContent ?? '').replace(/\s+/g, ' ').trim();
+
+  it('affiche les en-têtes de colonnes « Joueur » et « Contacts d’urgence »', () => {
+    const el = render();
+    expect(
+      [...el.querySelectorAll('.roster__head span')].map((s) => text(s)),
+    ).toEqual(['Joueur', "Contacts d'urgence"]);
+  });
+
+  it('marque un mineur « Mineur » avec la marque du profil, sans chip Material', () => {
+    const el = render();
+    expect(text(rows(el)[0].querySelector('.roster__badge'))).toBe('Mineur');
+    expect(el.querySelector('mat-chip')).toBeNull();
+    expect(el.querySelector('mat-list')).toBeNull();
+  });
+
+  it('affiche le téléphone du joueur en lien cliquable sous son nom', () => {
+    const el = render();
+    const link = rows(el)[0].querySelector<HTMLAnchorElement>(
+      '.roster__identity app-phone-link a',
+    );
+    expect(link?.getAttribute('href')).toBe('tel:+33712345678');
+    expect(text(link)).toContain('07 12 34 56 78');
+  });
+
+  it('liste les contacts effectifs dans l’ordre : nom, marque « Parent » si parent, numéro', () => {
+    const el = render();
+    const contacts = [
+      ...rows(el)[0].querySelectorAll<HTMLElement>('.roster__contact'),
+    ];
+    expect(
+      contacts.map((c) => text(c.querySelector('.roster__contact-name'))),
+    ).toEqual(['Maite Irigoyen', 'Sophie Duhalde']);
+    expect(
+      contacts.map((c) => text(c.querySelector('.roster__badge'))),
+    ).toEqual(['', 'Parent']);
+    expect(
+      contacts.map((c) =>
+        c.querySelector('app-phone-link a')?.getAttribute('href'),
+      ),
+    ).toEqual(['tel:+33687654321', 'tel:+33644556677']);
+  });
+
+  it('un joueur sans téléphone ni contact n’a que son nom (ni « — » ni « Non renseigné »)', () => {
+    const el = render();
+    const row = rows(el)[1];
+    expect(text(row)).toBe('Noé Castets Mineur');
+    expect(row.querySelector('app-phone-link')).toBeNull();
+  });
+
+  it('en compact, le libellé « Contacts d’urgence » n’apparaît que pour un joueur qui en a', () => {
+    const el = render();
+    expect(
+      rows(el).map((r) => text(r.querySelector('.roster__contacts-label'))),
+    ).toEqual(["Contacts d'urgence", '']);
+  });
+
+  it('ne rend aucune adresse, même si la réponse en portait une', () => {
+    const el = render({
+      ...PLAYERS,
+      players: PLAYERS.players.map((p) => ({
+        ...p,
+        address: '12 rue des Pyrénées',
+        postalCode: '64000',
+        city: 'Pau',
+      })),
+    });
+    const content = text(el);
+    expect(content).not.toContain('Pyrénées');
+    expect(content).not.toContain('64000');
+    expect(content).not.toContain('Pau');
   });
 });
