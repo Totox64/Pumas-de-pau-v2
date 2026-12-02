@@ -129,7 +129,7 @@ describe('enteredContactGroup', () => {
     expect(group.controls.phone.errors).toEqual({ phone: true });
   });
 
-  it('reprend un contact enregistré, numéro groupé par deux', () => {
+  it('reprend un contact enregistré, numéro international tel quel', () => {
     const group = enteredContactGroup(builder(), {
       name: 'Paul Duhalde',
       phone: '+447700900123',
