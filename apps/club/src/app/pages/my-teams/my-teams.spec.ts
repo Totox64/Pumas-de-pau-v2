@@ -73,7 +73,7 @@ describe('MyTeams', () => {
         'chevron_right',
       );
     }
-    expect(el.querySelector('.kicker, [kicker]')).toBeNull();
+    expect(el.querySelector('.page__kicker')).toBeNull();
   });
 
   it('affiche « Aucune équipe » sans équipe coachée', () => {
