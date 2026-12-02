@@ -1,0 +1,170 @@
+<!-- Contact group of a member (design screens 01 to 04): « Coordonnées »
+     (phone, address with its info tooltip, postal code and city), then
+     « Contacts d'urgence » (typed contacts, then the saved contacts coming
+     from a parent, read-only). -->
+<ng-template #title let-text>
+  @if (variant() === 'dialog') {
+  <h3 class="contact-details__title">{{ text }}</h3>
+  } @else {
+  <h2 class="contact-details__title">{{ text }}</h2>
+  }
+</ng-template>
+
+@let address = form().controls.address.controls;
+<section class="contact-details__section">
+  <ng-container
+    *ngTemplateOutlet="title; context: { $implicit: 'Coordonnées' }"
+  />
+  <mat-form-field
+    appearance="outline"
+    subscriptSizing="dynamic"
+    class="contact-details__phone"
+  >
+    <mat-label>Téléphone</mat-label>
+    <input
+      matInput
+      type="tel"
+      [formControl]="form().controls.phone"
+      autocomplete="tel"
+    />
+    @if (form().controls.phone.hasError('phone')) {
+    <mat-error>{{ invalidPhone }}</mat-error>
+    }
+  </mat-form-field>
+  <mat-form-field
+    appearance="outline"
+    subscriptSizing="dynamic"
+    floatLabel="always"
+    class="contact-details__address"
+  >
+    <mat-label
+      >Adresse<button
+        type="button"
+        class="contact-details__info"
+        aria-label="Pourquoi le club demande votre adresse"
+        #addressTooltip="matTooltip"
+        matTooltip="Le club a besoin de votre localisation car elle influe sur certaines subventions que nous recevons."
+        matTooltipTouchGestures="on"
+        (click)="addressTooltip.show()"
+      >
+        <mat-icon aria-hidden="true">info</mat-icon>
+      </button></mat-label
+    >
+    <input
+      matInput
+      [formControl]="address.street"
+      [errorStateMatcher]="groupErrors"
+      maxlength="120"
+      autocomplete="street-address"
+    />
+    @if (address.street.hasError('required')) {
+    <mat-error
+      >L'adresse est requise avec le code postal et la ville.</mat-error
+    >
+    }
+  </mat-form-field>
+  <div class="contact-details__locality">
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-label>Code postal</mat-label>
+      <input
+        matInput
+        inputmode="numeric"
+        [formControl]="address.postalCode"
+        [errorStateMatcher]="groupErrors"
+        maxlength="5"
+        autocomplete="postal-code"
+      />
+      @if (address.postalCode.hasError('required')) {
+      <mat-error>Le code postal est requis avec l'adresse.</mat-error>
+      } @else if (address.postalCode.hasError('postalCode')) {
+      <mat-error>5 chiffres.</mat-error>
+      }
+    </mat-form-field>
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-label>Ville</mat-label>
+      <input
+        matInput
+        [formControl]="address.city"
+        [errorStateMatcher]="groupErrors"
+        maxlength="80"
+        autocomplete="address-level2"
+      />
+      @if (address.city.hasError('required')) {
+      <mat-error>La ville est requise avec l'adresse.</mat-error>
+      }
+    </mat-form-field>
+  </div>
+</section>
+
+<section class="contact-details__section">
+  <ng-container
+    *ngTemplateOutlet="title; context: { $implicit: 'Contacts d\'urgence' }"
+  />
+  <div class="contact-details__contacts">
+    @for (contact of form().controls.enteredContacts.controls; track contact;
+    let i = $index) {
+    <div class="contact-details__entered" data-testid="entered-contact">
+      <div class="contact-details__entered-fields">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>Nom</mat-label>
+          <input
+            matInput
+            [formControl]="contact.controls.name"
+            [errorStateMatcher]="groupErrors"
+            maxlength="80"
+            autocomplete="off"
+          />
+          @if (contact.controls.name.hasError('required')) {
+          <mat-error>Le nom est requis avec le téléphone.</mat-error>
+          }
+        </mat-form-field>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>Téléphone</mat-label>
+          <input
+            matInput
+            type="tel"
+            [formControl]="contact.controls.phone"
+            [errorStateMatcher]="groupErrors"
+            autocomplete="off"
+          />
+          @if (contact.controls.phone.hasError('required')) {
+          <mat-error>Le téléphone est requis avec le nom.</mat-error>
+          } @else if (contact.controls.phone.hasError('phone')) {
+          <mat-error>{{ invalidPhone }}</mat-error>
+          }
+        </mat-form-field>
+      </div>
+      <button
+        mat-icon-button
+        type="button"
+        class="contact-details__remove"
+        aria-label="Retirer ce contact"
+        (click)="removeContact(i)"
+      >
+        <mat-icon>delete</mat-icon>
+      </button>
+    </div>
+    } @for (contact of parentContacts(); track $index) {
+    <div class="contact-details__parent" data-testid="parent-contact">
+      <span class="contact-details__tag">Parent</span>
+      <span class="contact-details__parent-name"
+        >{{ contact.name }} @if (viewerId() !== null && contact.parentId ===
+        viewerId()) {
+        <em>· vous</em>
+        }</span
+      >
+      <app-phone-link [phone]="contact.phone" />
+    </div>
+    } @if (form().controls.enteredContacts.length < maxContacts) {
+    <button
+      mat-button
+      type="button"
+      class="contact-details__add"
+      (click)="addContact()"
+    >
+      <mat-icon>add</mat-icon>
+      Ajouter un contact
+    </button>
+    }
+  </div>
+</section>
