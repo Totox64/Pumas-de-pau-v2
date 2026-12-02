@@ -848,9 +848,13 @@ describe('Profile (page /profil)', () => {
       fixture.detectChanges();
 
       expect(phoneInput(compiled).value).toBe('06 45 21 78 90');
-      expect(
-        compiled.querySelectorAll('app-contact-details-fields input').length,
-      ).toBeGreaterThan(5);
+      const values = Array.from(
+        compiled.querySelectorAll<HTMLInputElement>(
+          'app-contact-details-fields input',
+        ),
+      ).map((input) => input.value);
+      expect(values).toContain('Tante Rose');
+      expect(values).toContain('06 11 22 33 44');
       expect(saveStatus(compiled)).toBe('Aucune modification');
     });
 
