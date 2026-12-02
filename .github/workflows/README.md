@@ -16,22 +16,25 @@ ou `replace`. L'input booléen `allow_destroy` (défaut `false`) le désactive ;
 il n'est exposé qu'en lancement manuel de `deploy-infra.yml` et sur
 `_terraform.yml` (`deploy-pr.yml` et `cd.yml` ne le passent jamais).
 
-**Review et merge automatique des PR** : `claude-code-review.yml` review
-chaque PR (DT-033) et l'**approuve** quand il ne reste aucun retour ni thread
-ouvert. Le merge est l'**auto-merge natif** de GitHub (DT-054) : le compte qui
-ouvre la PR l'active juste après sa création
+**Review et merge automatique des PR** : `claude-code-review.yml` aiguille
+selon l'auteur de la PR (DT-067). Sur une PR du propriétaire du dépôt, il la
+review (DT-033) et l'**approuve** quand il ne reste aucun retour ni thread
+ouvert. Sur une PR d'un autre compte, aucune review Claude ne tourne : le job
+`request-owner-review` ajoute le propriétaire aux reviewers demandés à chaque
+événement. Le merge est l'**auto-merge natif** de GitHub (DT-054) : le compte
+qui ouvre la PR l'active juste après sa création
 (`gh pr merge <n> --auto --squash`, consigne dans `docs/team/process.md`), puis
-GitHub merge en squash dès que la règle de `main` est satisfaite (approbation
-de Claude sur le dernier commit, plus celle du propriétaire du dépôt pour une
-PR ouverte par un autre compte, conversations résolues, checks requis verts :
-les 4 jobs de `ci.yml` (`Lint · Test · Build (nx affected)`,
-`CI scripts tests`, `Prettier --check`, `Terraform fmt -check`) et le job
-`Merge approvals` de `merge-approvals.yml`).
-`merge-approvals.yml` (DT-067) recalcule ces approbations à chaque push et à
-chaque review, avec `.github/scripts/merge-approvals.sh` lu sur `main`. Le
-YAML d'un workflow vient de la PR : `.github/CODEOWNERS` réserve `.github/` au
-propriétaire (revue des propriétaires requise), pour qu'aucune PR d'un autre
-compte ne réécrive ce check sans son accord. Seul l'admin merge sans ces
+GitHub merge en squash dès que la règle de `main` est satisfaite (1 approbation
+sur le dernier commit, de n'importe quel compte en écriture : celle de Claude
+pour une PR du propriétaire, celle du propriétaire, demandé en review, pour une
+PR d'un autre compte ; conversations résolues ; checks
+requis verts : les 4 jobs de `ci.yml` (`Lint · Test · Build (nx affected)`,
+`CI scripts tests`, `Prettier --check`, `Terraform fmt -check`)).
+L'approbation de Claude est définie par `.github/scripts/claude-verdict.sh`, lu
+sur `main`. Le YAML d'un workflow vient de la PR : `.github/CODEOWNERS` réserve
+`.github/` au propriétaire (revue des propriétaires requise), pour qu'aucune PR
+d'un autre compte ne réécrive les workflows, review comprise, sans son accord.
+Seul l'admin merge sans ces
 approbations, à la main (contournement au merge, jamais de push direct). Fait
 au nom de ce compte, le merge pousse sur `main` et lance `cd.yml`. Pour garder
 la main sur une PR : brouillon ou `gh pr merge <n> --disable-auto` (rejeter l'approbation de Claude ne suffit

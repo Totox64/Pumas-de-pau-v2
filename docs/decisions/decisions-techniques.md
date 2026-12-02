@@ -551,7 +551,7 @@ courant**, pas l'historique du raisonnement.
 ---
 
 ### [DT-033] Review de PR en CI via superpowers `requesting-code-review`
-- 2026-09-20 · actée (révisée 2026-11-29) · liens : DT-001, DT-054 · arbitrage humain
+- 2026-09-20 · actée (révisée 2026-12-01) · liens : DT-001, DT-054, DT-067 · arbitrage humain
 - **Décision** : `claude-code-review.yml` lance `/superpowers:requesting-code-review` (plugin
   `superpowers@superpowers-dev`, marketplace tiers `obra/superpowers`), sous-agent au premier plan ;
   findings inline sur `pull_request.head.sha`, repli en commentaire général. **Incrémentale** : diff
@@ -567,9 +567,9 @@ courant**, pas l'historique du raisonnement.
 - **Impact** : tiers non épinglé, OAuth token en scope → CI non reproductible, assumé. Dédoublonnage
   et marqueur par prompt ; un marqueur obtenu via `@claude` (`claude.yml`, même compte) rétrécit la
   review. Périmètre (complet si incertain) et contexte filtré calculés par les scripts de `main`
-  (testés dans `ci.yml`) ; le prompt impose ce seul fichier. PR de fork non reviewée. Passage sans
-  publication = job en échec (review sautée si la PR modifie ce workflow) ; sorties discrètes, sans
-  transcription en logs : un run s'analyse par ce qu'il publie sur la PR.
+  (testés dans `ci.yml`) ; le prompt impose ce seul fichier. PR de fork ou d'autrui non reviewée
+  (DT-067). Passage sans publication = job en échec (review sautée si la PR modifie ce workflow) ;
+  sorties discrètes, sans transcription en logs : un run s'analyse par ce qu'il publie sur la PR.
 
 ---
 
@@ -973,13 +973,13 @@ courant**, pas l'historique du raisonnement.
   stocker la règle ; le faux D1 réimplémente ces requêtes, testées aussi sur SQLite réel.
 
 ### [DT-054] Merge automatique natif des PR approuvées par la review Claude
-- 2026-11-11 · actée (révisée 2026-11-29) · liens : DT-001, DT-020, DT-025, DT-033, DT-067 · arbitrage humain
+- 2026-11-11 · actée (révisée 2026-12-01) · liens : DT-001, DT-020, DT-025, DT-033, DT-067 · arbitrage humain
 - **Décision** : la review CI (DT-033) **approuve** la PR (`APPROVE` sur le head, avec son marqueur)
   quand aucun finding nouveau ne subsiste, Minor compris, et qu'aucun thread n'est ouvert. Le merge
   est l'**auto-merge natif** de GitHub, soumis à la règle de `main` : PR obligatoire, 1 approbation,
   approbations périmées rejetées, approbation du dernier push exigée, revue des propriétaires de
-  code (DT-067), conversations résolues, 4 checks de `ci.yml` et `Merge approvals` (DT-067), squash
-  seul, suppression et force-push interdits, contournement administrateur au seul merge d'une PR.
+  code (DT-067), conversations résolues, 4 checks de `ci.yml`, squash seul, suppression et
+  force-push interdits, contournement administrateur au seul merge d'une PR.
   Le compte qui ouvre la PR active l'auto-merge dès sa création (`docs/team/process.md`) : le
   merge, à son nom, pousse sur `main` et lance `cd.yml`.
 - **Pourquoi** : disponible sur un dépôt public ; supprime un workflow et son script. Un merge par
@@ -1239,26 +1239,26 @@ courant**, pas l'historique du raisonnement.
   Claude ne sont pas restreints. Déclenché par un compte de confiance, `claude.yml` lit tout le fil de
   la PR ou de l'issue, commentaires de tiers compris : pas de mention `@claude` sur un contenu tiers.
 
-### [DT-067] Check requis « Merge approvals »
-- 2026-11-29 · actée · liens : DT-033, DT-054, DT-066 · arbitrage humain
-- **Décision** : `merge-approvals.yml` (job `Merge approvals`, check requis de la règle de `main`)
-  recalcule à chaque push et à chaque review, avec `.github/scripts/merge-approvals.sh` lu sur
-  `main` : la dernière review de `claude[bot]` sur le head est son approbation marquée ; si l'auteur
-  de la PR n'est pas le propriétaire du dépôt (`github.repository_owner`), la dernière review de
-  celui-ci sur le head est aussi une approbation. Toute erreur d'API fait échouer le check. Ce
-  script est la seule définition de l'approbation de Claude, reprise par `claude-code-review.yml`.
-  `.github/CODEOWNERS` attribue `.github/` au propriétaire, revue des propriétaires requise.
-- **Pourquoi** : aucune approbation d'un autre compte ne doit remplacer celle de Claude, et une PR
-  d'autrui demande l'accord du propriétaire. Le YAML d'un workflow vient de la PR : sans
-  `CODEOWNERS`, une PR pourrait réécrire son propre check.
-- **Écarté** : `CODEOWNERS` global (PR du propriétaire, seul propriétaire requis, bloquées) ;
-  2 approbations (impossible sur ses PR) ; `required_reviewers` (organisations seulement) ; Claude
-  Approvals (offre Team ou Enterprise) ; App dédiée publiant le check (clé et workflows à tenir).
-- **Impact** : ruleset hors dépôt ; renommer le job impose de le mettre à jour. Une approbation ne
-  vaut que pour le head. La règle 2 suit l'auteur de la PR, pas le compte qui pousse. Seule sortie
-  sans ces approbations : le merge manuel de l'admin en contournement (review Claude indisponible,
-  PR du propriétaire qui touche `.github/`). Approuver une PR qui touche `.github/`, c'est aussi
-  approuver ses checks. Garantie valable tant que le propriétaire est le seul compte en écriture.
+### [DT-067] Review Claude réservée aux PR du propriétaire
+- 2026-11-29 · actée (révisée 2026-12-01) · liens : DT-033, DT-054, DT-066 · arbitrage humain
+- **Décision** : `claude-code-review.yml` aiguille selon l'auteur de la PR. Propriétaire du dépôt
+  (`github.repository_owner`, casse ignorée) : nettoyage des threads, review et approbation de
+  Claude. Autre compte : aucun modèle ne tourne, le job `request-owner-review` (`pull-requests:
+  write` seul) ajoute le propriétaire aux reviewers demandés à chaque événement. PR de fork : rien.
+  `.github/scripts/claude-verdict.sh`, lu sur `main`, est la seule définition de l'approbation de
+  Claude. `.github/CODEOWNERS` attribue `.github/` au propriétaire, revue des propriétaires requise.
+- **Pourquoi** : une PR d'autrui demande l'accord du propriétaire et ne consomme pas de modèle ; la
+  règle tient dans un seul workflow, sans check requis. Le YAML d'un workflow vient de la PR : sans
+  `CODEOWNERS`, une PR d'un autre compte pourrait réécrire les workflows, review comprise.
+- **Écarté** : job d'aiguillage en `needs` (sa panne bloquerait aussi la review du propriétaire) ;
+  workflow séparé (règle répartie sur deux fichiers) ; 2 approbations (impossible sur ses PR) ;
+  `required_reviewers` (organisations seulement) ; Claude Approvals (offre Team ou Enterprise).
+- **Impact** : relâchement assumé, la règle de `main` exige 1 approbation sans dire de qui : garantie
+  valable tant que le propriétaire est le seul compte humain en écriture. Contournement admin pour
+  une PR du propriétaire qui touche `.github/` ou son push sur la PR d'autrui (l'aiguillage suit
+  l'auteur, l'approbation du dernier push est exigée). Une review Claude à findings postée après son
+  approbation sur le même head ne retire pas celle comptée par `main` (`claude-verdict.sh` la tient
+  pour retirée) : seuls ses threads bloquent. Échec de la demande de review = job rouge, non requis.
 
 ### [DT-068] Notes de frais : tickets privés en R2, plafond de stockage, export dans le navigateur
 - 2026-11-30 · actée (révisée 2026-12-01) · liens : DF-023, DT-002, DT-004, DT-006, DT-014, DT-022, DT-030, DT-043, DT-056 · arbitrage humain

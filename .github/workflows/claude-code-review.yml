@@ -19,9 +19,11 @@ jobs:
   # stable thread state. It writes nothing else. claude-review reads that state,
   # creates a new review and, in an existing thread, only replies (never
   # resolves). If this job fails, the review still runs. Without an open Claude
-  # thread, no model runs. Both jobs skip a PR from a fork (no secrets there).
+  # thread, no model runs. Both jobs only run on a PR opened by the repository
+  # owner (DT-067; `==` ignores case) and skip a PR from a fork (no secrets
+  # there). request-owner-review handles the PRs opened by other accounts.
   resolve-stale-comments:
-    if: github.event.pull_request.head.repo.full_name == github.repository
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == github.repository_owner
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -101,7 +103,9 @@ jobs:
   claude-review:
     # After the thread cleanup (stable state); runs even if it failed.
     needs: [resolve-stale-comments]
-    if: ${{ !cancelled() && github.event.pull_request.head.repo.full_name == github.repository }}
+    # The owner condition is repeated here: with `!cancelled()`, a skipped
+    # resolve-stale-comments does not skip this job.
+    if: ${{ !cancelled() && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == github.repository_owner }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -325,9 +329,9 @@ jobs:
       # resolve-stale-comments, thread resolved by hand). The approval that
       # unblocks the native auto-merge (DT-054) is then due when no thread is
       # open and the latest Claude verdict on the head is not already that
-      # approval. That verdict comes from main's merge-approvals.sh
-      # (`claude-verdict`), the single definition shared with the required check
-      # of merge-approvals.yml (DT-067); an unavailable verdict fails the step.
+      # approval. That verdict comes from main's claude-verdict.sh, the single
+      # definition of Claude's approval (DT-067); an unavailable verdict fails
+      # the step.
       # Re-running this workflow is how a PR is re-evaluated without a push.
       - name: Check whether an approval is due
         id: approval
@@ -350,8 +354,8 @@ jobs:
               --jq '.data.repository.pullRequest.reviewThreads
                 | if .pageInfo.hasNextPage then "unknown" else (.nodes | map(select(.isResolved | not)) | length) end'
           )
-          git show origin/main:.github/scripts/merge-approvals.sh > "$RUNNER_TEMP/merge-approvals.sh"
-          verdict=$(bash "$RUNNER_TEMP/merge-approvals.sh" claude-verdict)
+          git show origin/main:.github/scripts/claude-verdict.sh > "$RUNNER_TEMP/claude-verdict.sh"
+          verdict=$(bash "$RUNNER_TEMP/claude-verdict.sh")
           due=false
           if [ "$open_threads" = 0 ] && [ "$verdict" != approved ]; then due=true; fi
           echo "Open threads: $open_threads, latest Claude verdict on $HEAD_SHA: $verdict -> due=$due"
@@ -447,3 +451,28 @@ jobs:
             exit 1
           fi
           echo "Claude published $published review(s)/comment(s) on PR #$PR_NUMBER"
+
+  # PR opened by another account than the repository owner: no model runs, the
+  # approval expected is the owner's (DT-067). The owner is
+  # added to the requested reviewers on every event, since a push dismisses
+  # stale approvals. Never checks out nor prints PR content. A failed request
+  # turns this job red; it is not a required check.
+  request-owner-review:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != github.repository_owner
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: write
+
+    steps:
+      - name: Request the owner's review
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          OWNER: ${{ github.repository_owner }}
+        shell: bash
+        run: |
+          gh api --method POST "repos/$REPO/pulls/$PR_NUMBER/requested_reviewers" \
+            -f "reviewers[]=$OWNER" --silent
+          echo "Requested a review from $OWNER on PR #$PR_NUMBER"
