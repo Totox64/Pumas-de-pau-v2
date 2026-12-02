@@ -2,7 +2,7 @@ import { LegalDocument } from './legal-content';
 
 export const PRIVACY_POLICY: LegalDocument = {
   heading: 'Politique de confidentialité',
-  updatedOn: '1er décembre 2026',
+  updatedOn: '2 décembre 2026',
   sections: [
     {
       id: 'responsable',
@@ -73,6 +73,8 @@ export const PRIVACY_POLICY: LegalDocument = {
           kind: 'list',
           items: [
             'Compte : identité, date de naissance, adresse e-mail et mot de passe, stocké haché.',
+            'Coordonnées : téléphone et adresse postale, facultatifs.',
+            "Contacts d'urgence : nom et téléphone de deux personnes au plus, saisis par le membre ou par son parent ; à défaut, le téléphone des parents reliés.",
             'Rôles au sein du club et équipes.',
             "Comptes des enfants mineurs, créés par leur parent, et lien entre le compte d'un enfant et celui de ses parents.",
             'Officiels : diplômes et disponibilités.',
@@ -104,6 +106,12 @@ export const PRIVACY_POLICY: LegalDocument = {
           kind: 'paragraph',
           segments: [
             "Ces données servent à la gestion de la vie du club. Le traitement repose sur l'exécution de l'adhésion et sur l'intérêt légitime de l'association.",
+          ],
+        },
+        {
+          kind: 'paragraph',
+          segments: [
+            "Le téléphone et les contacts d'urgence servent à joindre un proche en cas de problème à l'entraînement ou en match. L'adresse sert aux dossiers de subvention du club, dont certaines dépendent de la commune des membres.",
           ],
         },
       ],
@@ -171,6 +179,12 @@ export const PRIVACY_POLICY: LegalDocument = {
           kind: 'paragraph',
           segments: [
             "Un parent gère le compte de son enfant mineur depuis son propre profil : il corrige son identité, lui ouvre ou lui retire l'accès à l'application et peut supprimer son compte.",
+          ],
+        },
+        {
+          kind: 'paragraph',
+          segments: [
+            "Le téléphone, l'adresse et les contacts d'urgence d'un membre sont lus par lui-même, par ses parents reliés et par le bureau ; son téléphone et ses contacts d'urgence, jamais son adresse, par les coachs de ses équipes. Le téléphone d'un parent, contact d'urgence de son enfant, est lu par cet enfant, par l'autre parent et par les coachs de l'enfant.",
           ],
         },
         {

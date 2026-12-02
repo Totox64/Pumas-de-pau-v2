@@ -234,10 +234,11 @@ pas l'historique du raisonnement.
   compris (projection minimale, sans email ni date de naissance).
 
 ### [DF-012] Profil en self-service : « Mon profil », enfants et parents
-- 2026-10-19 · actée (révisée 2026-11-21) · liens : DF-001, DF-004, DF-006, DF-011, DF-021, DF-022 · arbitrage humain
+- 2026-10-19 · actée (révisée 2026-12-02) · liens : DF-001, DF-004, DF-006, DF-011, DF-021, DF-022, DF-024 · arbitrage humain
 - **Décision** : tout compte connecté (avec ou sans rôle) a une page `/profil`, ouverte depuis le
   menu du compte et le bandeau de la page `/en-attente` (compte sans rôle) ; chacun ne voit que le sien.
-  Modifiables : prénom, nom, date de naissance, email (mot de passe actuel exigé, effet immédiat,
+  Modifiables : prénom, nom, date de naissance, téléphone, adresse, deux contacts d'urgence (DF-024),
+  email (mot de passe actuel exigé, effet immédiat,
   sans vérification par lien), mot de passe (bloc dédié ; les autres sessions sont révoquées).
   Lecture seule : rôles, équipes coachées et équipes jouées, licence, diplômes (périmés affichés avec leur statut).
   Passage mineur → majeur refusé : réservé au bureau sur `/comptes`. Un majeur y lit la liste de ses
@@ -248,7 +249,7 @@ pas l'historique du raisonnement.
 - **Écarté** : profil d'autrui ouvert aux admins ; licence modifiable ; demande de correction ;
   vérification d'email par lien (aucun envoi d'email dans l'appli) ; édition par section.
 - **Impact** : droits RGPD en self-service hors périmètre sauf pour le parent relié (DF-004,
-  DF-021) ; pas de téléphone ni photo du membre ; un
+  DF-021) ; pas de photo du membre ; un
   majeur qui se rend mineur confirme d'abord (retour à majeur réservé au bureau).
 
 ### [DF-013] Pas d'accueil : atterrissage sur Événements
@@ -443,3 +444,19 @@ pas l'historique du raisonnement.
 - **Impact** : premiers fichiers privés de l'application ; une équipe qui porte des notes ne se supprime
   pas ; les noms survivent à la suppression du compte (pièce comptable) ; politique de confidentialité
   mise à jour.
+
+### [DF-024] Coordonnées et contacts d'urgence
+- 2026-12-02 · actée · liens : DF-006, DF-012, DF-021, DT-069 · arbitrage humain
+- **Décision** : téléphone, adresse (adresse, code postal, ville) et deux contacts d'urgence (nom,
+  téléphone) facultatifs, saisis par le membre, ou par le parent pour son enfant mineur (dernière
+  écriture gagnante). Contacts effectifs : les saisis d'abord, puis les parents effectifs qui ont un
+  numéro. Lecture par le membre, ses parents reliés, le bureau (lecture et export CSV sans contacts) et
+  les coachs de ses équipes (sans l'adresse) ; le téléphone d'un parent, contact effectif, est lu par
+  l'enfant, l'autre parent et les coachs de l'enfant. Entrée « Mes équipes » pour tout coach.
+- **Pourquoi** : joindre un proche en cas de problème (coachs) ; dossiers de subvention selon la
+  commune (bureau).
+- **Écarté** : champs obligatoires et rappels ; modification par le bureau ; affichage sur les
+  Présences ; décompte par commune ; vérification du numéro ou de l'adresse ; plus de deux contacts
+  saisis.
+- **Impact** : données de tiers (contacts) ; politique de confidentialité mise à jour ; conservation à
+  arbitrer (PO-T12).
