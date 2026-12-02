@@ -13,6 +13,7 @@ import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { of } from 'rxjs';
 import { vi } from 'vitest';
 import type { AccountDto } from '@pumas/shared-contracts';
+import { EMPTY_CONTACT_DETAILS } from '@pumas/shared-contracts';
 import {
   AccountEditDialog,
   type AccountEditDialogData,
@@ -41,6 +42,7 @@ const ACCOUNT: AccountDto = {
   updatedAt: '',
   passwordResetRequestedAt: null,
   passwordResetLinkExpiresAt: null,
+  contactDetails: EMPTY_CONTACT_DETAILS,
   parentIds: [],
   childIds: [],
 };

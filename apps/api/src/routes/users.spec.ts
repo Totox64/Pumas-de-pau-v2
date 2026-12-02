@@ -1189,6 +1189,87 @@ describe('liens familiaux côté bureau', () => {
     expect(by('adult')?.parentIds).toEqual([]);
   });
 
+  describe('coordonnées (DF-024)', () => {
+    const phoneOf = (
+      h: ReturnType<typeof harness>,
+      id: string,
+      phone: string,
+    ) => {
+      const row = h.db.users.find((u) => u.id === id);
+      if (row) row.phone = phone;
+    };
+
+    it('GET /users porte les coordonnées, un mineur sans saisie a son parent en contact effectif', async () => {
+      const h = harness();
+      const cli = await admin(h);
+      await seedAccount(h.db, {
+        id: 'parent',
+        firstName: 'Anne',
+        lastName: 'Dupont',
+        birthDate: yearsAgo(40),
+      });
+      await seedAccount(h.db, {
+        id: 'kid',
+        birthDate: yearsAgo(10),
+        email: null,
+      });
+      phoneOf(h, 'parent', '0612345678');
+      seedLink(h.db, 'kid', 'parent');
+
+      const res = await cli('/api/users');
+
+      const { accounts } = (await res.json()) as { accounts: AccountDto[] };
+      const by = (id: string) => accounts.find((a) => a.id === id);
+      expect(by('parent')?.contactDetails.phone).toBe('0612345678');
+      expect(by('kid')?.contactDetails.emergencyContacts).toEqual([
+        { name: 'Anne Dupont', phone: '0612345678', parentId: 'parent' },
+      ]);
+    });
+
+    it('le nombre de requêtes de GET /users ne dépend pas du nombre de comptes', async () => {
+      const h = harness();
+      const cli = await admin(h);
+      await seedAccount(h.db, { id: 'parent', birthDate: yearsAgo(40) });
+      await cli('/api/users');
+      const prepare = vi.spyOn(h.db, 'prepare');
+      await cli('/api/users');
+      const before = prepare.mock.calls.length;
+      for (let i = 0; i < 5; i++) {
+        await seedAccount(h.db, {
+          id: `kid${i}`,
+          birthDate: yearsAgo(10),
+          email: null,
+        });
+        seedLink(h.db, `kid${i}`, 'parent');
+      }
+      prepare.mockClear();
+      await cli('/api/users');
+      expect(prepare.mock.calls.length).toBe(before);
+    });
+
+    it('PUT /users/:id ignore un contactDetails du corps et répond avec les coordonnées enregistrées', async () => {
+      const h = harness();
+      const cli = await admin(h);
+      await seedAccount(h.db, { id: 'target', birthDate: yearsAgo(30) });
+      phoneOf(h, 'target', '0611111111');
+
+      const res = await cli(
+        '/api/users/target',
+        json('PUT', {
+          ...BASE,
+          contactDetails: { phone: '0699999999' },
+        }),
+      );
+
+      expect(res.status).toBe(200);
+      const { account } = (await res.json()) as { account: AccountDto };
+      expect(account.contactDetails.phone).toBe('0611111111');
+      expect(h.db.users.find((u) => u.id === 'target')?.phone).toBe(
+        '0611111111',
+      );
+    });
+  });
+
   it('refuse de rendre mineur un compte qui a des enfants', async () => {
     const h = harness();
     const cli = await admin(h);

@@ -16,7 +16,7 @@ import {
   convertToParamMap,
   provideRouter,
 } from '@angular/router';
-import { accountsUrl } from '@pumas/shared-contracts';
+import { EMPTY_CONTACT_DETAILS, accountsUrl } from '@pumas/shared-contracts';
 import { EMPTY, NEVER, Subject, of, throwError, type Observable } from 'rxjs';
 import { onTestFinished, vi } from 'vitest';
 import type { AccountDto, TeamDto, UserDto } from '@pumas/shared-contracts';
@@ -51,6 +51,7 @@ const A = (p: Partial<AccountDto>): AccountDto => ({
   updatedAt: '',
   passwordResetRequestedAt: null,
   passwordResetLinkExpiresAt: null,
+  contactDetails: EMPTY_CONTACT_DETAILS,
   parentIds: [],
   childIds: [],
   ...p,

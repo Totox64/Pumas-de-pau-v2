@@ -1,7 +1,14 @@
-import { DIPLOMA_CODES, ageAt, clubNow, isRole } from '@pumas/shared-contracts';
+import {
+  DIPLOMA_CODES,
+  EMPTY_CONTACT_DETAILS,
+  ageAt,
+  clubNow,
+  isRole,
+} from '@pumas/shared-contracts';
 import type {
   AccountDto,
   ContactDetails,
+  ContactDetailsDto,
   DiplomaCode,
   HeldDiplomaDto,
   Role,
@@ -169,6 +176,7 @@ export function toAccountDto(
     parentIds: readonly string[];
     childIds: readonly string[];
   } = { parentIds: [], childIds: [] },
+  contactDetails: ContactDetailsDto = EMPTY_CONTACT_DETAILS,
 ): AccountDto {
   return {
     id: user.id,
@@ -188,6 +196,7 @@ export function toAccountDto(
     passwordResetLinkExpiresAt: reset.linkExpiresAt,
     parentIds: [...family.parentIds],
     childIds: [...family.childIds],
+    contactDetails,
   };
 }
 
