@@ -66,6 +66,16 @@
       } @if (isCoach()) {
       <a
         mat-list-item
+        routerLink="/mes-equipes"
+        routerLinkActive="app-shell__nav-link--active"
+        ariaCurrentWhenActive="page"
+        data-testid="nav-my-teams"
+        (click)="closeDrawer()"
+      >
+        Mes équipes
+      </a>
+      <a
+        mat-list-item
         routerLink="/notes-de-frais"
         routerLinkActive="app-shell__nav-link--active"
         ariaCurrentWhenActive="page"
@@ -219,6 +229,15 @@
             Événements
           </a>
           } @if (isCoach()) {
+          <a
+            routerLink="/mes-equipes"
+            routerLinkActive="app-shell__nav-link--active"
+            ariaCurrentWhenActive="page"
+            class="app-shell__nav-link"
+            data-testid="nav-my-teams"
+          >
+            Mes équipes
+          </a>
           <a
             routerLink="/notes-de-frais"
             routerLinkActive="app-shell__nav-link--active"

@@ -567,6 +567,29 @@ describe.each([
       );
     });
 
+    it('un coach voit « Mes équipes » entre « Événements » et « Notes de frais »', async () => {
+      configureShell({ compact, user: COACH });
+      const fixture = await render();
+      const link = q(fixture, 'a[data-testid="nav-my-teams"]');
+      expect(link?.getAttribute('href')).toBe('/mes-equipes');
+      expect(link?.textContent?.trim()).toBe('Mes équipes');
+      expect(link?.previousElementSibling).toBe(
+        q(fixture, '[data-testid="nav-events"]'),
+      );
+      expect(link?.nextElementSibling).toBe(
+        q(fixture, '[data-testid="nav-expense-reports"]'),
+      );
+    });
+
+    it('un compte sans rôle coach ne voit pas « Mes équipes »', async () => {
+      for (const user of [ADMIN, OFFICIAL_ADMIN, NO_ROLE, null]) {
+        TestBed.resetTestingModule();
+        configureShell({ compact, user });
+        const fixture = await render();
+        expect(q(fixture, '[data-testid="nav-my-teams"]')).toBeFalsy();
+      }
+    });
+
     it('un coach voit « Notes de frais » entre « Événements » et « Officiels »', async () => {
       configureShell({
         compact,
@@ -577,7 +600,7 @@ describe.each([
       expect(link?.getAttribute('href')).toBe('/notes-de-frais');
       expect(link?.textContent?.trim()).toBe('Notes de frais');
       expect(link?.previousElementSibling).toBe(
-        q(fixture, '[data-testid="nav-events"]'),
+        q(fixture, '[data-testid="nav-my-teams"]'),
       );
       expect(link?.nextElementSibling).toBe(
         q(fixture, '[data-testid="nav-officials"]'),
@@ -703,6 +726,7 @@ describe.each([
         'Bureau admin',
         'Comptes',
         'Événements',
+        'Mes équipes',
         'Notes de frais',
         'Officiels',
         'Présences',
