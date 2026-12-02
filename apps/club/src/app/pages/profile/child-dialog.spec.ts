@@ -9,7 +9,11 @@ import {
 import { MatTooltip } from '@angular/material/tooltip';
 import { By } from '@angular/platform-browser';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
-import { AUTH_ERROR_CODES, type ChildDto } from '@pumas/shared-contracts';
+import {
+  AUTH_ERROR_CODES,
+  EMPTY_CONTACT_DETAILS,
+  type ChildDto,
+} from '@pumas/shared-contracts';
 import { EMPTY, Subject, of, throwError, type Observable } from 'rxjs';
 import { vi } from 'vitest';
 import { ChildrenService } from '../../core/profile/children.service';
@@ -36,6 +40,7 @@ const LEA: ChildDto = {
   licenceNumber: 2023417,
   otherParent: { firstName: 'Marie', lastName: 'Etcheverry' },
   lastBureauAdmin: false,
+  contactDetails: EMPTY_CONTACT_DETAILS,
 };
 
 const HUGO: ChildDto = {

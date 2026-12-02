@@ -1,4 +1,8 @@
-import { AUTH_ERROR_CODES, type ChildDto } from '@pumas/shared-contracts';
+import {
+  AUTH_ERROR_CODES,
+  EMPTY_CONTACT_DETAILS,
+  type ChildDto,
+} from '@pumas/shared-contracts';
 import { firstValueFrom, of } from 'rxjs';
 import { vi } from 'vitest';
 import {
@@ -18,6 +22,7 @@ const LEA: ChildDto = {
   licenceNumber: null,
   otherParent: null,
   lastBureauAdmin: false,
+  contactDetails: EMPTY_CONTACT_DETAILS,
 };
 
 function httpError(code: string, status = 400): unknown {

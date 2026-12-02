@@ -4,7 +4,11 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatTooltip } from '@angular/material/tooltip';
 import { By } from '@angular/platform-browser';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
-import { MAX_CHILDREN, type ChildDto } from '@pumas/shared-contracts';
+import {
+  EMPTY_CONTACT_DETAILS,
+  MAX_CHILDREN,
+  type ChildDto,
+} from '@pumas/shared-contracts';
 import { EMPTY, of } from 'rxjs';
 import { vi } from 'vitest';
 import { SnackService } from '../../shared/snack-bar/snack.service';
@@ -25,6 +29,7 @@ const LEA: ChildDto = {
   licenceNumber: 2023417,
   otherParent: null,
   lastBureauAdmin: false,
+  contactDetails: EMPTY_CONTACT_DETAILS,
 };
 
 const HUGO: ChildDto = {

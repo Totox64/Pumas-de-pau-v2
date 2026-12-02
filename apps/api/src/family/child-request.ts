@@ -1,9 +1,14 @@
-import { validBirthDate, validEmail } from '@pumas/shared-contracts';
+import {
+  parseContactDetails,
+  validBirthDate,
+  validEmail,
+} from '@pumas/shared-contracts';
 import type {
   ChangeChildEmailRequest,
   ChildIdentityRequest,
   GiveChildAccessRequest,
   RemoveChildAccessRequest,
+  UpdateChildRequest,
 } from '@pumas/shared-contracts';
 import { nonEmpty } from '../http/fields';
 
@@ -30,6 +35,21 @@ export function parseChildIdentity(body: unknown): ChildIdentityRequest | null {
   const birthDate = validBirthDate(b['birthDate']);
   if (!firstName || !lastName || !birthDate) return null;
   return { firstName, lastName, birthDate };
+}
+
+/**
+ * Parses a `PUT /profil/enfants/:id` body: the identity as
+ * {@link parseChildIdentity}, plus the optional `contactDetails` group
+ * (absent = left out of the result). `null` when anything is invalid, the
+ * group included.
+ */
+export function parseUpdateChild(body: unknown): UpdateChildRequest | null {
+  const identity = parseChildIdentity(body);
+  if (!identity) return null;
+  const rawContactDetails = fieldsOf(body)?.['contactDetails'];
+  if (rawContactDetails === undefined) return identity;
+  const contactDetails = parseContactDetails(rawContactDetails);
+  return contactDetails === null ? null : { ...identity, contactDetails };
 }
 
 /**

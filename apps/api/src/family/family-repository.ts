@@ -1,5 +1,5 @@
 import { MAX_CHILDREN, MAX_PARENTS } from '@pumas/shared-contracts';
-import type { ChildIdentityRequest } from '@pumas/shared-contracts';
+import type { UpdateChildRequest } from '@pumas/shared-contracts';
 import type { StoredPassword } from '../auth/password';
 import { passwordResetCleanupStatements } from '../auth/password-reset-repository';
 import type { SqlCondition } from '../auth/password-reset-repository';
@@ -9,6 +9,10 @@ import {
   JSON_IDS,
   isUniqueViolation,
 } from '../auth/users';
+import {
+  CONTACT_DETAILS_UPDATE_SQL,
+  contactDetailsArgs,
+} from '../contact-details/contact-details-sql';
 import { EFFECTIVE_CHILDREN_COUNT_SQL } from './family-rules';
 
 export interface ParentLink {
@@ -26,8 +30,8 @@ export const LINKED =
 
 /**
  * Access to the `user_parents` table (D1), `user_id` being the child, and to
- * the child-account writes a parent makes (identity, access, deletion), each
- * guarded by the link it is made through. Pure
+ * the child-account writes a parent makes (identity and contact details,
+ * access, deletion), each guarded by the link it is made through. Pure
  * storage: which links are effective is decided by `isEffectiveLink` (reads)
  * and by its SQL mirror `EFFECTIVE_CHILDREN_COUNT_SQL` (limits).
  */
@@ -163,22 +167,37 @@ export class FamilyRepository {
   }
 
   /**
-   * Replaces the identity of a child account (full replacement, DT-032).
-   * `false`: the link no longer exists and nothing was written.
+   * Replaces the identity of a child account and, when the group is given,
+   * its whole contact details (full replacement, DT-032), in one batch whose
+   * statements are each guarded by the link. `false`: the link no longer
+   * exists and nothing was written.
    */
-  async updateChildIdentity(
+  async updateChild(
     link: ParentLink,
-    identity: ChildIdentityRequest,
+    update: UpdateChildRequest,
   ): Promise<boolean> {
-    const result = await this.guarded(
-      link,
-      `UPDATE users SET first_name = ?, last_name = ?, birth_date = ?, ${UPDATED_AT} WHERE id = ?`,
-      identity.firstName,
-      identity.lastName,
-      identity.birthDate,
-      link.childId,
-    ).run();
-    return result.meta.changes > 0;
+    const { childId } = link;
+    const [written] = await this.db.batch([
+      this.guarded(
+        link,
+        `UPDATE users SET first_name = ?, last_name = ?, birth_date = ?, ${UPDATED_AT} WHERE id = ?`,
+        update.firstName,
+        update.lastName,
+        update.birthDate,
+        childId,
+      ),
+      ...(update.contactDetails === undefined
+        ? []
+        : [
+            this.guarded(
+              link,
+              CONTACT_DETAILS_UPDATE_SQL,
+              ...contactDetailsArgs(update.contactDetails),
+              childId,
+            ),
+          ]),
+    ]);
+    return written.meta.changes > 0;
   }
 
   /**

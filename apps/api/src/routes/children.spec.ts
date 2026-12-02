@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { EMPTY_CONTACT_DETAILS } from '@pumas/shared-contracts';
 import type {
   ChildResponse,
   ProfileResponse,
@@ -239,6 +240,26 @@ describe('POST /profil/enfants', () => {
     expect(row?.licence_number).toBeNull();
     expect(h.db.userRoles.filter((r) => r.user_id === child.id)).toEqual([]);
   });
+  it('ignore un groupe de coordonnées : enfant créé sans coordonnées', async () => {
+    const h = await parentHarness();
+
+    const res = await h.request(
+      '/api/profil/enfants',
+      send('POST', {
+        ...identity(yearsAgo(10)),
+        contactDetails: {
+          phone: '0612345678',
+          address: null,
+          enteredContacts: [],
+        },
+      }),
+    );
+
+    expect(res.status).toBe(201);
+    const { child } = (await res.json()) as ChildResponse;
+    expect(child.contactDetails).toEqual(EMPTY_CONTACT_DETAILS);
+    expect(h.db.users.find((u) => u.id === child.id)?.phone).toBeNull();
+  });
 });
 
 describe('PUT /profil/enfants/:id', () => {
@@ -336,6 +357,157 @@ describe('PUT /profil/enfants/:id', () => {
     expect(del.status).toBe(403);
     expect(await errorCode(del)).toBe('CHILD_IS_ADULT');
     expect(h.db.users.find((u) => u.id === 'kid')).toEqual(before);
+  });
+});
+
+describe('PUT /profil/enfants/:id : coordonnées de l’enfant', () => {
+  const contactDetails = {
+    phone: '06 45 21 78 90',
+    address: {
+      street: '12 rue des Pyrénées',
+      postalCode: '64000',
+      city: 'Pau',
+    },
+    enteredContacts: [{ name: 'Jean Bidegain', phone: '06.12.34.56.78' }],
+  };
+  const saved = {
+    phone: '0645217890',
+    address: {
+      street: '12 rue des Pyrénées',
+      postalCode: '64000',
+      city: 'Pau',
+    },
+    enteredContacts: [{ name: 'Jean Bidegain', phone: '0612345678' }],
+    emergencyContacts: [
+      { name: 'Jean Bidegain', phone: '0612345678', parentId: null },
+    ],
+  };
+  const kid = (h: H) => h.db.users.find((u) => u.id === 'kid');
+
+  /** Signed-in parent `p1` with a linked child `kid` without access. */
+  async function withKid(birthDate = yearsAgo(10)): Promise<H> {
+    const h = await parentHarness();
+    await seedAccount(h.db, { id: 'kid', birthDate, email: null });
+    seedLink(h.db, 'kid', 'p1');
+    return h;
+  }
+
+  it('enregistre le groupe et rend les coordonnées normalisées', async () => {
+    const h = await withKid();
+
+    const res = await h.request(
+      '/api/profil/enfants/kid',
+      send('PUT', { ...identity(yearsAgo(10)), contactDetails }),
+    );
+
+    expect(res.status).toBe(200);
+    const { child } = (await res.json()) as ChildResponse;
+    expect(child.contactDetails).toEqual(saved);
+    expect(kid(h)).toMatchObject({
+      phone: '0645217890',
+      address_city: 'Pau',
+      emergency_contact1_phone: '0612345678',
+    });
+  });
+
+  it('sans groupe, laisse les coordonnées enregistrées intactes', async () => {
+    const h = await withKid();
+    await h.request(
+      '/api/profil/enfants/kid',
+      send('PUT', { ...identity(yearsAgo(10)), contactDetails }),
+    );
+
+    const res = await h.request(
+      '/api/profil/enfants/kid',
+      send('PUT', { ...identity(yearsAgo(10)), firstName: 'Nora' }),
+    );
+
+    expect(res.status).toBe(200);
+    const { child } = (await res.json()) as ChildResponse;
+    expect(child.firstName).toBe('Nora');
+    expect(child.contactDetails).toEqual(saved);
+  });
+
+  it('refuse un groupe invalide : 400, rien d’écrit', async () => {
+    const h = await withKid();
+    const before = { ...kid(h) };
+
+    const res = await h.request(
+      '/api/profil/enfants/kid',
+      send('PUT', {
+        ...identity(yearsAgo(10)),
+        firstName: 'Nora',
+        contactDetails: { ...contactDetails, phone: '123' },
+      }),
+    );
+
+    expect(res.status).toBe(400);
+    expect(await errorCode(res)).toBe('VALIDATION_ERROR');
+    expect(kid(h)).toEqual(before);
+  });
+
+  it('répond 404 pour l’enfant d’un autre parent, base inchangée', async () => {
+    const h = await parentHarness();
+    await seedAccount(h.db, { id: 'p2', birthDate: yearsAgo(40) });
+    await seedAccount(h.db, { id: 'kid', birthDate: yearsAgo(8), email: null });
+    seedLink(h.db, 'kid', 'p2');
+    const before = { ...kid(h) };
+
+    const res = await h.request(
+      '/api/profil/enfants/kid',
+      send('PUT', { ...identity(yearsAgo(8)), contactDetails }),
+    );
+
+    expect(res.status).toBe(404);
+    expect(kid(h)).toEqual(before);
+  });
+
+  it('refuse un enfant majeur sans accès, montré sans coordonnées dans le profil', async () => {
+    const h = await withKid(yearsAgo(18));
+    Object.assign(kid(h) ?? {}, { phone: '0645217890' });
+    const before = { ...kid(h) };
+
+    const res = await h.request(
+      '/api/profil/enfants/kid',
+      send('PUT', { ...identity(yearsAgo(18)), contactDetails }),
+    );
+
+    expect(res.status).toBe(403);
+    expect(await errorCode(res)).toBe('CHILD_IS_ADULT');
+    expect(kid(h)).toEqual(before);
+    const { profile } = (await (
+      await h.request('/api/profil')
+    ).json()) as ProfileResponse;
+    expect(profile.children).toEqual([
+      expect.objectContaining({ id: 'kid', contactDetails: null }),
+    ]);
+  });
+
+  it('sans contact saisi, le parent appelant qui a un numéro est le seul contact effectif', async () => {
+    const h = await withKid();
+    await seedAccount(h.db, {
+      id: 'p2',
+      firstName: 'Paul',
+      lastName: 'Martin',
+      birthDate: yearsAgo(42),
+    });
+    seedLink(h.db, 'kid', 'p2');
+    Object.assign(h.db.users.find((u) => u.id === 'p1') ?? {}, {
+      first_name: 'Anne',
+      last_name: 'Dupont',
+      phone: '0600000001',
+    });
+
+    const res = await h.request(
+      '/api/profil/enfants/kid',
+      send('PUT', identity(yearsAgo(10))),
+    );
+
+    expect(res.status).toBe(200);
+    const { child } = (await res.json()) as ChildResponse;
+    expect(child.contactDetails?.emergencyContacts).toEqual([
+      { name: 'Anne Dupont', phone: '0600000001', parentId: 'p1' },
+    ]);
   });
 });
 

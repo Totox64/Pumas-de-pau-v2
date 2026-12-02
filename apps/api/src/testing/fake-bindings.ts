@@ -1223,7 +1223,7 @@ export class FakeStatement {
       }
       return { success: true };
     }
-    // Child identity correction (FamilyRepository.updateChildIdentity): before
+    // Child identity correction (FamilyRepository.updateChild): before
     // `first_name = ?` below (updateAccount), which shares its prefix.
     if (
       sql.startsWith(

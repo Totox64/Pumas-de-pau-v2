@@ -372,6 +372,7 @@ describe('Profile (page /profil)', () => {
         licenceNumber: null,
         otherParent: null,
         lastBureauAdmin: false,
+        contactDetails: EMPTY_CONTACT_DETAILS,
       };
       const { fixture, compiled, dialog, profileService } = setup({
         ...ADULT,
@@ -448,6 +449,7 @@ describe('Profile (page /profil)', () => {
       licenceNumber: null,
       otherParent: null,
       lastBureauAdmin: false,
+      contactDetails: EMPTY_CONTACT_DETAILS,
     };
 
     it('un majeur voit la carte Mes enfants, pas un mineur', () => {
