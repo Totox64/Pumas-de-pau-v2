@@ -52,9 +52,8 @@ le dernier commit, checks de `ci.yml` verts, conversations résolues. Sur une
 PR du propriétaire du dépôt (`Totox64`), l'approbation est celle de la review
 Claude. Sur une PR d'un autre compte, aucune review Claude ne tourne : le
 propriétaire est demandé en review automatiquement. La règle n'impose pas qui
-approuve : tant que le propriétaire est le seul compte en écriture, c'est lui
-(DT-067). Ce merge pousse sur `main`, ce qui lance
-`cd.yml`.
+approuve : tant que le propriétaire est le seul compte humain en écriture,
+c'est lui (DT-067). Ce merge pousse sur `main`, ce qui lance `cd.yml`.
 
 - **Garder la main** : ouvrir la PR en brouillon, ou
   `gh pr merge <n> --disable-auto`. GitHub refuse l'auto-merge sur un brouillon
@@ -65,9 +64,9 @@ approuve : tant que le propriétaire est le seul compte en écriture, c'est lui
   compte qui y touche attend son approbation ; une PR du propriétaire qui y
   touche ne peut pas l'obtenir et passe par le contournement.
 - **Contournement** : sans ces approbations (review Claude indisponible, PR du
-  propriétaire sur `.github/`), seul l'admin merge, à la main : case de
-  contournement à la fusion ou `gh pr merge <n> --admin --squash`. Aucun push
-  direct sur `main`.
+  propriétaire sur `.github/`, push du propriétaire sur la PR d'un autre
+  compte), seul l'admin merge, à la main : case de contournement à la fusion ou
+  `gh pr merge <n> --admin --squash`. Aucun push direct sur `main`.
 
 ## Conformité aux décisions actées
 

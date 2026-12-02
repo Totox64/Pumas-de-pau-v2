@@ -129,11 +129,28 @@ run_verdict "[$(page "$(review 'claude[bot]' COMMENTED "$HEAD" 2025-12-31T00:00:
 assert_eq "earlier findings review then approval -> approved" approved "$out"
 assert_not_contains "review bodies are never printed" "SECRET-BODY" "$out"
 
+run_verdict "[$(page "$claude_ok" "$(review 'claude[bot]' CHANGES_REQUESTED "$HEAD" 2026-01-02T00:00:00Z "Critical: bug")")]"
+assert_eq "later changes requested -> not approved" "not approved" "$out"
+
+run_verdict "[$(page "$(review 'claude[bot]' DISMISSED "$HEAD" 2026-01-01T00:00:00Z "$(marker "$HEAD")")")]"
+assert_eq "dismissed approval -> not approved" "not approved" "$out"
+
+run_verdict 'not json'
+assert_nonzero "malformed API response fails" "$code"
+
 run_verdict "[$(page "$claude_ok")]" FAKE_GH_FAIL=1
 assert_nonzero "gh failure fails" "$code"
 
 run_verdict "[$(page "$claude_ok")]" HEAD_SHA=
 assert_nonzero "missing HEAD_SHA fails" "$code"
+
+run_verdict "[$(page "$claude_ok")]" REPO=
+assert_nonzero "missing REPO fails" "$code"
+assert_eq "missing REPO: gh never called" "" "$(cat "$work/calls")"
+
+run_verdict "[$(page "$claude_ok")]" PR_NUMBER=
+assert_nonzero "missing PR_NUMBER fails" "$code"
+assert_eq "missing PR_NUMBER: gh never called" "" "$(cat "$work/calls")"
 
 if [ "$failures" -gt 0 ]; then
   echo "$failures failure(s)"

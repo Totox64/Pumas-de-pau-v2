@@ -1253,12 +1253,12 @@ courant**, pas l'historique du raisonnement.
 - **Écarté** : job d'aiguillage en `needs` (sa panne bloquerait aussi la review du propriétaire) ;
   workflow séparé (règle répartie sur deux fichiers) ; 2 approbations (impossible sur ses PR) ;
   `required_reviewers` (organisations seulement) ; Claude Approvals (offre Team ou Enterprise).
-- **Impact** : relâchement assumé, la règle de `main` exige 1 approbation sans dire de qui : celle
-  d'un autre compte en écriture suffirait à la place de Claude (PR du propriétaire) ou du
-  propriétaire, seulement demandé en review (PR d'un autre compte). L'aiguillage suit l'auteur de la
-  PR, pas le compte qui pousse. Garantie valable tant que le propriétaire est le seul compte en
-  écriture. Une PR du propriétaire qui touche `.github/` se merge en contournement admin. Un échec de
-  la demande de review rend le job rouge ; ce n'est pas un check requis.
+- **Impact** : relâchement assumé, la règle de `main` exige 1 approbation sans dire de qui : garantie
+  valable tant que le propriétaire est le seul compte humain en écriture. Contournement admin pour
+  une PR du propriétaire qui touche `.github/` ou son push sur la PR d'autrui (l'aiguillage suit
+  l'auteur, l'approbation du dernier push est exigée). Une review Claude à findings postée après son
+  approbation sur le même head ne retire pas celle comptée par `main` (`claude-verdict.sh` la tient
+  pour retirée) : seuls ses threads bloquent. Échec de la demande de review = job rouge, non requis.
 
 ### [DT-068] Notes de frais : tickets privés en R2, plafond de stockage, export dans le navigateur
 - 2026-11-30 · actée (révisée 2026-12-01) · liens : DF-023, DT-002, DT-004, DT-006, DT-014, DT-022, DT-030, DT-043, DT-056 · arbitrage humain

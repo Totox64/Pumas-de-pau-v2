@@ -453,7 +453,7 @@ jobs:
           echo "Claude published $published review(s)/comment(s) on PR #$PR_NUMBER"
 
   # PR opened by another account than the repository owner: no model runs, the
-  # approval required by main's ruleset is the owner's (DT-067). The owner is
+  # approval expected is the owner's (DT-067). The owner is
   # added to the requested reviewers on every event, since a push dismisses
   # stale approvals. Never checks out nor prints PR content. A failed request
   # turns this job red; it is not a required check.
