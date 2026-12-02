@@ -26,6 +26,8 @@ const ROSTER: EffectifDto = {
       firstName: 'Jean',
       lastName: 'Dupont',
       isMinor: false,
+      phone: null,
+      emergencyContacts: [],
     },
   ],
 };

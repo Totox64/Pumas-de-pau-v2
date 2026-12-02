@@ -33,6 +33,8 @@ const PLAYER: RosterPlayerDto = {
   firstName: 'Jean',
   lastName: 'Dupont',
   isMinor: false,
+  phone: null,
+  emergencyContacts: [],
 };
 
 function setup(): {
