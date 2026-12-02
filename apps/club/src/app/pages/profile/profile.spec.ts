@@ -1,4 +1,6 @@
 import { TestBed } from '@angular/core/testing';
+import { NonNullableFormBuilder } from '@angular/forms';
+import { By } from '@angular/platform-browser';
 import { MatDialog } from '@angular/material/dialog';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { Router, provideRouter } from '@angular/router';
@@ -13,7 +15,10 @@ import { vi } from 'vitest';
 import { AuthService } from '../../core/auth/auth.service';
 import { ProfileService } from '../../core/profile/profile.service';
 import { SnackService } from '../../shared/snack-bar/snack.service';
+import { ContactDetailsFields } from '../../shared/contact-details/contact-details-fields';
+import { enteredContactGroup } from '../../shared/contact-details/contact-details-form';
 import { Profile } from './profile';
+import { ProfileChildren } from './profile-children';
 
 const ADULT: ProfileDto = {
   id: 'u1',
@@ -284,7 +289,7 @@ describe('Profile (page /profil)', () => {
         Array.from(compiled.querySelectorAll('.profile__form h2')).map((h) =>
           h.textContent?.trim(),
         ),
-      ).toEqual(['Identité', 'Connexion']);
+      ).toEqual(['Identité', 'Connexion', 'Coordonnées', "Contacts d'urgence"]);
       expect(byTestId(compiled, 'club-info')).not.toBeNull();
       expect(byTestId(compiled, 'password-change')).not.toBeNull();
     });
@@ -604,6 +609,7 @@ describe('Profile (page /profil)', () => {
         lastName: 'Aguirre',
         birthDate: '2011-05-02',
         email: 'julien@pumas.fr',
+        contactDetails: { phone: null, address: null, enteredContacts: [] },
       });
       expect(profileService.update.mock.calls[0][0]).not.toHaveProperty(
         'currentPassword',
@@ -768,6 +774,117 @@ describe('Profile (page /profil)', () => {
         message,
       );
       expect(auth.refresh).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('coordonnées et contacts d’urgence', () => {
+    const WITH_CONTACTS: ProfileDto = {
+      ...ADULT,
+      contactDetails: {
+        phone: '0645217890',
+        address: null,
+        enteredContacts: [{ name: 'Tante Rose', phone: '0611223344' }],
+        emergencyContacts: [
+          { name: 'Tante Rose', phone: '0611223344', parentId: null },
+          { name: 'Marie Aguirre', phone: '0699887766', parentId: 'p1' },
+        ],
+      },
+    };
+
+    function phoneInput(compiled: HTMLElement): HTMLInputElement {
+      return compiled.querySelector(
+        'app-contact-details-fields input[type="tel"]',
+      ) as HTMLInputElement;
+    }
+
+    it('initialise le téléphone depuis le profil', () => {
+      const { compiled } = setup(WITH_CONTACTS);
+
+      expect(phoneInput(compiled).value).toBe('06 45 21 78 90');
+    });
+
+    it('envoie les coordonnées normalisées avec l’identité', () => {
+      const { fixture, compiled, profileService } = setup();
+      setInput(
+        compiled,
+        'app-contact-details-fields input[type="tel"]',
+        '06 12 34 56 78',
+      );
+      fixture.detectChanges();
+      saveButton(compiled).click();
+
+      expect(profileService.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          firstName: 'Julien',
+          contactDetails: {
+            phone: '0612345678',
+            address: null,
+            enteredContacts: [],
+          },
+        }),
+      );
+    });
+
+    it('bloque l’enregistrement sur un téléphone invalide', () => {
+      const { fixture, compiled, profileService } = setup();
+      setInput(compiled, 'app-contact-details-fields input[type="tel"]', '12');
+      fixture.detectChanges();
+
+      expect(saveButton(compiled).disabled).toBe(true);
+      expect(saveStatus(compiled)).toBe('Complétez les champs signalés');
+      expect(profileService.update).not.toHaveBeenCalled();
+    });
+
+    it('réinitialise le formulaire sur le profil renvoyé', () => {
+      const { fixture, compiled, profileService } = setup();
+      profileService.update.mockReturnValue(of(WITH_CONTACTS));
+      setInput(
+        compiled,
+        'app-contact-details-fields input[type="tel"]',
+        '0645217890',
+      );
+      fixture.detectChanges();
+      saveButton(compiled).click();
+      fixture.detectChanges();
+
+      expect(phoneInput(compiled).value).toBe('06 45 21 78 90');
+      expect(
+        compiled.querySelectorAll('app-contact-details-fields input').length,
+      ).toBeGreaterThan(5);
+      expect(saveStatus(compiled)).toBe('Aucune modification');
+    });
+
+    it('passe les contacts des parents enregistrés, sans les contacts ajoutés', () => {
+      const { fixture } = setup(WITH_CONTACTS);
+      const fields = fixture.debugElement.query(
+        By.directive(ContactDetailsFields),
+      ).componentInstance as ContactDetailsFields;
+
+      expect(fields.parentContacts()).toEqual([
+        { name: 'Marie Aguirre', phone: '0699887766', parentId: 'p1' },
+      ]);
+
+      fields.form().controls.enteredContacts.push(
+        enteredContactGroup(TestBed.inject(NonNullableFormBuilder), {
+          name: 'Oncle Paul',
+          phone: '0600000000',
+        }),
+      );
+      fixture.detectChanges();
+
+      expect(fields.parentContacts()).toHaveLength(1);
+    });
+
+    it('transmet son identifiant au parent de la carte Mes enfants', () => {
+      const { fixture } = setup(ADULT);
+      const children = fixture.debugElement.query(By.directive(ProfileChildren))
+        .componentInstance as ProfileChildren;
+
+      expect(children.parent()).toEqual({
+        id: 'u1',
+        firstName: 'Julien',
+        lastName: 'Aguirre',
+      });
     });
   });
 });

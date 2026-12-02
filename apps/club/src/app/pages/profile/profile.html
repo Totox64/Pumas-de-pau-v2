@@ -132,6 +132,12 @@
           }
         </section>
 
+        <app-contact-details-fields
+          [form]="form.controls.contactDetails"
+          [parentContacts]="parentContacts()"
+          [viewerId]="p.id"
+        />
+
         <div
           class="profile__footer"
           [class.profile__footer--dirty]="!form.pristine"
@@ -165,7 +171,7 @@
   <app-profile-children
     class="profile__children"
     [children]="p.children"
-    [parent]="{ firstName: p.firstName, lastName: p.lastName }"
+    [parent]="{ id: p.id, firstName: p.firstName, lastName: p.lastName }"
     (saved)="upsertChild($event)"
     (changed)="refreshChildren()"
   />

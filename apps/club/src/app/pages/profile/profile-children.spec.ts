@@ -15,7 +15,11 @@ import { SnackService } from '../../shared/snack-bar/snack.service';
 import { ChildDialog } from './child-dialog';
 import { ProfileChildren } from './profile-children';
 
-const PARENT = { firstName: 'Julien', lastName: 'Etcheverry' };
+const PARENT = {
+  id: 'u1',
+  firstName: 'Julien',
+  lastName: 'Etcheverry',
+};
 
 const LEA: ChildDto = {
   id: 'k1',

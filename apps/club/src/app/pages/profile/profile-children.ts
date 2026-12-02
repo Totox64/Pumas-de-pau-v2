@@ -58,7 +58,7 @@ export class ProfileChildren {
 
   readonly children = input.required<readonly ChildDto[]>();
   /** The signed-in adult, named in the child dialog. */
-  readonly parent = input.required<PersonNameDto>();
+  readonly parent = input.required<PersonNameDto & { id: string }>();
   readonly saved = output<ChildDto>();
   readonly changed = output<void>();
 

@@ -1,4 +1,4 @@
-import { Component, inject, signal, viewChild } from '@angular/core';
+import { Component, computed, inject, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   FormGroupDirective,
@@ -20,6 +20,7 @@ import {
   isMinorAt,
   validBirthDate,
   type ChildDto,
+  type EmergencyContactDto,
   type ProfileDto,
   type UpdateProfileRequest,
 } from '@pumas/shared-contracts';
@@ -27,6 +28,12 @@ import { AuthService } from '../../core/auth/auth.service';
 import { apiErrorCode, isUnauthorized } from '../../core/http/api-error';
 import { SnackService } from '../../shared/snack-bar/snack.service';
 import { ProfileService } from '../../core/profile/profile.service';
+import { ContactDetailsFields } from '../../shared/contact-details/contact-details-fields';
+import {
+  contactDetailsForm,
+  enteredContactGroup,
+  toContactDetails,
+} from '../../shared/contact-details/contact-details-form';
 import { Page } from '../../shared/page/page';
 import { openConfirmDialog } from '../../shared/dialog/confirm-dialog';
 import { minorConfirmation } from './minor-confirmation';
@@ -69,6 +76,7 @@ function normalizedEmail(email: string): string {
     MatFormFieldModule,
     MatIconModule,
     MatInputModule,
+    ContactDetailsFields,
     Page,
     PasswordChange,
     ProfileChildren,
@@ -97,11 +105,20 @@ export class Profile {
   /** The typed email differs from the saved one: the current password is required. */
   protected readonly emailChanged = signal(false);
 
+  /** Saved contacts coming from a parent: a contact added but not saved does not move them. */
+  protected readonly parentContacts = computed<readonly EmergencyContactDto[]>(
+    () =>
+      this.profile()?.contactDetails.emergencyContacts.filter(
+        (c) => c.parentId !== null,
+      ) ?? [],
+  );
+
   protected readonly form = this.fb.group({
     firstName: ['', [Validators.required, notBlank]],
     lastName: ['', [Validators.required, notBlank]],
     birthDate: ['', [Validators.required, birthDateValidator]],
     email: ['', [Validators.required, Validators.email]],
+    contactDetails: contactDetailsForm(this.fb, null),
     currentPassword: this.fb.control(
       { value: '', disabled: true },
       Validators.required,
@@ -232,11 +249,23 @@ export class Profile {
    */
   private show(profile: ProfileDto): void {
     this.profile.set(profile);
+    // Entered contacts: the array gets the saved length before the reset.
+    const contacts = this.form.controls.contactDetails.controls.enteredContacts;
+    contacts.clear({ emitEvent: false });
+    for (const contact of profile.contactDetails.enteredContacts) {
+      contacts.push(enteredContactGroup(this.fb, contact), {
+        emitEvent: false,
+      });
+    }
     const value = {
       firstName: profile.firstName,
       lastName: profile.lastName,
       birthDate: profile.birthDate,
       email: profile.email,
+      contactDetails: contactDetailsForm(
+        this.fb,
+        profile.contactDetails,
+      ).getRawValue(),
       currentPassword: '',
     };
     // `resetForm` also clears the directive's `submitted` flag, which would
@@ -268,6 +297,7 @@ export class Profile {
       lastName: raw.lastName.trim(),
       birthDate: raw.birthDate,
       email: raw.email.trim(),
+      contactDetails: toContactDetails(raw.contactDetails),
       ...(this.emailChanged() ? { currentPassword: raw.currentPassword } : {}),
     };
   }
