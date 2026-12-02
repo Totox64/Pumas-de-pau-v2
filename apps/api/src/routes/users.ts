@@ -24,7 +24,6 @@ import {
   LicenceAlreadyUsedError,
   UserRepository,
   type UpdateAccountInput,
-  type UserRecord,
   hasAccess,
   inOfficialsScope,
   toAccountDto,
@@ -36,6 +35,7 @@ import {
 import { runInBackground } from '../http/background-task';
 import { toContactDetailsDto } from '../contact-details/emergency-contacts';
 import { FamilyRepository } from '../family/family-repository';
+import { isEffectiveLink, parentsByChild } from '../family/family-rules';
 import {
   effectiveChildrenOf,
   effectiveLinkIndex,
@@ -141,16 +141,21 @@ export const usersRoute = new Hono<AppEnv>()
     ]);
     const family = effectiveLinkIndex(list, links, now);
     const byId = new Map(list.map((u) => [u.id, u]));
-    const parentsOf = (id: string): UserRecord[] =>
-      (family.get(id)?.parentIds ?? []).flatMap((p) => byId.get(p) ?? []);
+    const parentsOf = parentsByChild(
+      links.filter((l) => {
+        const child = byId.get(l.childId);
+        return child !== undefined && isEffectiveLink(child, now);
+      }),
+      byId,
+    );
     const body: UsersListResponse = {
       accounts: list.map((u) =>
         toAccountDto(
           u,
+          toContactDetailsDto(u, parentsOf.get(u.id) ?? []),
           now,
           states.get(u.id),
           family.get(u.id),
-          toContactDetailsDto(u, parentsOf(u.id)),
         ),
       ),
     };

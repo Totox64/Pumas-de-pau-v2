@@ -6,7 +6,7 @@ import {
 } from '@pumas/shared-contracts';
 import { UserRepository, type UserRecord } from '../auth/users';
 import { FamilyRepository } from '../family/family-repository';
-import { isEffectiveLink } from '../family/family-rules';
+import { isEffectiveLink, parentsByChild } from '../family/family-rules';
 
 /**
  * Effective emergency contacts (DF-024): the typed contacts first, then the
@@ -66,12 +66,7 @@ export async function loadContactDetails(
   const parents = new Map(
     (await new UserRepository(db).findByIds(parentIds)).map((p) => [p.id, p]),
   );
-  const parentsOf = new Map<string, UserRecord[]>();
-  for (const { childId, parentId } of links) {
-    const parent = parents.get(parentId);
-    if (parent)
-      parentsOf.set(childId, [...(parentsOf.get(childId) ?? []), parent]);
-  }
+  const parentsOf = parentsByChild(links, parents);
   return new Map(
     users.map((u) => [u.id, toContactDetailsDto(u, parentsOf.get(u.id) ?? [])]),
   );

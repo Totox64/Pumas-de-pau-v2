@@ -11,6 +11,7 @@ import type { UserRecord } from '../auth/users';
 import { toContactDetailsDto } from '../contact-details/emergency-contacts';
 import { TeamRepository } from '../referentiel/teams';
 import { FamilyRepository } from './family-repository';
+import { parentsByChild } from './family-rules';
 
 export interface ChildProjectionInput {
   readonly child: UserRecord;
@@ -80,23 +81,18 @@ export async function loadChildren(
     new FamilyRepository(env.DB).linksOf(children.map((c) => c.id)),
     users.countAdminsWithAccess(),
   ]);
-  const parentIdsOf = new Map<string, string[]>();
-  for (const { childId, parentId: id } of links) {
-    parentIdsOf.set(childId, [...(parentIdsOf.get(childId) ?? []), id]);
-  }
   // Every parent, the caller included: it is one of the emergency contacts.
   const parentIds = [...new Set(links.map((l) => l.parentId))];
-  const parents = new Map(
-    (await users.findByIds(parentIds)).map((u) => [u.id, u]),
+  const parentsOf = parentsByChild(
+    links,
+    new Map((await users.findByIds(parentIds)).map((u) => [u.id, u])),
   );
   const refOf = (list: readonly NamedRefDto[], id: string) => {
     const found = list.find((item) => item.id === id);
     return found ? { id: found.id, name: found.name } : null;
   };
   return children.map((child) => {
-    const childParents = (parentIdsOf.get(child.id) ?? []).flatMap(
-      (id) => parents.get(id) ?? [],
-    );
+    const childParents = parentsOf.get(child.id) ?? [];
     return toChildDto({
       child,
       teams: child.teamIds.flatMap((id) => refOf(teams, id) ?? []),

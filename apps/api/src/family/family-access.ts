@@ -123,5 +123,8 @@ export async function loadAccountDto(
     effectiveFamilyOf(db, id, now),
     loadContactDetails(db, [user], now),
   ]);
-  return toAccountDto(user, now, reset, family, contactDetails.get(id));
+  const details = contactDetails.get(id);
+  // loadContactDetails maps every account it is given.
+  if (!details) throw new Error('Contact details missing for the account');
+  return toAccountDto(user, details, now, reset, family);
 }

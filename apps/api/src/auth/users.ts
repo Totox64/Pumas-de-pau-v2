@@ -1,10 +1,4 @@
-import {
-  DIPLOMA_CODES,
-  EMPTY_CONTACT_DETAILS,
-  ageAt,
-  clubNow,
-  isRole,
-} from '@pumas/shared-contracts';
+import { DIPLOMA_CODES, ageAt, clubNow, isRole } from '@pumas/shared-contracts';
 import type {
   AccountDto,
   ContactDetails,
@@ -167,16 +161,19 @@ export interface PasswordResetState {
   readonly linkExpiresAt: string | null;
 }
 
-/** Row of the accounts page (age computed at read time). */
+/**
+ * Row of the accounts page (age computed at read time). `contactDetails` is
+ * required: the caller resolves the emergency contacts.
+ */
 export function toAccountDto(
   user: UserRecord,
+  contactDetails: ContactDetailsDto,
   now: Date = new Date(),
   reset: PasswordResetState = { requestedAt: null, linkExpiresAt: null },
   family: {
     parentIds: readonly string[];
     childIds: readonly string[];
   } = { parentIds: [], childIds: [] },
-  contactDetails: ContactDetailsDto = EMPTY_CONTACT_DETAILS,
 ): AccountDto {
   return {
     id: user.id,
