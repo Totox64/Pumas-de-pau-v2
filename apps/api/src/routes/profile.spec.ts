@@ -212,11 +212,180 @@ describe('/profil : requêtes D1 bornées', () => {
         lastName: 'Bidegain',
         birthDate: seedYearsAgo(41),
         email: 'sophie@x.fr',
+        contactDetails: {
+          phone: '0645217890',
+          address: null,
+          enteredContacts: [{ name: 'Jean Bidegain', phone: '0612345678' }],
+        },
       }),
     });
 
     expect(res.status).toBe(200);
     expect(prepare.mock.calls.length).toBeLessThanOrEqual(D1_QUERY_LIMIT);
+  });
+});
+
+describe('/profil : coordonnées et contacts d’urgence', () => {
+  const contactDetails = {
+    phone: '06 45 21 78 90',
+    address: {
+      street: '12 rue des Pyrénées',
+      postalCode: '64000',
+      city: 'Pau',
+    },
+    enteredContacts: [
+      { name: 'Jean Bidegain', phone: '06.12.34.56.78' },
+      { name: 'Ana Etche', phone: '+34 612 345 678' },
+    ],
+  };
+  const saved = {
+    phone: '0645217890',
+    address: {
+      street: '12 rue des Pyrénées',
+      postalCode: '64000',
+      city: 'Pau',
+    },
+    enteredContacts: [
+      { name: 'Jean Bidegain', phone: '0612345678' },
+      { name: 'Ana Etche', phone: '+34612345678' },
+    ],
+    emergencyContacts: [
+      { name: 'Jean Bidegain', phone: '0612345678', parentId: null },
+      { name: 'Ana Etche', phone: '+34612345678', parentId: null },
+    ],
+  };
+  const identity = {
+    firstName: 'Sophie',
+    lastName: 'Bidegain',
+    birthDate: '1987-07-02',
+    email: 'sophie@x.fr',
+  };
+
+  function put(
+    cli: ReturnType<ReturnType<typeof harness>['client']>,
+    payload: unknown,
+  ): Promise<Response> {
+    return cli('/api/profil', {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+  }
+
+  it('PUT /profil avec les coordonnées : normalisées dans la réponse et relues par GET', async () => {
+    const h = harness();
+    await seed(h);
+    const cli = await login(h);
+
+    const res = await put(cli, { ...identity, contactDetails });
+
+    expect(res.status).toBe(200);
+    expect(
+      ((await res.json()) as ProfileResponse).profile.contactDetails,
+    ).toEqual(saved);
+    const { profile } = (await (
+      await cli('/api/profil')
+    ).json()) as ProfileResponse;
+    expect(profile.contactDetails).toEqual(saved);
+  });
+
+  it('PUT /profil sans coordonnées laisse celles enregistrées intactes', async () => {
+    const h = harness();
+    await seed(h);
+    const cli = await login(h);
+    await put(cli, { ...identity, contactDetails });
+
+    const res = await put(cli, { ...identity, firstName: 'Sophia' });
+
+    expect(res.status).toBe(200);
+    const { profile } = (await res.json()) as ProfileResponse;
+    expect(profile.firstName).toBe('Sophia');
+    expect(profile.contactDetails).toEqual(saved);
+  });
+
+  it('PUT /profil avec un téléphone invalide : 400, rien d’écrit (ni l’identité)', async () => {
+    const h = harness();
+    await seed(h);
+    const before = { ...h.db.users[0] };
+
+    const res = await put(await login(h), {
+      ...identity,
+      firstName: 'Sophia',
+      contactDetails: { ...contactDetails, phone: '123' },
+    });
+
+    expect(res.status).toBe(400);
+    expect(((await res.json()) as { error: { code: string } }).error.code).toBe(
+      'VALIDATION_ERROR',
+    );
+    expect(h.db.users[0]).toEqual(before);
+  });
+
+  it('GET /profil d’un mineur sans contact saisi : le parent qui a un numéro devient contact', async () => {
+    const h = harness();
+    const id = await seed(h, seedYearsAgo(14));
+    await seedAccount(h.db, {
+      id: 'mum',
+      firstName: 'Marie',
+      lastName: 'Bidegain',
+      birthDate: seedYearsAgo(44),
+    });
+    await seedAccount(h.db, {
+      id: 'dad',
+      firstName: 'Paul',
+      lastName: 'Bidegain',
+      birthDate: seedYearsAgo(45),
+    });
+    seedLink(h.db, id, 'mum');
+    seedLink(h.db, id, 'dad');
+    const dad = h.db.users.find((u) => u.id === 'dad');
+    if (!dad) throw new Error('missing parent');
+    dad.phone = '0611223344';
+    dad.address_street = '3 rue du Parc';
+    dad.address_postal_code = '64000';
+    dad.address_city = 'Pau';
+
+    const { profile } = (await (
+      await (
+        await login(h)
+      )('/api/profil')
+    ).json()) as ProfileResponse;
+
+    expect(profile.contactDetails.emergencyContacts).toEqual([
+      { name: 'Paul Bidegain', phone: '0611223344', parentId: 'dad' },
+    ]);
+    expect(profile.parents[0]).toEqual({
+      firstName: 'Marie',
+      lastName: 'Bidegain',
+    });
+    expect(profile.parents[1]).toEqual({
+      firstName: 'Paul',
+      lastName: 'Bidegain',
+    });
+  });
+
+  it('GET /profil d’un adulte : seuls ses contacts saisis, pas ceux de ses parents', async () => {
+    const h = harness();
+    const id = await seed(h, seedYearsAgo(30));
+    await seedAccount(h.db, { id: 'mum', birthDate: seedYearsAgo(60) });
+    seedLink(h.db, id, 'mum');
+    const mum = h.db.users.find((u) => u.id === 'mum');
+    if (!mum) throw new Error('missing parent');
+    mum.phone = '0611223344';
+    const me = h.db.users.find((u) => u.id === id);
+    if (!me) throw new Error('missing account');
+    me.emergency_contact1_name = 'Jean Bidegain';
+    me.emergency_contact1_phone = '0612345678';
+
+    const { profile } = (await (
+      await (
+        await login(h)
+      )('/api/profil')
+    ).json()) as ProfileResponse;
+
+    expect(profile.contactDetails.emergencyContacts).toEqual([
+      { name: 'Jean Bidegain', phone: '0612345678', parentId: null },
+    ]);
   });
 });
 

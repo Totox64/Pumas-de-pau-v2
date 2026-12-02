@@ -5,6 +5,7 @@ import {
   inviteAt,
 } from '@pumas/shared-contracts';
 import type { DiplomaCode } from '@pumas/shared-contracts';
+import { CONTACT_DETAILS_UPDATE_SQL } from '../contact-details/contact-details-sql';
 import type { ContactDetailsRow } from '../contact-details/contact-details-sql';
 import { LINKED } from '../family/family-repository';
 
@@ -1126,6 +1127,32 @@ export class FakeStatement {
         row.password_salt = null;
         row.password_iterations = null;
         row.session_generation += 1;
+        row.updated_at = ts;
+      }
+      return { success: true, meta: { changes: row ? 1 : 0 } };
+    }
+    if (sql === CONTACT_DETAILS_UPDATE_SQL) {
+      const [
+        phone,
+        street,
+        postalCode,
+        city,
+        contact1Name,
+        contact1Phone,
+        contact2Name,
+        contact2Phone,
+        id,
+      ] = a as [...(string | null)[], string];
+      const row = db.users.find((r) => r.id === id);
+      if (row) {
+        row.phone = phone;
+        row.address_street = street;
+        row.address_postal_code = postalCode;
+        row.address_city = city;
+        row.emergency_contact1_name = contact1Name;
+        row.emergency_contact1_phone = contact1Phone;
+        row.emergency_contact2_name = contact2Name;
+        row.emergency_contact2_phone = contact2Phone;
         row.updated_at = ts;
       }
       return { success: true, meta: { changes: row ? 1 : 0 } };

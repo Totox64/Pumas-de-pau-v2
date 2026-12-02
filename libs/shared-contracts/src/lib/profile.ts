@@ -1,4 +1,5 @@
 import type { Role } from './auth';
+import type { ContactDetails, ContactDetailsDto } from './contact-details';
 import type { ChildDto } from './family';
 import type { NamedRefDto, PersonNameDto } from './refs';
 import type { DiplomaValidity } from './diploma-validity';
@@ -37,6 +38,8 @@ export interface ProfileDto {
   readonly parents: readonly PersonNameDto[];
   /** Effective children, most recent first. */
   readonly children: readonly ChildDto[];
+  /** Own contact details and effective emergency contacts (DF-024). */
+  readonly contactDetails: ContactDetailsDto;
 }
 
 /** `GET /profil` and `PUT /profil` response. */
@@ -52,6 +55,8 @@ export interface UpdateProfileRequest {
   readonly email: string;
   /** Required when `email` changes. */
   readonly currentPassword?: string;
+  /** Absent = stored contact details unchanged; present = full replacement. */
+  readonly contactDetails?: ContactDetails;
 }
 
 /** `PUT /profil/mot-de-passe` body. */

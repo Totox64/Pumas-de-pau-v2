@@ -4,6 +4,7 @@ import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { Router, provideRouter } from '@angular/router';
 import {
   AUTH_ERROR_CODES,
+  EMPTY_CONTACT_DETAILS,
   type ChildDto,
   type ProfileDto,
 } from '@pumas/shared-contracts';
@@ -39,6 +40,7 @@ const ADULT: ProfileDto = {
       expiresAt: '2025-09-03',
     },
   ],
+  contactDetails: EMPTY_CONTACT_DETAILS,
 };
 
 const MINOR: ProfileDto = {
