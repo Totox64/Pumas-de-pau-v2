@@ -9,10 +9,11 @@
 }
 // Fixed layout: each column has the width of its <col>, a longer text is cut
 // ("…"); the place (column 3) takes the rest. In column order: date, team,
-// place, payee, total, tickets, state.
+// place, payee, total, tickets, state. The minimum width keeps the place at
+// 120 px or more: below it, the wrap scrolls instead.
 .expense-reports__table {
   width: 100%;
-  min-width: 760px;
+  min-width: 820px;
   table-layout: fixed;
   border-collapse: collapse;
   font: var(--mat-sys-body-medium);
@@ -20,7 +21,7 @@
     width: 100px;
   }
   col:nth-child(2) {
-    width: 64px;
+    width: 120px;
   }
   col:nth-child(4) {
     width: 170px;
@@ -63,7 +64,8 @@
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
-// The payee is cut by the ellipsis in its column.
+// The team and the payee are cut by the ellipsis in their column.
+.expense-reports__table td.expense-reports__team-name,
 .expense-reports__table td.expense-reports__payee {
   overflow: hidden;
   white-space: nowrap;

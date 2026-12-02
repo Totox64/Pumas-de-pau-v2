@@ -223,13 +223,18 @@ confidentialité de la vitrine, voir [`vitrine.md`](vitrine.md)).
   équipes, de la plus récente à la plus ancienne (date, équipe, lieu, personne
   à rembourser, total, tickets, état ; cartes sur téléphone). « Nouvelle note »
   ouvre le formulaire ; toucher une note ouvre son détail, avec modification
-  et suppression tant qu'elle est non payée.
+  et suppression tant qu'elle est non payée. Dans le tableau, le nom d'équipe
+  tient sur une ligne : un nom trop long est coupé par « … » et s'affiche en
+  entier dans une infobulle au survol, seulement s'il est coupé (comme le
+  lieu).
 - **Bureau** : carte « Notes de frais » du hub `/bureau-admin`, page
   `/bureau-admin/notes-de-frais` (`roleGuard('bureau-admin')`) : toutes les
   notes, deux filtres combinables (état : Toutes / Non payé / Payé ; équipe),
   jauge de stockage, et sur chaque note : marquer payée, exporter, menu
   (ouvrir, modifier, repasser à non payé, supprimer). Table à colonnes fixes dès
-  1200 px, cartes en dessous. La suppression passe par la confirmation
+  1200 px, cartes en dessous ; l'équipe, le lieu, la personne à rembourser et
+  le déposant y tiennent sur une ligne, coupés par « … » avec le texte entier
+  en infobulle s'ils sont coupés. La suppression passe par la confirmation
   partagée, qui signale une note payée jamais exportée.
 - **Formulaire** (dialogue partagé par les deux pages, création et
   modification) : en tête, un encart d'avertissement toujours visible, « Les
@@ -291,4 +296,4 @@ confidentialité de la vitrine, voir [`vitrine.md`](vitrine.md)).
   DT-022, DT-030, DT-034, DT-043.
 
 ## Dernière mise à jour
-2026-12-01
+2026-12-02

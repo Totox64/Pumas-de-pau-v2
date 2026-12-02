@@ -268,27 +268,44 @@ describe('Notes de frais (page de gestion du bureau)', () => {
     expect(stateTips[4]).toBe('Payé le 20/11/2026');
   });
 
-  it('l’infobulle d’un texte coupé ne dépend que de ce texte (lieu, à rembourser, déposant)', () => {
+  /** First row tooltips (team, place, payee, depositor) when only `cutClass` overflows. */
+  function firstRowTips(cutClass: string): MatTooltip[] {
     const scroll = vi
       .spyOn(HTMLElement.prototype, 'scrollWidth', 'get')
       .mockImplementation(function (this: HTMLElement) {
-        return this.classList.contains('expense-reports-admin__person')
-          ? 200
-          : 0;
+        return this.classList.contains(cutClass) ? 200 : 0;
       });
     const { fixture } = setup();
     fixture.detectChanges();
     const tips = fixture.debugElement
       .queryAll(By.directive(MatTooltip))
-      .filter(
-        (d) =>
-          d.nativeElement.classList.contains('expense-reports-admin__person') ||
-          d.nativeElement.classList.contains('expense-reports-admin__place'),
+      .filter((d) =>
+        [
+          'expense-reports-admin__team-name',
+          'expense-reports-admin__place',
+          'expense-reports-admin__person',
+        ].some((c) => d.nativeElement.classList.contains(c)),
       )
-      .map((d) => d.injector.get(MatTooltip).disabled);
+      .map((d) => d.injector.get(MatTooltip));
     scroll.mockRestore();
-    // Per row: place (not cut), payee and depositor (cut).
-    expect(tips.slice(0, 3)).toEqual([true, false, false]);
+    return tips.slice(0, 4);
+  }
+
+  it('une équipe coupée porte son infobulle, le lieu et les personnes entiers n’en ont pas', () => {
+    const tips = firstRowTips('expense-reports-admin__team-name');
+    expect(tips.map((t) => t.disabled)).toEqual([false, true, true, true]);
+    expect(tips[0].message).toBe('U15');
+  });
+
+  it('un lieu coupé porte son infobulle, l’équipe et les personnes entières n’en ont pas', () => {
+    const tips = firstRowTips('expense-reports-admin__place');
+    expect(tips.map((t) => t.disabled)).toEqual([true, false, true, true]);
+    expect(tips[1].message).toBe('Stade municipal, Oloron-Sainte-Marie');
+  });
+
+  it('des personnes coupées portent leur infobulle, l’équipe et le lieu entiers n’en ont pas', () => {
+    const tips = firstRowTips('expense-reports-admin__person');
+    expect(tips.map((t) => t.disabled)).toEqual([true, true, false, false]);
   });
 
   it('propose les filtres par état et par équipe', () => {
