@@ -16,13 +16,18 @@ import {
   convertToParamMap,
   provideRouter,
 } from '@angular/router';
-import { EMPTY_CONTACT_DETAILS, accountsUrl } from '@pumas/shared-contracts';
+import {
+  EMPTY_CONTACT_DETAILS,
+  accountsUrl,
+  clubToday,
+} from '@pumas/shared-contracts';
 import { EMPTY, NEVER, Subject, of, throwError, type Observable } from 'rxjs';
 import { onTestFinished, vi } from 'vitest';
 import type { AccountDto, TeamDto, UserDto } from '@pumas/shared-contracts';
 import { AuthService } from '../../core/auth/auth.service';
 import { SnackService } from '../../shared/snack-bar/snack.service';
 import { Accounts } from './accounts';
+import { accountsCsv } from './accounts-csv';
 
 const ME: UserDto = {
   id: 'me',
@@ -183,7 +188,12 @@ function expectCut(text: DebugElement, full: string) {
 function setup(
   dialogOpen = vi.fn(),
   queryParams: Record<string, string> = {},
-  { cards = false, accounts = ACCOUNTS, deferTeams = false } = {},
+  {
+    cards = false,
+    accounts = ACCOUNTS,
+    deferTeams = false,
+    deferAccounts = false,
+  } = {},
 ) {
   const snack = { show: vi.fn(() => EMPTY) };
   TestBed.configureTestingModule({
@@ -226,7 +236,11 @@ function setup(
   const fixture = TestBed.createComponent(Accounts);
   const http = TestBed.inject(HttpTestingController);
   fixture.detectChanges();
-  http.expectOne('/api/users').flush({ accounts });
+  const flushAccounts = () => {
+    http.expectOne('/api/users').flush({ accounts });
+    fixture.detectChanges();
+  };
+  if (!deferAccounts) http.expectOne('/api/users').flush({ accounts });
   const flushTeams = () => {
     http.expectOne('/api/teams').flush({ teams: TEAMS });
     fixture.detectChanges();
@@ -237,6 +251,7 @@ function setup(
     http,
     snack,
     flushTeams,
+    flushAccounts,
     el: fixture.nativeElement as HTMLElement,
   };
 }
@@ -421,6 +436,86 @@ describe('Comptes (page bureau-admin)', () => {
     c['search'].set('laborde');
     fixture.detectChanges();
     expect(el.querySelectorAll('[data-testid="account-row"]')).toHaveLength(1);
+  });
+
+  describe('export CSV', () => {
+    const realCreate = URL.createObjectURL;
+    const realRevoke = URL.revokeObjectURL;
+    let createObjectURL: ReturnType<typeof vi.fn>;
+    let click: ReturnType<typeof vi.spyOn>;
+
+    beforeEach(() => {
+      createObjectURL = vi.fn(() => 'blob:csv');
+      URL.createObjectURL =
+        createObjectURL as unknown as typeof URL.createObjectURL;
+      URL.revokeObjectURL = vi.fn() as unknown as typeof URL.revokeObjectURL;
+      click = vi
+        .spyOn(HTMLAnchorElement.prototype, 'click')
+        .mockImplementation(() => undefined);
+    });
+
+    afterEach(() => {
+      URL.createObjectURL = realCreate;
+      URL.revokeObjectURL = realRevoke;
+      click.mockRestore();
+    });
+
+    const exportButton = (el: HTMLElement) =>
+      el.querySelector('[data-testid="export-csv"]') as HTMLButtonElement;
+
+    /** jsdom's Blob has no `text()`; the BOM is kept to compare it. */
+    const blobText = (blob: Blob) =>
+      new Promise<string>((resolve) => {
+        const reader = new FileReader();
+        reader.onload = () =>
+          resolve(
+            new TextDecoder('utf-8', { ignoreBOM: true }).decode(
+              reader.result as ArrayBuffer,
+            ),
+          );
+        reader.readAsArrayBuffer(blob);
+      });
+
+    it('« Exporter (CSV) » : bouton contour à droite de la recherche, inactif tant que la liste n’est pas chargée', () => {
+      const { el, flushAccounts } = setup(vi.fn(), {}, { deferAccounts: true });
+      const button = exportButton(el);
+      expect(button.parentElement?.matches('.page__actions')).toBe(true);
+      expect(button.previousElementSibling?.matches('.accounts__search')).toBe(
+        true,
+      );
+      expect(button.hasAttribute('mat-stroked-button')).toBe(true);
+      expect(button.querySelector('mat-icon')?.textContent?.trim()).toBe(
+        'download',
+      );
+      expect(button.textContent).toContain('Exporter (CSV)');
+      expect(button.disabled).toBe(true);
+      flushAccounts();
+      expect(exportButton(el).disabled).toBe(false);
+    });
+
+    it('reste inactif quand la liste n’a pas pu être chargée', () => {
+      const { el, http, fixture } = setup(vi.fn(), {}, { deferAccounts: true });
+      http
+        .expectOne('/api/users')
+        .flush({}, { status: 500, statusText: 'Server Error' });
+      fixture.detectChanges();
+      expect(exportButton(el).disabled).toBe(true);
+    });
+
+    it('exporte tous les comptes chargés, quels que soient le filtre et la recherche', async () => {
+      const { el, fixture } = setup();
+      const c = fixture.componentInstance;
+      c['setFilter']('sans-role');
+      c['search'].set('laborde');
+      fixture.detectChanges();
+      exportButton(el).click();
+      expect(click).toHaveBeenCalledTimes(1);
+      const link = click.mock.contexts[0] as HTMLAnchorElement;
+      expect(link.download).toBe(`comptes-${clubToday()}.csv`);
+      const blob = createObjectURL.mock.calls[0][0] as Blob;
+      expect(blob.type).toBe('text/csv;charset=utf-8');
+      expect(await blobText(blob)).toBe(accountsCsv(ACCOUNTS));
+    });
   });
 
   it('ouvre le dialogue d’édition avec les données et met la ligne à jour au retour', () => {

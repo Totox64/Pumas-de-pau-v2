@@ -13,6 +13,13 @@
     width: 100%;
   }
 }
+// Tertiary action right of the search; compact: under it, full width.
+.accounts__export {
+  min-height: 48px;
+  @media (max-width: 959.98px) {
+    width: 100%;
+  }
+}
 .accounts__filters,
 .accounts__sort-keys {
   display: flex;

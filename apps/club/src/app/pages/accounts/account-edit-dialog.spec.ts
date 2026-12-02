@@ -140,6 +140,32 @@ describe('AccountEditDialog', () => {
     });
   });
 
+  it('coordonnées en lecture seule après le formulaire, avant Famille ; « Enregistrer » ne les envoie pas', () => {
+    const { fixture, el, http } = setup(false, vi.fn(), {
+      contactDetails: {
+        phone: '0698765432',
+        address: {
+          street: '4 chemin de Bordeneuve, bât. B',
+          postalCode: '64230',
+          city: 'Lescar',
+        },
+        enteredContacts: [{ name: 'Amaia Lasserre', phone: '0611223344' }],
+        emergencyContacts: [
+          { name: 'Amaia Lasserre', phone: '0611223344', parentId: null },
+        ],
+      },
+    });
+    // Right after the form (outside it), right before the family zones.
+    const details = el.querySelector('app-account-contact-details');
+    expect(details?.previousElementSibling?.matches('form')).toBe(true);
+    expect(details?.nextElementSibling?.tagName).toBe('APP-ACCOUNT-FAMILY');
+    expect(details?.textContent).toContain('06 98 76 54 32');
+    expect(details?.textContent).toContain('Amaia Lasserre');
+    fixture.componentInstance['save']();
+    const req = http.expectOne('/api/users/a');
+    expect(req.request.body).not.toHaveProperty('contactDetails');
+  });
+
   it('cinq rôles dans l’ordre de la charte, sans phrase de description', () => {
     const { el } = setup();
     const labels = Array.from(
@@ -421,7 +447,7 @@ describe('AccountEditDialog', () => {
     expect(c['form'].controls.birthDate.value).toBe('2012-02-08');
   });
 
-  it('place les zones famille entre le formulaire et le mot de passe et prévient la page d’un lien modifié', () => {
+  it('place les zones famille entre les coordonnées et le mot de passe et prévient la page d’un lien modifié', () => {
     const parent: AccountDto = {
       ...ACCOUNT,
       id: 'p',
@@ -436,7 +462,9 @@ describe('AccountEditDialog', () => {
       [parent],
     );
     const family = el.querySelector('app-account-family');
-    expect(family?.previousElementSibling?.tagName).toBe('FORM');
+    expect(family?.previousElementSibling?.tagName).toBe(
+      'APP-ACCOUNT-CONTACT-DETAILS',
+    );
     expect(family?.nextElementSibling?.getAttribute('data-testid')).toBe(
       'password-zone',
     );

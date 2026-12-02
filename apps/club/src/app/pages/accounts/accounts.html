@@ -16,6 +16,18 @@
       aria-label="Rechercher un compte"
     />
   </mat-form-field>
+  <button
+    pageActions
+    mat-stroked-button
+    type="button"
+    class="accounts__export"
+    data-testid="export-csv"
+    [disabled]="!accountsLoaded()"
+    (click)="exportCsv()"
+  >
+    <mat-icon>download</mat-icon>
+    Exporter (CSV)
+  </button>
 
   <div class="accounts">
     <mat-chip-listbox
