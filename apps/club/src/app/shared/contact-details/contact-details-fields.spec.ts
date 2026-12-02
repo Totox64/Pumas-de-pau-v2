@@ -187,6 +187,14 @@ describe('ContactDetailsFields', () => {
     expect(tooltip.touchGestures).toBe('on');
   });
 
+  it('le nom accessible du champ Adresse est « Adresse », sans le bouton d’info', () => {
+    const { field } = setup();
+    const street = field('Adresse');
+    // aria-label takes precedence over the <label>, which holds the button.
+    expect(street.getAttribute('aria-label')).toBe('Adresse');
+    expect(street.hasAttribute('aria-labelledby')).toBe(false);
+  });
+
   it('« Ajouter un contact » ajoute un contact Nom + Téléphone, et disparaît à deux contacts saisis', () => {
     const { addButton, click, enteredContacts, labels, field, details } =
       setup();

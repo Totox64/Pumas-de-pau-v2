@@ -5,9 +5,7 @@ import { RouterLink } from '@angular/router';
 import type { EventTeamDto } from '@pumas/shared-contracts';
 import { EventsService } from '../../core/events/events.service';
 import { Page } from '../../shared/page/page';
-
-/** Query params telling the roster page it was reached from "Mes équipes". */
-export const FROM_MY_TEAMS = { depuis: 'mes-equipes' } as const;
+import { FROM_MY_TEAMS } from './my-teams-link';
 
 /**
  * "Mes équipes": the teams the caller coaches (`coached` of

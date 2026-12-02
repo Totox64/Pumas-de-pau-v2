@@ -50,8 +50,10 @@
         <mat-icon aria-hidden="true">info</mat-icon>
       </button></mat-label
     >
+    <!-- The label holds the info button: name the input on its own. -->
     <input
       matInput
+      aria-label="Adresse"
       [formControl]="address.street"
       [errorStateMatcher]="groupErrors"
       maxlength="120"

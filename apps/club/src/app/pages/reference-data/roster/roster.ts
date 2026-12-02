@@ -6,7 +6,7 @@ import { AuthService } from '../../../core/auth/auth.service';
 import { ReferentielService } from '../../../core/referentiel/referentiel.service';
 import { PhoneLink } from '../../../shared/contact-details/phone-link';
 import { type Crumb, Page } from '../../../shared/page/page';
-import { FROM_MY_TEAMS } from '../../my-teams/my-teams';
+import { FROM_MY_TEAMS } from '../../my-teams/my-teams-link';
 import { REFERENCE_DATA_BREADCRUMB } from '../reference-data-breadcrumb';
 
 const MY_TEAMS_BREADCRUMB: readonly Crumb[] = [

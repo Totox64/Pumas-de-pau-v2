@@ -7,7 +7,8 @@ import { TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { provideRouter } from '@angular/router';
 import type { EventTeamDto } from '@pumas/shared-contracts';
-import { FROM_MY_TEAMS, MyTeams } from './my-teams';
+import { MyTeams } from './my-teams';
+import { FROM_MY_TEAMS } from './my-teams-link';
 
 function team(id: string, name: string, coached: boolean): EventTeamDto {
   return {
