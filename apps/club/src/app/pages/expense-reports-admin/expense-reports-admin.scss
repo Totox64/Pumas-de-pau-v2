@@ -57,14 +57,11 @@
   col:nth-child(10) {
     width: 168px;
   }
-  // Mockup proportions once the content is wide enough for them.
+  // Mockup proportions once the content is wide enough for them; the persons
+  // keep 124 px so that the place keeps room next to the 120 px team.
   @media (min-width: 1260px) {
     col:nth-child(1) {
       width: 100px;
-    }
-    col:nth-child(4),
-    col:nth-child(5) {
-      width: 150px;
     }
     col:nth-child(6) {
       width: 100px;
