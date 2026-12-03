@@ -4,7 +4,9 @@
 Le `bureau-admin` gère un référentiel unique de **catégories** et d'**équipes**,
 consulté ensuite sans re-saisie par toutes les fonctions du club. L'**effectif**
 d'une équipe est lu à partir des **comptes joueurs** et réservé aux coachs de
-l'équipe ; aucune donnée personnelle de joueur n'est exposée en public.
+l'équipe, avec le téléphone et les contacts d'urgence de chaque joueur (jamais
+son adresse) ; aucune donnée personnelle de joueur n'est exposée en public. Les
+coachs y accèdent par l'entrée « Mes équipes ».
 
 ## Pourquoi
 Éviter de recréer, story après story, des silos de données pour les
@@ -51,7 +53,7 @@ Le cloisonnement est appliqué **côté API uniquement** (cohérent
 |--------|--------|--------------|
 | `CategoryDto` | Catégorie du club (jeunes, séniors, féminines…) | — |
 | `TeamDto` | Équipe | rattachée à une `categoryId` |
-| `RosterPlayerDto` | Joueur d'un effectif : `id` (id du compte), `firstName`, `lastName`, `isMinor` dérivé | compte au rôle `joueur` dont `user_played_teams` contient l'équipe |
+| `RosterPlayerDto` | Joueur d'un effectif : `id` (id du compte), `firstName`, `lastName`, `isMinor` dérivé, `phone` (ou `null`), `emergencyContacts` effectifs (`EmergencyContactDto` : nom, téléphone, `parentId` non nul si le contact vient d'un parent) | compte au rôle `joueur` dont `user_played_teams` contient l'équipe |
 
 L'effectif d'une équipe (`EffectifDto = { team, players }`) n'est pas saisi : il
 est **lu à partir des comptes** joueurs qui jouent l'équipe, triés par prénom,
@@ -79,7 +81,7 @@ Défini dans `libs/shared-contracts/src/lib/referentiel.ts`, implémenté dans
 | `GET \| PUT \| DELETE /categories/:id` | rôle `bureau-admin` | Lit / met à jour / supprime une catégorie. Suppression refusée (`409 CONFLICT`, « Catégorie encore rattachée à des équipes. ») si des équipes la rattachent encore. |
 | `GET /teams`, `POST /teams` | rôle `bureau-admin` | Liste / crée une équipe (`categoryId` requis, doit exister sinon `404`). |
 | `GET \| PUT \| DELETE /teams/:id` | rôle `bureau-admin` | Lit / met à jour / supprime une équipe. Suppression refusée si des **événements** y sont rattachés (`409 TEAM_HAS_EVENTS`, voir [`evenements.md`](evenements.md)), si des **notes de frais** y sont rattachées (`409 TEAM_HAS_EXPENSE_REPORTS`, voir [`notes-de-frais.md`](notes-de-frais.md)), ou si des **comptes** la coachent (`user_teams`) ou la jouent (`user_played_teams`) (`409 CONFLICT`, « Équipe référencée par des comptes. »). |
-| `GET /teams/:id/effectif` | session + coach de l'équipe | `EffectifDto { team, players }` : les comptes joueurs de l'équipe en `RosterPlayerDto` (prénom, nom, `isMinor`), triés par prénom, nom, id. Même règle d'accès que `GET /events/teams/:id/joueurs` (`resolveAccess` + `isTeamCoach`) : tout appelant qui ne coache pas l'équipe, y compris un `bureau-admin` sans rôle `coach`, et toute équipe inconnue reçoivent `404 NOT_FOUND` « Équipe introuvable. ». |
+| `GET /teams/:id/effectif` | session + coach de l'équipe | `EffectifDto { team, players }` : les comptes joueurs de l'équipe en `RosterPlayerDto` (prénom, nom, `isMinor`, `phone`, `emergencyContacts`), triés par prénom, nom, id. Les contacts effectifs sont les contacts saisis puis les parents à lien effectif qui ont un numéro, deux au plus (DF-024, DT-069), calculés en lot ; l'adresse n'est jamais renvoyée. Même règle d'accès que `GET /events/teams/:id/joueurs` (`resolveAccess` + `isTeamCoach`) : tout appelant qui ne coache pas l'équipe, y compris un `bureau-admin` sans rôle `coach`, et toute équipe inconnue reçoivent `404 NOT_FOUND` « Équipe introuvable. ». |
 | `GET /public/teams` | public (sans auth) | Liste des équipes en `PublicTeamDto` via `toPublicTeam` (aucune donnée personnelle — pas de joueurs). |
 
 Codes d'erreur stables (`REFERENTIEL_ERROR_CODES`) : `VALIDATION_ERROR`,
@@ -107,7 +109,7 @@ les comptes — voir [`notes-de-frais.md`](notes-de-frais.md).
 comptes (`users`) référencent des équipes via `user_teams` (coachées) et
 `user_played_teams` (jouées) (voir [`comptes.md`](comptes.md)). L'effectif n'a
 pas de table propre : il est lu dans `user_played_teams`, `user_roles` et
-`users` ; aucun champ « mineur » stocké (dérivé de `users.birth_date` à la
+`users` (téléphone et contacts compris, `migrations/0023_user_contact_details.sql`) ; aucun champ « mineur » stocké (dérivé de `users.birth_date` à la
 lecture).
 
 ## Écrans front (bureau-admin)
@@ -120,7 +122,8 @@ que `core/auth/auth.service.ts`) :
 | `/referentiel` | `reference-data-home` | Accueil : résumé « Structure sportive du club : catégories et équipes. » et deux cartes cliquables (Catégories, Équipes), largeur `wide`. |
 | `/referentiel/categories` | `categories` | CRUD catégories. |
 | `/referentiel/equipes` | `teams` | CRUD équipes (rattachées à une catégorie), besoin par défaut en officiels, lien vers l'effectif sur les seules équipes que l'appelant coache (`coached` de `GET /events/teams`). |
-| `/referentiel/equipes/:id/effectif` | `roster` | Vue **lecture seule** de l'effectif d'une équipe : prénom, nom, pastille « Mineur » ; sans joueur : « Aucun joueur dans cette équipe pour le moment. » |
+| `/referentiel/equipes/:id/effectif` | `roster` | Vue **lecture seule** de l'effectif d'une équipe : par joueur, prénom, nom, pastille « Mineur », téléphone en lien d'appel, et ses contacts d'urgence (nom, marque « Parent » si le contact vient d'un parent, téléphone en lien d'appel) ; jamais l'adresse. Sans joueur : « Aucun joueur dans cette équipe pour le moment. » |
+| `/mes-equipes` | `my-teams` | « Mes équipes » (`roleGuard('coach')`, entrée de navigation des coachs, barre et tiroir) : les équipes que l'appelant coache (`coached` de `GET /events/teams`), triées par nom, chacune menant à son effectif avec `?depuis=mes-equipes` ; sans équipe : « Aucune équipe » ; échec de chargement : « Impossible de charger vos équipes. » et « Réessayer ». |
 
 Les 3 écrans de gestion (catégories, équipes, hub) sont protégés par
 `canActivate: [roleGuard('bureau-admin')]` ; la vue effectif est protégée par
@@ -135,9 +138,10 @@ Chaque écran s'appuie sur `app-page` (DT-041, voir
 (Bureau admin › Référentiel › <page>) qui tient lieu de retour arrière, h1
 unique, largeur `narrow` (`wide` pour l'accueil en cartes). La vue
 effectif (`roster`) suit le référentiel
-(Bureau admin › Référentiel › Équipes) pour un compte `bureau-admin` et `coach` ;
-un coach sans `bureau-admin`, qui n'a pas accès à ces pages, n'a pas de fil
-d'Ariane. Dans la barre, l'entrée « Bureau admin » reste active sur toutes les
+(Bureau admin › Référentiel › Équipes) pour un compte `bureau-admin` et `coach`,
+sauf si l'on vient de « Mes équipes » (`?depuis=mes-equipes`) : le fil
+d'Ariane est alors « Mes équipes ». Un coach sans `bureau-admin`, qui n'a pas
+accès aux pages du référentiel, a toujours le fil « Mes équipes ». Dans la barre, l'entrée « Bureau admin » reste active sur toutes les
 pages `/referentiel/*`.
 
 ## Comment l'utiliser
@@ -147,8 +151,11 @@ pages `/referentiel/*`.
   (une équipe requiert une catégorie existante).
 - **Ajouter un joueur à une équipe** : depuis la page comptes, donner le rôle
   `joueur` au compte et lui attribuer l'équipe jouée ([`comptes.md`](comptes.md)).
-- **Consulter un effectif** (nominatif) : `GET /teams/:id/effectif` (ou écran
-  `/referentiel/equipes/:id/effectif`), réservé aux coachs de l'équipe.
+- **Consulter un effectif** (nominatif) : entrée « Mes équipes » (`/mes-equipes`)
+  puis l'équipe, ou `GET /teams/:id/effectif` (écran
+  `/referentiel/equipes/:id/effectif`), réservé aux coachs de l'équipe ; le
+  téléphone et les contacts d'urgence des joueurs y figurent, saisis depuis
+  `/profil` ([`profil.md`](profil.md)).
 - **Consulter la structure publique** (sans donnée personnelle) :
   `GET /public/teams` — pas encore d'écran public dédié (endpoint prêt pour une
   future vitrine, cf. US-003).
@@ -195,7 +202,9 @@ justifie.
 ## Références
 - Stories : **US-002** (Référentiel commun : catégories, équipes, effectif) ;
   volet cloisonnement de **US-010** (Confidentialité des données de mineurs, RGPD).
-- Décisions fonctionnelles : [DF-006](../decisions/decisions-fonctionnelles.md#df-006-aucun-joueur-nominatif-en-public--le-nominatif-réservé-aux-coachs-de-léquipe)
+- Décisions fonctionnelles : [DF-024](../decisions/decisions-fonctionnelles.md)
+  (coordonnées et contacts d'urgence lus par les coachs, sans l'adresse),
+  [DF-006](../decisions/decisions-fonctionnelles.md#df-006-aucun-joueur-nominatif-en-public--le-nominatif-réservé-aux-coachs-de-léquipe)
   (aucun nominatif en public, mineur comme majeur), [DF-004](../decisions/decisions-fonctionnelles.md#df-004-droits-rgpd-au-mvp--exercice-des-droits-par-process-manuel)
   (exercice des droits = process manuel bureau), [DF-001](../decisions/decisions-fonctionnelles.md)
   (cadre RGPD/mineurs du MVP).
@@ -206,14 +215,17 @@ justifie.
   [DT-035](../decisions/decisions-techniques.md#dt-035-modèle-officiels--diplômes-codés-satellites-11-périmètre-union)
   (besoin par défaut en officiels d'une équipe).
 - Contrat partagé : `libs/shared-contracts/src/lib/referentiel.ts`,
+  `libs/shared-contracts/src/lib/contact-details.ts`,
   `libs/shared-contracts/src/lib/birth-date.ts`.
 - Back : `apps/api/src/routes/reference-data.ts`, `apps/api/src/referentiel/`
-  (`categories.ts`, `teams.ts`, `team-roster.ts`), `migrations/0003_referentiel.sql`,
+  (`categories.ts`, `teams.ts`, `team-roster.ts`), `apps/api/src/contact-details/`, `migrations/0003_referentiel.sql`,
   `migrations/0006_officiels.sql` (`team_official_defaults`),
   `migrations/0021_remove_players.sql`.
 - Front : `apps/club/src/app/core/referentiel/referentiel.service.ts`,
   `apps/club/src/app/pages/reference-data/` (`reference-data-home/`,
-  `categories/`, `teams/`, `roster/`), `apps/club/src/app/app.routes.ts`.
+  `categories/`, `teams/`, `roster/`), `apps/club/src/app/pages/my-teams/`,
+  `apps/club/src/app/shared/contact-details/phone-link.ts`,
+  `apps/club/src/app/app.routes.ts`.
 - Voir aussi [`comptes.md`](comptes.md) (page comptes, rattachement compte ↔
   équipes), [`evenements.md`](evenements.md) (garde-fou de
   suppression d'équipe rattachée à des événements),
@@ -222,4 +234,4 @@ justifie.
   [`officiels.md`](officiels.md) (besoin par défaut d'une équipe).
 
 ## Dernière mise à jour
-2026-12-01
+2026-12-03
