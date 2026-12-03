@@ -4,6 +4,7 @@ import type { ContactDetails } from '@pumas/shared-contracts';
 import {
   contactDetailsForm,
   enteredContactGroup,
+  parentContactsOf,
   phoneValidator,
   postalCodeValidator,
   sameContactDetails,
@@ -216,5 +217,27 @@ describe('sameContactDetails', () => {
         enteredContacts: [{ name: 'Maite Irigoyen', phone: '0600000000' }],
       }),
     ).toBe(false);
+  });
+});
+
+describe('parentContactsOf', () => {
+  it('garde les seuls contacts venant d’un parent, dans l’ordre', () => {
+    const typed = {
+      name: 'Maite Irigoyen',
+      phone: '0687654321',
+      parentId: null,
+    };
+    const anne = { name: 'Anne Dupont', phone: '0612345678', parentId: 'p1' };
+    expect(
+      parentContactsOf({
+        ...SAVED,
+        emergencyContacts: [typed, anne],
+      }),
+    ).toEqual([anne]);
+  });
+
+  it('vide sans coordonnées', () => {
+    expect(parentContactsOf(null)).toEqual([]);
+    expect(parentContactsOf(undefined)).toEqual([]);
   });
 });

@@ -20,7 +20,6 @@ import {
   isMinorAt,
   validBirthDate,
   type ChildDto,
-  type EmergencyContactDto,
   type ProfileDto,
   type UpdateProfileRequest,
 } from '@pumas/shared-contracts';
@@ -32,6 +31,7 @@ import { ContactDetailsFields } from '../../shared/contact-details/contact-detai
 import {
   contactDetailsForm,
   enteredContactGroup,
+  parentContactsOf,
   toContactDetails,
 } from '../../shared/contact-details/contact-details-form';
 import { Page } from '../../shared/page/page';
@@ -106,11 +106,8 @@ export class Profile {
   protected readonly emailChanged = signal(false);
 
   /** Saved contacts coming from a parent: a contact added but not saved does not move them. */
-  protected readonly parentContacts = computed<readonly EmergencyContactDto[]>(
-    () =>
-      this.profile()?.contactDetails.emergencyContacts.filter(
-        (c) => c.parentId !== null,
-      ) ?? [],
+  protected readonly parentContacts = computed(() =>
+    parentContactsOf(this.profile()?.contactDetails),
   );
 
   protected readonly form = this.fb.group({

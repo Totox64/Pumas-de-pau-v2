@@ -14,6 +14,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import {
+  CONTACT_TEXT_MAX,
   MAX_EMERGENCY_CONTACTS,
   type EmergencyContactDto,
 } from '@pumas/shared-contracts';
@@ -74,6 +75,7 @@ export class ContactDetailsFields {
   readonly variant = input<'card' | 'dialog'>('card');
 
   protected readonly maxContacts = MAX_EMERGENCY_CONTACTS;
+  protected readonly textMax = CONTACT_TEXT_MAX;
   protected readonly groupErrors = groupErrors;
   protected readonly invalidPhone =
     "Numéro invalide : 10 chiffres, ou « + » et l'indicatif.";

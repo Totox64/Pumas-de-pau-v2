@@ -56,7 +56,7 @@
       aria-label="Adresse"
       [formControl]="address.street"
       [errorStateMatcher]="groupErrors"
-      maxlength="120"
+      [maxlength]="textMax.street"
       autocomplete="street-address"
     />
     @if (address.street.hasError('required')) {
@@ -88,7 +88,7 @@
         matInput
         [formControl]="address.city"
         [errorStateMatcher]="groupErrors"
-        maxlength="80"
+        [maxlength]="textMax.city"
         autocomplete="address-level2"
       />
       @if (address.city.hasError('required')) {
@@ -113,7 +113,7 @@
             matInput
             [formControl]="contact.controls.name"
             [errorStateMatcher]="groupErrors"
-            maxlength="80"
+            [maxlength]="textMax.contactName"
             autocomplete="off"
           />
           @if (contact.controls.name.hasError('required')) {

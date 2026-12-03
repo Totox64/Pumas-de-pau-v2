@@ -11,6 +11,8 @@ import {
   normalizePhone,
   validPostalCode,
   type ContactDetails,
+  type ContactDetailsDto,
+  type EmergencyContactDto,
   type EnteredContactDto,
   type PostalAddressDto,
 } from '@pumas/shared-contracts';
@@ -161,4 +163,11 @@ export function sameContactDetails(
         c.phone === b.enteredContacts[i].phone,
     )
   );
+}
+
+/** Saved effective contacts coming from a parent (read-only in the form). */
+export function parentContactsOf(
+  details: ContactDetailsDto | null | undefined,
+): readonly EmergencyContactDto[] {
+  return details?.emergencyContacts.filter((c) => c.parentId !== null) ?? [];
 }

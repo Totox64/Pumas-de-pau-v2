@@ -17,12 +17,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatTooltip, MatTooltipModule } from '@angular/material/tooltip';
-import {
-  AUTH_ERROR_CODES,
-  type ChildDto,
-  type EmergencyContactDto,
-  type PersonNameDto,
-} from '@pumas/shared-contracts';
+import { AUTH_ERROR_CODES, type ChildDto } from '@pumas/shared-contracts';
 import {
   filter,
   map,
@@ -35,6 +30,7 @@ import { ChildrenService } from '../../core/profile/children.service';
 import { ContactDetailsFields } from '../../shared/contact-details/contact-details-fields';
 import {
   contactDetailsForm,
+  parentContactsOf,
   sameContactDetails,
   toContactDetails,
 } from '../../shared/contact-details/contact-details-form';
@@ -57,11 +53,12 @@ import {
 } from './child-feedback';
 import { childBirthDateValidator, notBlank } from './child-validators';
 import { flagField } from './server-refusal';
+import type { SignedInParent } from './signed-in-parent';
 
 export interface ChildDialogData {
   readonly child: ChildDto;
   /** The signed-in parent, first of the "Parents" zone. */
-  readonly parent: PersonNameDto & { id: string };
+  readonly parent: SignedInParent;
 }
 
 /**
@@ -159,11 +156,8 @@ export class ChildDialog {
     { initialValue: this.form.valid },
   );
   /** Saved contacts coming from a parent: a contact added but not saved does not move them. */
-  protected readonly parentContacts = computed<readonly EmergencyContactDto[]>(
-    () =>
-      this.child().contactDetails?.emergencyContacts.filter(
-        (c) => c.parentId !== null,
-      ) ?? [],
+  protected readonly parentContacts = computed(() =>
+    parentContactsOf(this.child().contactDetails),
   );
 
   /** A field differs from the child's identity or contact details. */
