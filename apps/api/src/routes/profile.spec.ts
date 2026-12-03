@@ -321,6 +321,18 @@ describe('/profil : coordonnées et contacts d’urgence', () => {
     expect(h.db.users[0]).toEqual(before);
   });
 
+  it('GET et PUT /profil ne mettent rien en cache', async () => {
+    const h = harness();
+    await seed(h);
+    const cli = await login(h);
+
+    const putRes = await put(cli, { ...identity, contactDetails });
+    const getRes = await cli('/api/profil');
+
+    expect(putRes.headers.get('cache-control')).toBe('no-store');
+    expect(getRes.headers.get('cache-control')).toBe('no-store');
+  });
+
   it('GET /profil d’un mineur sans contact saisi : le parent qui a un numéro devient contact', async () => {
     const h = harness();
     const id = await seed(h, seedYearsAgo(14));

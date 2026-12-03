@@ -131,6 +131,7 @@ function soleParentMessage(
  * simultaneous admins is accepted).
  */
 export const usersRoute = new Hono<AppEnv>()
+  .use('/users', noStore)
   .get('/users', requireRole('bureau-admin'), async (c) => {
     const users = new UserRepository(c.env.DB);
     const now = new Date();
@@ -161,6 +162,7 @@ export const usersRoute = new Hono<AppEnv>()
     };
     return c.json(body, 200);
   })
+  .use('/users/:id', noStore)
   .put('/users/:id', requireRole('bureau-admin'), async (c) => {
     const id = c.req.param('id');
     const users = new UserRepository(c.env.DB);

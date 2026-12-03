@@ -158,6 +158,11 @@ describe('GET /api/teams/:id/effectif (accounts, coaches of the team only)', () 
     expect(JSON.stringify(players)).not.toContain('rue X');
   });
 
+  it('ne met rien en cache', async () => {
+    const res = await get('coach1', 't1');
+    expect(res.headers.get('cache-control')).toBe('no-store');
+  });
+
   it('un joueur sans coordonnées a un téléphone nul et aucun contact', async () => {
     const { players } = (await (await get('coach1', 't1')).json()) as {
       players: { id: string; phone: unknown; emergencyContacts: unknown }[];

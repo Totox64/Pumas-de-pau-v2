@@ -19,6 +19,7 @@ import {
   hasAccess,
 } from '../auth/users';
 import { effectiveChildrenOf } from '../family/family-access';
+import { noStore } from '../http/no-store';
 import { error } from '../http/responses';
 import { readJson } from '../http/request';
 import { requireAuth } from '../middleware/auth';
@@ -49,6 +50,7 @@ function parseChangePassword(body: unknown): ChangePasswordRequest | null {
  * one batch; an absent group leaves the stored contact details unchanged.
  */
 export const profileRoute = new Hono<AppEnv>()
+  .use('/profil', noStore)
   .get('/profil', requireAuth, async (c) => {
     const profile = await loadProfile(c.env, c.get('session').userId);
     if (!profile) return rejectOrphanedSession(c);

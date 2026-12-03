@@ -1226,6 +1226,19 @@ describe('liens familiaux côté bureau', () => {
       ]);
     });
 
+    it('GET /users et PUT /users/:id ne mettent rien en cache', async () => {
+      const h = harness();
+      const cli = await admin(h);
+      await seedAccount(h.db, { id: 'target', birthDate: yearsAgo(30) });
+
+      const list = await cli('/api/users');
+      const update = await cli('/api/users/target', json('PUT', BASE));
+
+      expect(update.status).toBe(200);
+      expect(list.headers.get('cache-control')).toBe('no-store');
+      expect(update.headers.get('cache-control')).toBe('no-store');
+    });
+
     it('le nombre de requêtes de GET /users ne dépend pas du nombre de comptes', async () => {
       const h = harness();
       const cli = await admin(h);
