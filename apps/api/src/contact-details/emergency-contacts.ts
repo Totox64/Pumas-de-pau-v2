@@ -5,7 +5,7 @@ import {
   type EnteredContactDto,
 } from '@pumas/shared-contracts';
 import { UserRepository, type UserRecord } from '../auth/users';
-import { FamilyRepository } from '../family/family-repository';
+import { FamilyRepository, type ParentLink } from '../family/family-repository';
 import { isEffectiveLink, parentsByChild } from '../family/family-rules';
 
 /**
@@ -49,9 +49,32 @@ export function toContactDetailsDto(
 }
 
 /**
- * Contact details of each account, emergency contacts included. Parents are
- * read only for accounts with an effective link, in a fixed number of
- * queries whatever the number of accounts.
+ * Contact details of each account, emergency contacts included: only the
+ * links whose child is one of `users` with an effective link count, their
+ * parents resolved against `usersById` in link order.
+ */
+export function contactDetailsOf(
+  users: readonly UserRecord[],
+  links: readonly ParentLink[],
+  usersById: ReadonlyMap<string, UserRecord>,
+  now: Date,
+): Map<string, ContactDetailsDto> {
+  const withParents = new Set(
+    users.filter((u) => isEffectiveLink(u, now)).map((u) => u.id),
+  );
+  const parentsOf = parentsByChild(
+    links.filter((l) => withParents.has(l.childId)),
+    usersById,
+  );
+  return new Map(
+    users.map((u) => [u.id, toContactDetailsDto(u, parentsOf.get(u.id) ?? [])]),
+  );
+}
+
+/**
+ * {@link contactDetailsOf} with the links and parents read in a fixed number
+ * of queries whatever the number of accounts, only for accounts with an
+ * effective link.
  */
 export async function loadContactDetails(
   db: D1Database,
@@ -66,8 +89,5 @@ export async function loadContactDetails(
   const parents = new Map(
     (await new UserRepository(db).findByIds(parentIds)).map((p) => [p.id, p]),
   );
-  const parentsOf = parentsByChild(links, parents);
-  return new Map(
-    users.map((u) => [u.id, toContactDetailsDto(u, parentsOf.get(u.id) ?? [])]),
-  );
+  return contactDetailsOf(users, links, parents, now);
 }

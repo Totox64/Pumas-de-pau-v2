@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import {
   AUTH_ERROR_CODES,
+  EMPTY_CONTACT_DETAILS,
   clubToday,
   hasRole,
   isMinorAt,
@@ -33,9 +34,8 @@ import {
   gainedTeamIds,
 } from '../attendance/team-joined-convocation';
 import { runInBackground } from '../http/background-task';
-import { toContactDetailsDto } from '../contact-details/emergency-contacts';
+import { contactDetailsOf } from '../contact-details/emergency-contacts';
 import { FamilyRepository } from '../family/family-repository';
-import { isEffectiveLink, parentsByChild } from '../family/family-rules';
 import {
   effectiveChildrenOf,
   effectiveLinkIndex,
@@ -141,19 +141,17 @@ export const usersRoute = new Hono<AppEnv>()
       new FamilyRepository(c.env.DB).allLinks(),
     ]);
     const family = effectiveLinkIndex(list, links, now);
-    const byId = new Map(list.map((u) => [u.id, u]));
-    const parentsOf = parentsByChild(
-      links.filter((l) => {
-        const child = byId.get(l.childId);
-        return child !== undefined && isEffectiveLink(child, now);
-      }),
-      byId,
+    const contactDetails = contactDetailsOf(
+      list,
+      links,
+      new Map(list.map((u) => [u.id, u])),
+      now,
     );
     const body: UsersListResponse = {
       accounts: list.map((u) =>
         toAccountDto(
           u,
-          toContactDetailsDto(u, parentsOf.get(u.id) ?? []),
+          contactDetails.get(u.id) ?? EMPTY_CONTACT_DETAILS,
           now,
           states.get(u.id),
           family.get(u.id),

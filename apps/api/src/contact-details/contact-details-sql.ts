@@ -16,7 +16,10 @@ export interface ContactDetailsRow {
   emergency_contact2_phone: string | null;
 }
 
-/** Replaces the whole contact group of one account; bind {@link contactDetailsArgs} then the id. */
+/**
+ * Replaces the whole contact group of one account; bind {@link contactDetailsArgs} then the id.
+ * Must end with `WHERE id = ?`: `FamilyRepository.guarded` appends `AND <LINKED>` to it.
+ */
 export const CONTACT_DETAILS_UPDATE_SQL = `UPDATE users SET phone = ?, address_street = ?, address_postal_code = ?, address_city = ?, emergency_contact1_name = ?, emergency_contact1_phone = ?, emergency_contact2_name = ?, emergency_contact2_phone = ?, ${UPDATED_AT} WHERE id = ?`;
 
 /** The 8 column values, in the order of {@link CONTACT_DETAILS_UPDATE_SQL}. */

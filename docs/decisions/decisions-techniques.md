@@ -1286,8 +1286,8 @@ courant**, pas l'historique du raisonnement.
 - **Décision** : huit colonnes facultatives sur `users` (migration 0023) ; formats et parseur dans le
   contrat partagé ; groupe `contactDetails` facultatif dans `PUT /profil` et `PUT /profil/enfants/:id`
   (absent = inchangé, présent = remplacement complet) ; `PUT /users/:id` ne lit ni n'écrit ces colonnes ;
-  contacts effectifs calculés en lot (`linksOf`, `findByIds`) dans `apps/api/src/contact-details/` ;
-  export CSV fabriqué dans le navigateur.
+  règle des contacts effectifs dans `apps/api/src/contact-details/`, parents chargés en lot par chaque
+  appelant (nombre de requêtes constant) ; export CSV fabriqué dans le navigateur.
 - **Pourquoi** : besoin fixé à deux contacts, lu avec le compte, un seul formulaire.
 - **Écarté** : tables à part (plus de requêtes pour un besoin borné) ; copie des numéros des parents
   dans l'enfant (périmée au premier changement) ; export serveur (10 ms de calcul).

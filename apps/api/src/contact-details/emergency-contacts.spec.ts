@@ -3,6 +3,7 @@ import type { UserRecord } from '../auth/users';
 import { UserRepository } from '../auth/users';
 import { asD1, migratedDatabase } from '../testing/sqlite-d1';
 import {
+  contactDetailsOf,
   emergencyContactsOf,
   loadContactDetails,
   toContactDetailsDto,
@@ -87,6 +88,33 @@ describe('toContactDetailsDto', () => {
         { ...ENTERED[1], parentId: null },
       ],
     });
+  });
+});
+
+describe('contactDetailsOf', () => {
+  it('ne retient que les parents des liens effectifs, dans l’ordre des liens', () => {
+    const kid = user('k1', null, { birthDate: '2016-01-01', email: 'k@x.fr' });
+    const adult = user('a1', null, { email: 'a@x.fr' });
+    const p1 = user('p1', '0600000001');
+    const p2 = user('p2', '0600000002');
+    const links = [
+      { childId: 'k1', parentId: 'p2' },
+      { childId: 'a1', parentId: 'p1' },
+      { childId: 'k1', parentId: 'p1' },
+      { childId: 'absent', parentId: 'p1' },
+    ];
+    const map = contactDetailsOf(
+      [kid, adult],
+      links,
+      new Map([p1, p2].map((p) => [p.id, p])),
+      NOW,
+    );
+    expect([...map.keys()]).toEqual(['k1', 'a1']);
+    expect(map.get('k1')?.emergencyContacts.map((c) => c.parentId)).toEqual([
+      'p2',
+      'p1',
+    ]);
+    expect(map.get('a1')?.emergencyContacts).toEqual([]);
   });
 });
 
