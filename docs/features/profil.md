@@ -52,8 +52,9 @@ colonnes de `users`, les contacts effectifs étant calculés à la lecture
 - **Coordonnées et contacts d'urgence** (composant partagé
   `app-contact-details-fields`, aussi utilisé dans le dialogue d'un enfant),
   tous facultatifs :
-  - **Téléphone** : numéro français (10 chiffres commençant par 0) ou
-    international `+…` (pas de 0 de tête après `+33`) ; espaces, points et
+  - **Téléphone** : numéro français à 10 chiffres commençant par 0 suivi
+    d'un chiffre de 1 à 9 (un numéro en 00 est refusé), ou international `+…`
+    (8 à 15 chiffres, pas de 0 de tête après `+33`) ; espaces, points et
     tirets tolérés, le numéro est enregistré sans eux.
   - **Adresse** (adresse, code postal à 5 chiffres, ville) : tout ou rien ;
     une info-bulle sur le libellé « Adresse » explique que le club en a besoin
@@ -185,7 +186,7 @@ Les endpoints `/profil` agissent toujours sur le compte de la session
 | `PUT /profil/enfants/:id/email` | `{email, currentPassword}` : change l'email d'un enfant qui a un accès. `200 {child}`. |
 | `DELETE /profil/enfants/:id/acces` | `{currentPassword}` : retire l'accès (email et mot de passe effacés). `200 {child}`. |
 
-Les routes `/profil/enfants` sont en `cache-control: no-store`. Le parent est
+Les réponses de `GET /profil` et `PUT /profil` (téléphone, adresse) et les routes `/profil/enfants` sont en `cache-control: no-store`. Le parent est
 toujours le compte de la session et doit être majeur ; chaque enfant passe par
 `findLinkedChild` avant toute lecture ou écriture : un compte inconnu, non relié
 ou majeur avec accès répond le même `404 USER_NOT_FOUND`. Chaque écriture
