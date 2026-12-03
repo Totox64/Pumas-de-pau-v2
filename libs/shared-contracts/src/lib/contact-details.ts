@@ -47,7 +47,7 @@ export const EMPTY_CONTACT_DETAILS: ContactDetailsDto = {
   emergencyContacts: [],
 };
 
-const FRENCH_PHONE = /^0\d{9}$/;
+const FRENCH_PHONE = /^0[1-9]\d{8}$/;
 /** +E.164; a French number keeps no trunk 0 after +33. */
 const INTERNATIONAL_PHONE = /^\+(?!330)\d{8,15}$/;
 
@@ -117,7 +117,9 @@ function parseAddress(value: unknown): PostalAddressDto | null | undefined {
 }
 
 function parseEnteredContacts(value: unknown): EnteredContactDto[] | undefined {
-  if (!Array.isArray(value)) return undefined;
+  if (!Array.isArray(value) || value.length > MAX_EMERGENCY_CONTACTS) {
+    return undefined;
+  }
   const contacts: EnteredContactDto[] = [];
   for (const item of value as unknown[]) {
     if (!isRecord(item)) return undefined;
@@ -129,7 +131,7 @@ function parseEnteredContacts(value: unknown): EnteredContactDto[] | undefined {
     if (!name || !phone) return undefined;
     contacts.push({ name, phone });
   }
-  return contacts.length > MAX_EMERGENCY_CONTACTS ? undefined : contacts;
+  return contacts;
 }
 
 /** Validates a received contact group (phones as typed); null when invalid. */

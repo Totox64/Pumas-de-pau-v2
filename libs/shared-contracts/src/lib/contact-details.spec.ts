@@ -25,6 +25,7 @@ describe('normalizePhone', () => {
     '+1234567',
     '+1234567890123456',
     '0033645217890',
+    '00 12 34 56 78',
     '+33 06 45 21 78 90',
     '06 45 21 78 9O',
     '(06) 45 21 78 90',
@@ -152,6 +153,17 @@ describe('parseContactDetails', () => {
           name: `A${n}`,
           phone: '0600000000',
         })),
+      },
+    ],
+    [
+      'trois contacts dont un vide',
+      {
+        ...empty,
+        enteredContacts: [
+          { name: 'A1', phone: '0600000000' },
+          { name: '', phone: '' },
+          { name: 'A2', phone: '0600000000' },
+        ],
       },
     ],
     [
