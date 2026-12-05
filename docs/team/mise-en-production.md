@@ -109,8 +109,9 @@ absent n'est pas posé : la fonction répond « non configuré ».
      `CNAME`, `MX`, `TXT`, `SRV`, et tout autre type présent : `CAA`, `NS`
      d'un sous-domaine…) doit exister à l'identique côté Cloudflare (nom,
      type, valeur, priorité des `MX`). Le scan rapide oublie souvent des
-     sous-domaines (`autodiscover`, `_autodiscover._tcp`, `imap`, `smtp`,
-     clés DKIM, `_dmarc`) : ajouter chaque manquant avec **Add record**. Seuls
+     sous-domaines (`autodiscover`, `_autodiscover._tcp`, `autoconfig`,
+     `mail`, `imap`, `smtp`, `pop3`, clés DKIM `*._domainkey` en `TXT` ou
+     `CNAME`, `_dmarc`) : ajouter chaque manquant avec **Add record**. Seuls
      les `NS` et le `SOA` de l'apex `pumasdepau.com` ne se recopient pas. Un
      `MX` ou un `TXT` oublié coupe la messagerie du club dès l'étape 3.
    - Si la zone OVH contient un nom `club`, le noter : il sera supprimé à
@@ -319,14 +320,23 @@ ne déclenche rien : le workflow **Deploy prod** n'existe pas dans ce commit.
 
 ## J. Après la bascule
 
+- Avant de résilier, vérifier où vivent les adresses du club : espace client
+  OVH → **Web Cloud → E-mails** → `pumasdepau.com`. Si l'offre est indiquée
+  comme incluse avec l'hébergement, les boîtes disparaissent avec lui :
+  souscrire d'abord une offre e-mail vendue séparément (MX Plan seul, Email
+  Pro…) et y migrer les adresses avec leurs courriers déjà reçus. Si la
+  nouvelle offre affiche d'autres enregistrements (`MX`, SPF, DKIM), les
+  saisir dans Cloudflare : OVH ne gère plus la zone et ne les pose pas
+  lui-même. Vérifier ensuite qu'un courriel envoyé au club arrive.
 - Résilier chez OVH l'**hébergement** de l'ancien site, **pas le domaine**.
   Puis Cloudflare → `pumasdepau.com` → **DNS → Records** : supprimer les `A`,
   `AAAA` et `CNAME` recopiés en C2 qui pointent vers l'adresse IP ou le cluster
   de l'hébergement résilié (`ftp`, anciens sous-sites…) ; laissés en place,
   ils pointeraient vers une adresse qu'un tiers pourrait récupérer. Ne pas
   toucher à la messagerie, même si elle pointe vers des hôtes `*.ovh.net` :
-  `MX`, `TXT` (SPF, DKIM, `_dmarc`), `mail`, `smtp`, `imap`, `pop3`,
-  `autodiscover` et `SRV`.
+  `MX`, `TXT` (SPF, `_dmarc`), DKIM (`*._domainkey`, en `TXT` ou `CNAME`),
+  `mail`, `smtp`, `imap`, `pop3`, `autodiscover`, `autoconfig`, `SRV`, et
+  tout ce qui vise `*.mail.ovh.net` ou `mailconfig.ovh.net`.
 - Dès que G est validé, activer **DNSSEC** (coupé en C3 s'il était actif) :
   Cloudflare → `pumasdepau.com` → **DNS → Settings → DNSSEC → Enable
   DNSSEC**, puis espace client OVH → **pumasdepau.com** → onglet
