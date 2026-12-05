@@ -33,8 +33,9 @@ l'infra), appelée par trois workflows :
   (`.github/scripts/prod-ref-check.sh`).
 - **Secrets du Worker** : écrits par `apps/api/tools/write-worker-secrets.mjs`
   dans `$RUNNER_TEMP` (mode 0600, supprimé en fin de job) et envoyés avec la
-  version par `wrangler deploy --secrets-file` (additif : un secret absent
-  n'est ni posé ni supprimé).
+  version par `wrangler deploy --secrets-file`, lancé par
+  `.github/scripts/deploy-worker.sh` (additif : un secret absent n'est ni posé
+  ni supprimé).
 - **Infra manuelle** : `deploy-infra.yml` (`dev`, `staging`, `prod`), bootstrap
   et opérations ponctuelles, seul chemin vers `allow_destroy`.
 - Mise en production pas à pas : `docs/team/mise-en-production.md`.

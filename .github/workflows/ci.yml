@@ -94,6 +94,9 @@ jobs:
       - name: prod-ref-check tests
         run: .github/scripts/prod-ref-check.test.sh
 
+      - name: deploy-worker tests
+        run: .github/scripts/deploy-worker.test.sh
+
   # Prettier format gate (offline, no secret): application counterpart of the
   # Terraform fmt gate. `--check` fails when a file is not Prettier-formatted
   # (DT-036). The pre-commit hook (lint-staged) formats locally; this job is the

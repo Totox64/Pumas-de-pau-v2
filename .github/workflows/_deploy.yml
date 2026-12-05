@@ -182,7 +182,7 @@ jobs:
         run: node apps/api/tools/write-worker-secrets.mjs "$RUNNER_TEMP/worker-secrets.json"
 
       - name: wrangler deploy (pumas-api-${{ inputs.env }}, code + secrets)
-        run: pnpm exec nx run api:deploy --environment=${{ inputs.env }} --secrets-file="$RUNNER_TEMP/worker-secrets.json"
+        run: .github/scripts/deploy-worker.sh "${{ inputs.env }}" "$RUNNER_TEMP/worker-secrets.json"
 
       - name: Remove the Worker secrets file
         if: always()
