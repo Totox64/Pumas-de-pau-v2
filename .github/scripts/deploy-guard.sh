@@ -1,10 +1,13 @@
 #!/usr/bin/env bash
-# Secrets guard of the deploy sequence (_deploy.yml, job `guard`), run in the
-# job that declares the GitHub environment. Reads, from its environment:
+# Secrets guard of the deploy sequence (_deploy.yml, job `guard`) and of the
+# manual infra wrapper (deploy-infra.yml), run in the job that declares the
+# GitHub environment. Reads, from its environment:
 #   - the 4 infra credentials: CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID,
 #     AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY;
-#   - the 2 required Worker secrets: SESSION_SECRET, VAPID_PRIVATE_KEY;
-#   - REQUIRE_CREDENTIALS (true for prod), GITHUB_OUTPUT.
+#   - the required Worker secrets (REQUIRED_WORKER_SECRETS below, kept in step
+#     with apps/api/tools/write-worker-secrets.mjs by a contract test);
+#   - REQUIRE_CREDENTIALS (true for prod), CHECK_WORKER_SECRETS (false for
+#     deploy-infra.yml, which deploys no Worker; default true), GITHUB_OUTPUT.
 # Outcome:
 #   - an infra credential missing: `has_credentials=false` (the chain is
 #     skipped, never red, DT-020), or a failure when REQUIRE_CREDENTIALS=true
@@ -14,6 +17,8 @@
 #   - otherwise `has_credentials=true`.
 # Only secret NAMES are printed, never a value.
 set -euo pipefail
+
+REQUIRED_WORKER_SECRETS=(SESSION_SECRET VAPID_PRIVATE_KEY)
 
 missing_names() {
   local name missing=()
@@ -37,7 +42,11 @@ if [ -n "$missing_infra" ]; then
   exit 0
 fi
 
-missing_worker="$(missing_names SESSION_SECRET VAPID_PRIVATE_KEY)"
+if [ "${CHECK_WORKER_SECRETS:-true}" = "true" ]; then
+  missing_worker="$(missing_names "${REQUIRED_WORKER_SECRETS[@]}")"
+else
+  missing_worker=""
+fi
 if [ -n "$missing_worker" ]; then
   echo "::error::Secrets du Worker requis absents de l'environnement GitHub : ${missing_worker}. Rien n'est déployé."
   exit 1

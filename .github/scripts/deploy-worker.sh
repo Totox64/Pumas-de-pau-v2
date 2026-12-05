@@ -2,13 +2,14 @@
 # Deploys the Worker pumas-api-<env> with its secrets in the same version:
 #   deploy-worker.sh <env> <secrets-file>
 # Calls wrangler directly, from apps/api (wrangler.toml; not a pnpm package,
-# hence `cd` rather than `pnpm --dir`): `nx run api:deploy` only forwards the
-# interpolated `{args.environment}` and would silently drop `--secrets-file`.
-# Exit 2: bad usage; exit 1: secrets file missing; otherwise wrangler's exit
-# code.
+# hence `cd` rather than `pnpm --dir`): an Nx run-commands target interpolating
+# `{args.environment}` forwards nothing else and would silently drop
+# `--secrets-file`. Exit 2: bad usage or empty <env>; exit 1: secrets file
+# missing; otherwise wrangler's exit code.
 set -euo pipefail
 
-if [ "$#" -ne 2 ]; then
+# An empty <env> would make wrangler target the top-level Worker (pumas-api).
+if [ "$#" -ne 2 ] || [ -z "$1" ]; then
   echo "usage: deploy-worker.sh <env> <secrets-file>" >&2
   exit 2
 fi

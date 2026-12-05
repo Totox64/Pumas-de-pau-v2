@@ -18,12 +18,15 @@ l'infra), appelée par trois workflows :
 |---|---|---|
 | `cd.yml` | `staging` | push sur `main`, après `verify` complet |
 | `deploy-pr.yml` | `dev` | lancement manuel avec un numéro de PR (forks refusés) |
-| `deploy-prod.yml` | `prod` | release publiée (ni brouillon ni pré-release) dont le commit est dans `main`, ou lancement manuel sur `main` ; `verify` complet avant |
+| `deploy-prod.yml` | `prod` | release publiée ou pré-release promue (`released` ; ni brouillon ni pré-release) dont le commit est dans `main`, ou lancement manuel sur `main` ; `verify` complet avant |
 
 - **Environnements GitHub** `dev`, `staging`, `prod` : chacun porte les 4
   identifiants d'infra, les secrets du Worker et les variables `TF_ZONE_ID` /
   `TF_ENABLE_CUSTOM_DOMAINS`. Chaque job qui lit un secret ou une variable
-  déclare l'environnement ; rien au niveau du dépôt, aucun `secrets: inherit`.
+  déclare l'environnement, et chaque appel de workflow réutilisable passe
+  `secrets: inherit` (sans lui, GitHub résout les secrets à vide, sans
+  erreur ; contrôlé par `.github/scripts/reusable-workflows.test.sh`). Rien
+  au niveau du dépôt : une valeur absente de l'environnement s'y replierait.
   `prod` n'accepte que `main` et les tags `v*` ; une règle de dépôt réserve les
   tags `v*` au propriétaire.
 - **Garde** (`.github/scripts/deploy-guard.sh`) : identifiants d'infra absents
@@ -59,9 +62,9 @@ GitHub merge en squash dès que la règle de `main` est satisfaite (1 approbatio
 sur le dernier commit, de n'importe quel compte en écriture : celle de Claude
 pour une PR du propriétaire, celle du propriétaire, demandé en review, pour une
 PR d'un autre compte ; conversations résolues ; checks
-requis verts : les 4 jobs de `ci.yml` (`Lint · Test · Build (nx affected)`,
-`CI scripts tests`, `Prettier --check`, `Terraform fmt -check`, ce dernier
-lançant aussi les tests de plan hors ligne `terraform test`)).
+requis verts : 4 jobs de `ci.yml` (`Lint · Test · Build (nx affected)`,
+`CI scripts tests`, `Prettier --check`, `Terraform fmt -check`) ; le 5e,
+`Terraform test (offline)`, lance les tests de plan hors ligne).
 L'approbation de Claude est définie par `.github/scripts/claude-verdict.sh`, lu
 sur `main`. Le YAML d'un workflow vient de la PR : `.github/CODEOWNERS` réserve
 `.github/` au propriétaire (revue des propriétaires requise), pour qu'aucune PR
@@ -103,8 +106,8 @@ protègent journaux et artefacts.
   par `verify` de `cd.yml`.
 - **Cache Nx persistant** (plafonné à 500 Mo par `maxCacheSize` de
   `nx.json`) : `.github/actions/restore-nx-cache` le restaure dans `affected`,
-  `verify` (CD et prod) et `deploy-pages` ; seuls `affected` (portée de la PR) et
-  `verify` sur `main` l'enregistrent. Les jobs de déploiement ne l'écrivent
+  `verify` (CD et prod) et `deploy-pages` ; seuls `affected` (portée de la PR)
+  et `verify` sur `main` l'enregistrent. Les jobs de déploiement ne l'écrivent
   jamais : `deploy-pr.yml` tourne sur la ref qui le lance (`main` par défaut)
   avec le code non mergé de la PR, qui alimenterait sinon le cache de `main`.
 

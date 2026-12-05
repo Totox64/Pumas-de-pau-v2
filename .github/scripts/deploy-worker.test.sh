@@ -70,6 +70,9 @@ FAKE_PNPM_EXIT=7 run 7 staging "$secrets" ||
 run 1 prod "$work/missing.json" || fail "missing secrets file: not refused"
 [ ! -e "$FAKE_PNPM_ARGS" ] || fail "missing secrets file: wrangler still called"
 
+run 2 "" "$secrets" || fail "empty env: not refused with exit 2"
+[ ! -e "$FAKE_PNPM_ARGS" ] || fail "empty env: wrangler still called"
+
 run 2 prod || fail "missing argument: not refused with exit 2"
 run 2 || fail "no argument: not refused with exit 2"
 

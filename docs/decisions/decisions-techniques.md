@@ -326,19 +326,20 @@ courant**, pas l'historique du raisonnement.
   merge-base`. Cache Nx écrit par `affected` et `verify` sur `main` seulement (DT-066). Séquence commune
   `_deploy.yml` : garde → `_terraform.yml` → migrations D1 → `wrangler deploy --secrets-file` ; `pages
   deploy` des deux fronts en parallèle, après l'infra. Appelants : `cd.yml` (staging, push `main`),
-  `deploy-pr.yml` (dev), `deploy-prod.yml` (prod : release publiée hors pré-release dont le commit est dans
-  `main`, ou lancement manuel sur `main`, `verify` complet avant). Identifiants et secrets du Worker dans
-  les environnements GitHub `dev`, `staging`, `prod`, déclarés par chaque job qui les lit ; rien au
-  niveau du dépôt, aucun `secrets: inherit`. `prod` n'accepte que `main` et les tags `v*` ; une règle de
-  dépôt réserve les tags `v*` au propriétaire. Garde : identifiants d'infra absents → `skipped` en
+  `deploy-pr.yml` (dev), `deploy-prod.yml` (prod : évènement `released`, release publiée ou pré-release
+  promue, dont le commit est dans `main`, ou lancement manuel sur `main`, `verify` complet avant).
+  Identifiants et secrets du Worker dans les environnements GitHub `dev`, `staging`, `prod`, déclarés par
+  chaque job qui les lit ; chaque appel de workflow réutilisable passe `secrets: inherit` (sinon secrets
+  vides, sans erreur) ; rien au niveau du dépôt. `prod` n'accepte que `main` et les tags `v*` ; une règle
+  de dépôt réserve les tags `v*` au propriétaire. Garde : identifiants d'infra absents → `skipped` en
   dev/staging, échec en prod ; secret Worker requis absent → échec partout. Targets Nx env-aware
   (`--environment`, wrangler `--env`). Node 24.
 - **Pourquoi** : CI sans secret ; une seule séquence à faire évoluer ; une release qui ne déploie rien
   doit se voir ; un workflow de release tourne avec les secrets de prod.
 - **Écarté** : `defaultBase` de `nx.json` ; clic d'approbation avant la prod (opérateur unique) ;
   workflow de prod autonome (séquence en trois exemplaires) ; migrations/déploiement par Terraform.
-- **Impact** : GitHub replie une variable absente de l'environnement sur celle du dépôt : la garde de zone
-  (DT-024) couvre ce cas. Une release dont le tag précède `deploy-prod.yml` ne déclenche rien.
+- **Impact** : GitHub replie un secret ou une variable absent de l'environnement sur celui du dépôt : la
+  garde de zone (DT-024) couvre le mauvais compte. Une release dont le tag précède `deploy-prod.yml` ne déclenche rien.
 
 ### [DT-021] Topologie front ↔ back : same-origin
 - 2026-08-17 · actée (révisée 2026-10-25) · liens : DT-018, DT-024, PO-T8, PO-T11 · arbitrage humain

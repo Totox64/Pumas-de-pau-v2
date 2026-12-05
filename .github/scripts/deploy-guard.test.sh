@@ -69,6 +69,13 @@ grep -q VAPID_PRIVATE_KEY "$work/log" || fail "failure names VAPID_PRIVATE_KEY"
 run_guard false CLOUDFLARE_API_TOKEN= SESSION_SECRET=
 check "nothing configured (dev/staging) -> skipped" 0 "has_credentials=false"
 
+# Infra only (deploy-infra.yml): the Worker secrets are not checked.
+run_guard false CHECK_WORKER_SECRETS=false SESSION_SECRET= VAPID_PRIVATE_KEY=
+check "infra only, Worker secrets missing -> credentials ok" 0 "has_credentials=true"
+
+run_guard false CHECK_WORKER_SECRETS=false AWS_ACCESS_KEY_ID=
+check "infra only, R2 key missing -> skipped" 0 "has_credentials=false"
+
 if [ "$failures" -gt 0 ]; then
   echo "$failures failure(s)"
   exit 1

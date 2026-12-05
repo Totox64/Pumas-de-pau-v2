@@ -73,6 +73,7 @@ jobs:
     name: Deploy dev
     needs: [refuse-fork]
     uses: ./.github/workflows/_deploy.yml
+    secrets: inherit
     with:
       env: dev
       ref: refs/pull/${{ inputs.pr_number }}/head
@@ -80,7 +81,12 @@ jobs:
   comment:
     name: Comment dev URL on PR
     needs: [deploy]
-    if: always() && needs.deploy.outputs.has_credentials == 'true'
+    # Credentials present (success or failure), or a failed guard (required
+    # Worker secret missing: has_credentials stays empty). Not when the chain
+    # was skipped for lack of credentials, nor when the fork refusal stopped it.
+    if: >-
+      always() && (needs.deploy.outputs.has_credentials == 'true' ||
+      needs.deploy.result == 'failure')
     runs-on: ubuntu-latest
     steps:
       - name: Post/update the comment

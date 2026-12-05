@@ -61,6 +61,7 @@ jobs:
     name: Deploy staging
     needs: [verify]
     uses: ./.github/workflows/_deploy.yml
+    secrets: inherit
     with:
       env: staging
       save_cache: true

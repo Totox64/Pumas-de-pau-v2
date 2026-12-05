@@ -52,33 +52,35 @@ env:
   TF_INPUT: 'false'
 
 jobs:
+  # Same guard as the deploy sequence (.github/scripts/deploy-guard.sh), infra
+  # credentials only: this wrapper deploys no Worker. Missing credentials:
+  # plan/apply skipped (DT-020).
   guard:
-    name: Guard (provider + R2 secrets present?)
+    name: Guard (infra credentials)
     runs-on: ubuntu-latest
     environment: ${{ inputs.env }}
     outputs:
-      has_secrets: ${{ steps.check.outputs.has_secrets }}
+      has_credentials: ${{ steps.check.outputs.has_credentials }}
     steps:
-      - name: Check that secrets are present
+      - name: Checkout (guard script only)
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/scripts
+
+      - name: Check infra credentials
         id: check
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-        run: |
-          if [ -n "$CLOUDFLARE_API_TOKEN" ] && [ -n "$CLOUDFLARE_ACCOUNT_ID" ] \
-            && [ -n "$AWS_ACCESS_KEY_ID" ] && [ -n "$AWS_SECRET_ACCESS_KEY" ]; then
-            echo "has_secrets=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "has_secrets=false" >> "$GITHUB_OUTPUT"
-            echo "Secrets absents : plan/apply skipped (DT-020)." >> "$GITHUB_STEP_SUMMARY"
-          fi
+          CHECK_WORKER_SECRETS: 'false'
+        run: .github/scripts/deploy-guard.sh
 
   terraform:
     name: Terraform ${{ inputs.mode }} (${{ inputs.env }})
     needs: [guard]
-    if: needs.guard.outputs.has_secrets == 'true'
+    if: needs.guard.outputs.has_credentials == 'true'
     runs-on: ubuntu-latest
     environment: ${{ inputs.env }}
     defaults:

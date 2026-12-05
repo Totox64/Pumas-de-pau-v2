@@ -14,11 +14,14 @@ name: _deploy (reusable)
 # `environment: <env>` (`dev`, `staging` or `prod`), which carries ALL its
 # deployment credentials. `environment` is refused on a job that calls a
 # reusable workflow, hence its presence in each executed job, _terraform.yml
-# included. No `secrets: inherit` anywhere in the chain: a called workflow
-# only sees the secrets of the environment its job declares, never a
-# repository-level fallback. (Variables can still fall back on a repository
-# variable: the Terraform zone guard, infra/terraform/zone.tf, covers
-# TF_ZONE_ID.)
+# included. Every call in the chain passes `secrets: inherit`: without it,
+# GitHub resolves the secrets of the called workflow to empty strings, without
+# any error, even in a job that declares the environment
+# (.github/scripts/reusable-workflows.test.sh enforces it). The environment
+# value wins over a repository secret of the same name; a value missing from
+# the environment falls back on the repository one, hence no deployment secret
+# or variable at repository level (docs/team/mise-en-production.md) and the
+# Terraform zone guard (infra/terraform/zone.tf) against a wrong account.
 #
 # Guard (.github/scripts/deploy-guard.sh):
 #   - an infra credential missing: the chain is `skipped`, never red (DT-020),
@@ -26,6 +29,8 @@ name: _deploy (reusable)
 #   - a required Worker secret missing: failure, nothing deployed (all envs);
 #   - an optional Worker secret missing: not pushed, the feature answers "not
 #     configured".
+# Cloudflare credentials: in the env of the wrangler steps only, never at job
+# level, so that `pnpm install` and the builds never see them.
 # NOTE (SOCLE-FIX / M1): the `secrets` context is NOT available in a job-level
 # `if:`; the guard reads the secrets in a STEP and exposes the boolean output
 # `has_credentials`, consumed by the downstream jobs.
@@ -105,6 +110,7 @@ jobs:
     needs: [guard]
     if: needs.guard.outputs.has_credentials == 'true'
     uses: ./.github/workflows/_terraform.yml
+    secrets: inherit
     with:
       env: ${{ inputs.env }}
       ref: ${{ inputs.ref }}
@@ -118,9 +124,6 @@ jobs:
     if: needs.guard.outputs.has_credentials == 'true'
     runs-on: ubuntu-latest
     environment: ${{ inputs.env }}
-    env:
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -140,6 +143,9 @@ jobs:
         run: node apps/api/tools/inject-wrangler-ids.mjs ${{ inputs.env }}
 
       - name: Apply D1 migrations (pumas-db-${{ inputs.env }}, remote)
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: pnpm exec nx run api:d1-migrate-remote --environment=${{ inputs.env }}
 
   # Single Hono Worker (pumas-api-<env>), bundled by wrangler itself, with its
@@ -150,9 +156,6 @@ jobs:
     if: needs.guard.outputs.has_credentials == 'true'
     runs-on: ubuntu-latest
     environment: ${{ inputs.env }}
-    env:
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -182,6 +185,9 @@ jobs:
         run: node apps/api/tools/write-worker-secrets.mjs "$RUNNER_TEMP/worker-secrets.json"
 
       - name: wrangler deploy (pumas-api-${{ inputs.env }}, code + secrets)
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: .github/scripts/deploy-worker.sh "${{ inputs.env }}" "$RUNNER_TEMP/worker-secrets.json"
 
       - name: Remove the Worker secrets file
@@ -198,9 +204,6 @@ jobs:
     if: needs.guard.outputs.has_credentials == 'true'
     runs-on: ubuntu-latest
     environment: ${{ inputs.env }}
-    env:
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -221,10 +224,16 @@ jobs:
         run: pnpm exec nx build club --configuration=production
 
       - name: wrangler pages deploy (pumas-club-${{ inputs.env }})
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: pnpm exec wrangler pages deploy dist/apps/club/browser --project-name=pumas-club-${{ inputs.env }} --branch=main
 
       - name: Build web (production)
         run: pnpm exec nx build web --configuration=production
 
       - name: wrangler pages deploy (pumas-web-${{ inputs.env }})
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: pnpm exec wrangler pages deploy dist/apps/web/browser --project-name=pumas-web-${{ inputs.env }} --branch=main

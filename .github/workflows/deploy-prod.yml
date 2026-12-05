@@ -3,9 +3,11 @@ name: Deploy prod
 # Production deployment (pumasdepau.com / club.pumasdepau.com, separate
 # Cloudflare account), through the shared deploy sequence `_deploy.yml` for the
 # `prod` GitHub environment. Two triggers:
-#   - a PUBLISHED release: deploys the tagged commit. Drafts do not trigger,
-#     pre-releases are skipped. The commit must belong to the history of main,
-#     otherwise the run fails before anything is deployed;
+#   - a `released` event (a release published, or a pre-release promoted to a
+#     release): deploys the tagged commit. Drafts and pre-releases do not
+#     trigger (`published` would also fire for a pre-release, and not for a
+#     promotion). The commit must belong to the history of main, otherwise the
+#     run fails before anything is deployed;
 #   - a manual run: deploys the head of main; from any other ref the run fails
 #     before anything is deployed.
 # The `prod` environment only accepts `main` and `v*` tags, and a repository
@@ -22,7 +24,7 @@ name: Deploy prod
 
 on:
   release:
-    types: [published]
+    types: [released]
   workflow_dispatch: {}
 
 concurrency:
@@ -36,7 +38,6 @@ jobs:
   # Only code merged into main reaches prod (.github/scripts/prod-ref-check.sh).
   check-ref:
     name: Check ref (main only)
-    if: github.event_name == 'workflow_dispatch' || !github.event.release.prerelease
     runs-on: ubuntu-latest
     steps:
       - name: Checkout (full history, for the ancestry check)
@@ -79,6 +80,7 @@ jobs:
     name: Deploy prod
     needs: [check-ref, verify]
     uses: ./.github/workflows/_deploy.yml
+    secrets: inherit
     with:
       env: prod
       ref: ${{ github.sha }}

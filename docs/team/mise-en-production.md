@@ -194,7 +194,13 @@ Coupure : le temps du run et de l'émission des certificats (quelques minutes).
 
 ## H. Premier bureau-admin
 
-1. Sur `https://club.pumasdepau.com`, créer son compte (inscription).
+À enchaîner juste après G : l'inscription est ouverte dès la bascule, sans
+vérification de l'adresse, et le rôle va au compte qui porte l'adresse.
+
+1. Sur `https://club.pumasdepau.com`, créer son compte (inscription), puis se
+   déconnecter et se reconnecter avec. Si l'inscription répond que l'adresse
+   est déjà utilisée : **s'arrêter**, ne pas lancer la requête ci-dessous
+   (quelqu'un d'autre a créé ce compte).
 2. Cloudflare → **Storage & Databases → D1 → pumas-db-prod → Console** :
    ```sql
    INSERT INTO user_roles (user_id, role)
@@ -211,8 +217,8 @@ Coupure : le temps du run et de l'émission des certificats (quelques minutes).
 
 - **Livrer** : GitHub → **Releases → Draft a new release** → nouveau tag
   `vX.Y.Z` sur `main` → **Publish release**. Un brouillon ou une pré-release
-  ne déploie pas ; un tag hors de `main` fait échouer le run sans rien
-  déployer.
+  ne déploie pas ; promouvoir une pré-release en release la déploie ; un tag
+  hors de `main` fait échouer le run sans rien déployer.
 - **Livrer sans release** : Actions → **Deploy prod** → **Run workflow** sur
   `main`.
 - **Changer un secret** : modifier sa valeur dans l'environnement GitHub, puis
@@ -229,6 +235,14 @@ ne déclenche rien : le workflow **Deploy prod** n'existe pas dans ce commit.
 ## J. Après la bascule
 
 - Résilier chez OVH l'**hébergement** de l'ancien site, **pas le domaine**.
+- Réactiver **DNSSEC**, coupé pour la migration : Cloudflare → `pumasdepau.com`
+  → **DNS → Settings → DNSSEC → Enable DNSSEC**, puis Espace client OVH →
+  **pumasdepau.com → DNSSEC** : saisir l'enregistrement DS affiché par
+  Cloudflare. Attendre que Cloudflare affiche DNSSEC **Active**.
+- Après quelques semaines sans retour arrière : Cloudflare → **SSL/TLS → Edge
+  Certificates → HTTP Strict Transport Security (HSTS)** : activer, `max-age`
+  6 mois, sous-domaines inclus, sans *preload*. Le navigateur refuse alors
+  tout accès en HTTP aux deux sites.
 - La politique de confidentialité affiche encore « [à compléter : durées par
   catégorie de données] » (PO-T12, dette assumée à l'ouverture) : ce texte est
   visible publiquement sur `pumasdepau.com`.

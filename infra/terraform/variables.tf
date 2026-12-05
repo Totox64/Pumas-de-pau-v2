@@ -14,7 +14,7 @@ variable "cloudflare_account_id" {
 # (DT-025). Only usable in ephemeral contexts such as the provider block:
 # Terraform rejects it in a resource argument or a root output.
 variable "cloudflare_api_token" {
-  description = "Cloudflare API token. Required granular scopes (source of truth: infra/terraform/README.md): Account Cloudflare Pages/Workers Scripts/Workers KV Storage/D1/Workers R2 Storage: Edit + Zone DNS: Edit + Zone Workers Routes: Edit. Secret - never committed (escalation E4)."
+  description = "Cloudflare API token. Required granular scopes (source of truth: infra/terraform/README.md): Account Cloudflare Pages/Workers Scripts/Workers KV Storage/D1/Workers R2 Storage: Edit + Zone DNS: Edit + Zone Workers Routes: Edit + Zone Zone: Read (zone guard) + Zone Single Redirect: Edit (www redirect, prod token only). Secret - never committed (escalation E4)."
   type        = string
   sensitive   = true
   ephemeral   = true

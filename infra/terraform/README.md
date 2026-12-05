@@ -32,8 +32,8 @@ Terraform déclare **uniquement les ressources d'infra déclaratives** :
 Noms conformes au contrat [`../naming.md`](../naming.md). **Environnements
 `dev`, `staging` et `prod`** (DT-008) — les noms sont construits depuis
 `var.environment` (fourni par `-var-file=<env>.tfvars`). `dev` et `staging`
-vivent sur le compte Cloudflare de test (zone `totoshomelab.com`), `prod` sur son
-propre compte (zone `pumasdepau.com`) ; ouverture de la prod :
+vivent sur le compte Cloudflare de test (zone `totoshomelab.com`), `prod` sur
+son propre compte (zone `pumasdepau.com`) ; ouverture de la prod :
 [`docs/team/mise-en-production.md`](../../docs/team/mise-en-production.md).
 
 **HORS périmètre Terraform (DT-003, strict)** :
@@ -128,9 +128,10 @@ Aucun credential n'est committé. Avant tout `apply` réel :
    bucket).
 4. **`zone_id`** (toujours) et **`enable_custom_domains=true`** (quand les
    domaines s'allument), `site_hostname`, `club_hostname`, `zone_name` et
-   `redirect_hostname` étant déjà dans `<env>.tfvars`. **`enable_custom_domains` et
-   `zone_id` ne vivent PAS dans `<env>.tfvars`** (un `-var-file` écraserait ces
-   knobs et casserait le bootstrap « domaines off » — DT-024) : les fournir via
+   `redirect_hostname` étant déjà dans `<env>.tfvars`.
+   **`enable_custom_domains` et `zone_id` ne vivent PAS dans `<env>.tfvars`**
+   (un `-var-file` écraserait ces knobs et casserait le bootstrap « domaines
+   off » — DT-024) : les fournir via
    `TF_VAR_enable_custom_domains` / `TF_VAR_zone_id`, ou en CI via les
    **variables de l'environnement GitHub** `TF_ENABLE_CUSTOM_DOMAINS` /
    `TF_ZONE_ID`. `zone_id` est requis même domaines éteints : la garde de zone
@@ -154,8 +155,8 @@ Aucun credential n'est committé. Avant tout `apply` réel :
 5. **Secrets applicatifs du Worker** (hors Terraform, DT-003) :
    `SESSION_SECRET` et `VAPID_PRIVATE_KEY` (requis), `META_PAGE_ACCESS_TOKEN`,
    `HELLOASSO_CLIENT_ID` et `HELLOASSO_CLIENT_SECRET` (facultatifs). Ce sont des
-   **secrets de l'environnement GitHub** (`dev`, `staging`, `prod`) : la séquence
-   de déploiement (`_deploy.yml`) les pousse sur le Worker à chaque déploiement
+   **secrets de l'environnement GitHub** (`dev`, `staging`, `prod`) : la
+   séquence de déploiement (`_deploy.yml`) les pousse sur le Worker à chaque déploiement
    par `wrangler deploy --secrets-file` (fichier hors dépôt, additif : un secret
    absent n'est ni posé ni supprimé). Un requis absent fait échouer le
    déploiement ; un facultatif absent laisse sa fonction répondre 503 « non
@@ -171,7 +172,8 @@ Aucun credential n'est committé. Avant tout `apply` réel :
    (§Ordre d'apply, étape 2) ; le `403` qui suit une rotation n'est jamais
    purgé automatiquement. Génération du jeton Meta :
    [`docs/features/reseaux-sociaux.md`](../../docs/features/reseaux-sociaux.md) ;
-   identifiants HelloAsso : [`docs/features/inscription.md`](../../docs/features/inscription.md).
+   identifiants HelloAsso :
+   [`docs/features/inscription.md`](../../docs/features/inscription.md).
 
 Copier le gabarit : `cp terraform.tfvars.example terraform.tfvars` puis
 renseigner (le `.tfvars` est git-ignoré).
@@ -194,9 +196,11 @@ terraform apply -var-file=dev.tfvars                        # crée les ressourc
 environnement** (`dev`, `staging`, `prod`, chacun avec sa clé de state et son
 `-var-file`) ; en CI, le pipeline enchaîne les étapes 1 à 4 et l'étape 5 se
 déclenche en passant `TF_ENABLE_CUSTOM_DOMAINS` à `true` dans l'environnement
-GitHub (prod : [`docs/team/mise-en-production.md`](../../docs/team/mise-en-production.md)). Pour un env donné, le service Worker `pumas-api-<env>` doit
-exister (déployé une première fois par wrangler) **avant** d'appliquer la
-route `cloudflare_workers_route`. Séquence recommandée au bootstrap d'un env :
+GitHub (prod :
+[`docs/team/mise-en-production.md`](../../docs/team/mise-en-production.md)).
+Pour un env donné, le service Worker `pumas-api-<env>` doit exister (déployé
+une première fois par wrangler) **avant** d'appliquer la route
+`cloudflare_workers_route`. Séquence recommandée au bootstrap d'un env :
 
 1. `apply` **socle** (domaines off) — D1/KV/R2 + projets Pages (vitrine et
    club), pour cet env.
@@ -367,7 +371,7 @@ l'environnement. Les tests de `tests/*.tftest.hcl` rejouent le plan et l'apply
 avec un **provider Cloudflare simulé** (`mock_provider`) : aucun compte, aucune
 ressource créée, état en mémoire. Ils couvrent la garde de zone (nom, compte,
 `zone_id` vide), les hôtes et la cible `pages.dev` des records, et la
-redirection `www`. La CI les lance dans le job `Terraform fmt -check` de
+redirection `www`. La CI les lance dans le job `Terraform test (offline)` de
 `ci.yml` :
 
 ```bash
