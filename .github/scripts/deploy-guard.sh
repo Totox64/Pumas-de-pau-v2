@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+# Secrets guard of the deploy sequence (_deploy.yml, job `guard`), run in the
+# job that declares the GitHub environment. Reads, from its environment:
+#   - the 4 infra credentials: CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID,
+#     AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY;
+#   - the 2 required Worker secrets: SESSION_SECRET, VAPID_PRIVATE_KEY;
+#   - REQUIRE_CREDENTIALS (true for prod), GITHUB_OUTPUT.
+# Outcome:
+#   - an infra credential missing: `has_credentials=false` (the chain is
+#     skipped, never red, DT-020), or a failure when REQUIRE_CREDENTIALS=true
+#     (a published release that deploys nothing must show);
+#   - credentials present but a required Worker secret missing: failure, before
+#     anything is deployed;
+#   - otherwise `has_credentials=true`.
+# Only secret NAMES are printed, never a value.
+set -euo pipefail
+
+missing_names() {
+  local name missing=()
+  for name in "$@"; do
+    if [ -z "${!name:-}" ]; then
+      missing+=("$name")
+    fi
+  done
+  echo "${missing[*]:-}"
+}
+
+missing_infra="$(missing_names CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID \
+  AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY)"
+if [ -n "$missing_infra" ]; then
+  if [ "${REQUIRE_CREDENTIALS:-false}" = "true" ]; then
+    echo "::error::Identifiants d'infra absents de l'environnement GitHub : ${missing_infra}. Rien n'est déployé."
+    exit 1
+  fi
+  echo "Identifiants d'infra absents (${missing_infra}) : déploiement skipped (DT-020)."
+  echo "has_credentials=false" >>"$GITHUB_OUTPUT"
+  exit 0
+fi
+
+missing_worker="$(missing_names SESSION_SECRET VAPID_PRIVATE_KEY)"
+if [ -n "$missing_worker" ]; then
+  echo "::error::Secrets du Worker requis absents de l'environnement GitHub : ${missing_worker}. Rien n'est déployé."
+  exit 1
+fi
+
+echo "has_credentials=true" >>"$GITHUB_OUTPUT"
