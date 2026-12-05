@@ -25,7 +25,11 @@ la vitrine la lit par l'API ([DT-007](../decisions/decisions-techniques.md)).
   partenariat : `adminDocumentsRoutes` (`apps/api/src/public-documents/`),
   monté sur `/api/registration/documents` (20 au plus) et
   `/api/partnership/documents` (1 fichier), codes d'erreur propres à chaque
-  famille (`REGISTRATION_DOCUMENT_*`, `PARTNERSHIP_DOCUMENT_*`). Côté club, le
+  famille (`REGISTRATION_DOCUMENT_*`, `PARTNERSHIP_DOCUMENT_*`). Limite
+  commune de 50 Mo par fichier (413 `*_DOCUMENT_TOO_LARGE`, message du club
+  « Ce fichier dépasse 50 Mo. ») : l'API ne lit que les 16 premiers octets pour
+  contrôler la signature et écrit le fichier reçu dans R2 tel quel ; le
+  renommage réécrit l'objet en flux. Côté club, le
   composant `shared/site-documents/` sert les deux pages ; son lien de
   téléchargement porte un paramètre renouvelé à chaque lecture de la liste,
   pour qu'un fichier remplacé ne soit pas servi par le cache du navigateur.
@@ -134,4 +138,4 @@ la vitrine la lit par l'API ([DT-007](../decisions/decisions-techniques.md)).
   `apps/web/src/app/core/api/partners-api.ts`,
   `apps/web/src/app/self-hosted-assets.spec.ts`.
 
-Dernière mise à jour : 2026-11-12
+Dernière mise à jour : 2026-12-05

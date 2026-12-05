@@ -394,4 +394,4 @@ partenaires : DF-019.
   `scripts/tf-plan-guard.mjs`, `.github/workflows/`
 - Décisions : DT-006, DT-007, DT-009, DT-013, DT-021, DT-022, DT-024, DT-025, DT-026, DT-030, DT-031, DT-049, DT-050, DT-051, DT-052, DT-055, DT-056, DT-058, DT-063, DF-014, DF-015, DF-017, DF-019, DF-023
 
-Dernière mise à jour : 2026-12-01
+Dernière mise à jour : 2026-12-05
