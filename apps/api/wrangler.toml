@@ -117,7 +117,7 @@ name = "pumas-api-dev"
 # VAPID_PUBLIC_KEY: public key of the pair generated for dev, committed by
 # hand (no CI injection, unlike the D1/KV ids).
 [env.dev.vars]
-VAPID_PUBLIC_KEY = "BIexwt8rHHw5mLkPOlZUObi2huOZL3WCkVb3DdKpOipVSjSgiUyw6_5q1JpVKMDzM5YIMsK12nnJCQD3Y1wW8pU"
+VAPID_PUBLIC_KEY = "BHKVUDvT77H2qsLj6yvze1mog3wQqaXTg8PANkA2N8xobiKwN9Uu8My8WjPlUkAmHPvJ8nN_siWbxpF_Ro3iTzQ"
 VAPID_SUBJECT = "mailto:contact@pumas-de-pau.fr"
 META_FACEBOOK_PAGE_ID = "628171470692791"
 META_INSTAGRAM_ACCOUNT_ID = "17841437173443177"
@@ -153,7 +153,7 @@ name = "pumas-api-staging"
 # VAPID_PUBLIC_KEY: public key of the pair generated for staging, committed by
 # hand (no CI injection, unlike the D1/KV ids).
 [env.staging.vars]
-VAPID_PUBLIC_KEY = "BDy9MmvK-w_tlwYk9qw6cQqLmBu4YGfONiQOzwON9mdU_UM7uAsjQ7TvXC9OpDC8S_WUV2NVxUvG-IgaqOtiQos"
+VAPID_PUBLIC_KEY = "BLRmusFfowwvmskWLKL4rXAMIj4cJ8MILeEaaDXQv9QvE7lAY-89rRx4PthPWuY-BdT7hFOs1ylVzLgdMId8KiY"
 VAPID_SUBJECT = "mailto:contact@pumas-de-pau.fr"
 META_FACEBOOK_PAGE_ID = "628171470692791"
 META_INSTAGRAM_ACCOUNT_ID = "17841437173443177"
