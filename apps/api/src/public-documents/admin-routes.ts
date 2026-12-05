@@ -20,7 +20,7 @@ import {
   renameDocument,
   replaceDocument,
   type DocumentWriteResult,
-  type UploadedFile,
+  type UploadedDocument,
 } from './store';
 
 /**
@@ -128,10 +128,10 @@ export function adminDocumentsRoutes<C extends string>(
   };
 
   /** The uploaded file, or a ready error response. */
-  const readFile = async (
+  const readFile = (
     c: Context,
     body: Record<string, unknown>,
-  ): Promise<UploadedFile | Response> => {
+  ): UploadedDocument | Response => {
     const file = body['file'];
     if (!(file instanceof File)) {
       return fail(c, 400, 'DOCUMENT_CONTENT_REJECTED');
@@ -139,7 +139,7 @@ export function adminDocumentsRoutes<C extends string>(
     if (file.size > PUBLIC_DOCUMENT_MAX_BYTES) {
       return fail(c, 413, 'DOCUMENT_TOO_LARGE');
     }
-    return { name: file.name, bytes: new Uint8Array(await file.arrayBuffer()) };
+    return { name: file.name, content: file };
   };
 
   return new Hono<AppEnv>()
@@ -158,7 +158,7 @@ export function adminDocumentsRoutes<C extends string>(
     .post(path, admin, limit, async (c) => {
       const body = await parseMultipart(c);
       if (body === null) return fail(c, 400, 'DOCUMENT_CONTENT_REJECTED');
-      const file = await readFile(c, body);
+      const file = readFile(c, body);
       if (file instanceof Response) return file;
       const label = body['label'];
       if (typeof label !== 'string') {
@@ -201,7 +201,7 @@ export function adminDocumentsRoutes<C extends string>(
     .put(`${path}/:fileName`, admin, limit, async (c) => {
       const body = await parseMultipart(c);
       if (body === null) return fail(c, 400, 'DOCUMENT_CONTENT_REJECTED');
-      const file = await readFile(c, body);
+      const file = readFile(c, body);
       if (file instanceof Response) return file;
       try {
         return respond(

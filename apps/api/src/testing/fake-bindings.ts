@@ -2296,14 +2296,19 @@ export class FakeR2Bucket {
   readonly requestedKeys: string[] = [];
   private readonly objects = new Map<string, Uint8Array>();
 
-  /** Stores synchronously (test seeding) but rejects when `failingPut`. */
+  /**
+   * Stores strings and buffers synchronously (test seeding without `await`);
+   * a Blob or a stream is read first. Rejects when `failingPut`.
+   */
   async put(
     key: string,
-    body: string | ArrayBuffer | ArrayBufferView,
+    body: string | ArrayBuffer | ArrayBufferView | Blob | ReadableStream,
   ): Promise<void> {
     if (this.failingPut) throw new Error('R2 unavailable');
     let bytes: Uint8Array;
-    if (typeof body === 'string') bytes = new TextEncoder().encode(body);
+    if (body instanceof Blob || body instanceof ReadableStream)
+      bytes = new Uint8Array(await new Response(body).arrayBuffer());
+    else if (typeof body === 'string') bytes = new TextEncoder().encode(body);
     else if (ArrayBuffer.isView(body))
       bytes = new Uint8Array(
         body.buffer.slice(body.byteOffset, body.byteOffset + body.byteLength),
