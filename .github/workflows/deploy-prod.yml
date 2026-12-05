@@ -1,0 +1,87 @@
+name: Deploy prod
+
+# Production deployment (pumasdepau.com / club.pumasdepau.com, separate
+# Cloudflare account), through the shared deploy sequence `_deploy.yml` for the
+# `prod` GitHub environment. Two triggers:
+#   - a `released` event (a release published, or a pre-release promoted to a
+#     release): deploys the tagged commit. Drafts and pre-releases do not
+#     trigger (`published` would also fire for a pre-release, and not for a
+#     promotion). The commit must belong to the history of main, otherwise the
+#     run fails before anything is deployed;
+#   - a manual run: deploys the head of main; from any other ref the run fails
+#     before anything is deployed.
+# The `prod` environment only accepts `main` and `v*` tags, and a repository
+# ruleset reserves creating, updating and deleting `v*` tags to the owner: on a
+# release GitHub runs the workflow of the tagged commit, which must not be a
+# workflow rewritten by another account. A release whose tag points before this
+# workflow existed triggers nothing.
+# The full verification (lint, test, build) of the deployed commit runs first,
+# as in cd.yml. Missing infra credentials FAIL here (a published release that
+# deploys nothing must show), unlike dev/staging. `allow_destroy` is never
+# passed: the plan guard always applies. A running deployment is never
+# cancelled; a pending one is replaced by the next one triggered (GitHub
+# behavior), whatever its commit.
+
+on:
+  release:
+    types: [released]
+  workflow_dispatch: {}
+
+concurrency:
+  group: deploy-prod
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  # Only code merged into main reaches prod (.github/scripts/prod-ref-check.sh).
+  check-ref:
+    name: Check ref (main only)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout (full history, for the ancestry check)
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+
+      - name: Refuse a ref outside main
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          SHA: ${{ github.sha }}
+        run: .github/scripts/prod-ref-check.sh "$EVENT_NAME" "$REF" "$SHA"
+
+  # Full gate on the exact commit about to be deployed. Nx cache restored only
+  # (DT-066: `verify` of cd.yml is main's only writer).
+  verify:
+    name: Verify (lint · test · build, full repo)
+    needs: [check-ref]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+
+      - name: Setup pnpm (+ store cache restore, install)
+        uses: ./.github/actions/setup-pnpm
+        with:
+          save-cache: 'false'
+
+      - name: Restore Nx cache
+        uses: ./.github/actions/restore-nx-cache
+
+      - name: Lint · Test · Build (nx run-many, all projects)
+        run: pnpm exec nx run-many -t lint test build
+
+  deploy:
+    name: Deploy prod
+    needs: [check-ref, verify]
+    uses: ./.github/workflows/_deploy.yml
+    secrets: inherit
+    with:
+      env: prod
+      ref: ${{ github.sha }}
+      require_credentials: true

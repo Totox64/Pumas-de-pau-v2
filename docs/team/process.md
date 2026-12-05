@@ -68,6 +68,13 @@ c'est lui (DT-067). Ce merge pousse sur `main`, ce qui lance `cd.yml`.
   compte), seul l'admin merge, à la main : case de contournement à la fusion ou
   `gh pr merge <n> --admin --squash`. Aucun push direct sur `main`.
 
+## Mise en production
+
+Le merge déploie staging ; la prod se livre par une release publiée sur `main`
+ou un lancement manuel de **Deploy prod**. Ouverture de la prod, livraisons,
+secrets et retour arrière :
+[`docs/team/mise-en-production.md`](mise-en-production.md).
+
 ## Conformité aux décisions actées
 
 **Tout développement se fait en accord avec `docs/decisions/`.** Avant de

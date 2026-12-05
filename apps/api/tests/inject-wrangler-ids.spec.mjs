@@ -12,11 +12,11 @@ const CLI = fileURLToPath(
   new URL('../tools/inject-wrangler-ids.mjs', import.meta.url),
 );
 
-// Fragment representatif de wrangler.toml : blocs top-level (dev local) ET
-// [env.*] (dev/staging), avec des tokens DISTINCTS par binding (D1 / KV
-// sessions / KV cache). C'est le contrat de l'injection : chaque id Terraform
-// va sur SON binding [env.*], sans collision, et les ids top-level (dev local,
-// de VRAIS ids) ne sont JAMAIS reecrits.
+// Representative fragment of wrangler.toml: top-level blocks (local dev) AND
+// [env.*] (dev/staging/prod), with DISTINCT tokens per binding (D1 / KV
+// sessions / KV cache). This is the injection contract: each Terraform id goes
+// to ITS [env.*] binding, without collision, and the top-level ids (local dev,
+// REAL ids) are NEVER rewritten.
 const LOCAL_D1_ID = 'f4fa7c85-9e0b-490b-9483-8860929e5105';
 const LOCAL_KV_SESSIONS_ID = 'c75695420c4c49d39c250f8c9f191530';
 const LOCAL_KV_CACHE_ID = '85bac3df9e47468f958abf99a76d0e81';
@@ -55,6 +55,17 @@ id = "REMPLIR_KV_SESSIONS_STAGING"
 [[env.staging.kv_namespaces]]
 binding = "CACHE"
 id = "REMPLIR_KV_CACHE_STAGING"
+
+[[env.prod.d1_databases]]
+database_id = "REMPLIR_D1_PROD"
+
+[[env.prod.kv_namespaces]]
+binding = "SESSIONS"
+id = "REMPLIR_KV_SESSIONS_PROD"
+
+[[env.prod.kv_namespaces]]
+binding = "CACHE"
+id = "REMPLIR_KV_CACHE_PROD"
 `;
 
 const IDS = {
@@ -70,7 +81,7 @@ describe('injectWranglerIds', () => {
     expect(out).toContain('database_id = "d1-uuid-1111"');
     expect(out).toContain('id = "kv-sessions-2222"');
     expect(out).toContain('id = "kv-cache-3333"');
-    // Aucun placeholder dev ne subsiste.
+    // No dev placeholder remains.
     expect(out).not.toContain('REMPLIR_D1_DEV');
     expect(out).not.toContain('REMPLIR_KV_SESSIONS_DEV');
     expect(out).not.toContain('REMPLIR_KV_CACHE_DEV');
@@ -89,13 +100,24 @@ describe('injectWranglerIds', () => {
 
     expect(out).toContain('database_id = "d1-uuid-1111"');
     expect(out).not.toContain('REMPLIR_D1_STAGING');
-    // dev intact.
+    // dev untouched.
     expect(out).toContain('REMPLIR_D1_DEV');
   });
 
+  it('prod : substitue les trois tokens prod sans toucher dev ni staging', () => {
+    const out = injectWranglerIds(TOML, { env: 'prod', ...IDS });
+
+    expect(out).toContain('database_id = "d1-uuid-1111"');
+    expect(out).toContain('id = "kv-sessions-2222"');
+    expect(out).toContain('id = "kv-cache-3333"');
+    expect(out).not.toContain('_PROD"');
+    expect(out).toContain('REMPLIR_D1_DEV');
+    expect(out).toContain('REMPLIR_D1_STAGING');
+  });
+
   it('insère la valeur littéralement (pas d’interprétation des motifs $&/$$)', () => {
-    // Défensif : même si un id contenait une séquence de remplacement JS, elle
-    // doit atterrir telle quelle dans le toml (remplaceur fonction).
+    // Defensive: even if an id contained a JS replacement sequence, it must
+    // land as is in the toml (function replacer).
     const out = injectWranglerIds(TOML, {
       env: 'dev',
       ...IDS,
@@ -128,17 +150,18 @@ describe('injectWranglerIds', () => {
   it('n’est pas idempotent : un second passage échoue (placeholder déjà consommé)', () => {
     const once = injectWranglerIds(TOML, { env: 'dev', ...IDS });
 
-    // Contrat : une seule injection par checkout frais. Les tokens dev ayant
-    // été remplacés, le garde-fou « placeholder introuvable » se déclenche.
+    // Contract: one injection per fresh checkout. The dev tokens being
+    // replaced, the "placeholder not found" safeguard fires.
     expect(() => injectWranglerIds(once, { env: 'dev', ...IDS })).toThrow(
       /REMPLIR_D1_DEV introuvable/,
     );
   });
 });
 
-// Le wrapper CLI est la surface dont dépend la CI (lecture des env D1_ID/…,
-// validation d'arg, I/O fichier). On l'exerce en sous-processus contre un
-// wrangler.toml temporaire (`WRANGLER_TOML_PATH`), sans toucher au vrai fichier.
+// The CLI wrapper is the surface CI depends on (reading D1_ID/… from the env,
+// argument validation, file I/O). It is exercised as a subprocess against a
+// temporary wrangler.toml (`WRANGLER_TOML_PATH`), without touching the real
+// file.
 describe('CLI inject-wrangler-ids.mjs', () => {
   let dir;
   let tomlPath;
@@ -170,7 +193,7 @@ describe('CLI inject-wrangler-ids.mjs', () => {
     expect(written).toContain('database_id = "d1-cli-1111"');
     expect(written).toContain('id = "kv-cli-sessions-2222"');
     expect(written).not.toContain('REMPLIR_D1_DEV');
-    // ids top-level (dev local) préservés jusque dans le chemin CLI.
+    // Top-level ids (local dev) kept through the CLI path too.
     expect(written).toContain(`database_id = "${LOCAL_D1_ID}"`);
   });
 
@@ -181,13 +204,13 @@ describe('CLI inject-wrangler-ids.mjs', () => {
     });
 
     expect(res.status).toBe(2);
-    // Le fichier n'est pas touché.
+    // The file is untouched.
     expect(readFileSync(tomlPath, 'utf8')).toContain('REMPLIR_D1_DEV');
   });
 
   it('sort en non-zéro si un id (env) est manquant (garde-fou)', () => {
-    // On retire explicitement les ids d'un éventuel env hôte : sinon un runner
-    // qui exporterait D1_ID/… ferait réussir l'injection et fausserait le test.
+    // Explicitly drop the ids of a possible host env: a runner exporting
+    // D1_ID/… would otherwise make the injection succeed and skew the test.
     const env = { ...process.env, WRANGLER_TOML_PATH: tomlPath };
     delete env.D1_ID;
     delete env.KV_SESSIONS_ID;

@@ -1,10 +1,10 @@
 #!/bin/sh
 # Uploads the partner logos of apps/api/seed/partner-logos/ to R2 under
 # partners/ (DT-058). Manual and idempotent: rewriting an object is harmless.
-# Usage: scripts/seed-partner-logos.sh <local|dev|staging>
+# Usage: scripts/seed-partner-logos.sh <local|dev|staging|prod>
 # WRANGLER overrides the wrangler command (tests).
 usage() {
-  echo "Usage: $0 <local|dev|staging>" >&2
+  echo "Usage: $0 <local|dev|staging|prod>" >&2
   exit 2
 }
 
@@ -13,6 +13,7 @@ case "$1" in
   local) bucket=pumas-media ;;
   dev) bucket=pumas-media-dev ;;
   staging) bucket=pumas-media-staging ;;
+  prod) bucket=pumas-media-prod ;;
   *) usage ;;
 esac
 target=$1

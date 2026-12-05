@@ -128,9 +128,9 @@ note par personne si plusieurs ont avancé des frais).
 - La place occupée est la somme des `size_bytes` des tickets en D1 (pas de
   parcours du bucket). La limite est la variable `EXPENSE_TICKETS_MAX_BYTES`
   d'`apps/api/wrangler.toml`, par environnement : **1 Go partout** (local,
-  dev, staging, et la production à son ouverture, PO-T3). Les 10 Go gratuits
-  valent pour tout le compte Cloudflare ; le reste est la marge des autres
-  fichiers. **Variable absente ou illisible = 0** : tout ajout est refusé.
+  dev, staging et prod). Les 10 Go gratuits valent par compte Cloudflare (dev
+  et staging partagent le compte de test, la prod a le sien) ; le reste est la
+  marge des autres fichiers. **Variable absente ou illisible = 0** : tout ajout est refusé.
 - Un ajout qui ferait dépasser la limite est refusé (`409 STORAGE_FULL`),
   pour tous, la note restant enregistrable sans ticket. Les listes portent
   `ticketStorageFull` pour que le formulaire désactive l'ajout d'avance.

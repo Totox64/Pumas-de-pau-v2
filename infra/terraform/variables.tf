@@ -14,19 +14,19 @@ variable "cloudflare_account_id" {
 # (DT-025). Only usable in ephemeral contexts such as the provider block:
 # Terraform rejects it in a resource argument or a root output.
 variable "cloudflare_api_token" {
-  description = "Cloudflare API token. Required granular scopes (source of truth: infra/terraform/README.md): Account Cloudflare Pages/Workers Scripts/Workers KV Storage/D1/Workers R2 Storage: Edit + Zone DNS: Edit + Zone Workers Routes: Edit. Secret - never committed (escalation E4)."
+  description = "Cloudflare API token. Required granular scopes (source of truth: infra/terraform/README.md): Account Cloudflare Pages/Workers Scripts/Workers KV Storage/D1/Workers R2 Storage: Edit + Zone DNS: Edit + Zone Workers Routes: Edit + Zone Zone: Read (zone guard) + Zone Single Redirect: Edit (www redirect, prod token only). Secret - never committed (escalation E4)."
   type        = string
   sensitive   = true
   ephemeral   = true
 }
 
 variable "environment" {
-  description = "Deployment environment (dev, staging, ...). Provided via -var-file=<env>.tfvars; no default to avoid any implicit apply on the wrong env."
+  description = "Deployment environment (dev, staging, prod). Provided via -var-file=<env>.tfvars; no default to avoid any implicit apply on the wrong env."
   type        = string
 
   validation {
     condition     = can(regex("^[a-z0-9]+$", var.environment))
-    error_message = "environment must be lowercase letters/digits (e.g. dev, staging)."
+    error_message = "environment must be lowercase letters/digits (e.g. dev, staging, prod)."
   }
 }
 
@@ -60,9 +60,18 @@ variable "enable_custom_domains" {
 }
 
 variable "zone_id" {
-  description = "Cloudflare zone_id of the zone hosting both hostnames (DNS already managed at Cloudflare - DT-002). Required if enable_custom_domains = true."
+  description = "Cloudflare zone_id of the zone hosting the environment's hostnames (TF_ZONE_ID variable of the GitHub environment in CI). Required in every environment: the zone guard (zone.tf) reads it, custom domains off included."
   type        = string
-  default     = ""
+
+  validation {
+    condition     = length(trimspace(var.zone_id)) > 0
+    error_message = "zone_id is required in every environment: the zone guard reads it (TF_ZONE_ID variable of the GitHub environment)."
+  }
+}
+
+variable "zone_name" {
+  description = "Name of the zone the environment expects (zone guard, zone.tf): `totoshomelab.com` for dev and staging, `pumasdepau.com` for prod. Provided by <env>.tfvars."
+  type        = string
 }
 
 # Two SAME-ORIGIN hosts per environment (DT-021/DT-024). Each host serves its
@@ -71,11 +80,17 @@ variable "zone_id" {
 # by the existing Cloudflare Tunnel and from the existing site, otherwise DNS
 # collision.
 variable "site_hostname" {
-  description = "Showcase host: Pages `pumas-web-<env>` on `/*`, Worker on `/api/*`. MUST be distinct from the existing tunnel/site FQDN (DT-024). Provided by <env>.tfvars (`<env>.pumasdepau.totoshomelab.com`). Required if enable_custom_domains = true."
+  description = "Showcase host: Pages `pumas-web-<env>` on `/*`, Worker on `/api/*`. MUST be distinct from the existing tunnel/site FQDN (DT-024). Provided by <env>.tfvars (`<env>.pumasdepau.totoshomelab.com`, prod: `pumasdepau.com`). Required if enable_custom_domains = true."
   type        = string
 }
 
 variable "club_hostname" {
-  description = "Club space host: Pages `pumas-club-<env>` on `/*`, Worker on `/api/*`. MUST be distinct from the existing tunnel/site FQDN (DT-024) and MUST equal site_hostname with `club` inserted before the `pumasdepau` label (showcase clubUrlFor rule, DT-021; checked by a precondition). Provided by <env>.tfvars (`<env>.club.pumasdepau.totoshomelab.com`). Required if enable_custom_domains = true."
+  description = "Club space host: Pages `pumas-club-<env>` on `/*`, Worker on `/api/*`. MUST be distinct from the existing tunnel/site FQDN (DT-024) and MUST equal site_hostname with `club` inserted before the `pumasdepau` label (showcase clubUrlFor rule, DT-021; checked by a precondition). Provided by <env>.tfvars (`<env>.club.pumasdepau.totoshomelab.com`, prod: `club.pumasdepau.com`). Required if enable_custom_domains = true."
   type        = string
+}
+
+variable "redirect_hostname" {
+  description = "Optional host permanently redirected (301) to https://<site_hostname>, path and query string kept (redirect.tf). Set only in prod.tfvars (`www.pumasdepau.com`); empty elsewhere. Gated by enable_custom_domains."
+  type        = string
+  default     = ""
 }

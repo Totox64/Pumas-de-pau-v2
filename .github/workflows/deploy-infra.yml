@@ -1,10 +1,14 @@
 name: Deploy Infra (manuel — bootstrap/one-off)
 
-# MANUAL Terraform infra wrapper for a given env (dev|staging). Used for the
-# initial BOOTSTRAP (same-origin apply order DT-024: base -> 1st wrangler
+# MANUAL Terraform infra wrapper for a given env (dev|staging|prod). Used for
+# the initial BOOTSTRAP (same-origin apply order DT-024: base -> 1st wrangler
 # deploy --env <e> -> apply with enable_custom_domains=true) and for one-off
-# operations. The NOMINAL apply now lives in cd.yml (staging) and deploy-pr.yml
-# (dev) — DT-025 rewritten. Two modes: plan-only (review) and apply
+# operations; it is the only path to `allow_destroy` (e.g. removing what
+# Terraform created when rolling back the prod switch). The NOMINAL apply lives
+# in the shared deploy sequence _deploy.yml, called by cd.yml (staging),
+# deploy-pr.yml (dev) and deploy-prod.yml (prod) — DT-025. Both jobs declare
+# the GitHub environment named by `env`, which carries the credentials and the
+# TF_ZONE_ID / TF_ENABLE_CUSTOM_DOMAINS variables. Two modes: plan-only (review) and apply
 # (init/plan/apply in the same run, auto-approve). Safeguards kept: backend !=
 # local, NO delete/replace (the plan guard fails the run unless `allow_destroy`
 # is set), concurrency, plan printed in the run log, secrets guard.
@@ -19,6 +23,7 @@ on:
         options:
           - dev
           - staging
+          - prod
       mode:
         description: 'plan-only (produit le plan, lisible dans le journal) ou apply (init/plan/apply).'
         type: choice
@@ -47,33 +52,38 @@ env:
   TF_INPUT: 'false'
 
 jobs:
+  # Same guard as the deploy sequence (.github/scripts/deploy-guard.sh), infra
+  # credentials only: this wrapper deploys no Worker. Missing credentials:
+  # plan/apply skipped in dev/staging, failure in prod (DT-020).
   guard:
-    name: Guard (provider + R2 secrets present?)
+    name: Guard (infra credentials)
     runs-on: ubuntu-latest
+    environment: ${{ inputs.env }}
     outputs:
-      has_secrets: ${{ steps.check.outputs.has_secrets }}
+      has_credentials: ${{ steps.check.outputs.has_credentials }}
     steps:
-      - name: Check that secrets are present
+      - name: Checkout (guard script only)
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/scripts
+
+      - name: Check infra credentials
         id: check
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-        run: |
-          if [ -n "$CLOUDFLARE_API_TOKEN" ] && [ -n "$CLOUDFLARE_ACCOUNT_ID" ] \
-            && [ -n "$AWS_ACCESS_KEY_ID" ] && [ -n "$AWS_SECRET_ACCESS_KEY" ]; then
-            echo "has_secrets=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "has_secrets=false" >> "$GITHUB_OUTPUT"
-            echo "Secrets absents : plan/apply skipped (DT-020)." >> "$GITHUB_STEP_SUMMARY"
-          fi
+          CHECK_WORKER_SECRETS: 'false'
+          REQUIRE_CREDENTIALS: ${{ inputs.env == 'prod' }}
+        run: .github/scripts/deploy-guard.sh
 
   terraform:
     name: Terraform ${{ inputs.mode }} (${{ inputs.env }})
     needs: [guard]
-    if: needs.guard.outputs.has_secrets == 'true'
+    if: needs.guard.outputs.has_credentials == 'true'
     runs-on: ubuntu-latest
+    environment: ${{ inputs.env }}
     defaults:
       run:
         working-directory: infra/terraform

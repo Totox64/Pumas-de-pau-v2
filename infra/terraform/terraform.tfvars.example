@@ -45,9 +45,8 @@ cloudflare_account_id = "REPLACE_WITH_ACCOUNT_ID"
 # (Worker route, `/api/*`):
 #   - site_hostname: showcase   (dev: dev.pumasdepau.totoshomelab.com)
 #   - club_hostname: club space (dev: dev.club.pumasdepau.totoshomelab.com)
-# Future prod pattern: site_hostname = "pumasdepau.com" and
-# club_hostname = "club.pumasdepau.com", on another zone (to be settled with
-# PO-T3).
+#   prod: site_hostname = "pumasdepau.com", club_hostname = "club.pumasdepau.com"
+#   (zone pumasdepau.com, prod Cloudflare account).
 #
 # WARNING - HARD CONSTRAINT (DT-024): both hostnames MUST be DISTINCT from the
 #    FQDN served by the existing Cloudflare Tunnel and from the existing site
@@ -57,4 +56,9 @@ cloudflare_account_id = "REPLACE_WITH_ACCOUNT_ID"
 # the Worker service has been created by a first `wrangler deploy` (see README,
 # apply order).
 enable_custom_domains = false
-# zone_id = "REPLACE_WITH_ZONE_ID"   # zone hosting both hostnames
+
+# --- Zone guard (zone.tf) ---------------------------------------------------
+# Required in every environment, custom domains off included: the plan fails
+# unless the token reads this zone, under the name given by zone_name (per-env
+# *.tfvars) and in the cloudflare_account_id account.
+zone_id = "REPLACE_WITH_ZONE_ID"

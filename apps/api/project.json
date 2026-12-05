@@ -88,13 +88,6 @@
         "cwd": "apps/api"
       }
     },
-    "deploy": {
-      "executor": "nx:run-commands",
-      "options": {
-        "command": "wrangler deploy --env {args.environment}",
-        "cwd": "apps/api"
-      }
-    },
     "d1-migrate-create": {
       "executor": "nx:run-commands",
       "options": {

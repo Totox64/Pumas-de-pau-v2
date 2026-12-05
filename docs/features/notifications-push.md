@@ -751,14 +751,14 @@ Trois bindings Worker (`apps/api/src/bindings.ts`) : `VAPID_PUBLIC_KEY`,
 `VAPID_SUBJECT` (contact `mailto:`, non secrets, `[env.*.vars]`) et
 `VAPID_PRIVATE_KEY` (secret Worker, même régime que `SESSION_SECRET`).
 Provisionnement d'une paire par environnement :
-1. Générer une paire : `node apps/api/tools/generer-cles-vapid.mjs` (WebCrypto
+1. Générer une paire : `node apps/api/tools/generate-vapid-keys.mjs` (WebCrypto
    natif Node ≥ 20, aucune dépendance) → affiche `VAPID_PUBLIC_KEY=…` et
    `VAPID_PRIVATE_KEY=…`.
-2. Poser la clé privée comme secret Worker de l'env :
-   `wrangler secret put VAPID_PRIVATE_KEY --env <dev|staging>` — jamais dans
-   `[env.*.vars]` (une var en clair homonyme écraserait le secret à chaque
-   déploiement).
-3. Reporter la clé publique (non secrète) dans `[env.<dev|staging>.vars]` de
+2. Saisir la clé privée comme secret `VAPID_PRIVATE_KEY` de l'environnement
+   GitHub (dev, staging ou prod), posé sur le Worker par le pipeline à chaque
+   déploiement — jamais dans `[env.*.vars]` (une var en clair homonyme
+   écraserait le secret à chaque déploiement).
+3. Reporter la clé publique (non secrète) dans `[env.<env>.vars]` de
    `apps/api/wrangler.toml`.
 4. Changer la paire d'un environnement invalide tous ses abonnements déjà
    enregistrés : les vider dans la foulée (commande et prérequis dans
@@ -953,7 +953,7 @@ DT-003, au même titre que `SESSION_SECRET`).
   (export `fetch` + `scheduled`), `apps/api/src/testing/fake-bindings.ts`
   (D1 factice de la file),
   `apps/api/src/bindings.ts` (bindings VAPID), `apps/api/wrangler.toml`,
-  `apps/api/tools/generer-cles-vapid.mjs`, `migrations/0007_push.sql`,
+  `apps/api/tools/generate-vapid-keys.mjs`, `migrations/0007_push.sql`,
   `migrations/0009_push_outbox.sql`, `infra/terraform/README.md`.
 - Front : `apps/club/src/app/core/push/push.service.ts` (`state`, `enable()`,
   `register()`, `disable()`, `sendTest()`, `unsubscribeOnLogout()`,

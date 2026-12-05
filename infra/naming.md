@@ -10,8 +10,8 @@
 - **DT-002** free tier Cloudflare · **DT-003** frontière Terraform ↔ wrangler/CI
 - **DT-004** D1 (relationnel) + KV (sessions/cache) + R2 (médias)
 - **DT-006** données en **UE** (D1 `location hint = Europe`)
-- **DT-008** environnements `dev` et `staging` ; schéma réutilisable pour les
-  futurs envs (`prod` différée)
+- **DT-008** environnements `dev`, `staging` et `prod` (compte Cloudflare
+  séparé pour `prod`)
 - **DT-011** **Worker Hono unique** (`apps/api`)
 
 ## Convention générale
@@ -24,25 +24,30 @@ pumas-<ressource>[-<qualifieur>]-<env>
 - **`<ressource>`** : type logique (`web`, `api`, `db`, `kv`, `media`…).
 - **`<qualifieur>`** _(optionnel)_ : distingue plusieurs instances d'un même type
   (ex. `sessions` vs `cache` pour KV).
-- **`<env>`** : environnement de déploiement. Environnements `dev` et
-  `staging` ; schéma réutilisable pour les futurs envs (DT-008).
+- **`<env>`** : environnement de déploiement : `dev`, `staging`, `prod`
+  (DT-008). Le même nom désigne l'environnement GitHub qui porte ses
+  identifiants (DT-020).
 
 Caractères : minuscules, chiffres et tirets (`-`) uniquement (compatible DNS /
 noms de ressources Cloudflare).
 
 ## Ressources & noms retenus (par environnement)
 
-| Ressource Cloudflare        | `dev`                    | `staging`                    |
-| --------------------------- | ------------------------ | ----------------------------- |
-| Pages project (vitrine `web`) | `pumas-web-dev`        | `pumas-web-staging`          |
-| Pages project (club)        | `pumas-club-dev`         | `pumas-club-staging`         |
-| Worker (`api`, Hono unique) | `pumas-api-dev`          | `pumas-api-staging`          |
-| D1 database                 | `pumas-db-dev`           | `pumas-db-staging`           |
-| KV namespace — sessions     | `pumas-kv-sessions-dev`  | `pumas-kv-sessions-staging`  |
-| KV namespace — cache/config | `pumas-kv-cache-dev`     | `pumas-kv-cache-staging`     |
-| R2 bucket — médias          | `pumas-media-dev`        | `pumas-media-staging`        |
-| Hôte vitrine (`site_hostname`) | `dev.pumasdepau.totoshomelab.com` | `staging.pumasdepau.totoshomelab.com` |
-| Hôte espace club (`club_hostname`) | `dev.club.pumasdepau.totoshomelab.com` | `staging.club.pumasdepau.totoshomelab.com` |
+| Ressource Cloudflare        | `dev`                    | `staging`                    | `prod`                 |
+| --------------------------- | ------------------------ | ----------------------------- | ---------------------- |
+| Pages project (vitrine `web`) | `pumas-web-dev`        | `pumas-web-staging`          | `pumas-web-prod`       |
+| Pages project (club)        | `pumas-club-dev`         | `pumas-club-staging`         | `pumas-club-prod`      |
+| Worker (`api`, Hono unique) | `pumas-api-dev`          | `pumas-api-staging`          | `pumas-api-prod`       |
+| D1 database                 | `pumas-db-dev`           | `pumas-db-staging`           | `pumas-db-prod`        |
+| KV namespace — sessions     | `pumas-kv-sessions-dev`  | `pumas-kv-sessions-staging`  | `pumas-kv-sessions-prod` |
+| KV namespace — cache/config | `pumas-kv-cache-dev`     | `pumas-kv-cache-staging`     | `pumas-kv-cache-prod`  |
+| R2 bucket — médias          | `pumas-media-dev`        | `pumas-media-staging`        | `pumas-media-prod`     |
+| Règle de redirection        | —                        | —                            | `pumas-redirect-prod`  |
+| Hôte vitrine (`site_hostname`) | `dev.pumasdepau.totoshomelab.com` | `staging.pumasdepau.totoshomelab.com` | `pumasdepau.com` |
+| Hôte espace club (`club_hostname`) | `dev.club.pumasdepau.totoshomelab.com` | `staging.club.pumasdepau.totoshomelab.com` | `club.pumasdepau.com` |
+| Hôte redirigé (`redirect_hostname`) | —                | —                            | `www.pumasdepau.com`   |
+| Zone (`zone_name`)          | `totoshomelab.com`       | `totoshomelab.com`           | `pumasdepau.com`       |
+| Compte Cloudflare / bucket d'état | compte de test, `pumas-tfstate` | compte de test, `pumas-tfstate` | compte de prod, `pumas-tfstate` |
 
 ## Noms de bindings dans le Worker (stables, indépendants de l'env)
 
@@ -67,4 +72,4 @@ la ressource pointée qui change selon l'env, pas le nom du binding.
 4. **Free tier only** : tout besoin dépassant le free tier est **escaladé
    (E2) avant provisioning** — DT-002.
 5. Chaque environnement **substitue `<env>`** dans le schéma ci-dessus
-   (`dev`, `staging` ; un futur `prod` réutiliserait la même convention — DT-008).
+   (`dev`, `staging`, `prod` — DT-008).

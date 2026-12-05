@@ -1,86 +1,77 @@
-# Configuration du Worker `api` (Hono unique — DT-011).
+# Configuration of the `api` Worker (single Hono Worker, DT-011).
 #
-# Frontiere DT-003 : ce fichier pilote **wrangler** (dev local, `deploy`, et
-# **migrations D1**). Il NE provisionne PAS l'infra — la creation des ressources
-# (D1/KV/R2, location UE, domaine) reste declaree par Terraform (SOCLE-T04).
-# Les noms de ressources et de bindings suivent le contrat `infra/naming.md`
-# (SOCLE-T01). Environnements `dev` et `staging` selectionnes par `--env` ;
-# le top-level sert uniquement au dev LOCAL (`wrangler dev`, miniflare).
+# DT-003 boundary: this file drives **wrangler** (local dev, `deploy` and **D1
+# migrations**). It does NOT provision the infra: the resources (D1/KV/R2, EU
+# location, domains) are declared by Terraform (infra/terraform). Resource and
+# binding names follow the `infra/naming.md` contract. Environments `dev`,
+# `staging` and `prod` are selected with `--env`; the top level only serves
+# LOCAL development (`wrangler dev`, miniflare).
 #
-# Les identifiants (`database_id`, KV `id`) des blocs [env.*] sont des
-# PLACEHOLDERS a token DISTINCT par binding et par env
-# (`REMPLIR_<BINDING>_<ENV>`, ex. `REMPLIR_D1_DEV`, `REMPLIR_KV_SESSIONS_DEV`) :
-# les vrais ids sont produits par l'apply Terraform de l'env (outputs.tf) et
-# INJECTES EN CI, dans le job, avant `wrangler d1 migrations apply` / `deploy`
-# (cf. apps/api/tools/inject-wrangler-ids.mjs, appele par cd.yml/deploy-pr.yml —
-# DT-003/DT-025). Ils ne sont PAS commites en dur : la substitution vit le temps
-# du run. Tokens distincts (pas une chaine unique) pour qu'un id aille sur SON
-# binding sans collision D1/KV. Les ids du top-level sont ignores en `--local`,
-# ce qui permet le dev LOCAL (workerd/miniflare) sans compte Cloudflare.
+# The ids (`database_id`, KV `id`) of the [env.*] blocks are PLACEHOLDERS with a
+# DISTINCT token per binding and per env (`REMPLIR_<BINDING>_<ENV>`, e.g.
+# `REMPLIR_D1_DEV`, `REMPLIR_KV_SESSIONS_PROD`): the real ids are produced by
+# the env's Terraform apply (outputs.tf) and INJECTED IN CI, in the job, before
+# `wrangler d1 migrations apply` / `deploy` (apps/api/tools/inject-wrangler-ids.mjs,
+# called by the shared deploy sequence .github/workflows/_deploy.yml, DT-003 /
+# DT-025). They are never committed: the substitution lives for the duration
+# of the run. Distinct tokens (not a single string) so that an id lands on ITS
+# binding without D1/KV collision. The top-level ids are ignored with
+# `--local`, which allows LOCAL development (workerd/miniflare) without a
+# Cloudflare account.
 
 name = "pumas-api"
 main = "src/main.ts"
 compatibility_date = "2026-08-16"
 
-# ── Secret de signature des cookies de session (US001-BACK, DT-005).
-#    Ce [vars] top-level fournit une valeur de DEV LOCAL uniquement (wrangler
-#    dev / miniflare). Il n'est PAS deploye a distance : les blocs [env.*] ne
-#    sont pas des heritiers du [vars] top-level (les vars ne sont pas heritees).
-#    En dev/staging, SESSION_SECRET DOIT etre pose comme SECRET Worker, par env :
-#      wrangler secret put SESSION_SECRET --env <dev|staging>   (ou secret CI)
-#    NE JAMAIS le definir en clair dans [env.*.vars] : une var en clair est
-#    RE-UPLOADEE a chaque `wrangler deploy --env` et ECRASE le secret homonyme
-#    (le clair l'emporte) — le secret deviendrait la valeur publique du depot,
-#    ouvrant la forge des cookies de session (DT-005). Escalade E4 (secrets
-#    fournis par l'humain).
-# ── Cles VAPID du socle Web Push (spec socle notifications push, section 6).
-#    Meme regle que SESSION_SECRET : la paire ci-dessous sert au DEV LOCAL
-#    uniquement. En dev/staging, VAPID_PRIVATE_KEY DOIT etre pose comme SECRET
-#    Worker, par env :
-#      wrangler secret put VAPID_PRIVATE_KEY --env <dev|staging>
-#    et JAMAIS en clair dans [env.*.vars] (meme ecrasement a chaque deploy).
-#    VAPID_PUBLIC_KEY et VAPID_SUBJECT, non secrets, vont eux dans
-#    [env.*.vars]. Une paire par env : node apps/api/tools/generer-cles-vapid.mjs
-#    wrangler avertit que SESSION_SECRET et VAPID_PRIVATE_KEY manquent dans
-#    [env.*.vars] : avertissement ATTENDU, a ignorer (ce sont des secrets).
-# ── Relais des reseaux sociaux (src/social, DT-049). META_PAGE_ACCESS_TOKEN
-#    est un SECRET Worker par env (meme regle que SESSION_SECRET) :
-#      wrangler secret put META_PAGE_ACCESS_TOKEN --env <dev|staging>
-#    En local : apps/api/.dev.vars (gitignore). Absent, GET /api/social/posts
-#    repond 503 « non configure ». Les identifiants de la Page Facebook et du
-#    compte Instagram professionnel du club sont publics : ils vont en [vars].
-# ── Relais HelloAsso des pages Inscription et Boutique (src/helloasso,
-#    client partage ; src/registration, DT-055 ; src/shop, DT-057).
-#    HELLOASSO_CLIENT_ID et HELLOASSO_CLIENT_SECRET sont des SECRETS Worker par
-#    env (meme regle que SESSION_SECRET), jamais en clair dans [env.*.vars] :
-#      wrangler secret put HELLOASSO_CLIENT_ID --env <dev|staging>
-#      wrangler secret put HELLOASSO_CLIENT_SECRET --env <dev|staging>
-#    En local : apps/api/.dev.vars (gitignore). Absents, GET
-#    /api/public/registration et GET /api/shop repondent 503 « non
-#    configure ». Le slug de l'organisation et l'origine de l'API sont
-#    publics : ils vont en [vars].
-#    Seule l'origine d'API HelloAsso de production (https://api.helloasso.com)
-#    ou de sandbox (https://api.helloasso-sandbox.com) est acceptee ; toute
-#    autre valeur donne 503 « non configure ».
+# ── Worker secrets: SESSION_SECRET (session cookie signature, DT-005),
+#    VAPID_PRIVATE_KEY (Web Push), META_PAGE_ACCESS_TOKEN (social relay,
+#    src/social, DT-049), HELLOASSO_CLIENT_ID and HELLOASSO_CLIENT_SECRET
+#    (HelloAsso relay of the Registration and Shop pages, src/helloasso,
+#    DT-055, DT-057).
+#    The top-level [vars] below give LOCAL development values only (wrangler
+#    dev / miniflare); they are not deployed: [env.*] blocks do not inherit
+#    [vars]. In dev, staging and prod the secrets are SECRETS OF THE GITHUB
+#    ENVIRONMENT of the same name, pushed to the Worker at every deployment by
+#    `wrangler deploy --secrets-file` (.github/workflows/_deploy.yml). The
+#    upload is additive: a secret missing from the GitHub environment is
+#    neither set nor deleted. SESSION_SECRET and VAPID_PRIVATE_KEY are required
+#    (the deployment fails without them); the other three are optional, and
+#    their feature answers 503 "not configured" without them.
+#    NEVER define a secret in clear in [env.*.vars]: a clear var is RE-UPLOADED
+#    on every `wrangler deploy --env` and OVERRIDES the secret of the same name;
+#    for SESSION_SECRET the secret would become the repository's public value,
+#    opening session cookie forgery (DT-005). Locally: apps/api/.dev.vars
+#    (gitignored). wrangler warns that the secrets are missing from
+#    [env.*.vars]: EXPECTED warning, to ignore.
+# ── VAPID keys (Web Push, DT-038): one pair per env, generated by
+#    `node apps/api/tools/generate-vapid-keys.mjs`. VAPID_PUBLIC_KEY and
+#    VAPID_SUBJECT, not secret, go in [env.*.vars]; VAPID_PRIVATE_KEY is a
+#    secret (see above).
+# ── Social relay: the ids of the club's Facebook Page and professional
+#    Instagram account are public: they go in [vars].
+# ── HelloAsso relay: the organization slug and the API origin are public: they
+#    go in [vars]. Only the production API origin (https://api.helloasso.com)
+#    or the sandbox one (https://api.helloasso-sandbox.com) is accepted; any
+#    other value gives 503 "not configured".
 [vars]
 SESSION_SECRET = "dev-only-insecure-session-secret-change-me"
 VAPID_PUBLIC_KEY = "BN9EhKdMFS_P_LcdLlNflAaUuqmyDZ4DD-eNDJXXgxE-asozRq-ZurxbOzAIvFcnCRRCywdtpyMDIJWcBOxL8V8"
-VAPID_PRIVATE_KEY = "5FCTirKFK9L4XmUYnwkSakDeSax-x2OWwWGJFMpKRh8" # dev local uniquement
+VAPID_PRIVATE_KEY = "5FCTirKFK9L4XmUYnwkSakDeSax-x2OWwWGJFMpKRh8" # local development only
 VAPID_SUBJECT = "mailto:contact@pumas-de-pau.fr"
 META_FACEBOOK_PAGE_ID = "628171470692791"
 META_INSTAGRAM_ACCOUNT_ID = "17841437173443177"
 HELLOASSO_ORGANIZATION_SLUG = "pumas-de-pau"
 HELLOASSO_API_BASE_URL = "https://api.helloasso.com"
 # Total ticket storage in bytes (DT-068): 1 GB in every environment, production
-# included when it opens (PO-T3), so the sum stays well under the 10 GB free R2
-# tier shared by the whole account.
+# included, so the sum stays well under the 10 GB free R2 tier of each
+# Cloudflare account.
 EXPENSE_TICKETS_MAX_BYTES = "1000000000"
 
-# ── Cron Trigger : vidage de la file push (push_outbox, DT-043) chaque
-#    minute, handler `scheduled` de src/main.ts. Cle heritee par [env.dev] et
-#    [env.staging] (un Cron par env, 5 par compte en free tier). Tick a vide
-#    = deux requetes D1 (reclamation, purge). En local : `wrangler dev --test-scheduled`
-#    puis GET http://localhost:8787/__scheduled?cron=*+*+*+*+*
+# ── Cron Trigger: drains the push queue (push_outbox, DT-043) every minute,
+#    `scheduled` handler of src/main.ts. Key inherited by every [env.*] (one
+#    Cron per env, 5 per account on the free tier). An empty tick = two D1
+#    queries (claim, purge). Locally: `wrangler dev --test-scheduled` then
+#    GET http://localhost:8787/__scheduled?cron=*+*+*+*+*
 [triggers]
 crons = ["* * * * *"]
 
@@ -89,48 +80,44 @@ crons = ["* * * * *"]
 #    of GET /api/notifications/reponse/:token carries a bearer token (DT-065).
 #    Redact or drop that path before enabling any of them.
 
-# ── Bindings top-level : simulation LOCALE uniquement (wrangler dev --local).
-#    Noms de ressources sans suffixe d'env ; les ids sont des placeholders
-#    ignores en --local. Les ressources distantes reelles vivent dans les
-#    blocs [env.dev] / [env.staging] ci-dessous.
+# ── Top-level bindings: LOCAL simulation only (wrangler dev --local).
+#    Resource names without env suffix; the ids are placeholders ignored with
+#    --local. The real remote resources live in the [env.*] blocks below.
 
-# ── D1 (relationnel) : comptes/roles, referentiel, contenu vitrine (DT-004).
-#    location = weur (UE, DT-006) est fixee A LA CREATION (Terraform T04), pas ici.
-#    Les migrations de schema vivent dans /migrations (DT-003), jouees par wrangler.
+# ── D1 (relational): accounts/roles, reference data, showcase content
+#    (DT-004). location = weur (EU, DT-006) is set AT CREATION (Terraform),
+#    not here. Schema migrations live in /migrations (DT-003), run by wrangler.
 [[d1_databases]]
 binding = "DB"
 database_name = "pumas-db"
-database_id = "f4fa7c85-9e0b-490b-9483-8860929e5105" # placeholder dev local
+database_id = "f4fa7c85-9e0b-490b-9483-8860929e5105" # local development placeholder
 migrations_dir = "../../migrations"
 
-# ── KV sessions : cookie signe + KV (DT-005).
+# ── KV sessions: signed cookie + KV (DT-005).
 [[kv_namespaces]]
 binding = "SESSIONS"
-id = "c75695420c4c49d39c250f8c9f191530" # placeholder dev local
+id = "c75695420c4c49d39c250f8c9f191530" # local development placeholder
 
 # ── KV cache / configuration (DT-004).
 [[kv_namespaces]]
 binding = "CACHE"
-id = "85bac3df9e47468f958abf99a76d0e81" # placeholder dev local
+id = "85bac3df9e47468f958abf99a76d0e81" # local development placeholder
 
-# ── R2 medias & assets lourds : images vitrine, etc. (DT-004).
+# ── R2 media & heavy assets: showcase images, expense tickets (DT-004).
 [[r2_buckets]]
 binding = "MEDIA"
 bucket_name = "pumas-media"
 
-# ── Environnement dev (banc de test des PR). Ressources isolées (naming.md).
-#    Les SECRETS (SESSION_SECRET, VAPID_PRIVATE_KEY, META_PAGE_ACCESS_TOKEN,
-#    HELLOASSO_CLIENT_ID, HELLOASSO_CLIENT_SECRET)
-#    sont poses via `wrangler secret put --env dev` (voir en-tete) et ne doivent JAMAIS figurer dans
-#    [env.dev.vars] : une var en clair homonyme ecraserait le secret a chaque
-#    deploy. Seules des variables NON secretes y vivent.
+# ── dev environment (PR test bench). Isolated resources (naming.md).
+#    Secrets: `dev` GitHub environment (see header), NEVER in [env.dev.vars].
+#    Only NON-secret variables live there.
 [env.dev]
 name = "pumas-api-dev"
 
-# VAPID_PUBLIC_KEY : cle publique de la paire generee pour dev, posee a la
-# main (pas d'injection CI, contrairement aux ids D1/KV).
+# VAPID_PUBLIC_KEY: public key of the pair generated for dev, committed by
+# hand (no CI injection, unlike the D1/KV ids).
 [env.dev.vars]
-VAPID_PUBLIC_KEY = "BIexwt8rHHw5mLkPOlZUObi2huOZL3WCkVb3DdKpOipVSjSgiUyw6_5q1JpVKMDzM5YIMsK12nnJCQD3Y1wW8pU"
+VAPID_PUBLIC_KEY = "BHKVUDvT77H2qsLj6yvze1mog3wQqaXTg8PANkA2N8xobiKwN9Uu8My8WjPlUkAmHPvJ8nN_siWbxpF_Ro3iTzQ"
 VAPID_SUBJECT = "mailto:contact@pumas-de-pau.fr"
 META_FACEBOOK_PAGE_ID = "628171470692791"
 META_INSTAGRAM_ACCOUNT_ID = "17841437173443177"
@@ -157,20 +144,16 @@ id = "REMPLIR_KV_CACHE_DEV"
 binding = "MEDIA"
 bucket_name = "pumas-media-dev"
 
-# ── Environnement staging (reflet permanent de main). Ressources isolées.
-#    Les SECRETS (SESSION_SECRET, VAPID_PRIVATE_KEY, META_PAGE_ACCESS_TOKEN,
-#    HELLOASSO_CLIENT_ID, HELLOASSO_CLIENT_SECRET)
-#    sont poses via `wrangler secret put --env staging` (voir en-tete) et ne doivent JAMAIS figurer dans
-#    [env.staging.vars] : une var en clair homonyme ecraserait le secret a chaque
-#    deploy — critique ici (env permanent, comptes reels dont bureau-admin).
-#    Seules des variables NON secretes y vivent.
+# ── staging environment (permanent mirror of main). Isolated resources.
+#    Secrets: `staging` GitHub environment (see header), NEVER in
+#    [env.staging.vars]. Only NON-secret variables live there.
 [env.staging]
 name = "pumas-api-staging"
 
-# VAPID_PUBLIC_KEY : cle publique de la paire generee pour staging, posee a la
-# main (pas d'injection CI, contrairement aux ids D1/KV).
+# VAPID_PUBLIC_KEY: public key of the pair generated for staging, committed by
+# hand (no CI injection, unlike the D1/KV ids).
 [env.staging.vars]
-VAPID_PUBLIC_KEY = "BDy9MmvK-w_tlwYk9qw6cQqLmBu4YGfONiQOzwON9mdU_UM7uAsjQ7TvXC9OpDC8S_WUV2NVxUvG-IgaqOtiQos"
+VAPID_PUBLIC_KEY = "BLRmusFfowwvmskWLKL4rXAMIj4cJ8MILeEaaDXQv9QvE7lAY-89rRx4PthPWuY-BdT7hFOs1ylVzLgdMId8KiY"
 VAPID_SUBJECT = "mailto:contact@pumas-de-pau.fr"
 META_FACEBOOK_PAGE_ID = "628171470692791"
 META_INSTAGRAM_ACCOUNT_ID = "17841437173443177"
@@ -196,3 +179,44 @@ id = "REMPLIR_KV_CACHE_STAGING"
 [[env.staging.r2_buckets]]
 binding = "MEDIA"
 bucket_name = "pumas-media-staging"
+
+# ── prod environment (pumasdepau.com, club.pumasdepau.com), on its own
+#    Cloudflare account (DT-008). Isolated resources.
+#    Secrets: `prod` GitHub environment (see header), NEVER in [env.prod.vars].
+#    No workers.dev address and no preview URLs: the API is only reachable
+#    through the routes pumasdepau.com/api/* and club.pumasdepau.com/api/*,
+#    hence not before the switch of the domains.
+[env.prod]
+name = "pumas-api-prod"
+workers_dev = false
+preview_urls = false
+
+# VAPID_PUBLIC_KEY: public key of the pair generated for prod, committed by
+# hand (no CI injection, unlike the D1/KV ids).
+[env.prod.vars]
+VAPID_PUBLIC_KEY = "BGqj8aVci4gnIWLRn291To6t1tH99LgugjsSLR9YU2c8NZNrBCq8defzSp6BlQkZuaC8KkhbjDBhdiIEf1dEj9k"
+VAPID_SUBJECT = "mailto:contact@pumas-de-pau.fr"
+META_FACEBOOK_PAGE_ID = "628171470692791"
+META_INSTAGRAM_ACCOUNT_ID = "17841437173443177"
+HELLOASSO_ORGANIZATION_SLUG = "pumas-de-pau"
+HELLOASSO_API_BASE_URL = "https://api.helloasso.com"
+# Total ticket storage in bytes (DT-068).
+EXPENSE_TICKETS_MAX_BYTES = "1000000000"
+
+[[env.prod.d1_databases]]
+binding = "DB"
+database_name = "pumas-db-prod"
+database_id = "REMPLIR_D1_PROD"
+migrations_dir = "../../migrations"
+
+[[env.prod.kv_namespaces]]
+binding = "SESSIONS"
+id = "REMPLIR_KV_SESSIONS_PROD"
+
+[[env.prod.kv_namespaces]]
+binding = "CACHE"
+id = "REMPLIR_KV_CACHE_PROD"
+
+[[env.prod.r2_buckets]]
+binding = "MEDIA"
+bucket_name = "pumas-media-prod"

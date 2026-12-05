@@ -5,20 +5,24 @@ name: _terraform (reusable)
 # gate. Safeguards KEPT: backend != local, NO delete/replace (the plan guard
 # fails the run unless `allow_destroy` is set), per-env concurrency, plan
 # printed in the run log (traceability). The secrets guard (clean skip, DT-020)
-# lives in the caller, which skips this call when the secrets are absent.
+# lives in the caller (_deploy.yml), which skips this call when the credentials
+# are absent. The `apply` job declares the GitHub environment named by `env`:
+# credentials (secrets) and TF_ZONE_ID / TF_ENABLE_CUSTOM_DOMAINS (variables)
+# are read there; `environment` is refused on the calling job.
 
 on:
   workflow_call:
     inputs:
       env:
-        description: 'Environnement cible (dev|staging).'
+        description: 'Environnement cible (dev|staging|prod) = environnement GitHub.'
         type: string
         required: true
       ref:
         description: >-
           Réf Git à appliquer (défaut : réf déclencheuse du workflow appelant).
           deploy-pr.yml passe refs/pull/<n>/head pour appliquer l'infra DE LA PR
-          (symétrie « de bout en bout », DT-025) ; cd.yml laisse le défaut (main).
+          (symétrie « de bout en bout », DT-025) ; deploy-prod.yml le SHA vérifié ;
+          cd.yml laisse le défaut (main).
         type: string
         required: false
         default: ''
@@ -33,7 +37,7 @@ on:
       # Ids of the created resources, to inject into wrangler.toml by the
       # downstream jobs (migrations/deploy) — the apply is the source of truth
       # (DT-025). Empty when the caller skips this call (missing secrets): the
-      # consumer jobs are then gated by the same caller guard (`has_secrets`).
+      # consumer jobs are then gated by the same caller guard (`has_credentials`).
       d1_id:
         description: "database_id D1 de l'env (binding DB)."
         value: ${{ jobs.apply.outputs.d1_id }}
@@ -55,6 +59,7 @@ jobs:
   apply:
     name: Terraform apply (${{ inputs.env }})
     runs-on: ubuntu-latest
+    environment: ${{ inputs.env }}
     outputs:
       d1_id: ${{ steps.tf_outputs.outputs.d1_id }}
       kv_sessions_id: ${{ steps.tf_outputs.outputs.kv_sessions_id }}

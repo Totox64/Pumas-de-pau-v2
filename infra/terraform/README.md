@@ -19,6 +19,9 @@ Terraform déclare **uniquement les ressources d'infra déclaratives** :
 | Custom domain **club** same-origin (E-C/E-D) | `pages.tf` | `cloudflare_pages_domain.club` sur `club_hostname` (gated) |
 | Record DNS **par hôte** (CNAME proxied → Pages) | `pages.tf` | `cloudflare_dns_record.site_pages` / `.club_pages` (gated) |
 | Route **API/Worker** par hôte `${site_hostname}/api/*` et `${club_hostname}/api/*` (E-C/E-D) | `worker.tf` | `cloudflare_workers_route.api_site` / `.api_club` → `pumas-api-<env>` (gated) |
+| **Garde de zone** (data source, aucune ressource) | `zone.tf` | `data.cloudflare_zone.target` : plan en échec si la zone de `zone_id` n'a pas le nom `zone_name` ou un autre compte |
+| Record DNS **de redirection** (AAAA `100::` proxied) | `redirect.tf` | `cloudflare_dns_record.redirect` sur `redirect_hostname` (prod : `www.pumasdepau.com`, gated) |
+| Règle de **redirection 301** vers `https://<site_hostname>` | `redirect.tf` | `cloudflare_ruleset.redirect` (`pumas-redirect-<env>`, phase `http_request_dynamic_redirect`, gated) |
 
 > **Note D1 — `read_replication` (DT-006)** : `d1.tf` fixe **explicitement**
 > `read_replication = { mode = "disabled" }` (pas de réplica de lecture hors UE,
@@ -27,9 +30,11 @@ Terraform déclare **uniquement les ressources d'infra déclaratives** :
 > ce `null` (code 7400). Ne pas retirer ce bloc en croyant simplifier.
 
 Noms conformes au contrat [`../naming.md`](../naming.md). **Environnements
-`dev` et `staging`** (DT-008) — les noms sont construits depuis `var.environment`
-(fourni par `-var-file=<env>.tfvars`) pour que ce même schéma reste réutilisable
-pour de futurs envs.
+`dev`, `staging` et `prod`** (DT-008) — les noms sont construits depuis
+`var.environment` (fourni par `-var-file=<env>.tfvars`). `dev` et `staging`
+vivent sur le compte Cloudflare de test (zone `totoshomelab.com`), `prod` sur
+son propre compte (zone `pumasdepau.com`) ; ouverture de la prod :
+[`docs/team/mise-en-production.md`](../../docs/team/mise-en-production.md).
 
 **HORS périmètre Terraform (DT-003, strict)** :
 
@@ -104,6 +109,10 @@ Aucun credential n'est committé. Avant tout `apply` réel :
    5. Account → **Workers R2 Storage**: Edit — bucket média (**et** activation R2).
    6. Zone → **DNS**: Edit — records `cloudflare_dns_record` des deux sous-domaines (DT-024).
    7. Zone → **Workers Routes**: Edit — routes `${site_hostname}/api/*` et `${club_hostname}/api/*` (DT-024).
+   8. Zone → **Zone**: Read — garde de zone (`zone.tf`), dans tous les environnements.
+   9. Zone → **Single Redirect**: Edit — redirection `www` (`redirect.tf`), token de prod seulement.
+   Ressources : le compte de l'environnement et sa zone seulement (le token de
+   prod ne voit que le compte de prod et `pumasdepau.com`).
    À exporter, **jamais en clair dans le dépôt** :
    ```bash
    export TF_VAR_cloudflare_api_token="..."      # bash
@@ -117,21 +126,25 @@ Aucun credential n'est committé. Avant tout `apply` réel :
    refournit par l'`env:` du job qui enchaîne plan et apply.
 3. **Activer R2** sur le compte (action gratuite, prérequis à la création du
    bucket).
-4. **(Optionnel, quand le sous-domaine dédié est confirmé)**
-   `enable_custom_domains=true` + `zone_id` (+ `site_hostname` et
-   `club_hostname`, eux déjà dans `<env>.tfvars`). **`enable_custom_domains` et `zone_id` ne vivent PAS dans
-   `<env>.tfvars`** (un `-var-file` écraserait ces knobs et casserait le bootstrap
-   « domaines off » — DT-024) : les fournir via `TF_VAR_enable_custom_domains` /
-   `TF_VAR_zone_id`, ou en CI via les **vars de dépôt** `TF_ENABLE_CUSTOM_DOMAINS`
-   / `TF_ZONE_ID`. Activer les domaines **exige** `TF_ZONE_ID` (précondition
-   `zone_id != ""`, sinon le plan échoue). Le DNS de la zone est déjà géré chez
-   Cloudflare — DT-002, pas de migration DNS. **Same-origin
-   (DT-021/DT-024)** : deux hôtes par env, chacun portant son front (`/*`) ET
-   l'API (`/api/*`) — `site_hostname` (vitrine, ex. dev :
-   `dev.pumasdepau.totoshomelab.com`) et `club_hostname` (espace club, ex. dev :
-   `dev.club.pumasdepau.totoshomelab.com`). Pour une future prod, le schéma
-   serait `pumasdepau.com` / `club.pumasdepau.com` sur une autre zone (à
-   instruire avec PO-T3).
+4. **`zone_id`** (toujours) et **`enable_custom_domains=true`** (quand les
+   domaines s'allument), `site_hostname`, `club_hostname`, `zone_name` et
+   `redirect_hostname` étant déjà dans `<env>.tfvars`.
+   **`enable_custom_domains` et `zone_id` ne vivent PAS dans `<env>.tfvars`**
+   (un `-var-file` écraserait ces knobs et casserait le bootstrap « domaines
+   off » — DT-024) : les fournir via
+   `TF_VAR_enable_custom_domains` / `TF_VAR_zone_id`, ou en CI via les
+   **variables de l'environnement GitHub** `TF_ENABLE_CUSTOM_DOMAINS` /
+   `TF_ZONE_ID`. `zone_id` est requis même domaines éteints : la garde de zone
+   (`zone.tf`) le lit et fait échouer le plan si le token ne lit pas cette zone,
+   si son nom n'est pas `zone_name` ou si elle appartient à un autre compte
+   (repli de GitHub sur une valeur de dépôt, identifiant du mauvais compte).
+   **Same-origin (DT-021/DT-024)** : deux hôtes par env, chacun portant son
+   front (`/*`) ET l'API (`/api/*`) — `site_hostname` (vitrine, ex. dev :
+   `dev.pumasdepau.totoshomelab.com`, prod : `pumasdepau.com`) et
+   `club_hostname` (espace club, ex. dev :
+   `dev.club.pumasdepau.totoshomelab.com`, prod : `club.pumasdepau.com`).
+   Chaque record CNAME vise le sous-domaine `pages.dev` réel du projet
+   (attribut `subdomain`), qu'un compte neuf peut suffixer.
    **⚠️ Contrainte dure (DT-024)** : `site_hostname` et `club_hostname` **DOIVENT
    être distincts** entre eux et du FQDN servi par le Cloudflare Tunnel existant
    et du site existant (voir l'avertissement collision ci-dessous). De plus,
@@ -139,40 +152,29 @@ Aucun credential n'est committé. Avant tout `apply` réel :
    label `pumasdepau` (règle `clubUrlFor` de la vitrine, DT-021) : une
    précondition de `pages.tf` fait échouer le plan sinon.
 
-5. **Secrets applicatifs du Worker `SESSION_SECRET`, `VAPID_PRIVATE_KEY`, `META_PAGE_ACCESS_TOKEN` et les secrets HelloAsso**
-   (hors Terraform, DT-003) — `SESSION_SECRET` : à poser **par env** via
-   `wrangler secret put SESSION_SECRET --env <dev|staging>` au premier
-   déploiement du Worker (cf. §Ordre d'apply, étape 2). Requis pour tout env
-   déployé (le `[vars]` de `wrangler.toml` ne sert qu'au dev local).
-   Rappelé ici car c'est un prérequis de fait au login en ligne, même s'il ne
-   relève pas de l'`apply`.
-   **Idem pour `VAPID_PRIVATE_KEY`** (socle Web Push) : générer **une paire par
-   env** avec `node apps/api/tools/generer-cles-vapid.mjs`, poser la clé privée
-   via `wrangler secret put VAPID_PRIVATE_KEY --env <dev|staging>` et reporter
-   la clé publique (non secrète) dans `VAPID_PUBLIC_KEY` du bloc
-   `[env.<dev|staging>.vars]` de `apps/api/wrangler.toml` (posée à la main et
-   commitée : pas d'injection CI). Une rotation de la paire invalide les
-   abonnements existants de l'env : les vider aussitôt avec
-   `pnpm exec wrangler d1 execute pumas-db-<env> --env <env> --remote
-   --config apps/api/wrangler.toml --command "DELETE FROM push_subscriptions"`,
-   après injection locale non commitée des ids de l'env (§Ordre d'apply,
-   étape 2) ; le `403` qui suit une rotation n'est jamais purgé
-   automatiquement. Jamais la clé privée dans `[env.*.vars]`
-   (une var en clair écraserait le secret à chaque déploiement).
-   **Idem pour `META_PAGE_ACCESS_TOKEN`** (relais des réseaux sociaux,
-   DT-049) : poser le jeton de Page Meta via
-   `wrangler secret put META_PAGE_ACCESS_TOKEN --env <dev|staging>` ; sa
-   génération est décrite dans
-   [`docs/features/reseaux-sociaux.md`](../../docs/features/reseaux-sociaux.md).
-   Sans lui, `GET /api/social/posts` répond 503 ; le reste de l'API n'en
-   dépend pas.
-   **Idem pour `HELLOASSO_CLIENT_ID` et `HELLOASSO_CLIENT_SECRET`** (relais
-   HelloAsso de la page Inscription de la vitrine et de la page Boutique de
-   l'espace club, DT-055 et DT-057) : poser les
-   deux via `wrangler secret put HELLOASSO_CLIENT_ID --env <dev|staging>` et
-   `wrangler secret put HELLOASSO_CLIENT_SECRET --env <dev|staging>`. Sans
-   eux, `GET /api/public/registration` et `GET /api/shop` répondent
-   503 ; le reste de l'API n'en dépend pas.
+5. **Secrets applicatifs du Worker** (hors Terraform, DT-003) :
+   `SESSION_SECRET` et `VAPID_PRIVATE_KEY` (requis), `META_PAGE_ACCESS_TOKEN`,
+   `HELLOASSO_CLIENT_ID` et `HELLOASSO_CLIENT_SECRET` (facultatifs). Ce sont des
+   **secrets de l'environnement GitHub** (`dev`, `staging`, `prod`) : la
+   séquence de déploiement (`_deploy.yml`) les pousse sur le Worker à chaque
+   déploiement par `wrangler deploy --secrets-file` (fichier hors dépôt,
+   additif : un secret absent n'est ni posé ni supprimé). Un requis absent
+   fait échouer le déploiement ; un facultatif absent laisse sa fonction
+   répondre 503 « non
+   configuré ». Jamais dans `[env.*.vars]` (une var en clair écraserait le
+   secret à chaque déploiement). **Paire VAPID** : une par env, générée avec
+   `node apps/api/tools/generate-vapid-keys.mjs` ; clé privée dans
+   l'environnement GitHub, clé publique (non secrète) dans `VAPID_PUBLIC_KEY`
+   du bloc `[env.<env>.vars]` de `apps/api/wrangler.toml` (commitée). Une
+   rotation de la paire invalide les abonnements existants de l'env : les
+   vider aussitôt avec `pnpm exec wrangler d1 execute pumas-db-<env> --env
+   <env> --remote --config apps/api/wrangler.toml --command "DELETE FROM
+   push_subscriptions"`, après injection locale non commitée des ids de l'env
+   (§Ordre d'apply, étape 2) ; le `403` qui suit une rotation n'est jamais
+   purgé automatiquement. Génération du jeton Meta :
+   [`docs/features/reseaux-sociaux.md`](../../docs/features/reseaux-sociaux.md) ;
+   identifiants HelloAsso :
+   [`docs/features/inscription.md`](../../docs/features/inscription.md).
 
 Copier le gabarit : `cp terraform.tfvars.example terraform.tfvars` puis
 renseigner (le `.tfvars` est git-ignoré).
@@ -188,43 +190,47 @@ terraform validate                                          # config valide
 terraform plan -var-file=dev.tfvars                         # revue du plan pour dev
 terraform apply -var-file=dev.tfvars                        # crée les ressources de dev (après revue)
 # Pour staging : -backend-config="key=staging/terraform.tfstate" + -var-file=staging.tfvars
+# Pour prod (compte de prod, son propre bucket d'état) : key=prod/terraform.tfstate + -var-file=prod.tfvars
 ```
 
 **Ordre d'apply same-origin (DT-024)** : cette séquence s'applique **par
-environnement** (`dev` puis `staging`, chacun avec sa clé de state et son
-`-var-file`). Pour un env donné, le service Worker `pumas-api-<env>` doit
-exister (déployé une première fois par wrangler) **avant** d'appliquer la
-route `cloudflare_workers_route`. Séquence recommandée au bootstrap d'un env :
+environnement** (`dev`, `staging`, `prod`, chacun avec sa clé de state et son
+`-var-file`) ; en CI, le pipeline enchaîne les étapes 1 à 4 et l'étape 5 se
+déclenche en passant `TF_ENABLE_CUSTOM_DOMAINS` à `true` dans l'environnement
+GitHub (prod :
+[`docs/team/mise-en-production.md`](../../docs/team/mise-en-production.md)).
+Pour un env donné, le service Worker `pumas-api-<env>` doit exister (déployé
+une première fois par wrangler) **avant** d'appliquer la route
+`cloudflare_workers_route`. Séquence recommandée au bootstrap d'un env :
 
 1. `apply` **socle** (domaines off) — D1/KV/R2 + projets Pages (vitrine et
    club), pour cet env.
 2. injection **locale et non commitée** des ids D1/KV dans `wrangler.toml`
    (`D1_ID=… KV_SESSIONS_ID=… KV_CACHE_ID=… node apps/api/tools/inject-wrangler-ids.mjs <e>`,
    ids repris des outputs Terraform — même mécanisme qu'en CI, ne pas committer)
-   + `wrangler secret put SESSION_SECRET --env <e>`
-   + paire VAPID de l'env (`node apps/api/tools/generer-cles-vapid.mjs`) :
-   `wrangler secret put VAPID_PRIVATE_KEY --env <e>`, clé publique dans
-   `[env.<e>.vars]` de `wrangler.toml` (cf. prérequis 5)
-   + `wrangler secret put META_PAGE_ACCESS_TOKEN --env <e>` et les deux secrets
-   `HELLOASSO_CLIENT_ID` / `HELLOASSO_CLIENT_SECRET` (cf. prérequis 5).
-3. **premier `wrangler deploy --env <e>`** → crée le service `pumas-api-<env>`.
+   + clé publique VAPID de l'env dans `[env.<e>.vars]` de `wrangler.toml`
+   (cf. prérequis 5).
+3. **premier `wrangler deploy --env <e> --secrets-file <fichier hors dépôt>`**
+   (JSON des secrets du Worker, cf. prérequis 5 ;
+   `apps/api/tools/write-worker-secrets.mjs` l'écrit depuis l'environnement)
+   → crée le service `pumas-api-<env>` avec ses secrets.
 4. `nx build club` / `nx build web` + `wrangler pages deploy` → fronts sur
    Pages (`pumas-club-<env>` et `pumas-web-<env>`), pour cet env.
-5. `apply` avec **`enable_custom_domains=true`** + `zone_id` (via `TF_VAR_*` ou
-   vars de dépôt `TF_ENABLE_CUSTOM_DOMAINS`/`TF_ZONE_ID`, **pas** dans `<env>.tfvars`)
-   → crée les custom domains Pages (`site_hostname` et `club_hostname`, `/*`),
-   leurs records DNS **et** les routes Worker (`${site_hostname}/api/*` et
-   `${club_hostname}/api/*`), pour cet env.
+5. `apply` avec **`enable_custom_domains=true`** (via `TF_VAR_*` ou la variable
+   `TF_ENABLE_CUSTOM_DOMAINS` de l'environnement GitHub, **pas** dans
+   `<env>.tfvars`) → crée les custom domains Pages (`site_hostname` et
+   `club_hostname`, `/*`), leurs records DNS **et** les routes Worker
+   (`${site_hostname}/api/*` et `${club_hostname}/api/*`), plus, en prod, le
+   record et la règle de redirection `www`.
 
 **Réversibilité** : `enable_custom_domains=false` puis `apply` retire les deux
-routes, les deux custom domains et les deux records DNS (que Terraform supprime),
+routes, les deux custom domains et les records DNS (que Terraform supprime),
 sans effet de bord DNS sur l'existant. Ce plan contient des `delete` : le
-garde-fou de plan (`scripts/tf-plan-guard.mjs`) le refuse dans `cd.yml` et
-`deploy-pr.yml`. Il s'applique uniquement via `deploy-infra.yml` lancé avec
-`mode=apply` et `allow_destroy=true`, un env à la fois. `TF_ENABLE_CUSTOM_DOMAINS` étant une
-variable de dépôt **globale**, la repasser à `false` fait échouer les deux pipelines
-automatiques tant que `deploy-infra.yml` (`allow_destroy`) n'a pas été appliqué
-à chaque env.
+garde-fou de plan (`scripts/tf-plan-guard.mjs`) le refuse dans la séquence
+automatique (`_deploy.yml`). Il s'applique uniquement via `deploy-infra.yml`
+lancé avec `mode=apply` et `allow_destroy=true`, pour l'env concerné : tant que
+ce n'est pas fait, la variable repassée à `false` fait échouer le pipeline
+automatique de cet env.
 
 ### ⚠️ AVERTISSEMENT — collision avec le tunnel / le site existant (DT-024)
 
@@ -249,8 +255,10 @@ la mise en ligne entrerait en conflit avec l'existant. Vérifier ce point (E-C/E
 
 Backend **R2 distant verrouillé** (`versions.tf`, `backend "s3"` compatible R2 —
 **DT-019 ACTÉE**). L'état est stocké dans un **bucket R2 dédié**
-`pumas-tfstate` (≠ `pumas-media-<env>`), **une clé par environnement** —
-`dev/terraform.tfstate`, `staging/terraform.tfstate` —, fournie au moment de
+`pumas-tfstate` (≠ `pumas-media-<env>`) **par compte Cloudflare**, **une clé par
+environnement** — `dev/terraform.tfstate` et `staging/terraform.tfstate` dans
+le bucket du compte de test, `prod/terraform.tfstate` dans celui du compte de
+prod —, fournie au moment de
 l'`init` via `-backend-config="key=<env>/terraform.tfstate"` (le bloc
 `backend "s3"` de `versions.tf` est partiel : bucket/région/`use_lockfile`/
 `skip_*` sont committés, la clé et l'endpoint ne le sont pas). Verrouillage
@@ -292,7 +300,8 @@ Le bucket d'état **doit préexister** avant le premier `init` R2, et il est cr�
 d'état qui se gérerait lui-même serait un cycle (le state contiendrait la
 ressource qui l'héberge) et un `destroy`/drift pourrait **supprimer le bucket
 qui porte l'état** — inacceptable. Il est donc bootstrapé à la main, **une
-seule fois** (le même bucket héberge les clés `dev/` et `staging/`) :
+seule fois par compte** (le bucket du compte de test héberge les clés `dev/` et
+`staging/`, celui du compte de prod la clé `prod/`) :
 
 ```bash
 # Dashboard Cloudflare > R2 > Create bucket, OU :
@@ -356,26 +365,23 @@ cible (~10 connexions/jour, DT-005). **Aucune escalade E2 déclenchée.** Point 
 vigilance non bloquant : R2 doit être **activé** (gratuit) et son free tier
 plafonne stockage/opérations — sans risque au volume du club.
 
-## Dry-run local — reproduire `validate`/`plan` sans credentials
+## Tests hors ligne — `terraform test`, sans credentials
 
-`validate` + `fmt` + `plan` (variables factices) passent **sans** compte
-Cloudflare (le provider v5 ne contacte pas l'API au `plan` pour des créations
-pures). Depuis la bascule R2, le backend requiert des credentials au `init` :
-pour une revue de config **sans** accès R2, utiliser **`-backend=false`** (le
-backend n'est alors pas initialisé, mais `validate`/`fmt`/`plan` restent
-possibles) :
+Le plan réel lit la zone (garde de zone) : il exige le token de
+l'environnement. Les tests de `tests/*.tftest.hcl` rejouent le plan et l'apply
+avec un **provider Cloudflare simulé** (`mock_provider`) : aucun compte, aucune
+ressource créée, état en mémoire. Ils couvrent la garde de zone (nom, compte,
+`zone_id` vide), les hôtes et la cible `pages.dev` des records, et la
+redirection `www`. La CI les lance dans le job requis `Terraform fmt -check` de
+`ci.yml` :
 
 ```bash
-terraform init -backend=false     # config sans initialiser le backend R2
+terraform init -backend=false     # pas de backend : état en mémoire
 terraform validate
-terraform fmt -check
-terraform plan \
-  -var 'cloudflare_account_id=0123456789abcdef0123456789abcdef' \
-  -var 'cloudflare_api_token=abcdefghijklmnopqrstuvwxyz0123456789ABCD'
+terraform fmt -check -recursive
+terraform test -var-file=staging.tfvars -filter=tests/staging.tftest.hcl
+terraform test -var-file=prod.tfvars -filter=tests/prod.tftest.hcl
 ```
-
-> Pour un dry-run **avec** backend R2 réel, exporter les 3 variables du
-> §Backend d'état (R2 Access Keys + `AWS_ENDPOINT_URL_S3`) avant `terraform init`.
 
 > **Note poste local** : si un outil d'inspection TLS local casse le mTLS
 > boucle-locale entre Terraform et le plugin (erreur `GetProviderSchema … tls:

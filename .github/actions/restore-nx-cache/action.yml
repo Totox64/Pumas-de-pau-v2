@@ -7,8 +7,10 @@ description: >
   `actions/cache`, the same paths and the `key` output.
 
   Writers are `affected` (ci.yml) and `verify` on main (cd.yml) only (DT-066).
-  A cache saved by a PR run is visible to that PR's ref only, and main runs see
-  only caches saved from main: unmerged code never reaches main's cache.
+  A cache saved by a PR run is visible to that PR's ref only. A deploy-pr.yml
+  run, though, executes unmerged code in main's cache scope and could write an
+  entry there, restored later by the prod build: risk accepted while the owner
+  is the only account with write access (DT-066).
 
 outputs:
   key:
