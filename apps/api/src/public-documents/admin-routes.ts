@@ -134,8 +134,9 @@ export function adminDocumentsRoutes<C extends string>(
     c: Context,
     body: FormData,
   ): UploadedDocument | Response => {
-    const file = body.get('file');
-    if (!(file instanceof File)) {
+    const files = body.getAll('file');
+    const file = files[0];
+    if (files.length !== 1 || !(file instanceof File)) {
       return fail(c, 400, 'DOCUMENT_CONTENT_REJECTED');
     }
     if (file.size > PUBLIC_DOCUMENT_MAX_BYTES) {
@@ -162,8 +163,9 @@ export function adminDocumentsRoutes<C extends string>(
       if (body === null) return fail(c, 400, 'DOCUMENT_CONTENT_REJECTED');
       const file = uploadedDocumentOf(c, body);
       if (file instanceof Response) return file;
-      const label = body.get('label');
-      if (typeof label !== 'string') {
+      const labels = body.getAll('label');
+      const label = labels[0];
+      if (labels.length !== 1 || typeof label !== 'string') {
         return fail(c, 400, 'DOCUMENT_NAME_INVALID');
       }
       try {

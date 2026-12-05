@@ -3,7 +3,7 @@ import {
   normalizeDocumentLabel,
   type PublicDocumentDto,
 } from '@pumas/shared-contracts';
-import { matchesSignature } from '../http/file-signature';
+import { matchesSignature, signatureBytesFor } from '../http/file-signature';
 import {
   admittedDocuments,
   LIST_LIMIT,
@@ -29,19 +29,11 @@ export type DocumentWriteResult =
         | 'limit-reached';
     };
 
-export interface UploadedFile {
-  readonly name: string;
-  readonly bytes: Uint8Array;
-}
-
 /** A public document as received: written to R2 as is, never copied. */
 export interface UploadedDocument {
   readonly name: string;
   readonly content: Blob;
 }
-
-/** Bytes read for the signature check: enough for PDF and ZIP. */
-const SIGNATURE_SNIFF_BYTES = 16;
 
 /** Admitted documents under the prefix, sorted like the public list; uncached; throws when R2 fails. */
 export async function listDocuments(
@@ -82,7 +74,7 @@ async function checkFile(file: UploadedDocument): Promise<Checked> {
   const extension = documentExtensionOf(file.name);
   if (extension === null) return { ok: false, kind: 'type-rejected' };
   const head = new Uint8Array(
-    await file.content.slice(0, SIGNATURE_SNIFF_BYTES).arrayBuffer(),
+    await file.content.slice(0, signatureBytesFor(extension)).arrayBuffer(),
   );
   if (!matchesSignature(extension, head)) {
     return { ok: false, kind: 'content-rejected' };

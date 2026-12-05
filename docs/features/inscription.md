@@ -103,8 +103,9 @@ limite les jetons (50 par heure) et le quota d'écritures KV reste ménagé (DT-
   une fois et écrit le fichier reçu dans R2 tel quel) ; extensions `pdf`, `zip`,
   `docx`, `odt` ; le contenu est contrôlé contre l'extension (signature du
   fichier, `http/file-signature.ts`) ; nom d'affichage de 1 à 100 caractères,
-  unique à la casse près ; 20 documents au plus (409). Le renommage écrit le
-  nouvel objet puis supprime l'ancien ; son corps JSON fait 4 Ko au plus (413).
+  unique à la casse près ; 20 documents au plus (409). Un envoi porte un seul
+  fichier et un seul nom (400 sinon). Le renommage écrit le nouvel objet en flux
+  puis supprime l'ancien ; son corps JSON fait 4 Ko au plus (413).
   Un remplacement qui change l'extension est refusé (409, `NAME_TAKEN`) si un
   autre document porte déjà le nom de fichier visé. Aucune purge du cache de
   bord : le changement paraît au plus tard à l'expiration des caches (6 min

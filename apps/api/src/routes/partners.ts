@@ -18,9 +18,8 @@ import { noStore } from '../http/no-store';
 import { readJson } from '../http/request';
 import { error } from '../http/responses';
 import { requireRole } from '../middleware/auth';
-import { deleteLogo, storeLogo } from '../partners/logos';
+import { deleteLogo, storeLogo, type UploadedFile } from '../partners/logos';
 import { PartnerRepository } from '../partners/partners';
-import type { UploadedFile } from '../public-documents/store';
 
 /** Multipart overhead allowed on top of the logo itself. */
 const MULTIPART_OVERHEAD_BYTES = 16_384;

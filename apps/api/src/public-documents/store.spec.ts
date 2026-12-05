@@ -94,18 +94,31 @@ describe('magasin de documents publics (écriture)', () => {
     ).toEqual([...PDF]);
   });
 
-  it('contrôle le type sur les premiers octets, sans lire tout le fichier', async () => {
-    const content = new Blob([ZIP, new Uint8Array(1_000_000)]);
-    const read = vi.spyOn(content, 'arrayBuffer');
-    expect(
-      await addDocument(bucket as unknown as R2Bucket, REGISTRATION_DOCUMENTS, {
-        label: 'Faux',
-        file: { name: 'f.pdf', content },
-        max: 20,
-      }),
-    ).toEqual({ kind: 'content-rejected' });
-    expect(read).not.toHaveBeenCalled();
-  });
+  it.each([
+    ['accepte', 'f.zip', { kind: 'ok' }],
+    ['refuse', 'f.pdf', { kind: 'content-rejected' }],
+  ])(
+    'contrôle le type sur les premiers octets, sans lire tout le fichier (%s)',
+    async (_case, name, expected) => {
+      vi.spyOn(bucket, 'put').mockResolvedValue(undefined);
+      const content = new Blob([ZIP, new Uint8Array(1_000_000)]);
+      const slice = vi.spyOn(content, 'slice');
+      const reads = (['arrayBuffer', 'bytes', 'text', 'stream'] as const).map(
+        (method) => vi.spyOn(content, method),
+      );
+      expect(
+        await addDocument(
+          bucket as unknown as R2Bucket,
+          REGISTRATION_DOCUMENTS,
+          { label: 'Lu', file: { name, content }, max: 20 },
+        ),
+      ).toMatchObject(expected);
+      expect(slice).toHaveBeenCalledTimes(1);
+      expect(slice.mock.calls[0]?.[0]).toBe(0);
+      expect(slice.mock.calls[0]?.[1]).toBeLessThanOrEqual(16);
+      for (const read of reads) expect(read).not.toHaveBeenCalled();
+    },
+  );
 
   it('remplace avec un gros ZIP valide : écrit le Blob reçu', async () => {
     const put = vi.spyOn(bucket, 'put');

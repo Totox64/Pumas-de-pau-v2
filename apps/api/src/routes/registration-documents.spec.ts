@@ -257,6 +257,37 @@ describe('administration des documents d’inscription (bureau-admin)', () => {
       raw.mockRestore();
     });
 
+    it('refuse un corps qui n’est pas un formulaire multipart (400) sans rien écrire', async () => {
+      const res = await admin(BASE, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ label: 'A', file: 'x' }),
+      });
+      expect(res.status).toBe(400);
+      expect(await codeOf(res)).toBe('REGISTRATION_DOCUMENT_CONTENT_REJECTED');
+      expect(media.keys()).toEqual([]);
+    });
+
+    it('refuse deux fichiers (400) ou deux noms (400) sans rien écrire', async () => {
+      const twoFiles = new FormData();
+      twoFiles.append('label', 'A');
+      twoFiles.append('file', pdf('a.pdf'));
+      twoFiles.append('file', pdf('b.pdf'));
+      const files = await admin(BASE, { method: 'POST', body: twoFiles });
+      expect(files.status).toBe(400);
+      expect(await codeOf(files)).toBe(
+        'REGISTRATION_DOCUMENT_CONTENT_REJECTED',
+      );
+      const twoLabels = new FormData();
+      twoLabels.append('label', 'A');
+      twoLabels.append('label', 'B');
+      twoLabels.append('file', pdf());
+      const labels = await admin(BASE, { method: 'POST', body: twoLabels });
+      expect(labels.status).toBe(400);
+      expect(await codeOf(labels)).toBe('REGISTRATION_DOCUMENT_NAME_INVALID');
+      expect(media.keys()).toEqual([]);
+    });
+
     it('répond 502 quand R2 refuse l’écriture', async () => {
       media.failingPut = true;
       const res = await post('A');

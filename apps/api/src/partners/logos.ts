@@ -3,7 +3,12 @@ import {
   type PartnerLogoExtension,
 } from '@pumas/shared-contracts';
 import { matchesSignature } from '../http/file-signature';
-import type { UploadedFile } from '../public-documents/store';
+
+/** A partner logo as received, read in full (2 MB at most). */
+export interface UploadedFile {
+  readonly name: string;
+  readonly bytes: Uint8Array;
+}
 
 /** R2 prefix of the partner logos; nothing is read or written elsewhere. */
 export const PARTNER_LOGOS_PREFIX = 'partners/';
