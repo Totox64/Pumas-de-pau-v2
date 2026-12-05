@@ -19,8 +19,8 @@ name: Deploy prod
 # as in cd.yml. Missing infra credentials FAIL here (a published release that
 # deploys nothing must show), unlike dev/staging. `allow_destroy` is never
 # passed: the plan guard always applies. A running deployment is never
-# cancelled; a pending one is replaced by the next (GitHub behavior), which
-# ships newer code.
+# cancelled; a pending one is replaced by the next one triggered (GitHub
+# behavior), whatever its commit.
 
 on:
   release:

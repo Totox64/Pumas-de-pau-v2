@@ -77,7 +77,9 @@ absent n'est pas posé : la fonction répond « non configuré ».
    `Terraform apply`, `D1 migrations`, `Deploy Worker` et `Deploy Pages` de
    `Deploy staging` sont **verts, et non `skipped`** : un `skipped` veut dire
    que l'environnement n'a pas été lu (revoir l'étape 2). Puis lancer
-   **Deploy PR to dev** sur une PR ouverte : vert également.
+   **Deploy PR to dev** sur une PR ouverte et rebasée sur `main` : vert
+   également. Une PR non rebasée n'a pas les scripts de déploiement du Worker
+   et échoue à `Deploy Worker`, dev à moitié mis à jour.
 6. Settings → Secrets and variables → Actions : supprimer les 4 secrets de
    dépôt (`CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `AWS_ACCESS_KEY_ID`,
    `AWS_SECRET_ACCESS_KEY`) et les 2 variables de dépôt (`TF_ZONE_ID`,
@@ -93,18 +95,79 @@ absent n'est pas posé : la fonction répond « non configuré ».
 
 1. Créer un compte Cloudflare (adresse du club), puis **My Profile →
    Authentication** : activer la double authentification.
-2. **Add a domain** : `pumasdepau.com`, plan **Free**. Vérifier que les
-   enregistrements de l'ancien site ont été importés (apex et `www`) et passer
-   chacun en **DNS only** (nuage gris). Puis **SSL/TLS → Edge Certificates →
-   Always Use HTTPS** : activé.
-3. Espace client OVH → **Noms de domaine → pumasdepau.com** :
-   - onglet **DNSSEC** : désactiver, attendre la confirmation, puis **24 h**
-     (durée de vie de l'ancienne signature dans les caches DNS) ;
-   - onglet **Serveurs DNS → Modifier les serveurs DNS** : remplacer par les
-     deux serveurs affichés par Cloudflare. Le domaine reste enregistré chez
-     OVH.
-   Attendre le courriel Cloudflare « pumasdepau.com is now active » (de
-   quelques minutes à 24 h). L'ancien site reste en ligne.
+2. Ajouter le domaine à Cloudflare, sans rien changer encore chez OVH.
+   - Tableau de bord Cloudflare → **Account home** → **Onboard a domain**
+     (« Add a domain » sur les anciens écrans) : saisir `pumasdepau.com`,
+     choisir **Quick scan for DNS records**, **Continue**.
+   - Plan : descendre jusqu'à **Free**, le sélectionner, **Continue**.
+   - Écran **Review your DNS records** : ouvrir en parallèle l'espace client
+     OVH → **Web Cloud → Noms de domaine → pumasdepau.com** → onglet **Zone
+     DNS** → **Modifier en mode textuel**. Copier tout le texte dans le
+     gestionnaire de mots de passe (note « Pumas — zone DNS OVH ») et fermer
+     **sans valider**.
+   - Comparer ligne à ligne : chaque enregistrement OVH (`A`, `AAAA`,
+     `CNAME`, `MX`, `TXT`, `SRV`, et tout autre type présent : `CAA`, `NS`
+     d'un sous-domaine…) doit exister à l'identique côté Cloudflare (nom,
+     type, valeur, priorité des `MX`). Le scan rapide oublie souvent des
+     sous-domaines (`autodiscover`, `_autodiscover._tcp`, `imap`, `smtp`,
+     clés DKIM, `_dmarc`) : ajouter chaque manquant avec **Add record**. Seuls
+     les `NS` et le `SOA` de l'apex `pumasdepau.com` ne se recopient pas. Un
+     `MX` ou un `TXT` oublié coupe la messagerie du club dès l'étape 3.
+   - Si la zone OVH contient un nom `club`, le noter : il sera supprimé à
+     l'étape G, ce nom étant pris par l'espace club.
+   - Passer chaque `A`, `AAAA` et `CNAME` en **DNS only** (cliquer le nuage
+     orange, il devient gris). Le trafic continue d'aller directement chez
+     OVH, comme aujourd'hui ; l'ancien site garde son certificat OVH.
+   - **Continue to activation** : Cloudflare affiche deux serveurs de noms
+     (du type `xxx.ns.cloudflare.com`). Les noter. Ignorer les écrans de
+     configuration rapide proposés ensuite (**Finish later**).
+   - Zone `pumasdepau.com` → **SSL/TLS → Edge Certificates → Always Use
+     HTTPS** : activé. Sans effet tant que tout est en DNS only ; il servira
+     aux deux sites après la bascule.
+3. Déléguer le domaine à Cloudflare, chez OVH. Le domaine reste enregistré
+   (et facturé) chez OVH ; seule la gestion DNS change de main.
+   - Vérifier d'abord si DNSSEC est actif, depuis un terminal (commande `dig`,
+     paquet `bind9-dnsutils`) :
+     `dig +short DS pumasdepau.com @a.gtld-servers.net`. Une ligne de
+     chiffres : actif. Rien : inactif, passer directement au point des
+     serveurs DNS.
+   - DNSSEC actif : espace client OVH → **pumasdepau.com** → onglet
+     **Informations générales**, cadre **Sécurité** → désactiver
+     **Délégation sécurisée – DNSSEC** (onglet **DNSSEC** sur les anciens
+     écrans) et confirmer. Relancer la commande `dig` ci-dessus jusqu'à ce
+     qu'elle ne renvoie plus rien (de quelques minutes à quelques heures),
+     puis attendre encore **24 h** : c'est la durée pendant laquelle les
+     résolveurs gardent l'ancienne signature en cache. Changer les serveurs
+     avant ce délai rend le domaine injoignable (site et courriel) pour une
+     partie des internautes.
+   - Onglet **Serveurs DNS** : noter les serveurs actuels (du type
+     `dnsXX.ovh.net` et `nsXX.ovh.net`) dans la note « Pumas — zone DNS
+     OVH » : ce sont ceux à remettre pour revenir en arrière. Y ajouter aussi
+     le résultat de `dig +short MX pumasdepau.com` (serveurs de messagerie
+     actuels), pour la vérification finale.
+   - **Modifier les serveurs DNS** → **Utiliser mes serveurs DNS** (DNS
+     externes) : supprimer les serveurs OVH, saisir les deux serveurs notés
+     à l'étape 2 (**Continue to activation**), exactement comme affichés,
+     **Appliquer la configuration**. OVH avertit que sa zone DNS ne sera plus
+     utilisée : confirmer. Ne pas supprimer cette zone chez OVH ; elle ne sert
+     plus, mais permet le retour arrière.
+   - Suivre la propagation :
+     `dig NS pumasdepau.com @a.gtld-servers.net +noall +authority` doit
+     afficher les deux serveurs Cloudflare (quelques minutes à quelques
+     heures). Puis Cloudflare → zone `pumasdepau.com` → **Overview** →
+     **Check nameservers now**.
+   - Attendre le courriel Cloudflare « pumasdepau.com is now active » (de
+     quelques minutes à 24 h ; la zone affiche alors **Active**). Vérifier :
+     l'ancien site s'ouvre toujours ; en interrogeant directement un des
+     serveurs Cloudflare notés à l'étape 2 (pas le cache local),
+     `dig +short MX pumasdepau.com @<serveur>.ns.cloudflare.com` affiche les
+     mêmes serveurs de messagerie que ceux notés, et
+     `dig +short TXT pumasdepau.com @<serveur>.ns.cloudflare.com` (SPF) comme
+     `dig +short TXT _dmarc.pumasdepau.com @<serveur>.ns.cloudflare.com`
+     répondent comme dans la zone OVH ; un courriel envoyé à une adresse du
+     club arrive.
+   - Retour arrière en cas de problème : remettre chez OVH les serveurs
+     notés plus haut.
 4. **Workers & Pages** : ouvrir la page une fois ; si Cloudflare propose un
    sous-domaine `workers.dev`, accepter celui proposé. Le Worker de prod n'y
    répond pas : c'est une précaution de compte neuf.
@@ -170,14 +233,19 @@ Les ranger dans le gestionnaire de mots de passe jusqu'à l'étape E.
 
 ## G. Bascule
 
-Coupure : le temps du run et de l'émission des certificats (quelques minutes).
+Coupure : de la suppression des enregistrements (étape 1) à l'émission des
+certificats, soit le run **Deploy Infra** (Terraform seul) plus quelques
+minutes. Le Worker et les fronts sont déjà déployés en F ; si `main` a reçu
+des commits depuis F, relancer d'abord **Deploy prod** sur `main` (domaines
+encore éteints) pour que l'infra et le code partent du même commit.
 
 1. Cloudflare → `pumasdepau.com` → **DNS → Records** : noter (capture) puis
    supprimer les enregistrements de l'ancien site, apex `pumasdepau.com` et
-   `www`.
+   `www`, ainsi que `club` s'il a été noté en C2.
 2. GitHub → environnement `prod` → variable `TF_ENABLE_CUSTOM_DOMAINS` :
    `true`.
-3. Actions → **Deploy prod** → **Run workflow** sur `main`.
+3. Actions → **Deploy Infra** → **Run workflow** sur `main` : env `prod`,
+   mode `apply`, **allow_destroy** décoché.
 4. Vérifier :
    ```bash
    curl -sI https://pumasdepau.com | head -1                 # 200
@@ -188,10 +256,26 @@ Coupure : le temps du run et de l'émission des certificats (quelques minutes).
    ```
    Puis ouvrir les deux sites dans un navigateur. Ne pas lancer
    `scripts/smoke-us018.sh` : il crée des comptes.
-5. En cas d'échec : recréer les enregistrements notés à l'étape 1 (l'ancien
-   site répond de nouveau). Pour retirer ce que Terraform a créé : variable
-   `TF_ENABLE_CUSTOM_DOMAINS` à `false`, puis Actions → **Deploy Infra** →
-   env `prod`, mode `apply`, **allow_destroy** coché.
+5. En cas d'échec, dans cet ordre (les enregistrements créés par Terraform
+   occupent l'apex et `www` : Cloudflare refuserait ceux de l'ancien site) :
+   1. variable `TF_ENABLE_CUSTOM_DOMAINS` à `false` ;
+   2. Actions → **Deploy Infra** sur `main` : env `prod`, mode `apply`,
+      **allow_destroy** coché. Ce mode lève tout le garde-fou de plan : si
+      `main` a reçu des commits depuis l'étape 3, lancer d'abord le même run
+      en `plan-only` et vérifier dans le journal que seuls des
+      `cloudflare_pages_domain`, `cloudflare_dns_record`,
+      `cloudflare_workers_route` et `cloudflare_ruleset.redirect` sont
+      supprimés ;
+   3. recréer les enregistrements notés à l'étape 1 : l'ancien site répond de
+      nouveau.
+
+   Si le run de l'étape 3 a échoué avant de créer le moindre enregistrement
+   DNS (**DNS → Records** ne montre ni apex, ni `www`, ni `club`), recréer
+   d'abord les enregistrements notés pour rétablir le site, puis faire quand
+   même 5.1 et 5.2 : ils retirent ce que le run a pu créer d'autre (domaines Pages,
+   routes du Worker, redirection) et remettent la variable en accord avec
+   l'état Terraform, sans toucher aux enregistrements recréés à la main, que
+   Terraform ne gère pas. Sinon le prochain **Deploy prod** échoue.
 
 ## H. Premier bureau-admin
 
@@ -236,10 +320,18 @@ ne déclenche rien : le workflow **Deploy prod** n'existe pas dans ce commit.
 ## J. Après la bascule
 
 - Résilier chez OVH l'**hébergement** de l'ancien site, **pas le domaine**.
-- Réactiver **DNSSEC**, coupé pour la migration : Cloudflare → `pumasdepau.com`
-  → **DNS → Settings → DNSSEC → Enable DNSSEC**, puis Espace client OVH →
-  **pumasdepau.com → DNSSEC** : saisir l'enregistrement DS affiché par
-  Cloudflare. Attendre que Cloudflare affiche DNSSEC **Active**.
+  Puis Cloudflare → `pumasdepau.com` → **DNS → Records** : supprimer tout
+  enregistrement recopié en C2 qui visait cet hébergement (`ftp`, anciens
+  sous-sites…) ; laissé en place, il pointerait vers une adresse qu'un tiers
+  pourrait récupérer.
+- Dès que G est validé, activer **DNSSEC** (coupé en C3 s'il était actif) :
+  Cloudflare → `pumasdepau.com` → **DNS → Settings → DNSSEC → Enable
+  DNSSEC**, puis espace client OVH → **pumasdepau.com** → onglet
+  **Informations générales**, cadre **Sécurité** (onglet **DNSSEC** sur les
+  anciens écrans) : saisir l'enregistrement DS affiché par Cloudflare. Attendre que Cloudflare
+  affiche DNSSEC **Active**. Ensuite, tout retour aux serveurs DNS d'OVH
+  impose de retirer d'abord ce DS chez OVH, sinon le domaine devient
+  injoignable pour les résolveurs qui valident DNSSEC.
 - Après quelques semaines sans retour arrière : Cloudflare → **SSL/TLS → Edge
   Certificates → HTTP Strict Transport Security (HSTS)** : activer, `max-age`
   6 mois, sous-domaines inclus, sans *preload*. Le navigateur refuse alors

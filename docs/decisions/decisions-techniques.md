@@ -445,6 +445,8 @@ courant**, pas l'historique du raisonnement.
   croisée) ; trigger automatique par PR (coût/bruit).
 - **Impact** : dev = env unique partagé entre PR (last-wins, migrations
   persistantes jusqu'au prochain déploiement) ; acceptable (dev jetable).
+  Séquence lue sur `main`, scripts appelés (sauf la garde) lus dans la PR :
+  une PR non rebasée peut échouer en cours de chaîne ; la rebaser avant.
 
 ---
 

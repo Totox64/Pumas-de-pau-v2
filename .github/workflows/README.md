@@ -36,6 +36,12 @@ l'infra), appelée par trois workflows :
   `deploy-infra.yml` utilise la même garde, identifiants d'infra seulement.
   `deploy-prod.yml` refuse en plus toute réf hors de `main`
   (`.github/scripts/prod-ref-check.sh`).
+- **PR à rebaser** : `deploy-pr.yml` joue la séquence `_deploy.yml` de
+  `main`, mais les scripts qu'elle appelle, sauf la garde, viennent du
+  checkout de la PR (`deploy-worker.sh`, `write-worker-secrets.mjs`,
+  `inject-wrangler-ids.mjs`). Une PR non rebasée sur
+  `main` peut ne pas les avoir et échouer en cours de chaîne, dev à moitié
+  mis à jour : rebaser avant de déployer.
 - **Jeton Cloudflare** : dans l'`env` des seules étapes wrangler, jamais au
   niveau du job : l'installation et les builds ne le voient pas.
 - **Secrets du Worker** : écrits par `apps/api/tools/write-worker-secrets.mjs`
