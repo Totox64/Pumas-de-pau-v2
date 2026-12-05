@@ -87,7 +87,8 @@ describe('magasin de documents publics (écriture)', () => {
       kind: 'ok',
       document: { sizeBytes: PDF.length + 1_000_000 },
     });
-    expect(put).toHaveBeenCalledWith('registration/Gros.pdf', content);
+    expect(put.mock.calls[0]?.[0]).toBe('registration/Gros.pdf');
+    expect(put.mock.calls[0]?.[1]).toBe(content);
     expect(
       (await bytesOf(bucket, 'registration/Gros.pdf')).slice(0, PDF.length),
     ).toEqual([...PDF]);
@@ -116,10 +117,8 @@ describe('magasin de documents publics (écriture)', () => {
       { name: 'c.zip', content },
     );
     expect(r.kind).toBe('ok');
-    expect(put).toHaveBeenCalledWith(
-      'registration/Charte du club.zip',
-      content,
-    );
+    expect(put.mock.calls[0]?.[0]).toBe('registration/Charte du club.zip');
+    expect(put.mock.calls[0]?.[1]).toBe(content);
   });
 
   it('renomme en flux : l’objet est réécrit depuis son corps R2', async () => {

@@ -117,22 +117,24 @@ export function adminDocumentsRoutes<C extends string>(
     return c.json(body, status);
   };
 
-  const parseMultipart = async (
-    c: Context,
-  ): Promise<Record<string, unknown> | null> => {
+  /**
+   * The multipart fields, parsed once from the raw request: the raw body is
+   * not kept beside the file (`parseBody` would cache it).
+   */
+  const parseMultipart = async (c: Context): Promise<FormData | null> => {
     try {
-      return await c.req.parseBody();
+      return await c.req.formData();
     } catch {
       return null;
     }
   };
 
-  /** The uploaded file, or a ready error response. */
-  const readFile = (
+  /** The uploaded document, or a ready error response. */
+  const uploadedDocumentOf = (
     c: Context,
-    body: Record<string, unknown>,
+    body: FormData,
   ): UploadedDocument | Response => {
-    const file = body['file'];
+    const file = body.get('file');
     if (!(file instanceof File)) {
       return fail(c, 400, 'DOCUMENT_CONTENT_REJECTED');
     }
@@ -158,9 +160,9 @@ export function adminDocumentsRoutes<C extends string>(
     .post(path, admin, limit, async (c) => {
       const body = await parseMultipart(c);
       if (body === null) return fail(c, 400, 'DOCUMENT_CONTENT_REJECTED');
-      const file = readFile(c, body);
+      const file = uploadedDocumentOf(c, body);
       if (file instanceof Response) return file;
-      const label = body['label'];
+      const label = body.get('label');
       if (typeof label !== 'string') {
         return fail(c, 400, 'DOCUMENT_NAME_INVALID');
       }
@@ -201,7 +203,7 @@ export function adminDocumentsRoutes<C extends string>(
     .put(`${path}/:fileName`, admin, limit, async (c) => {
       const body = await parseMultipart(c);
       if (body === null) return fail(c, 400, 'DOCUMENT_CONTENT_REJECTED');
-      const file = readFile(c, body);
+      const file = uploadedDocumentOf(c, body);
       if (file instanceof Response) return file;
       try {
         return respond(

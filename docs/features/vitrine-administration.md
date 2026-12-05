@@ -27,9 +27,9 @@ la vitrine la lit par l'API ([DT-007](../decisions/decisions-techniques.md)).
   `/api/partnership/documents` (1 fichier), codes d'erreur propres à chaque
   famille (`REGISTRATION_DOCUMENT_*`, `PARTNERSHIP_DOCUMENT_*`). Limite
   commune de 50 Mo par fichier (413 `*_DOCUMENT_TOO_LARGE`, message du club
-  « Ce fichier dépasse 50 Mo. ») : l'API ne lit que les 16 premiers octets pour
-  contrôler la signature et écrit le fichier reçu dans R2 tel quel ; le
-  renommage réécrit l'objet en flux. Côté club, le
+  « Ce fichier dépasse 50 Mo. ») : l'API lit le multipart une fois, contrôle la
+  signature sur les 16 premiers octets et écrit le fichier reçu dans R2 tel
+  quel ; le renommage réécrit l'objet en flux. Côté club, le
   composant `shared/site-documents/` sert les deux pages ; son lien de
   téléchargement porte un paramètre renouvelé à chaque lecture de la liste,
   pour qu'un fichier remplacé ne soit pas servi par le cache du navigateur.

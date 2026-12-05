@@ -249,6 +249,14 @@ describe('administration des documents d’inscription (bureau-admin)', () => {
       ).toBe(50_000_000);
     }, 30_000);
 
+    it('ne garde pas le corps brut de la requête en mémoire (multipart lu une fois)', async () => {
+      const raw = vi.spyOn(Request.prototype, 'arrayBuffer');
+      const res = await post('Brut');
+      expect(res.status).toBe(201);
+      expect(raw).not.toHaveBeenCalled();
+      raw.mockRestore();
+    });
+
     it('répond 502 quand R2 refuse l’écriture', async () => {
       media.failingPut = true;
       const res = await post('A');
@@ -295,6 +303,15 @@ describe('administration des documents d’inscription (bureau-admin)', () => {
   });
 
   describe('PUT', () => {
+    it('ne garde pas le corps brut de la requête en mémoire (multipart lu une fois)', async () => {
+      await post('Charte');
+      const raw = vi.spyOn(Request.prototype, 'arrayBuffer');
+      const res = await put('Charte.pdf');
+      expect(res.status).toBe(200);
+      expect(raw).not.toHaveBeenCalled();
+      raw.mockRestore();
+    });
+
     it('remplace le fichier en changeant d’extension (200)', async () => {
       await post('Charte');
       const zip = new File([new Uint8Array([0x50, 0x4b, 0x03, 0x04])], 'c.zip');
