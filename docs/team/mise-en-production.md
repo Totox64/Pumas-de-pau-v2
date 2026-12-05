@@ -320,14 +320,21 @@ ne déclenche rien : le workflow **Deploy prod** n'existe pas dans ce commit.
 
 ## J. Après la bascule
 
-- Avant de résilier, vérifier où vivent les adresses du club : espace client
-  OVH → **Web Cloud → E-mails** → `pumasdepau.com`. Si l'offre est indiquée
-  comme incluse avec l'hébergement, les boîtes disparaissent avec lui :
-  souscrire d'abord une offre e-mail vendue séparément (MX Plan seul, Email
-  Pro…) et y migrer les adresses avec leurs courriers déjà reçus. Si la
-  nouvelle offre affiche d'autres enregistrements (`MX`, SPF, DKIM), les
-  saisir dans Cloudflare : OVH ne gère plus la zone et ne les pose pas
-  lui-même. Vérifier ensuite qu'un courriel envoyé au club arrive.
+- Avant de résilier, garder la messagerie : une offre e-mail incluse avec
+  l'hébergement est résiliée avec lui, boîtes comprises.
+  - Espace client OVH → **Web Cloud → Hébergements web** → l'hébergement →
+    **Vue d'ensemble**, cadre **Services offerts** → bouton `⋮` à droite de
+    **Adresses e-mails** → **Délier mon option e-mail**, puis suivre la
+    commande d'une offre e-mail indépendante, qui garde les adresses déjà
+    créées. C'est la voie à suivre : ne pas commander à part une autre offre
+    e-mail sur `pumasdepau.com` ni supprimer l'offre incluse, qui emporterait
+    les boîtes.
+  - Si l'offre commandée affiche d'autres enregistrements (`MX`, SPF, DKIM),
+    les saisir dans Cloudflare : OVH ne gère plus la zone.
+  - Vérifier qu'un courriel envoyé à une adresse du club arrive, puis, dans
+    **Web Cloud → E-mails** → `pumasdepau.com`, que l'offre n'est plus
+    indiquée comme incluse avec l'hébergement. Si elle l'est encore : ne pas
+    résilier.
 - Résilier chez OVH l'**hébergement** de l'ancien site, **pas le domaine**.
   Puis Cloudflare → `pumasdepau.com` → **DNS → Records** : supprimer les `A`,
   `AAAA` et `CNAME` recopiés en C2 qui pointent vers l'adresse IP ou le cluster
@@ -337,6 +344,8 @@ ne déclenche rien : le workflow **Deploy prod** n'existe pas dans ce commit.
   `MX`, `TXT` (SPF, `_dmarc`), DKIM (`*._domainkey`, en `TXT` ou `CNAME`),
   `mail`, `smtp`, `imap`, `pop3`, `autodiscover`, `autoconfig`, `SRV`, et
   tout ce qui vise `*.mail.ovh.net` ou `mailconfig.ovh.net`.
+  Une fois la résiliation effective, vérifier qu'un courriel envoyé à une
+  adresse du club arrive.
 - Dès que G est validé, activer **DNSSEC** (coupé en C3 s'il était actif) :
   Cloudflare → `pumasdepau.com` → **DNS → Settings → DNSSEC → Enable
   DNSSEC**, puis espace client OVH → **pumasdepau.com** → onglet
