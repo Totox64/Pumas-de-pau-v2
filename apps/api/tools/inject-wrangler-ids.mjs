@@ -1,28 +1,28 @@
-// Injection CI des identifiants de ressources Cloudflare (D1 + KV) produits par
-// l'apply Terraform dans `apps/api/wrangler.toml`, avant `wrangler d1 migrations
-// apply` / `wrangler deploy` (DT-003, DT-025).
+// CI injection of the Cloudflare resource ids (D1 + KV) produced by the
+// Terraform apply into `apps/api/wrangler.toml`, before `wrangler d1
+// migrations apply` / `wrangler deploy` (DT-003, DT-025).
 //
-// Contexte : l'apply Terraform est AUTOMATIQUE par env (DT-025) et est la source
-// de vérité des ids. wrangler.toml porte, par binding et par env, un token
-// DISTINCT (`REMPLIR_<BINDING>_<ENV>`) que la CI remplace par l'id réel lu dans
-// les outputs Terraform. Les tokens sont distincts (et non une chaîne unique)
-// pour qu'un id aille sur SON binding sans collision D1/KV. Rien n'est commité :
-// la substitution vit le temps du job.
+// Context: the Terraform apply is AUTOMATIC per env (DT-025) and is the source
+// of truth for the ids. wrangler.toml carries, per binding and per env, a
+// DISTINCT token (`REMPLIR_<BINDING>_<ENV>`) that CI replaces with the real id
+// read from the Terraform outputs. The tokens are distinct (not a single
+// string) so that an id lands on ITS binding without D1/KV collision. Nothing
+// is committed: the substitution lives for the duration of the job.
 //
-// Utilisé par cd.yml (staging) et deploy-pr.yml (dev). Fonction pure exportée
-// pour le test ; la partie CLI lit/écrit le fichier quand le module est exécuté
-// directement.
+// Used by the deploy sequence `_deploy.yml` (dev, staging, prod). Pure
+// function exported for the test; the CLI part reads/writes the file when the
+// module is run directly.
 
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 /**
- * Remplace, pour l'environnement `env`, les 3 placeholders de bindings par les
- * ids fournis. Ne touche jamais aux placeholders des autres envs.
+ * Replaces, for environment `env`, the 3 binding placeholders with the given
+ * ids. Never touches the placeholders of other envs.
  *
- * @param {string} toml Contenu de wrangler.toml.
+ * @param {string} toml Content of wrangler.toml.
  * @param {{ env: string, d1Id: string, kvSessionsId: string, kvCacheId: string }} ids
- * @returns {string} Le contenu avec les ids injectés.
+ * @returns {string} The content with the ids injected.
  */
 export function injectWranglerIds(
   toml,
@@ -47,26 +47,27 @@ export function injectWranglerIds(
         `Injection wrangler : placeholder ${token} introuvable dans wrangler.toml.`,
       );
     }
-    // Remplaceur fonction : `value` est inséré littéralement, sans que d'éventuels
-    // motifs de remplacement (`$&`, `$$`, …) soient interprétés. Défensif — les
-    // ids Cloudflare (UUID/hex) n'en contiennent pas, mais le contrat reste sûr
-    // quelle que soit la source de `value`.
+    // Function replacer: `value` is inserted literally, without interpreting
+    // replacement patterns (`$&`, `$$`, …). Defensive: Cloudflare ids
+    // (UUID/hex) contain none, but the contract stays safe whatever the source
+    // of `value`.
     out = out.replaceAll(token, () => value);
   }
   return out;
 }
 
-// ── CLI : `node inject-wrangler-ids.mjs <env>`, ids lus dans l'environnement
-//    (D1_ID / KV_SESSIONS_ID / KV_CACHE_ID). Édite apps/api/wrangler.toml en place.
+// ── CLI: `node inject-wrangler-ids.mjs <env>`, ids read from the environment
+//    (D1_ID / KV_SESSIONS_ID / KV_CACHE_ID). Edits apps/api/wrangler.toml in
+//    place.
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const env = process.argv[2];
   if (!env) {
-    console.error('Usage : node inject-wrangler-ids.mjs <dev|staging>');
+    console.error('Usage : node inject-wrangler-ids.mjs <dev|staging|prod>');
     process.exit(2);
   }
-  // Cible par défaut : le wrangler.toml du package. `WRANGLER_TOML_PATH`
-  // permet de rediriger vers un fichier temporaire (test du wrapper CLI) sans
-  // changer le contrat d'appel des workflows (`node ... <env>` + env D1_ID/…).
+  // Default target: the package's wrangler.toml. `WRANGLER_TOML_PATH`
+  // redirects to a temporary file (CLI wrapper test) without changing the
+  // workflows' calling contract (`node ... <env>` + env D1_ID/…).
   const wranglerPath =
     process.env.WRANGLER_TOML_PATH ??
     fileURLToPath(new URL('../wrangler.toml', import.meta.url));

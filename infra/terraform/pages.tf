@@ -69,6 +69,10 @@ resource "cloudflare_pages_domain" "club" {
 
 # SPECIFIC DNS records of the two hosts -> their Pages project.
 #
+# Target: the project's real pages.dev subdomain (`subdomain` attribute). On a
+# new account Cloudflare may suffix it when the project name is already taken
+# on pages.dev, so `<project>.pages.dev` is not assumed.
+#
 # Why explicit records: the zone `totoshomelab.com` carries a WILDCARD entry
 # `*.totoshomelab.com` -> Cloudflare Tunnel. Without a MORE SPECIFIC record,
 # `<host>/` would be caught by the wildcard and routed to the Tunnel (-> 404,
@@ -83,7 +87,7 @@ resource "cloudflare_dns_record" "site_pages" {
   zone_id = var.zone_id
   name    = var.site_hostname
   type    = "CNAME"
-  content = "${cloudflare_pages_project.web.name}.pages.dev"
+  content = cloudflare_pages_project.web.subdomain
   proxied = true
   ttl     = 1 # 1 = automatic (mandatory when proxied)
 }
@@ -101,7 +105,7 @@ resource "cloudflare_dns_record" "club_pages" {
   zone_id = var.zone_id
   name    = var.club_hostname
   type    = "CNAME"
-  content = "${cloudflare_pages_project.club.name}.pages.dev"
+  content = cloudflare_pages_project.club.subdomain
   proxied = true
   ttl     = 1 # 1 = automatic (mandatory when proxied)
 }

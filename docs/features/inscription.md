@@ -186,10 +186,10 @@ aucun cookie.
 
 ### Exploitation
 - **Clé API HelloAsso** : dans le back-office HelloAsso, « Mon compte >
-  Intégration et API » donne l'identifiant et le secret client. Les poser comme
-  secrets du Worker, depuis `apps/api` :
-  `pnpm exec wrangler secret put HELLOASSO_CLIENT_ID --env <dev|staging>` puis
-  `HELLOASSO_CLIENT_SECRET`. En local : `apps/api/.dev.vars` (gitignoré) du dépôt
+  Intégration et API » donne l'identifiant et le secret client. Les saisir comme
+  secrets `HELLOASSO_CLIENT_ID` et `HELLOASSO_CLIENT_SECRET` de l'environnement
+  GitHub (dev, staging ou prod) : le pipeline les pose sur le Worker au
+  déploiement suivant. En local : `apps/api/.dev.vars` (gitignoré) du dépôt
   principal, lu aussi depuis les worktrees (DT-045). Jamais dans les
   `[env.*.vars]` de `wrangler.toml`. Le slug d'organisation
   (`HELLOASSO_ORGANIZATION_SLUG`) et l'origine de l'API (`HELLOASSO_API_BASE_URL`,

@@ -1,0 +1,239 @@
+name: _deploy (reusable)
+
+# REUSABLE workflow (workflow_call): the deploy sequence shared by the three
+# environments, called by cd.yml (staging), deploy-pr.yml (dev) and
+# deploy-prod.yml (prod):
+#   guard -> Terraform apply (_terraform.yml) -> D1 migrations -> Worker (code
+#   + secrets); both Pages fronts in parallel, depending on the infra only.
+#
+# DT-003 boundary: Terraform declares the infra (_terraform.yml); wrangler
+# deploys the Worker code, its secrets and the two fronts, and runs the D1
+# migrations.
+#
+# GitHub environments: every job that reads a secret or a variable declares
+# `environment: <env>` (`dev`, `staging` or `prod`), which carries ALL its
+# deployment credentials. `environment` is refused on a job that calls a
+# reusable workflow, hence its presence in each executed job, _terraform.yml
+# included. Every call in the chain passes `secrets: inherit`: without it,
+# GitHub resolves the secrets of the called workflow to empty strings, without
+# any error, even in a job that declares the environment
+# (.github/scripts/reusable-workflows.test.sh enforces it). The environment
+# value wins over a repository secret of the same name; a value missing from
+# the environment falls back on the repository one, hence no deployment secret
+# or variable at repository level (docs/team/mise-en-production.md) and the
+# Terraform zone guard (infra/terraform/zone.tf) against a wrong account.
+#
+# Guard (.github/scripts/deploy-guard.sh):
+#   - an infra credential missing: the chain is `skipped`, never red (DT-020),
+#     unless `require_credentials` (prod): failure, nothing deployed;
+#   - a required Worker secret missing: failure, nothing deployed (all envs);
+#   - an optional Worker secret missing: not pushed, the feature answers "not
+#     configured".
+# Cloudflare credentials: in the env of the wrangler steps only, never at job
+# level, so that `pnpm install` and the builds never see them.
+# NOTE (SOCLE-FIX / M1): the `secrets` context is NOT available in a job-level
+# `if:`; the guard reads the secrets in a STEP and exposes the boolean output
+# `has_credentials`, consumed by the downstream jobs.
+#
+# Worker secrets: pushed at every deployment with `wrangler deploy
+# --secrets-file` (additive: a secret left out is neither set nor deleted), so
+# a version never serves traffic without its two required secrets. The file
+# lives in $RUNNER_TEMP (outside the checkout), mode 0600, removed at the end
+# of the job; no value ever reaches a log or a Worker `[vars]`.
+
+on:
+  workflow_call:
+    inputs:
+      env:
+        description: 'Environnement cible (dev|staging|prod) = environnement GitHub.'
+        type: string
+        required: true
+      ref:
+        description: >-
+          Réf Git à déployer (défaut : réf déclencheuse du workflow appelant).
+          deploy-pr.yml passe refs/pull/<n>/head, deploy-prod.yml le SHA vérifié.
+        type: string
+        required: false
+        default: ''
+      require_credentials:
+        description: >-
+          true : identifiants d'infra absents = échec (prod) au lieu de skipped.
+        type: boolean
+        required: false
+        default: false
+      save_cache:
+        description: >-
+          true : enregistre le store pnpm (staging, sur main). false : restauration
+          seule (DT-066).
+        type: boolean
+        required: false
+        default: false
+    outputs:
+      has_credentials:
+        description: "'true' quand les identifiants d'infra de l'environnement sont présents."
+        value: ${{ jobs.guard.outputs.has_credentials }}
+
+permissions:
+  contents: read
+
+jobs:
+  guard:
+    name: Guard (${{ inputs.env }} credentials and Worker secrets)
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.env }}
+    outputs:
+      has_credentials: ${{ steps.check.outputs.has_credentials }}
+    steps:
+      # No `ref`: the guard script comes from the ref that launched the
+      # workflow (main for deploy-pr.yml), never from the code being deployed.
+      - name: Checkout (guard script only)
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/scripts
+
+      - name: Check credentials and required Worker secrets
+        id: check
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          SESSION_SECRET: ${{ secrets.SESSION_SECRET }}
+          VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
+          REQUIRE_CREDENTIALS: ${{ inputs.require_credentials }}
+        run: .github/scripts/deploy-guard.sh
+
+  # Automatic Terraform apply (DT-025); the plan guard always applies here,
+  # `allow_destroy` is never passed.
+  infra:
+    name: Terraform apply (${{ inputs.env }})
+    needs: [guard]
+    if: needs.guard.outputs.has_credentials == 'true'
+    uses: ./.github/workflows/_terraform.yml
+    secrets: inherit
+    with:
+      env: ${{ inputs.env }}
+      ref: ${{ inputs.ref }}
+
+  # D1 schema migrations on the real database, BEFORE the Worker deployment
+  # (the new code finds an up-to-date schema) and AFTER the infra (the database
+  # exists).
+  d1-migrate:
+    name: D1 migrations ${{ inputs.env }} (--remote)
+    needs: [guard, infra]
+    if: needs.guard.outputs.has_credentials == 'true'
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.env }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+
+      - name: Setup pnpm (+ store cache, install)
+        uses: ./.github/actions/setup-pnpm
+        with:
+          save-cache: ${{ inputs.save_cache && 'true' || 'false' }}
+
+      - name: Inject Cloudflare ids into wrangler.toml (Terraform outputs)
+        env:
+          D1_ID: ${{ needs.infra.outputs.d1_id }}
+          KV_SESSIONS_ID: ${{ needs.infra.outputs.kv_sessions_id }}
+          KV_CACHE_ID: ${{ needs.infra.outputs.kv_cache_id }}
+        run: node apps/api/tools/inject-wrangler-ids.mjs ${{ inputs.env }}
+
+      - name: Apply D1 migrations (pumas-db-${{ inputs.env }}, remote)
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: pnpm exec nx run api:d1-migrate-remote --environment=${{ inputs.env }}
+
+  # Single Hono Worker (pumas-api-<env>), bundled by wrangler itself, with its
+  # secrets uploaded in the same version.
+  deploy-worker:
+    name: Deploy Worker ${{ inputs.env }} (wrangler deploy)
+    needs: [guard, infra, d1-migrate]
+    if: needs.guard.outputs.has_credentials == 'true'
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.env }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+
+      - name: Setup pnpm (+ store cache, install)
+        uses: ./.github/actions/setup-pnpm
+        with:
+          save-cache: ${{ inputs.save_cache && 'true' || 'false' }}
+
+      - name: Inject Cloudflare ids into wrangler.toml (Terraform outputs)
+        env:
+          D1_ID: ${{ needs.infra.outputs.d1_id }}
+          KV_SESSIONS_ID: ${{ needs.infra.outputs.kv_sessions_id }}
+          KV_CACHE_ID: ${{ needs.infra.outputs.kv_cache_id }}
+        run: node apps/api/tools/inject-wrangler-ids.mjs ${{ inputs.env }}
+
+      # Secrets in this step's env only, never at job level.
+      - name: Write the Worker secrets file (outside the checkout)
+        env:
+          SESSION_SECRET: ${{ secrets.SESSION_SECRET }}
+          VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
+          META_PAGE_ACCESS_TOKEN: ${{ secrets.META_PAGE_ACCESS_TOKEN }}
+          HELLOASSO_CLIENT_ID: ${{ secrets.HELLOASSO_CLIENT_ID }}
+          HELLOASSO_CLIENT_SECRET: ${{ secrets.HELLOASSO_CLIENT_SECRET }}
+        run: node apps/api/tools/write-worker-secrets.mjs "$RUNNER_TEMP/worker-secrets.json"
+
+      - name: wrangler deploy (pumas-api-${{ inputs.env }}, code + secrets)
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: .github/scripts/deploy-worker.sh "${{ inputs.env }}" "$RUNNER_TEMP/worker-secrets.json"
+
+      - name: Remove the Worker secrets file
+        if: always()
+        run: rm -f "$RUNNER_TEMP/worker-secrets.json"
+
+  # Both fronts (built Angular SPAs) on their own Pages project, in direct
+  # upload: club -> pumas-club-<env>, showcase -> pumas-web-<env>. The projects
+  # are declared by Terraform without content (DT-003). Independent of the
+  # Worker: depends on the infra only.
+  deploy-pages:
+    name: Deploy Pages ${{ inputs.env }} (wrangler pages deploy)
+    needs: [guard, infra]
+    if: needs.guard.outputs.has_credentials == 'true'
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.env }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+
+      - name: Setup pnpm (+ store cache, install)
+        uses: ./.github/actions/setup-pnpm
+        with:
+          save-cache: ${{ inputs.save_cache && 'true' || 'false' }}
+
+      # Restore only, never saved: deploy jobs do not write the Nx cache
+      # (DT-066), `verify` of cd.yml is main's only writer.
+      - name: Restore Nx cache
+        uses: ./.github/actions/restore-nx-cache
+
+      - name: Build club (production)
+        run: pnpm exec nx build club --configuration=production
+
+      - name: wrangler pages deploy (pumas-club-${{ inputs.env }})
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: pnpm exec wrangler pages deploy dist/apps/club/browser --project-name=pumas-club-${{ inputs.env }} --branch=main
+
+      - name: Build web (production)
+        run: pnpm exec nx build web --configuration=production
+
+      - name: wrangler pages deploy (pumas-web-${{ inputs.env }})
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: pnpm exec wrangler pages deploy dist/apps/web/browser --project-name=pumas-web-${{ inputs.env }} --branch=main

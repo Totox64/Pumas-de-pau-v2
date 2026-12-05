@@ -448,9 +448,10 @@ compte au plus, supprimées avec le compte).
 
 - `SESSION_SECRET` n'a de valeur en clair que pour le dev **local** (`[vars]`
   top-level de `apps/api/wrangler.toml`, non déployé). Pour tout env déployé
-  (**dev et staging**), il **doit être provisionné comme secret Worker réel**
-  par env (`wrangler secret put SESSION_SECRET --env <dev|staging>`) : aucun
-  bloc `[env.*.vars]` ne le porte, pour ne pas écraser le secret à chaque deploy.
+  (**dev, staging et prod**), c'est un secret de l'environnement GitHub, posé
+  sur le Worker par le pipeline à chaque déploiement ; absent, le déploiement
+  échoue. Aucun bloc `[env.*.vars]` ne le porte, pour ne pas écraser le secret
+  à chaque deploy.
 - Le nombre d'itérations PBKDF2 (100 000) est un compromis initial
   sécurité/CPU du free tier Worker ; à valider/ajuster contre le CPU réel
   mesuré (OWASP 2023 recommande ~600k) — migrable sans changement de schéma

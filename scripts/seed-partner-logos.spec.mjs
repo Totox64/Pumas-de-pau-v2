@@ -75,6 +75,20 @@ describe('seed-partner-logos — amorçage des logos dans R2', () => {
     }
   });
 
+  it('prod : un appel par logo, vers pumas-media-prod, en --remote', () => {
+    const { status, calls } = run('prod');
+
+    expect(status).toBe(0);
+    expect(calls).toHaveLength(6);
+    for (const file of files) {
+      const call = calls.find((line) =>
+        line.includes(`[pumas-media-prod/partners/${file}]`),
+      );
+      expect(call, file).toBeDefined();
+      expect(call).toContain('[--remote]');
+    }
+  });
+
   it('local : --local et --persist-to l’état partagé, bucket pumas-media', () => {
     const { calls } = run('local');
 
@@ -97,7 +111,7 @@ describe('seed-partner-logos — amorçage des logos dans R2', () => {
     }
   });
 
-  it.each([[[]], [['prod']]])(
+  it.each([[[]], [['production']]])(
     'argument absent ou inconnu (%j) : usage sur stderr, code 2, aucun appel',
     (args) => {
       const { status, stderr, calls } = run(...args);

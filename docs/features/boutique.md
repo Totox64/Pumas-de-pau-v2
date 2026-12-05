@@ -131,10 +131,9 @@ Membre connecté (tout compte portant un rôle) : entrée « Boutique » de la n
    `AccessPublicData`. On y relève l'identifiant (`client_id`) et le secret
    (`client_secret`).
 2. **Poser la clé** (opération technique, une fois par environnement) :
-   - déployé : `wrangler secret put HELLOASSO_CLIENT_ID --env <dev|staging>`
-     puis `wrangler secret put HELLOASSO_CLIENT_SECRET --env <dev|staging>`
-     (depuis `apps/api`) ; ce sont des secrets Worker, jamais dans
-     `wrangler.toml` ;
+   - déployé : secrets `HELLOASSO_CLIENT_ID` et `HELLOASSO_CLIENT_SECRET` de
+     l'environnement GitHub (dev, staging ou prod), posés sur le Worker par le
+     pipeline au déploiement suivant ; jamais dans `wrangler.toml` ;
    - local : `HELLOASSO_CLIENT_ID` et `HELLOASSO_CLIENT_SECRET` dans
      `apps/api/.dev.vars` (ignoré par git) ; le fichier du dépôt principal est
      partagé entre worktrees (DT-045).
