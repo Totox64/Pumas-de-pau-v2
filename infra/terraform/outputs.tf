@@ -60,3 +60,8 @@ output "api_route_patterns" {
   description = "Patterns of the Worker routes intercepting the API on each host (`<host>/api/*`): showcase first, then club."
   value       = var.enable_custom_domains ? [cloudflare_workers_route.api_site[0].pattern, cloudflare_workers_route.api_club[0].pattern] : null
 }
+
+output "redirect_url" {
+  description = "Host permanently redirected to the showcase (prod: www), once domains are enabled."
+  value       = local.redirect_enabled ? "https://${var.redirect_hostname}" : null
+}

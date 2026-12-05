@@ -7,7 +7,7 @@ mock_provider "cloudflare" {}
 variables {
   cloudflare_api_token  = "test-token"
   cloudflare_account_id = "acct-expected"
-  zone_id               = "zone-expected"
+  zone_id               = "0123456789abcdef0123456789abcdef"
 }
 
 override_data {
@@ -48,6 +48,11 @@ run "zone_matches_domains_on" {
   assert {
     condition     = cloudflare_dns_record.site_pages[0].content == "pumas-web-staging.pages.dev"
     error_message = "Showcase record targets the project's pages.dev subdomain."
+  }
+
+  assert {
+    condition     = length(cloudflare_dns_record.redirect) == 0 && length(cloudflare_ruleset.redirect) == 0
+    error_message = "No redirect host outside prod."
   }
 }
 

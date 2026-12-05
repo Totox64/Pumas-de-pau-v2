@@ -11,7 +11,7 @@ mock_provider "cloudflare" {}
 variables {
   cloudflare_api_token  = "test-token"
   cloudflare_account_id = "acct-expected"
-  zone_id               = "zone-expected"
+  zone_id               = "0123456789abcdef0123456789abcdef"
 }
 
 override_data {
@@ -43,6 +43,11 @@ run "zone_matches_domains_off" {
   assert {
     condition     = length(cloudflare_dns_record.site_pages) == 0 && length(cloudflare_workers_route.api_site) == 0
     error_message = "Domains off: no DNS record and no Worker route."
+  }
+
+  assert {
+    condition     = length(cloudflare_dns_record.redirect) == 0 && length(cloudflare_ruleset.redirect) == 0
+    error_message = "Domains off: no www record and no redirect rule."
   }
 }
 
@@ -114,5 +119,53 @@ run "domains_on_targets_real_pages_subdomain" {
   assert {
     condition     = cloudflare_d1_database.main.name == "pumas-db-prod"
     error_message = "Prod database name."
+  }
+}
+
+run "www_redirect_when_domains_on" {
+  command = apply
+
+  variables {
+    enable_custom_domains = true
+  }
+
+  assert {
+    condition     = cloudflare_dns_record.redirect[0].name == "www.pumasdepau.com"
+    error_message = "www record name."
+  }
+
+  assert {
+    condition     = cloudflare_dns_record.redirect[0].type == "AAAA" && cloudflare_dns_record.redirect[0].content == "100::"
+    error_message = "www record: AAAA 100:: (the proxy answers, no origin)."
+  }
+
+  assert {
+    condition     = cloudflare_dns_record.redirect[0].proxied == true
+    error_message = "www record proxied, so the redirect rule applies."
+  }
+
+  assert {
+    condition     = cloudflare_ruleset.redirect[0].phase == "http_request_dynamic_redirect" && cloudflare_ruleset.redirect[0].kind == "zone"
+    error_message = "Zone redirect ruleset."
+  }
+
+  assert {
+    condition     = cloudflare_ruleset.redirect[0].rules[0].expression == "(http.host eq \"www.pumasdepau.com\")"
+    error_message = "Rule matches the www host only."
+  }
+
+  assert {
+    condition     = cloudflare_ruleset.redirect[0].rules[0].action_parameters.from_value.status_code == 301
+    error_message = "Permanent redirect."
+  }
+
+  assert {
+    condition     = cloudflare_ruleset.redirect[0].rules[0].action_parameters.from_value.preserve_query_string == true
+    error_message = "Query string kept."
+  }
+
+  assert {
+    condition     = cloudflare_ruleset.redirect[0].rules[0].action_parameters.from_value.target_url.expression == "concat(\"https://pumasdepau.com\", http.request.uri.path)"
+    error_message = "Target: https://pumasdepau.com, path kept."
   }
 }

@@ -11,3 +11,5 @@ pages_production_branch = "main"
 zone_name     = "pumasdepau.com"
 site_hostname = "pumasdepau.com"
 club_hostname = "club.pumasdepau.com"
+# Permanently redirected to https://pumasdepau.com (redirect.tf).
+redirect_hostname = "www.pumasdepau.com"
