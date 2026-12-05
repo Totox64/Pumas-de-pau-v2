@@ -322,10 +322,12 @@ ne déclenche rien : le workflow **Deploy prod** n'existe pas dans ce commit.
 
 - Avant de résilier, garder la messagerie : une offre e-mail incluse avec
   l'hébergement est résiliée avec lui, boîtes comprises.
-  - Vérifier d'abord dans **Web Cloud → E-mails** → `pumasdepau.com` si
-    l'offre est indiquée comme incluse avec l'hébergement. Sinon (offre
-    séparée, ou messagerie hors d'OVH), rien à délier : sauter les trois
-    sous-points suivants et passer à la résiliation.
+  - Vérifier d'abord dans **Web Cloud → E-mails** → `pumasdepau.com` comment
+    est rattachée l'offre. Seulement si elle est clairement une offre
+    séparée de l'hébergement, ou si la messagerie est clairement hébergée
+    hors d'OVH : rien à délier, sauter les trois sous-points suivants et
+    passer à la résiliation. En cas de doute, traiter l'offre comme incluse
+    (sous-point suivant) : délier une offre ne coûte rien aux boîtes.
   - Offre incluse : espace client OVH → **Web Cloud → Hébergements web** →
     l'hébergement → **Vue d'ensemble**, cadre **Services offerts** → bouton
     `⋮` à droite de **Adresses e-mails** → **Délier mon option e-mail**, puis
