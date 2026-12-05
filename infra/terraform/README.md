@@ -147,7 +147,7 @@ Aucun credential n'est committé. Avant tout `apply` réel :
    Rappelé ici car c'est un prérequis de fait au login en ligne, même s'il ne
    relève pas de l'`apply`.
    **Idem pour `VAPID_PRIVATE_KEY`** (socle Web Push) : générer **une paire par
-   env** avec `node apps/api/tools/generer-cles-vapid.mjs`, poser la clé privée
+   env** avec `node apps/api/tools/generate-vapid-keys.mjs`, poser la clé privée
    via `wrangler secret put VAPID_PRIVATE_KEY --env <dev|staging>` et reporter
    la clé publique (non secrète) dans `VAPID_PUBLIC_KEY` du bloc
    `[env.<dev|staging>.vars]` de `apps/api/wrangler.toml` (posée à la main et
@@ -202,7 +202,7 @@ route `cloudflare_workers_route`. Séquence recommandée au bootstrap d'un env :
    (`D1_ID=… KV_SESSIONS_ID=… KV_CACHE_ID=… node apps/api/tools/inject-wrangler-ids.mjs <e>`,
    ids repris des outputs Terraform — même mécanisme qu'en CI, ne pas committer)
    + `wrangler secret put SESSION_SECRET --env <e>`
-   + paire VAPID de l'env (`node apps/api/tools/generer-cles-vapid.mjs`) :
+   + paire VAPID de l'env (`node apps/api/tools/generate-vapid-keys.mjs`) :
    `wrangler secret put VAPID_PRIVATE_KEY --env <e>`, clé publique dans
    `[env.<e>.vars]` de `wrangler.toml` (cf. prérequis 5)
    + `wrangler secret put META_PAGE_ACCESS_TOKEN --env <e>` et les deux secrets

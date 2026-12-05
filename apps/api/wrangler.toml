@@ -40,7 +40,7 @@ compatibility_date = "2026-08-16"
 #      wrangler secret put VAPID_PRIVATE_KEY --env <dev|staging>
 #    et JAMAIS en clair dans [env.*.vars] (meme ecrasement a chaque deploy).
 #    VAPID_PUBLIC_KEY et VAPID_SUBJECT, non secrets, vont eux dans
-#    [env.*.vars]. Une paire par env : node apps/api/tools/generer-cles-vapid.mjs
+#    [env.*.vars]. Une paire par env : node apps/api/tools/generate-vapid-keys.mjs
 #    wrangler avertit que SESSION_SECRET et VAPID_PRIVATE_KEY manquent dans
 #    [env.*.vars] : avertissement ATTENDU, a ignorer (ce sont des secrets).
 # ── Relais des reseaux sociaux (src/social, DT-049). META_PAGE_ACCESS_TOKEN
