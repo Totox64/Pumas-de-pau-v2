@@ -27,9 +27,10 @@ la vitrine la lit par l'API ([DT-007](../decisions/decisions-techniques.md)).
   `/api/partnership/documents` (1 fichier), codes d'erreur propres à chaque
   famille (`REGISTRATION_DOCUMENT_*`, `PARTNERSHIP_DOCUMENT_*`). Limite
   commune de 50 Mo par fichier (413 `*_DOCUMENT_TOO_LARGE`, message du club
-  « Ce fichier dépasse 50 Mo. ») : l'API lit le multipart une fois, contrôle la
-  signature sur les premiers octets seulement et écrit le fichier reçu dans R2
-  tel quel ; le renommage réécrit l'objet en flux. Côté club, le
+  « Ce fichier dépasse 50 Mo. ») ; un seul fichier et un seul nom par envoi (400
+  sinon). L'API lit le multipart une fois, contrôle la signature sur les
+  premiers octets seulement et écrit le fichier reçu dans R2 tel quel ; le
+  renommage réécrit l'objet en flux. Côté club, le
   composant `shared/site-documents/` sert les deux pages ; son lien de
   téléchargement porte un paramètre renouvelé à chaque lecture de la liste,
   pour qu'un fichier remplacé ne soit pas servi par le cache du navigateur.
@@ -56,6 +57,7 @@ la vitrine la lit par l'API ([DT-007](../decisions/decisions-techniques.md)).
     `GET /api/partners`, `POST /api/partners` (multipart), `PUT
     /api/partners/:id`, `POST /api/partners/:id/move` (`up` ou `down` dans le
     groupe, corps JSON de 4 Ko au plus, 413 sinon), `DELETE /api/partners/:id`.
+    Chaque champ du formulaire n'est envoyé qu'une fois (400 sinon).
     50 partenaires au plus (409) ; logo de 2 Mo au plus, extensions `png`,
     `jpg`, `jpeg`, `webp`, `svg`, contenu contrôlé contre l'extension (un SVG
     est reconnu sur ses 8 premiers Ko). Le nom du logo dans R2 (préfixe

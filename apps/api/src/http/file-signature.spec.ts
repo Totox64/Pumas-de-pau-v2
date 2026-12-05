@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { matchesSignature, signatureBytesFor } from './file-signature';
+import {
+  matchesSignature,
+  signatureBytesFor,
+  type SignedExtension,
+} from './file-signature';
 
 const bytes = (...values: number[]) => new Uint8Array(values);
 const text = (value: string) => new TextEncoder().encode(value);
@@ -77,88 +81,36 @@ describe('matchesSignature', () => {
   });
 });
 
+/** One valid file per extension: a new extension must add its own. */
+const VALID_FILES: Readonly<Record<SignedExtension, Uint8Array>> = {
+  pdf: text('%PDF-1.7\n%âãÏÓ\n1 0 obj'),
+  zip: text('PK\u0003\u0004\u0014\u0000\u0000\u0000\u0008\u0000abcdef'),
+  docx: text('PK\u0003\u0004\u0014\u0000\u0006\u0000\u0008\u0000abcdef'),
+  odt: text('PK\u0003\u0004\u000a\u0000\u0000\u0000\u0000\u0000abcdef'),
+  png: new Uint8Array([
+    ...bytes(0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a),
+    ...text('\u0000\u0000\u0000\u000dIHDR'),
+  ]),
+  jpg: new Uint8Array([
+    ...bytes(0xff, 0xd8, 0xff, 0xe0),
+    ...text('..JFIF..abcd'),
+  ]),
+  jpeg: new Uint8Array([
+    ...bytes(0xff, 0xd8, 0xff, 0xe1),
+    ...text('..Exif..abcd'),
+  ]),
+  webp: text('RIFF\u0024\u0000\u0000\u0000WEBPVP8 \u0018\u0000\u0000\u0000'),
+  // The root element starts just before the end of the inspected window.
+  svg: text(
+    `<?xml version="1.0"?>\n<!--${'x'.repeat(8_100)}-->\n<svg xmlns="x">${'<g/>'.repeat(50)}</svg>`,
+  ),
+};
+
 describe('signatureBytesFor', () => {
-  it.each([
-    ['pdf', text('%PDF-1.7\n%âãÏÓ\n1 0 obj')],
-    ['zip', bytes(0x50, 0x4b, 3, 4, 20, 0, 0, 0, 8, 0, 1, 2, 3, 4, 5, 6)],
-    ['docx', bytes(0x50, 0x4b, 3, 4, 20, 0, 6, 0, 8, 0, 0, 0, 1, 2, 3, 4)],
-    ['odt', bytes(0x50, 0x4b, 3, 4, 10, 0, 0, 0, 0, 0, 9, 8, 7, 6, 5, 4)],
-    [
-      'png',
-      bytes(
-        0x89,
-        0x50,
-        0x4e,
-        0x47,
-        0x0d,
-        0x0a,
-        0x1a,
-        0x0a,
-        0,
-        0,
-        0,
-        13,
-        0x49,
-        0x48,
-        0x44,
-        0x52,
-      ),
-    ],
-    [
-      'jpg',
-      bytes(
-        0xff,
-        0xd8,
-        0xff,
-        0xe0,
-        0,
-        16,
-        0x4a,
-        0x46,
-        0x49,
-        0x46,
-        0,
-        1,
-        1,
-        0,
-        0,
-        1,
-      ),
-    ],
-    [
-      'jpeg',
-      bytes(
-        0xff,
-        0xd8,
-        0xff,
-        0xe1,
-        0,
-        16,
-        0x45,
-        0x78,
-        0x69,
-        0x66,
-        0,
-        0,
-        1,
-        2,
-        3,
-        4,
-      ),
-    ],
-    [
-      'webp',
-      text('RIFF\u0024\u0000\u0000\u0000WEBPVP8 \u0018\u0000\u0000\u0000'),
-    ],
-    [
-      'svg',
-      text(
-        `<?xml version="1.0"?>\n<!--${'x'.repeat(4_000)}-->\n<svg xmlns="x"/>`,
-      ),
-    ],
-  ] as const)(
+  it.each(Object.entries(VALID_FILES) as [SignedExtension, Uint8Array][])(
     '%s : les premiers octets annoncés suffisent au contrôle',
     (ext, file) => {
+      expect(file.length).toBeGreaterThan(signatureBytesFor(ext));
       expect(
         matchesSignature(ext, file.subarray(0, signatureBytesFor(ext))),
       ).toBe(true);

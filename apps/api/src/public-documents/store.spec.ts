@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { signatureBytesFor } from '../http/file-signature';
 import { FakeR2Bucket } from '../testing/fake-bindings';
 import { PARTNERSHIP_DOCUMENTS, REGISTRATION_DOCUMENTS } from './sources';
 import {
@@ -115,7 +116,7 @@ describe('magasin de documents publics (écriture)', () => {
       ).toMatchObject(expected);
       expect(slice).toHaveBeenCalledTimes(1);
       expect(slice.mock.calls[0]?.[0]).toBe(0);
-      expect(slice.mock.calls[0]?.[1]).toBeLessThanOrEqual(16);
+      expect(slice.mock.calls[0]?.[1]).toBe(signatureBytesFor('zip'));
       for (const read of reads) expect(read).not.toHaveBeenCalled();
     },
   );

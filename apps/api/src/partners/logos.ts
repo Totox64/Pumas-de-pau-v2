@@ -4,8 +4,8 @@ import {
 } from '@pumas/shared-contracts';
 import { matchesSignature } from '../http/file-signature';
 
-/** A partner logo as received, read in full (2 MB at most). */
-export interface UploadedFile {
+/** A partner logo as received, read in full. */
+export interface UploadedLogo {
   readonly name: string;
   readonly bytes: Uint8Array;
 }
@@ -39,7 +39,7 @@ const hasSeparator = (fileName: string): boolean =>
 /** Stores under `partners/<random uuid>.<extension>`; throws when R2 fails. */
 export async function storeLogo(
   bucket: R2Bucket,
-  file: UploadedFile,
+  file: UploadedLogo,
 ): Promise<StoreLogoResult> {
   const extension = partnerLogoExtensionOf(file.name);
   if (extension === null) return { kind: 'type-rejected' };
