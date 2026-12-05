@@ -320,10 +320,13 @@ ne déclenche rien : le workflow **Deploy prod** n'existe pas dans ce commit.
 ## J. Après la bascule
 
 - Résilier chez OVH l'**hébergement** de l'ancien site, **pas le domaine**.
-  Puis Cloudflare → `pumasdepau.com` → **DNS → Records** : supprimer tout
-  enregistrement recopié en C2 qui visait cet hébergement (`ftp`, anciens
-  sous-sites…) ; laissé en place, il pointerait vers une adresse qu'un tiers
-  pourrait récupérer.
+  Puis Cloudflare → `pumasdepau.com` → **DNS → Records** : supprimer les `A`,
+  `AAAA` et `CNAME` recopiés en C2 qui pointent vers l'adresse IP ou le cluster
+  de l'hébergement résilié (`ftp`, anciens sous-sites…) ; laissés en place,
+  ils pointeraient vers une adresse qu'un tiers pourrait récupérer. Ne pas
+  toucher à la messagerie, même si elle pointe vers des hôtes `*.ovh.net` :
+  `MX`, `TXT` (SPF, DKIM, `_dmarc`), `mail`, `smtp`, `imap`, `pop3`,
+  `autodiscover` et `SRV`.
 - Dès que G est validé, activer **DNSSEC** (coupé en C3 s'il était actif) :
   Cloudflare → `pumasdepau.com` → **DNS → Settings → DNSSEC → Enable
   DNSSEC**, puis espace client OVH → **pumasdepau.com** → onglet
