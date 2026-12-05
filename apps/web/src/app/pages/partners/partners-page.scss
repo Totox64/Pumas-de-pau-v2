@@ -55,17 +55,27 @@
   }
 }
 
+// Three tiles per row; an incomplete row is centered.
 .partners__grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
   gap: var(--space-6);
   margin: 0;
   padding: 0;
   list-style: none;
 
+  > li {
+    flex: 0 0 calc((100% - 2 * var(--space-6)) / 3);
+    min-width: 0;
+  }
+
   @media (max-width: layout.$compact-max) {
-    grid-template-columns: 1fr;
     gap: var(--space-3);
+
+    > li {
+      flex-basis: 100%;
+    }
   }
 }
 

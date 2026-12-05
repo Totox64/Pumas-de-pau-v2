@@ -96,7 +96,10 @@ partenaires : DF-019.
     mentions spéciales » ; puis l'encart « Devenir partenaire ». Chaque partenaire
     est un logo seul, cliquable, qui ouvre son site dans un nouvel onglet
     (`noopener noreferrer`) ; le nom ne sert que de texte alternatif. Un groupe
-    vide n'est pas affiché.
+    vide n'est pas affiché. Les logos d'un groupe sont rangés par trois ; une
+    ligne incomplète (groupe de 1 ou 2, dernière ligne d'un groupe plus grand)
+    est centrée, le titre du groupe restant à gauche ; en mobile, une colonne
+    pleine largeur.
   - **Liste lue depuis l'API** : `PartnersApi` (`core/api/partners-api.ts`) appelle
     `GET /api/public/partners` une fois à l'ouverture ; l'ordre de la réponse est
     l'ordre d'affichage. Chaque logo est servi par
