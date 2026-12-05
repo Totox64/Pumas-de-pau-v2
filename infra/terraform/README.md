@@ -158,8 +158,9 @@ Aucun credential n'est committé. Avant tout `apply` réel :
    **secrets de l'environnement GitHub** (`dev`, `staging`, `prod`) : la
    séquence de déploiement (`_deploy.yml`) les pousse sur le Worker à chaque
    déploiement par `wrangler deploy --secrets-file` (fichier hors dépôt,
-   additif : un secret absent n'est ni posé ni supprimé). Un requis absent fait échouer le
-   déploiement ; un facultatif absent laisse sa fonction répondre 503 « non
+   additif : un secret absent n'est ni posé ni supprimé). Un requis absent
+   fait échouer le déploiement ; un facultatif absent laisse sa fonction
+   répondre 503 « non
    configuré ». Jamais dans `[env.*.vars]` (une var en clair écraserait le
    secret à chaque déploiement). **Paire VAPID** : une par env, générée avec
    `node apps/api/tools/generate-vapid-keys.mjs` ; clé privée dans

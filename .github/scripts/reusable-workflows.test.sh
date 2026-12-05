@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Workflow lint, run by ci.yml (job ci-scripts) or locally: every job that
 # calls a local reusable workflow READING secrets (`secrets.` in the called
-# file, e.g. _deploy.yml, _terraform.yml) must pass `secrets: inherit`.
+# file, e.g. _deploy.yml, _terraform.yml, or `secrets: inherit` relaying them
+# one level further) must pass `secrets: inherit`.
 # Without it, GitHub resolves every secret of the called workflow to an empty
 # string, WITHOUT any error, even in a job that declares `environment:`
 # (environment secrets included): the deploy guard would then skip dev/staging
@@ -20,10 +21,16 @@ for file in "$workflows_dir"/*.yml; do
   # trailing comments are tolerated.
   while read -r job called inherits; do
     [ -n "$job" ] || continue
+    if [ ! -f "$repo_dir/$called" ]; then
+      echo "FAIL $(basename "$file"): job '$job' calls $called, which does not exist"
+      failures=$((failures + 1))
+      continue
+    fi
     if [ "$inherits" = "1" ]; then
       continue
     fi
-    if grep -q 'secrets\.' "$repo_dir/$called"; then
+    # Reads secrets itself, or relays them to a reusable workflow it calls.
+    if grep -qE 'secrets[.[]|secrets:[ ]*inherit' "$repo_dir/$called"; then
       echo "FAIL $(basename "$file"): job '$job' calls $called (reads secrets) without 'secrets: inherit'"
       failures=$((failures + 1))
     fi
