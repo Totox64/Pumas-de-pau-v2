@@ -322,13 +322,17 @@ ne déclenche rien : le workflow **Deploy prod** n'existe pas dans ce commit.
 
 - Avant de résilier, garder la messagerie : une offre e-mail incluse avec
   l'hébergement est résiliée avec lui, boîtes comprises.
-  - Espace client OVH → **Web Cloud → Hébergements web** → l'hébergement →
-    **Vue d'ensemble**, cadre **Services offerts** → bouton `⋮` à droite de
-    **Adresses e-mails** → **Délier mon option e-mail**, puis suivre la
-    commande d'une offre e-mail indépendante, qui garde les adresses déjà
-    créées. C'est la voie à suivre : ne pas commander à part une autre offre
-    e-mail sur `pumasdepau.com` ni supprimer l'offre incluse, qui emporterait
-    les boîtes.
+  - Vérifier d'abord dans **Web Cloud → E-mails** → `pumasdepau.com` si
+    l'offre est indiquée comme incluse avec l'hébergement. Sinon (offre
+    séparée, ou messagerie hors d'OVH), rien à délier : sauter les trois
+    sous-points suivants et passer à la résiliation.
+  - Offre incluse : espace client OVH → **Web Cloud → Hébergements web** →
+    l'hébergement → **Vue d'ensemble**, cadre **Services offerts** → bouton
+    `⋮` à droite de **Adresses e-mails** → **Délier mon option e-mail**, puis
+    suivre la commande d'une offre e-mail indépendante, qui garde les
+    adresses déjà créées. C'est la voie à suivre : ne pas commander à part
+    une autre offre e-mail sur `pumasdepau.com` ni supprimer l'offre
+    incluse, qui emporterait les boîtes.
   - Si l'offre commandée affiche d'autres enregistrements (`MX`, SPF, DKIM),
     les saisir dans Cloudflare : OVH ne gère plus la zone.
   - Vérifier qu'un courriel envoyé à une adresse du club arrive, puis, dans
