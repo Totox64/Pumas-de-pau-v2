@@ -4,7 +4,8 @@ name: CI
 # `verify` job of cd.yml, so no CI run on push.
 # CI pipeline (SOCLE-T05): lint + test + build via Nx affected, the tests of the
 # CI's own shell scripts, plus two offline FORMAT gates: Prettier
-# (`prettier --check`, code, DT-036) and Terraform (`fmt -check`).
+# (`prettier --check`, code, DT-036) and Terraform (`fmt -check`, followed by
+# the offline `terraform test` plan tests, simulated provider).
 # Must stay runnable WITHOUT ANY secret (no deployment step here, see cd.yml).
 # DT-003 boundary: this workflow performs NO infra apply nor deployment
 # (wrangler) — only build/lint/test and format checks (read-only, no
@@ -112,7 +113,11 @@ jobs:
 
   # Terraform format gate (offline, no secret): the `fmt -check` lives here (PR
   # gate) and not in the apply path of _terraform.yml, so that a format drift is
-  # caught at PR level without blocking a staging delivery (DT-025).
+  # caught at PR level without blocking a staging delivery (DT-025). Also runs
+  # the offline plan tests (`tests/*.tftest.hcl`: zone guard, hosts, www
+  # redirect) with a simulated provider: no credential, nothing created. The
+  # job name stays `Terraform fmt -check`, a required check of the `main`
+  # ruleset.
   terraform-fmt:
     name: Terraform fmt -check
     runs-on: ubuntu-latest
@@ -135,3 +140,13 @@ jobs:
 
       - name: Terraform fmt -check
         run: terraform fmt -check -recursive
+
+      # No backend: `terraform test` keeps its state in memory.
+      - name: Terraform init (no backend)
+        run: terraform init -backend=false -input=false
+
+      - name: Terraform test (staging)
+        run: terraform test -var-file=staging.tfvars -filter=tests/staging.tftest.hcl
+
+      - name: Terraform test (prod)
+        run: terraform test -var-file=prod.tfvars -filter=tests/prod.tftest.hcl
