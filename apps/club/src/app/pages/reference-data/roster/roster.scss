@@ -1,6 +1,10 @@
 @use '../../../shared/styles/components' as charter;
 
-// Roster view (US-002 AC2): same pattern as the other reference data screens.
+// Roster view (US-002 AC2, design screen 07): on desktop, the player column
+// (name, phone) beside their emergency contacts under a column header; in
+// compact, each player stacked, the contacts under their own label.
+$player-columns: 236px minmax(0, 1fr);
+
 .reference-data-screen {
   display: flex;
   flex-direction: column;
@@ -12,9 +16,109 @@
   margin: 0 0 0.5rem;
 }
 
-.reference-data-screen__minor-chip {
-  margin-inline-start: 0.5rem;
-  font-size: 0.75rem;
+.roster {
+  overflow: hidden;
+}
+
+.roster__empty {
+  margin: 0;
+  padding: var(--space-4) var(--space-6);
+}
+
+.roster__head {
+  display: none;
+  grid-template-columns: $player-columns;
+  gap: var(--space-4);
+  padding: var(--space-3) var(--space-6);
+  background: var(--grey-50);
+  border-bottom: 1px solid var(--grey-200);
+  font-family: var(--font-label);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--grey-700);
+
+  @media (min-width: 960px) {
+    display: grid;
+  }
+}
+
+.roster__players {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.roster__player {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: 14px var(--space-4);
+
+  & + & {
+    border-top: 1px solid var(--grey-50);
+  }
+
+  @media (min-width: 960px) {
+    display: grid;
+    grid-template-columns: $player-columns;
+    gap: var(--space-4);
+    align-items: start;
+    padding: 14px var(--space-6);
+  }
+}
+
+.roster__identity {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.roster__name {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  min-height: 24px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.roster__badge {
+  @include charter.badge;
+  white-space: nowrap;
+}
+
+.roster__contacts {
+  display: flex;
+  flex-direction: column;
+}
+
+// Compact only: the column header names the contacts on desktop.
+.roster__contacts-label {
+  font-family: var(--font-label);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--grey-700);
+
+  @media (min-width: 960px) {
+    display: none;
+  }
+}
+
+.roster__contact {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  font-size: 14.5px;
+}
+
+.roster__contact-phone {
+  margin-left: auto;
 }
 
 @include charter.standard-cards;

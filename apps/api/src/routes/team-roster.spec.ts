@@ -1,3 +1,4 @@
+import { vi } from 'vitest';
 import { sqliteHarness, type SqliteHarness } from '../testing/sqlite-harness';
 
 describe('GET /api/teams/:id/effectif (accounts, coaches of the team only)', () => {
@@ -69,7 +70,16 @@ describe('GET /api/teams/:id/effectif (accounts, coaches of the team only)', () 
       (body as unknown as { players: object[] }).players.map((p) =>
         Object.keys(p).sort(),
       ),
-    ).toEqual(Array(3).fill(['firstName', 'id', 'isMinor', 'lastName']));
+    ).toEqual(
+      Array(3).fill([
+        'emergencyContacts',
+        'firstName',
+        'id',
+        'isMinor',
+        'lastName',
+        'phone',
+      ]),
+    );
   });
 
   it('une équipe sans joueur renvoie une liste vide', async () => {
@@ -98,5 +108,124 @@ describe('GET /api/teams/:id/effectif (accounts, coaches of the team only)', () 
 
   it('un anonyme reçoit 401', async () => {
     expect((await h.request('/api/teams/t1/effectif')).status).toBe(401);
+  });
+
+  it('un joueur expose son téléphone et ses contacts effectifs, sans adresse', async () => {
+    h.seed.account({
+      id: 'kid',
+      firstName: 'Kim',
+      birthDate: '2015-05-05',
+      roles: ['joueur'],
+      played: ['t1'],
+      contactDetails: {
+        phone: '0612345678',
+        address: { street: '1 rue X', postalCode: '64100', city: 'Bayonne' },
+        enteredContacts: [{ name: 'Tata Jo', phone: '0611111111' }],
+      },
+    });
+    h.seed.account({
+      id: 'mum',
+      firstName: 'Mia',
+      lastName: 'Mère',
+      roles: [],
+      contactDetails: {
+        phone: '0622222222',
+        address: null,
+        enteredContacts: [],
+      },
+    });
+    h.seed.link('kid', 'mum');
+    const res = await get('coach1', 't1');
+    const { players } = (await res.json()) as {
+      players: Record<string, unknown>[];
+    };
+    const kid = players.find((p) => p['id'] === 'kid');
+    expect(kid).toMatchObject({
+      phone: '0612345678',
+      emergencyContacts: [
+        { name: 'Tata Jo', phone: '0611111111', parentId: null },
+        { name: 'Mia Mère', phone: '0622222222', parentId: 'mum' },
+      ],
+    });
+    expect(Object.keys(kid ?? {}).sort()).toEqual([
+      'emergencyContacts',
+      'firstName',
+      'id',
+      'isMinor',
+      'lastName',
+      'phone',
+    ]);
+    expect(JSON.stringify(players)).not.toContain('rue X');
+  });
+
+  it('ne met rien en cache', async () => {
+    const res = await get('coach1', 't1');
+    expect(res.headers.get('cache-control')).toBe('no-store');
+  });
+
+  it('un joueur sans coordonnées a un téléphone nul et aucun contact', async () => {
+    const { players } = (await (await get('coach1', 't1')).json()) as {
+      players: { id: string; phone: unknown; emergencyContacts: unknown }[];
+    };
+    expect(players.find((p) => p.id === 'p-luc')).toMatchObject({
+      phone: null,
+      emergencyContacts: [],
+    });
+  });
+
+  it('le nombre de requêtes ne dépend pas du nombre de joueurs', async () => {
+    const count = async (n: number) => {
+      const local = await sqliteHarness();
+      local.seed.team('t1', 'U15');
+      local.seed.account({ id: 'c', roles: ['coach'], coached: ['t1'] });
+      for (let i = 0; i < n; i++) {
+        local.seed.account({
+          id: `k${i}`,
+          birthDate: '2015-01-01',
+          roles: ['joueur'],
+          played: ['t1'],
+        });
+        local.seed.account({
+          id: `m${i}`,
+          roles: [],
+          contactDetails: {
+            phone: '0622222222',
+            address: null,
+            enteredContacts: [],
+          },
+        });
+        local.seed.link(`k${i}`, `m${i}`);
+      }
+      await local.loginAs('c');
+      const prepare = vi.spyOn(local.env.DB, 'prepare');
+      const res = await local.request('/api/teams/t1/effectif');
+      expect(res.status).toBe(200);
+      return prepare.mock.calls.length;
+    };
+    expect(await count(10)).toBe(await count(1));
+  });
+});
+
+describe('GET /api/events/teams/:id/joueurs (unchanged)', () => {
+  it('ne contient ni téléphone ni contacts d’urgence', async () => {
+    const h = await sqliteHarness();
+    h.seed.team('t1', 'U15');
+    h.seed.account({ id: 'coach', roles: ['coach'], coached: ['t1'] });
+    h.seed.account({
+      id: 'p1',
+      roles: ['joueur'],
+      played: ['t1'],
+      contactDetails: {
+        phone: '0612345678',
+        address: null,
+        enteredContacts: [],
+      },
+    });
+    await h.loginAs('coach');
+    const res = await h.request('/api/events/teams/t1/joueurs');
+    expect(res.status).toBe(200);
+    const text = JSON.stringify(await res.json());
+    expect(text).not.toContain('phone');
+    expect(text).not.toContain('emergencyContacts');
   });
 });

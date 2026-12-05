@@ -5,6 +5,8 @@ import {
   inviteAt,
 } from '@pumas/shared-contracts';
 import type { DiplomaCode } from '@pumas/shared-contracts';
+import { CONTACT_DETAILS_UPDATE_SQL } from '../contact-details/contact-details-sql';
+import type { ContactDetailsRow } from '../contact-details/contact-details-sql';
 import { LINKED } from '../family/family-repository';
 
 /**
@@ -25,7 +27,7 @@ import { LINKED } from '../family/family-repository';
  * event_official_responses / event_invitees.
  */
 
-export interface UserRow {
+export interface UserRow extends ContactDetailsRow {
   id: string;
   /** `null` = account without access (DF-021). */
   email: string | null;
@@ -1015,6 +1017,14 @@ export class FakeStatement {
         last_name: lastName,
         birth_date: birthDate,
         licence_number: null,
+        phone: null,
+        address_street: null,
+        address_postal_code: null,
+        address_city: null,
+        emergency_contact1_name: null,
+        emergency_contact1_phone: null,
+        emergency_contact2_name: null,
+        emergency_contact2_phone: null,
         session_generation: 0,
         created_at: ts,
         updated_at: ts,
@@ -1054,6 +1064,14 @@ export class FakeStatement {
         last_name: lastName,
         birth_date: birthDate,
         licence_number: null,
+        phone: null,
+        address_street: null,
+        address_postal_code: null,
+        address_city: null,
+        emergency_contact1_name: null,
+        emergency_contact1_phone: null,
+        emergency_contact2_name: null,
+        emergency_contact2_phone: null,
         session_generation: 0,
         created_at: ts,
         updated_at: ts,
@@ -1109,6 +1127,32 @@ export class FakeStatement {
         row.password_salt = null;
         row.password_iterations = null;
         row.session_generation += 1;
+        row.updated_at = ts;
+      }
+      return { success: true, meta: { changes: row ? 1 : 0 } };
+    }
+    if (sql === CONTACT_DETAILS_UPDATE_SQL) {
+      const [
+        phone,
+        street,
+        postalCode,
+        city,
+        contact1Name,
+        contact1Phone,
+        contact2Name,
+        contact2Phone,
+        id,
+      ] = a as [...(string | null)[], string];
+      const row = db.users.find((r) => r.id === id);
+      if (row) {
+        row.phone = phone;
+        row.address_street = street;
+        row.address_postal_code = postalCode;
+        row.address_city = city;
+        row.emergency_contact1_name = contact1Name;
+        row.emergency_contact1_phone = contact1Phone;
+        row.emergency_contact2_name = contact2Name;
+        row.emergency_contact2_phone = contact2Phone;
         row.updated_at = ts;
       }
       return { success: true, meta: { changes: row ? 1 : 0 } };
@@ -1179,7 +1223,7 @@ export class FakeStatement {
       }
       return { success: true };
     }
-    // Child identity correction (FamilyRepository.updateChildIdentity): before
+    // Child identity correction (FamilyRepository.updateChild): before
     // `first_name = ?` below (updateAccount), which shares its prefix.
     if (
       sql.startsWith(

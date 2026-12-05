@@ -7,27 +7,48 @@
       {{ errorMessage() }}
     </p>
     } @else if (roster(); as data) {
-    <mat-card>
-      <mat-card-content>
-        @if (data.players.length === 0) {
-        <p>Aucun joueur dans cette équipe pour le moment.</p>
-        } @else {
-        <mat-list>
-          @for (player of data.players; track player.id) {
-          <mat-list-item>
-            <span matListItemTitle>
-              {{ player.firstName }} {{ player.lastName }} @if (player.isMinor)
-              {
-              <mat-chip class="reference-data-screen__minor-chip"
-                >Mineur</mat-chip
-              >
+    <mat-card class="roster">
+      @if (data.players.length === 0) {
+      <p class="roster__empty">
+        Aucun joueur dans cette équipe pour le moment.
+      </p>
+      } @else {
+      <div class="roster__head">
+        <span>Joueur</span><span>Contacts d'urgence</span>
+      </div>
+      <ul class="roster__players">
+        @for (player of data.players; track player.id) {
+        <li class="roster__player">
+          <div class="roster__identity">
+            <span class="roster__name"
+              >{{ player.firstName }} {{ player.lastName }} @if (player.isMinor)
+              {<span class="roster__badge">Mineur</span>}</span
+            >
+            @if (player.phone; as phone) {
+            <app-phone-link [phone]="phone" />
+            }
+          </div>
+          @if (player.emergencyContacts.length > 0) {
+          <div class="roster__contacts">
+            <span class="roster__contacts-label">Contacts d'urgence</span>
+            @for (contact of player.emergencyContacts; track $index) {
+            <div class="roster__contact">
+              <span class="roster__contact-name">{{ contact.name }}</span>
+              @if (contact.parentId) {
+              <span class="roster__badge">Parent</span>
               }
-            </span>
-          </mat-list-item>
+              <app-phone-link
+                class="roster__contact-phone"
+                [phone]="contact.phone"
+              />
+            </div>
+            }
+          </div>
           }
-        </mat-list>
+        </li>
         }
-      </mat-card-content>
+      </ul>
+      }
     </mat-card>
     }
   </div>

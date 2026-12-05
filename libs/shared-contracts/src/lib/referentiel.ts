@@ -11,6 +11,7 @@
  *   (age below `MINOR_AGE_THRESHOLD`), never the birth date itself.
  */
 
+import type { EmergencyContactDto } from './contact-details';
 import type { OfficialsRequirement } from './officials';
 
 // ── Internal DTOs ───────────────────────────────────────────────────────────
@@ -41,6 +42,8 @@ export interface RosterPlayerDto {
   readonly firstName: string;
   readonly lastName: string;
   readonly isMinor: boolean;
+  readonly phone: string | null;
+  readonly emergencyContacts: readonly EmergencyContactDto[];
 }
 
 /** Full roster of a team (coaches of the team only). */

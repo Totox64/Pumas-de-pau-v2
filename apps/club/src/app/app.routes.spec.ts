@@ -375,6 +375,41 @@ describe('appRoutes — navigation intégrée (critères US-001)', () => {
     expect(router.url).toBe('/access-denied');
   });
 
+  it('(f0) /mes-equipes est ouvert à un coach, fermé à un bureau-admin seul, titre « Mes équipes »', async () => {
+    expect(appRoutes.find((r) => r.path === 'mes-equipes')?.title).toBe(
+      'Mes équipes',
+    );
+    let harness = await RouterTestingHarness.create();
+    await navigateWithSession(harness, httpMock, authService, '/mes-equipes', {
+      ...ADMIN,
+      roles: ['coach'],
+    });
+    expect(router.url).toBe('/mes-equipes');
+    httpMock.expectOne('/api/events/teams').flush({ teams: [] });
+
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter(appRoutes),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideNoopAnimations(),
+      ],
+    });
+    httpMock = TestBed.inject(HttpTestingController);
+    authService = TestBed.inject(AuthService);
+    router = TestBed.inject(Router);
+    harness = await RouterTestingHarness.create();
+    await navigateWithSession(
+      harness,
+      httpMock,
+      authService,
+      '/mes-equipes',
+      ADMIN,
+    );
+    expect(router.url).toBe('/access-denied');
+  });
+
   it('(f1) /notes-de-frais est ouvert à un coach, fermé à un bureau-admin seul, titre « Notes de frais »', async () => {
     expect(appRoutes.find((r) => r.path === 'notes-de-frais')?.title).toBe(
       'Notes de frais',

@@ -8,13 +8,17 @@ import type { Bindings } from '../bindings';
 import { isLastAdminWithAccess } from '../auth/last-admin';
 import { UserRepository, hasAccess } from '../auth/users';
 import type { UserRecord } from '../auth/users';
+import { toContactDetailsDto } from '../contact-details/emergency-contacts';
 import { TeamRepository } from '../referentiel/teams';
 import { FamilyRepository } from './family-repository';
+import { parentsByChild } from './family-rules';
 
 export interface ChildProjectionInput {
   readonly child: UserRecord;
   readonly teams: readonly NamedRefDto[];
   readonly otherParent: UserRecord | null;
+  /** Every parent of the child, oldest link first (the caller included). */
+  readonly parents: readonly UserRecord[];
   readonly lastBureauAdmin: boolean;
   readonly now: Date;
 }
@@ -25,7 +29,8 @@ function nameOf(user: UserRecord): PersonNameDto {
 
 /**
  * Pure projection of a child onto what its parent sees. Never roles nor
- * diplomas. An adult child without access carries its identity only.
+ * diplomas. An adult child without access carries its identity only, without
+ * contact details (DF-024).
  */
 export function toChildDto(input: ChildProjectionInput): ChildDto {
   const { child, now } = input;
@@ -45,6 +50,7 @@ export function toChildDto(input: ChildProjectionInput): ChildDto {
       licenceNumber: null,
       otherParent: null,
       lastBureauAdmin: false,
+      contactDetails: null,
     };
   }
   return {
@@ -53,6 +59,7 @@ export function toChildDto(input: ChildProjectionInput): ChildDto {
     licenceNumber: child.licenceNumber,
     otherParent: input.otherParent ? nameOf(input.otherParent) : null,
     lastBureauAdmin: input.lastBureauAdmin,
+    contactDetails: toContactDetailsDto(child, input.parents),
   };
 }
 
@@ -74,26 +81,23 @@ export async function loadChildren(
     new FamilyRepository(env.DB).linksOf(children.map((c) => c.id)),
     users.countAdminsWithAccess(),
   ]);
-  const otherIdOf = new Map<string, string>();
-  for (const { childId, parentId: id } of links) {
-    if (id !== parentId && !otherIdOf.has(childId)) otherIdOf.set(childId, id);
-  }
-  const others = new Map(
-    (await users.findByIds([...new Set(otherIdOf.values())])).map((u) => [
-      u.id,
-      u,
-    ]),
+  // Every parent, the caller included: it is one of the emergency contacts.
+  const parentIds = [...new Set(links.map((l) => l.parentId))];
+  const parentsOf = parentsByChild(
+    links,
+    new Map((await users.findByIds(parentIds)).map((u) => [u.id, u])),
   );
   const refOf = (list: readonly NamedRefDto[], id: string) => {
     const found = list.find((item) => item.id === id);
     return found ? { id: found.id, name: found.name } : null;
   };
   return children.map((child) => {
-    const otherId = otherIdOf.get(child.id);
+    const childParents = parentsOf.get(child.id) ?? [];
     return toChildDto({
       child,
       teams: child.teamIds.flatMap((id) => refOf(teams, id) ?? []),
-      otherParent: (otherId && others.get(otherId)) || null,
+      otherParent: childParents.find((p) => p.id !== parentId) ?? null,
+      parents: childParents,
       lastBureauAdmin: isLastAdminWithAccess(child, adminCount),
       now,
     });

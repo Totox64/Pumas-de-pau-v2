@@ -14,16 +14,13 @@ import { MatCardModule } from '@angular/material/card';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import {
-  MAX_CHILDREN,
-  type ChildDto,
-  type PersonNameDto,
-} from '@pumas/shared-contracts';
+import { MAX_CHILDREN, type ChildDto } from '@pumas/shared-contracts';
 import { map } from 'rxjs';
 import { formatIsoDate } from '../../shared/officials/officials-display';
 import { SnackService } from '../../shared/snack-bar/snack.service';
 import { openChildAddDialog } from './child-add-dialog';
 import { openChildDialog } from './child-dialog';
+import type { SignedInParent } from './signed-in-parent';
 
 /** Row of the list, texts resolved. */
 interface ChildRow {
@@ -58,7 +55,7 @@ export class ProfileChildren {
 
   readonly children = input.required<readonly ChildDto[]>();
   /** The signed-in adult, named in the child dialog. */
-  readonly parent = input.required<PersonNameDto>();
+  readonly parent = input.required<SignedInParent>();
   readonly saved = output<ChildDto>();
   readonly changed = output<void>();
 

@@ -23,6 +23,7 @@ import {
   parseChildIdentity,
   parseGiveAccess,
   parseRemoveAccess,
+  parseUpdateChild,
 } from '../family/child-request';
 import { loadChild } from '../family/child-projection';
 import { findLinkedChild } from '../family/family-access';
@@ -131,8 +132,9 @@ async function childResponse(
  * - `POST`: body (400), parent present (401) and adult (403), minor birth
  *   date (400 `CHILD_MUST_BE_MINOR`), `createChild` (409 limit), board
  *   notification in the background, 201.
- * - `PUT /:id`: body (400), linked child (404), adult child (403), no
- *   minor → adult date (403), 200.
+ * - `PUT /:id`: body (400, the optional contact details group included),
+ *   linked child (404), adult child (403), no minor → adult date (403),
+ *   identity and, when given, contact details written together, 200.
  * - `DELETE /:id`: linked child (404), adult child (403), last `bureau-admin`
  *   with access (409), deletion, 204.
  *
@@ -202,7 +204,7 @@ export const childrenRoute = new Hono<AppEnv>()
     );
   })
   .put('/profil/enfants/:id', async (c) => {
-    const input = parseChildIdentity(await readJson(c));
+    const input = parseUpdateChild(await readJson(c));
     if (!input)
       return error(c, 400, AUTH_ERROR_CODES.VALIDATION_ERROR, INVALID_FIELDS);
 
@@ -230,7 +232,7 @@ export const childrenRoute = new Hono<AppEnv>()
         'Seul le bureau peut modifier cette date de naissance. Contactez le bureau du club.',
       );
 
-    const updated = await new FamilyRepository(c.env.DB).updateChildIdentity(
+    const updated = await new FamilyRepository(c.env.DB).updateChild(
       { childId: child.id, parentId },
       input,
     );

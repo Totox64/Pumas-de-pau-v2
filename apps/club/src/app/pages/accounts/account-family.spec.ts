@@ -12,6 +12,7 @@ import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { of, type Observable } from 'rxjs';
 import { vi } from 'vitest';
 import type { AccountDto } from '@pumas/shared-contracts';
+import { EMPTY_CONTACT_DETAILS } from '@pumas/shared-contracts';
 import type { ConfirmDialogData } from '../../shared/dialog/confirm-dialog';
 import { AccountFamily } from './account-family';
 
@@ -30,6 +31,7 @@ const A = (p: Partial<AccountDto>): AccountDto => ({
   updatedAt: '',
   passwordResetRequestedAt: null,
   passwordResetLinkExpiresAt: null,
+  contactDetails: EMPTY_CONTACT_DETAILS,
   parentIds: [],
   childIds: [],
   ...p,

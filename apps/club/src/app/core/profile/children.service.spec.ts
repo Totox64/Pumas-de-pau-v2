@@ -54,6 +54,23 @@ describe('ChildrenService', () => {
     httpMock.verify();
   });
 
+  it('update() envoie aussi les coordonnées', () => {
+    const { service, httpMock } = setup();
+    const body = {
+      ...IDENTITY,
+      contactDetails: {
+        phone: '0612345678',
+        address: null,
+        enteredContacts: [],
+      },
+    };
+    service.update('c1', body).subscribe();
+    const req = httpMock.expectOne('/api/profil/enfants/c1');
+    expect(req.request.body).toEqual(body);
+    req.flush({ child: CHILD });
+    httpMock.verify();
+  });
+
   it('remove() appelle DELETE /profil/enfants/:id', () => {
     const { service, httpMock } = setup();
     let done = false;

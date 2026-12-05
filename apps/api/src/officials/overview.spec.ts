@@ -1,4 +1,7 @@
-import { DEFAULT_VALIDITY_YEARS } from '@pumas/shared-contracts';
+import {
+  DEFAULT_VALIDITY_YEARS,
+  EMPTY_CONTACT_DETAILS,
+} from '@pumas/shared-contracts';
 import type { HeldDiplomaDto, Role } from '@pumas/shared-contracts';
 import type { UserRecord } from '../auth/users';
 import { buildOverview } from './overview';
@@ -19,6 +22,7 @@ function user(
     teamIds: [],
     playedTeamIds: [],
     diplomas,
+    contactDetails: EMPTY_CONTACT_DETAILS,
     password: {} as UserRecord['password'],
     createdAt: '',
     sessionGeneration: 0,
