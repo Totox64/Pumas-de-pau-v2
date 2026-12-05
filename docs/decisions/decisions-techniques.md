@@ -40,9 +40,11 @@ courant**, pas l'historique du raisonnement.
   et back dans le même monorepo (partage de types/contrats).
 
 ### [DT-002] Hébergement : free tier Cloudflare, IaC Terraform
-- 2026-08-09 · actée · liens : DF-001 · arbitrage humain
+- 2026-08-09 · actée (révisée 2026-12-05) · liens : DF-001, DT-008 · arbitrage humain
 - **Décision** : front (SPA buildée) sur **Cloudflare Pages** ; back **Worker**
-  Hono ; IaC **Terraform** (provider Cloudflare) ; DNS déjà chez Cloudflare.
+  Hono ; IaC **Terraform** (provider Cloudflare) ; DNS chez Cloudflare : zone
+  `totoshomelab.com` (dev, staging) et `pumasdepau.com`, déléguée depuis OVH
+  (domaine toujours enregistré chez OVH), sur un second compte Free dédié à la prod.
   **Règle dure** : tout dépassement du free tier est **escaladé et validé par le
   stakeholder avant** engagement ; aucun coût récurrent hors domaine sans accord.
 - **Pourquoi** : budget « domaine + free tier » de DF-001.
@@ -143,18 +145,21 @@ courant**, pas l'historique du raisonnement.
 - **Impact** : chaîne de contenu simple ; le prerender reste réactivable sans
   changer l'architecture si le besoin SEO se confirme.
 
-### [DT-008] Deux environnements : `dev` + `staging`
-- 2026-08-09 · actée (révisée 2026-09-20) · liens : DF-001, DT-020, DT-024, DT-025, DT-026 · arbitrage humain
-- **Décision** : deux environnements isolés — `dev` (banc de test des PR) et
-  `staging` (reflet permanent de `main`), chacun avec son jeu complet de
-  ressources Cloudflare. Schéma réutilisable pour de futurs envs. `prod` reste
-  différé.
-- **Pourquoi** : tester les PR sans polluer le reflet de `main` ; séparer les
-  données de test des données de la branche stable.
-- **Écarté** : environnement unique partagé (risque de corruption croisée) ;
-  `prod` immédiat (phase de test/adoption).
-- **Impact** : IaC/CI paramétrées par env (`-var-file`, `--env`) ; à rouvrir
-  pour `prod` avant exploitation réelle.
+### [DT-008] Trois environnements : `dev`, `staging`, `prod`
+- 2026-08-09 · actée (révisée 2026-12-05) · liens : DF-001, DT-019, DT-020, DT-024, DT-025, DT-026 · arbitrage humain
+- **Décision** : trois environnements isolés, chacun avec son jeu complet de
+  ressources Cloudflare au schéma `pumas-<ressource>-<env>` : `dev` (banc de
+  test des PR) et `staging` (reflet permanent de `main`) sur le compte de test ;
+  `prod` (`pumasdepau.com`, `club.pumasdepau.com`) sur un **compte Cloudflare
+  séparé**, démarrée base vide.
+- **Pourquoi** : tester les PR sans polluer le reflet de `main` ; un
+  identifiant de test ne doit pas pouvoir atteindre les données réelles.
+- **Écarté** : environnement unique partagé (corruption croisée) ; prod dans
+  le compte de test (token, quotas et données partagés) ; reprise des données
+  de staging.
+- **Impact** : IaC/CI paramétrées par env (`-var-file`, `--env`, environnement
+  GitHub homonyme, DT-020) ; quotas gratuits partagés par dev et staging
+  seulement ; pas-à-pas d'ouverture : `docs/team/mise-en-production.md`.
 
 ### [DT-009] PWA et mobile-first obligatoires
 - 2026-08-10 · actée (révisée 2026-10-25) · liens : DT-002, DT-007, DT-014 · arbitrage humain
@@ -294,10 +299,11 @@ courant**, pas l'historique du raisonnement.
   → `apply` avec `enable_custom_domains`. Documenté dans `infra/terraform/README.md`.
 
 ### [DT-019] Backend d'état Terraform : R2 distant verrouillé
-- 2026-08-16 · actée (2026-08-26) · liens : DT-002, DT-004, DT-006, DT-025, PO-T6 · arbitrage humain
+- 2026-08-16 · actée (révisée 2026-12-05) · liens : DT-002, DT-004, DT-006, DT-008, DT-025, PO-T6 · arbitrage humain
 - **Décision** : `backend "s3"` compatible R2 dans `infra/terraform/versions.tf`
-  (fait foi) : bucket dédié **`pumas-tfstate`** (≠ buckets média, résidence UE),
-  **une clé par env** (`dev/terraform.tfstate`, `staging/terraform.tfstate`)
+  (fait foi) : un bucket dédié **`pumas-tfstate`** **par compte** (≠ buckets
+  média, résidence UE), **une clé par env** (compte de test : `dev/`, `staging/` ;
+  compte de prod : `prod/`, suffixe `terraform.tfstate`)
   fournie via `-backend-config` (bloc backend **partiel**), `region = "auto"`,
   **`use_lockfile = true`** (lock natif S3, Terraform ≥ 1.10, sans DynamoDB),
   `skip_*` requis par R2. L'endpoint (contient l'ACCOUNT_ID) est fourni **hors
@@ -314,23 +320,25 @@ courant**, pas l'historique du raisonnement.
   le risque résiduel (dette réévaluable).
 
 ### [DT-020] Conventions CI/CD GitHub Actions
-- 2026-08-16 · actée (révisée 2026-11-29) · liens : DT-003, DT-008, DT-025, DT-026, DT-054, DT-066
-- **Décision** : la CI tourne sur `pull_request` seulement ; le commit mergé sur `main` est vérifié
-  par `verify` de la CD. SHAs `affected` via `nrwl/nx-set-shas@v4` avec `main-branch-name: main`
-  (sans toucher `nx.json`), base par `git merge-base` sans appel API. Cache Nx persistant
-  (`actions/cache`), écrit par `affected` et `verify` sur `main` seulement (DT-066). Jobs de CD
-  gardés par la présence des 4 secrets `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`,
-  `AWS_ACCESS_KEY_ID` et `AWS_SECRET_ACCESS_KEY` → `skipped`, jamais rouge ; un garde unique par
-  pipeline conditionne l'appel de `_terraform.yml`. CD **staging** sur push `main` : apply infra
-  (`_terraform.yml`) → migrations D1 (`--remote`, `--env staging`) → deploy Worker
-  (`wrangler deploy --env staging`) ; `pages deploy` des deux fronts (`pumas-club-staging`,
-  `pumas-web-staging`) en parallèle, dépendant seulement de l'infra. Targets Nx **env-aware** (arg
-  `--environment`, `env` réservé par `nx:run-commands` ; wrangler reçoit `--env`). **Node 24** en CI.
-- **Pourquoi** : CI 100 % fonctionnelle sans secret ; CD activée par la seule création des secrets.
-- **Écarté** : modifier `defaultBase` de `nx.json` ; gate d'approbation manuel (sur-ingénierie) ;
-  migrations/déploiement par Terraform.
-- **Impact** : IaC et CD pilotées uniquement par les secrets Cloudflare et R2, sans gate manuel
-  additionnel ; à réévaluer si `prod` est instruit.
+- 2026-08-16 · actée (révisée 2026-12-05) · liens : DT-003, DT-008, DT-024, DT-025, DT-026, DT-054, DT-066 · arbitrage humain
+- **Décision** : CI sur `pull_request` seulement ; le commit mergé est vérifié par `verify` de la CD. SHAs
+  `affected` via `nrwl/nx-set-shas@v4` (`main-branch-name: main`, `nx.json` intact), base par `git
+  merge-base`. Cache Nx écrit par `affected` et `verify` sur `main` seulement (DT-066). Séquence commune
+  `_deploy.yml` : garde → `_terraform.yml` → migrations D1 → `wrangler deploy --secrets-file` ; `pages
+  deploy` des deux fronts en parallèle, après l'infra. Appelants : `cd.yml` (staging, push `main`),
+  `deploy-pr.yml` (dev), `deploy-prod.yml` (prod : release publiée hors pré-release dont le commit est dans
+  `main`, ou lancement manuel sur `main`, `verify` complet avant). Identifiants et secrets du Worker dans
+  les environnements GitHub `dev`, `staging`, `prod`, déclarés par chaque job qui les lit ; rien au
+  niveau du dépôt, aucun `secrets: inherit`. `prod` n'accepte que `main` et les tags `v*` ; une règle de
+  dépôt réserve les tags `v*` au propriétaire. Garde : identifiants d'infra absents → `skipped` en
+  dev/staging, échec en prod ; secret Worker requis absent → échec partout. Targets Nx env-aware
+  (`--environment`, wrangler `--env`). Node 24.
+- **Pourquoi** : CI sans secret ; une seule séquence à faire évoluer ; une release qui ne déploie rien
+  doit se voir ; un workflow de release tourne avec les secrets de prod.
+- **Écarté** : `defaultBase` de `nx.json` ; clic d'approbation avant la prod (opérateur unique) ;
+  workflow de prod autonome (séquence en trois exemplaires) ; migrations/déploiement par Terraform.
+- **Impact** : GitHub replie une variable absente de l'environnement sur celle du dépôt : la garde de zone
+  (DT-024) couvre ce cas. Une release dont le tag précède `deploy-prod.yml` ne déclenche rien.
 
 ### [DT-021] Topologie front ↔ back : same-origin
 - 2026-08-17 · actée (révisée 2026-10-25) · liens : DT-018, DT-024, PO-T8, PO-T11 · arbitrage humain
@@ -382,36 +390,34 @@ courant**, pas l'historique du raisonnement.
 - **Impact** : toute évolution de la règle passe par le contrat.
 
 ### [DT-024] Empreinte Terraform du Worker en route same-origin sous `site_hostname` / `club_hostname`
-- 2026-08-24 · actée (révisée 2026-10-25) · liens : DT-003, DT-008, DT-018, DT-021, PO-T3 · arbitrage humain
-- **Décision** : `site_hostname` (vitrine) et `club_hostname` (espace club)
-  sont **par env** (`<env>.tfvars`), pattern `<env>.pumasdepau.<domaine>` /
-  `<env>.club.pumasdepau.<domaine>` (précondition). Deux projets Pages
-  (`pumas-web-<env>`, `pumas-club-<env>`) et, par hôte, un
-  `cloudflare_pages_domain`, un `cloudflare_dns_record` (CNAME `proxied` →
-  `<projet>.pages.dev`, `pages.tf`) et un `cloudflare_workers_route`
-  `<hôte>/api/*`, gated par `enable_custom_domains` ; Worker
-  `basePath('/api')`, fronts `apiBaseUrl: '/api'`. `enable_custom_domains`
-  (+ `zone_id`) : knob **GLOBAL** (vars de dépôt), **hors** `<env>.tfvars`.
-  Aucune ressource tunnel.
+- 2026-08-24 · actée (révisée 2026-12-05) · liens : DT-003, DT-008, DT-018, DT-020, DT-021 · arbitrage humain
+- **Décision** : hôtes vitrine et club **par env** (`<env>.tfvars`) :
+  `<env>.pumasdepau.totoshomelab.com` en dev/staging, `pumasdepau.com` en prod,
+  club = `club` inséré avant `pumasdepau` (précondition). Par hôte :
+  `cloudflare_pages_domain`, CNAME `proxied` vers le sous-domaine `pages.dev`
+  réel du projet, route `<hôte>/api/*` ; en prod, `www.pumasdepau.com` : AAAA
+  `100::` `proxied` + redirection 301 vers `https://pumasdepau.com` (chemin et
+  paramètres conservés). Gated par `TF_ENABLE_CUSTOM_DOMAINS` ; lui et
+  `TF_ZONE_ID` sont des variables de chaque environnement GitHub, **hors**
+  `<env>.tfvars`. Garde de zone (`zone.tf`) : plan en échec, domaines éteints
+  compris, si la zone lue n'a pas le nom `zone_name` ou un autre compte.
 - **Pourquoi** : wildcard `*` → Tunnel sur la zone, sans record spécifique le
   sous-domaine est capté (404). Knob hors tfvars car `-var-file` > `TF_VAR_` :
   il neutralisait l'override CI (apply domaines-on avant le 1er deploy).
-- **Écarté** : `cloudflare_workers_custom_domain` (cross-origin) ; knob par-env
-  (surface CI/config en plus, non requise).
+- **Écarté** : `cloudflare_workers_custom_domain` (cross-origin) ; knob global
+  (une valeur de dépôt viserait la mauvaise zone).
 - **Impact** : ordre d'`apply` inchangé (domaines-off → `wrangler deploy` →
-  domaines-on) ; tunnel jamais dans le state ; DNS réversible. Production
-  (`pumasdepau.com` / `club.pumasdepau.com`) = autre zone, avec PO-T3.
-  **Dette** : activation domaines commune dev+staging (pas de dev ON/staging OFF).
+  domaines-on) ; tunnel jamais dans le state ; DNS réversible.
 
 ### [DT-025] Apply infra auto par env + wrapper bootstrap + token éphémère
-- 2026-08-26 · actée (révisée 2026-11-29) · liens : DT-003, DT-019, DT-020 · arbitrage humain
-- **Décision** : l'`apply` Terraform est **automatique par env** dans les
-  pipelines via le workflow réutilisable `_terraform.yml` : cd.yml applique
-  `staging` sur push `main`, deploy-pr.yml applique `dev` au dispatch d'une PR.
-  Plus de gate humain « 2 runs ». `deploy-infra.yml` reste un **wrapper manuel**
-  (`workflow_dispatch`, inputs `env` + `mode`) pour le bootstrap et le one-off.
-  Le token Cloudflare est une variable **`ephemeral`** : absent du plan
-  enregistré, refourni à l'`apply` par `TF_VAR_` dans le même job.
+- 2026-08-26 · actée (révisée 2026-12-05) · liens : DT-003, DT-019, DT-020 · arbitrage humain
+- **Décision** : l'`apply` Terraform est **automatique par env** via
+  `_terraform.yml`, appelé par la séquence `_deploy.yml` : staging sur push
+  `main`, dev au dispatch d'une PR, prod à chaque release publiée ou lancement
+  manuel. Plus de gate humain « 2 runs ». `deploy-infra.yml` reste un **wrapper
+  manuel** (`env` dev/staging/prod + `mode`), seul chemin vers `allow_destroy`.
+  Token Cloudflare en variable **`ephemeral`** : absent du plan enregistré,
+  refourni à l'`apply` par `TF_VAR_` dans le même job.
 - **Pourquoi** : staging doit refléter `main` sans intervention ; symétrie dev
   pour tester une PR de bout en bout (infra comprise). Un plan enregistré
   contient en clair les variables `sensitive` ; le plan se lit donc au journal.
@@ -421,20 +427,19 @@ courant**, pas l'historique du raisonnement.
 - **Impact** : **dette assumée** — plus de checkpoint humain anti-apply ;
   atténuée par : backend != local, pas de `destroy`, plan sans delete/replace
   (`scripts/tf-plan-guard.mjs`, sauf `allow_destroy`), `concurrency` par env,
-  plan lu dans le journal, `skipped` sans secrets.
+  plan lu au journal, garde de zone, `terraform test` hors ligne en CI.
 
 ### [DT-026] Déploiement de PR sur l'environnement dev (`deploy-pr.yml`)
-- 2026-09-04 · actée (révisée 2026-10-25) · liens : DT-003, DT-008, DT-020, DT-025
+- 2026-09-04 · actée (révisée 2026-12-05) · liens : DT-003, DT-008, DT-020, DT-025
 - **Décision** : `deploy-pr.yml` en **`workflow_dispatch`** avec input
-  `pr_number` (plus de trigger `pull_request` automatique). Déploie la PR sur
-  l'environnement **dev** (une PR à la fois) : apply infra dev (`_terraform.yml`)
-  → migrations D1 dev → `wrangler deploy --env dev` → `pages deploy`
-  des deux projets (pumas-web-dev, pumas-club-dev) → commentaire sticky avec
-  les deux URL dev. Job `guard` → `skipped` sans secrets, et **refuse les PR
-  issues d'un fork** (dispatch limité aux branches du même dépôt).
+  `pr_number` (plus de trigger `pull_request` automatique). Déploie le HEAD de
+  la PR sur **dev** (une PR à la fois) par la séquence `_deploy.yml` et
+  l'environnement GitHub `dev` (infra, migrations, Worker, deux fronts), puis
+  commentaire sticky avec les deux URL dev. `skipped` sans identifiants ; le
+  job `refuse-fork` **refuse les PR issues d'un fork** (branches du dépôt seules).
 - **Pourquoi** : tester une PR précise sur un env isolé, à la demande, migrations
   comprises (dev est séparé de staging). Restriction fork : `deploy-pr` exécute
-  code **et** IaC du HEAD de la PR avec `secrets: inherit` (Cloudflare/R2) — un
+  code **et** IaC du HEAD de la PR avec les identifiants de dev — un
   contributeur externe ne doit pas faire tourner d'IaC non revue avec ces creds.
 - **Écarté** : preview par branche partageant les ressources (corruption
   croisée) ; trigger automatique par PR (coût/bruit).
@@ -650,10 +655,10 @@ courant**, pas l'historique du raisonnement.
   l'événement est consommé : seul un rechargement peut le réobtenir.
 
 ### [DT-038] Socle Web Push
-- 2026-09-25 · actée (révisée 2026-11-27) · liens : DT-002, DT-004, DT-006, DT-009, DT-013, DT-022, DT-042, DT-043, DT-065, DF-008 · arbitrage humain
+- 2026-09-25 · actée (révisée 2026-12-05) · liens : DT-002, DT-004, DT-006, DT-009, DT-013, DT-020, DT-022, DT-042, DT-043, DT-065, DF-008 · arbitrage humain
 - **Décision** : émission via `@block65/webcrypto-web-push` (WebCrypto pur, auditée) ;
-  clés VAPID par env (privée en secret Worker, publique en `[env.*.vars]`) ; payload
-  ngsw (jusqu'à deux boutons `sendRequest`, DT-065), pas de service worker custom. Émission
+  clés VAPID par env (privée en secret de l'environnement GitHub posé par le pipeline, publique
+  en `[env.*.vars]`) ; payload ngsw (jusqu'à deux boutons `sendRequest`, DT-065), pas de SW custom. Émission
   par la file `push_outbox` (DT-043), TTL 24 h ; `sendPush` ne rejette jamais. D1
   `push_subscriptions` : 10 abonnements par compte (le plus ancien évincé), purge en cascade
   et sur 404/410, jamais sur 403. Anti-SSRF : endpoint limité à FCM, Mozilla, WNS
@@ -876,7 +881,7 @@ courant**, pas l'historique du raisonnement.
 ---
 
 ### [DT-049] Relais des réseaux sociaux : passe-plat Meta avec cache de bord
-- 2026-10-24 · actée (révisée 2026-10-31) · liens : DT-002, DT-006, DT-011, DT-027, PO-T2 · arbitrage humain
+- 2026-10-24 · actée (révisée 2026-12-05) · liens : DT-002, DT-006, DT-011, DT-027, PO-T2 · arbitrage humain
 - **Décision** : `GET /api/social/posts`, public, lit à la demande les posts de la Page
   Facebook et les médias Instagram du club via l'API Graph Meta v26.0 (20 par réseau, 10
   images par album ou carrousel) et écarte les items incomplets. Un post publié sur les deux
@@ -884,7 +889,7 @@ courant**, pas l'historique du raisonnement.
   une fois, avec un lien par réseau. Tri du plus récent au plus ancien. Résultat gardé 5 min,
   échec 1 min, dans le Cache API du Worker (clé versionnée sous l'origine) ; rien en D1 ni
   en KV. Titre = première ligne non vide (80 caractères max). Jeton de Page sans expiration en
-  secret `META_PAGE_ACCESS_TOKEN`, envoyé en en-tête, jamais dans l'URL ; corps d'erreur
+  secret `META_PAGE_ACCESS_TOKEN` (environnement GitHub, posé par le pipeline), envoyé en en-tête, jamais dans l'URL ; corps d'erreur
   Meta ni relayé ni journalisé. Sans jeton : 503 ; un réseau en échec ou au format inattendu :
   502. App Meta en mode Développement, accès standard (club seul : pas d'App Review).
 - **Pourquoi** : première brique de PO-T2, sans base ni Cron ; le cache protège le quota Meta.
@@ -994,14 +999,14 @@ courant**, pas l'historique du raisonnement.
   jusqu'à l'apply staging, la chaîne tourne sans humain (dette DT-025).
 
 ### [DT-055] Relais HelloAsso : endpoint public, cache KV, iframe bornée
-- 2026-11-10 · actée (révisée 2026-11-21) · liens : DF-017, DT-002, DT-006, DT-027, DT-034, DT-049, DT-057, DT-063 · revue humaine
+- 2026-11-10 · actée (révisée 2026-12-05) · liens : DF-017, DT-002, DT-006, DT-027, DT-034, DT-049, DT-057, DT-063 · revue humaine
 - **Décision** : `GET /api/public/registration` sert les formulaires `Membership` publics ouverts,
   triés par titre (`status: closed` sinon). Jeton `client_credentials` à chaque rafraîchissement.
   KV `registration:v1` : succès 1 h au plus, ramenée à la fin de vente ou de validité la plus
   proche (plancher 60 s) ; échec persistant 1 h ; transitoire 5 min ; écriture KV en échec : `502`
   sans appeler HelloAsso pendant 5 min. Origine d'API limitée à `api.helloasso.com` et
   `api.helloasso-sandbox.com`, sinon `503` ; `url` et `widgetUrl` d'hôte HelloAsso en `https`,
-  sinon `502`. Identifiant et secret : secrets Worker ; slug et origine : vars. Appels bornés à
+  sinon `502`. Identifiant et secret : secrets de l'environnement GitHub posés par le pipeline ; slug et origine : vars. Appels bornés à
   5 s, redirections jamais suivies ; corps HelloAsso ni relayé ni journalisé. Date sans décalage
   lue à l'heure du club (DT-034) ; illisible, elle n'est un échec que si elle décide de
   l'ouverture. Client générique `apps/api/src/helloasso/` (avec le disjoncteur KV) partagé avec
@@ -1220,7 +1225,7 @@ courant**, pas l'historique du raisonnement.
   ses notifications, affichées ou à venir, restent actionnables tant que nul ne s'y reconnecte.
 
 ### [DT-066] Dépôt public
-- 2026-11-29 · actée · liens : DT-020, DT-025, DT-033, DT-054 · arbitrage humain
+- 2026-11-29 · actée (révisée 2026-12-05) · liens : DT-020, DT-025, DT-033, DT-054 · arbitrage humain
 - **Décision** : dépôt public, historique tel quel, tous droits réservés (`UNLICENSED`, `README.md`).
   Règles : aucun secret ni donnée personnelle réelle dans le dépôt, les journaux ou les artefacts
   (adresses de test en domaine d'exemple, pas d'artefact de plan, Claude en sortie discrète) ; seuls
@@ -1231,7 +1236,8 @@ courant**, pas l'historique du raisonnement.
   sont illimitées en dépôt public.
 - **Écarté** : regrouper les jobs (pipelines plus lents) ; payer (coût récurrent) ; runner
   auto-hébergé (machine à maintenir) ; réécrire l'historique (arbitrage).
-- **Impact** : réglages hors dépôt : approbation des workflows de tous les contributeurs externes,
+- **Impact** : réglages hors dépôt : environnements GitHub et leurs secrets (DT-020), règle des tags `v*`,
+  approbation des workflows de tous les contributeurs externes,
   analyse des secrets et protection au push, limite d'interaction à renouveler tous les 6 mois, règle
   de `main` de DT-054 ; seuls les comptes ayant l'écriture sont invités comme collaborateurs
   (`COLLABORATOR` couvre aussi lecture et triage). Un thread ouvert par un tiers bloque le merge, levé
@@ -1267,7 +1273,7 @@ courant**, pas l'historique du raisonnement.
   `GET /api/expense-reports/:id/tickets/:ticketId` après contrôle du périmètre, `no-store`, URL sans
   extension (le service worker du club exclut `/api/**` de ses URLs de navigation, pour qu'un ticket ouvert
   dans un nouvel onglet atteigne l'API). Taille de chaque ticket en D1 ; plafond `EXPENSE_TICKETS_MAX_BYTES`
-  par environnement, 1 Go dans chacun (production comprise à son ouverture, PO-T3 ; absent = 0), ajout
+  par environnement, 1 Go dans chacun (production comprise ; absent = 0), ajout
   refusé s'il ferait dépasser. Photos réduites sur l'appareil (2 000 px, JPEG). Export fabriqué dans le
   navigateur (`jspdf`, `fflate`, polices Archivo en TTF auto-hébergées), chargé au clic ; son chunk, nommé
   `expense-report-archive-*` (`namedChunks`), sort du préchargement du service worker et n'est mis en cache
@@ -1289,7 +1295,7 @@ courant**, pas l'historique du raisonnement.
 |----|-------|------|
 | PO-T1 | Worker unique vs séparés | Résolu → DT-011 |
 | PO-T2 | Relais réseaux sociaux Facebook/Instagram (API Meta : auth, app review, permissions) | Résolu → DT-049 (passe-plat + cache de bord) ; persistance différée |
-| PO-T3 | Production séparée (DT-008) | Différé, à rouvrir avant exploitation réelle ; hôtes `pumasdepau.com` / `club.pumasdepau.com`, autre zone (DT-024) |
+| PO-T3 | Production séparée (DT-008) | Résolu → DT-008 |
 | PO-T4 | Offline et cache du service worker de l'espace club (DT-009) | Cache résolu → DT-014 ; offline au-delà de l'app shell ouvert |
 | PO-T5 | Thématisation Angular Material (palette club, densité, dark mode) | Résolu → DT-031 (charte : docs/features/theme-club.md) ; dark mode hors périmètre |
 | PO-T6 | Backend d'état distant | Résolu → DT-019 |
@@ -1297,5 +1303,5 @@ courant**, pas l'historique du raisonnement.
 | PO-T8 | Topologie front ↔ back | Résolu → DT-021, DT-024 |
 | PO-T9 | Centralisation de `MIN_PASSWORD_LENGTH` | Résolu → DT-023 |
 | PO-T10 | Mise à jour du service worker : une PWA ouverte garde l'ancien bundle tant que l'utilisateur ne recharge pas ; un changement de contrat d'API (premier cas : `officials` refusé par `PUT /events/:id`, DF-010) casse ces clients avec un message trompeur | Résolu → DT-014 (snack-bar « Recharger », dette assumée) |
-| PO-T11 | Protection CSRF au-delà de `SameSite=Lax` (DT-021) : `Lax` admet les requêtes de tout le site `totoshomelab.com` (wildcard → Tunnel du homelab compris) ; aucun contrôle d'`Origin`/`Sec-Fetch-Site` sur les méthodes mutantes, `Content-Type` JSON non exigé, cookie de session sans préfixe `__Host-` | À traiter dans un chantier dédié **avant la production** (PO-T3), ou dès que dev/staging héberge des données réelles. Pistes : middleware Worker refusant POST/PUT/PATCH/DELETE dont l'`Origin` ≠ l'hôte servi (sans `Origin` : refus, ou repli sur `Sec-Fetch-Site: same-origin`), `Content-Type: application/json` exigé, cookie `__Host-` (sessions invalidées au déploiement) |
-| PO-T12 | Durées de conservation et purge des données (RGPD) : la politique de confidentialité affiche « [à compléter : durées par catégorie de données] » et aucune purge (ni procédure, ni automatisme) des anciens membres n'existe : seule la suppression unitaire est possible (`DELETE /users/:id`) | Dette, à traiter **avant la production** (PO-T3), avec validation du bureau. Proposition (référentiel CNIL, ligne « Associations : gestion des membres » : pas de conservation après le départ sauf consentement) : comptes et données des membres (identité, date de naissance, e-mail, rôles, équipes, responsables légaux, diplômes et disponibilités des officiels, états de présence aux évènements ; comptes mineurs et responsables légaux sans prolongation) pendant l'adhésion, suppression si non réinscrit à la fin de la période d'inscription de la saison suivante (ex. 31 décembre) ; mot de passe haché et abonnements push supprimés avec le compte (push : aussi au désabonnement) ; cookie de session 7 jours max (`SESSION_TTL_SECONDS`) ; journaux de l'hébergeur selon Cloudflare (CNIL : 6 mois à 1 an) ; e-mails reçus par le club (boîte Gmail) le temps de traiter la demande ; trace d'une demande d'exercice de droits quelques années (opposition : 3 ans min.). Licences (FFBS) et pièces comptables (10 ans) hors application ; les notes de frais et leurs tickets vivent dans l'application jusqu'à leur suppression par le bureau, noms compris après la suppression du compte, l'archive exportée, gardée 10 ans, restant hors application. À livrer : texte de la section « Durées de conservation », droits manquants de la politique (limitation, directives post-mortem), procédure écrite du bureau pour les demandes reçues par e-mail (répondre uniquement à l'adresse du compte, vérifier qu'un demandeur pour un mineur figure parmi ses responsables légaux) + purge des comptes (procédure manuelle du bureau en fin de saison sur le modèle de DF-004, à étendre lors de l'arbitrage, puis purge automatique) |
+| PO-T11 | Protection CSRF au-delà de `SameSite=Lax` (DT-021) : `Lax` admet les requêtes de tout le site `totoshomelab.com` (wildcard → Tunnel du homelab compris) ; aucun contrôle d'`Origin`/`Sec-Fetch-Site` sur les méthodes mutantes, `Content-Type` JSON non exigé, cookie de session sans préfixe `__Host-` | Dette assumée à l'ouverture de la production (DT-008), à traiter dans un chantier dédié. Pistes : middleware Worker refusant POST/PUT/PATCH/DELETE dont l'`Origin` ≠ l'hôte servi (sans `Origin` : refus, ou repli sur `Sec-Fetch-Site: same-origin`), `Content-Type: application/json` exigé, cookie `__Host-` (sessions invalidées au déploiement) |
+| PO-T12 | Durées de conservation et purge des données (RGPD) : la politique de confidentialité affiche « [à compléter : durées par catégorie de données] » et aucune purge (ni procédure, ni automatisme) des anciens membres n'existe : seule la suppression unitaire est possible (`DELETE /users/:id`) | Dette assumée à l'ouverture de la production (DT-008), à traiter avec validation du bureau. Proposition (référentiel CNIL, ligne « Associations : gestion des membres » : pas de conservation après le départ sauf consentement) : comptes et données des membres (identité, date de naissance, e-mail, rôles, équipes, responsables légaux, diplômes et disponibilités des officiels, états de présence aux évènements ; comptes mineurs et responsables légaux sans prolongation) pendant l'adhésion, suppression si non réinscrit à la fin de la période d'inscription de la saison suivante (ex. 31 décembre) ; mot de passe haché et abonnements push supprimés avec le compte (push : aussi au désabonnement) ; cookie de session 7 jours max (`SESSION_TTL_SECONDS`) ; journaux de l'hébergeur selon Cloudflare (CNIL : 6 mois à 1 an) ; e-mails reçus par le club (boîte Gmail) le temps de traiter la demande ; trace d'une demande d'exercice de droits quelques années (opposition : 3 ans min.). Licences (FFBS) et pièces comptables (10 ans) hors application ; les notes de frais et leurs tickets vivent dans l'application jusqu'à leur suppression par le bureau, noms compris après la suppression du compte, l'archive exportée, gardée 10 ans, restant hors application. À livrer : texte de la section « Durées de conservation », droits manquants de la politique (limitation, directives post-mortem), procédure écrite du bureau pour les demandes reçues par e-mail (répondre uniquement à l'adresse du compte, vérifier qu'un demandeur pour un mineur figure parmi ses responsables légaux) + purge des comptes (procédure manuelle du bureau en fin de saison sur le modèle de DF-004, à étendre lors de l'arbitrage, puis purge automatique) |

@@ -187,8 +187,9 @@ Procédure réalisée le 2026-10-24.
    - en local, `apps/api/.dev.vars` (gitignoré) du dépôt principal avec
      `META_PAGE_ACCESS_TOKEN=…` : `nx run api:dev` le lit aussi depuis les
      worktrees (DT-045) ;
-   - en dev/staging, depuis `apps/api` (où se trouve `wrangler.toml`),
-     `pnpm exec wrangler secret put META_PAGE_ACCESS_TOKEN --env <dev|staging>` ;
+   - en dev, staging et prod : secret `META_PAGE_ACCESS_TOKEN` de
+     l'environnement GitHub, posé sur le Worker par le pipeline au déploiement
+     suivant (`docs/team/mise-en-production.md`) ;
    - jamais dans les `[env.*.vars]` de `wrangler.toml`.
 
    Les identifiants publics (`META_FACEBOOK_PAGE_ID`,

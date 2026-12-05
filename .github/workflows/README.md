@@ -9,12 +9,42 @@
 - **migrations D1** en CI (frontière DT-003 : ni Terraform, ni build ne jouent
   les migrations).
 
+**Déploiement (DT-020)** : une séquence commune, le workflow réutilisable
+`_deploy.yml` (garde → `_terraform.yml` → migrations D1 → `wrangler deploy`
+avec les secrets du Worker ; les deux fronts Pages en parallèle, après
+l'infra), appelée par trois workflows :
+
+| Workflow | Environnement | Déclencheur |
+|---|---|---|
+| `cd.yml` | `staging` | push sur `main`, après `verify` complet |
+| `deploy-pr.yml` | `dev` | lancement manuel avec un numéro de PR (forks refusés) |
+| `deploy-prod.yml` | `prod` | release publiée (ni brouillon ni pré-release) dont le commit est dans `main`, ou lancement manuel sur `main` ; `verify` complet avant |
+
+- **Environnements GitHub** `dev`, `staging`, `prod` : chacun porte les 4
+  identifiants d'infra, les secrets du Worker et les variables `TF_ZONE_ID` /
+  `TF_ENABLE_CUSTOM_DOMAINS`. Chaque job qui lit un secret ou une variable
+  déclare l'environnement ; rien au niveau du dépôt, aucun `secrets: inherit`.
+  `prod` n'accepte que `main` et les tags `v*` ; une règle de dépôt réserve les
+  tags `v*` au propriétaire.
+- **Garde** (`.github/scripts/deploy-guard.sh`) : identifiants d'infra absents
+  → chaîne `skipped` en dev/staging, échec en prod ; secret du Worker requis
+  (`SESSION_SECRET`, `VAPID_PRIVATE_KEY`) absent → échec partout, avant tout
+  déploiement. `deploy-prod.yml` refuse en plus toute réf hors de `main`
+  (`.github/scripts/prod-ref-check.sh`).
+- **Secrets du Worker** : écrits par `apps/api/tools/write-worker-secrets.mjs`
+  dans `$RUNNER_TEMP` (mode 0600, supprimé en fin de job) et envoyés avec la
+  version par `wrangler deploy --secrets-file` (additif : un secret absent
+  n'est ni posé ni supprimé).
+- **Infra manuelle** : `deploy-infra.yml` (`dev`, `staging`, `prod`), bootstrap
+  et opérations ponctuelles, seul chemin vers `allow_destroy`.
+- Mise en production pas à pas : `docs/team/mise-en-production.md`.
+
 **Garde-fou de plan Terraform** : `_terraform.yml` et `deploy-infra.yml`
 convertissent le plan en JSON et le font passer par
 `scripts/tf-plan-guard.mjs`, qui fait échouer le run sur toute action `delete`
 ou `replace`. L'input booléen `allow_destroy` (défaut `false`) le désactive ;
 il n'est exposé qu'en lancement manuel de `deploy-infra.yml` et sur
-`_terraform.yml` (`deploy-pr.yml` et `cd.yml` ne le passent jamais).
+`_terraform.yml` (`_deploy.yml` ne le passe jamais).
 
 **Review et merge automatique des PR** : `claude-code-review.yml` aiguille
 selon l'auteur de la PR (DT-067). Sur une PR du propriétaire du dépôt, il la
@@ -29,7 +59,8 @@ sur le dernier commit, de n'importe quel compte en écriture : celle de Claude
 pour une PR du propriétaire, celle du propriétaire, demandé en review, pour une
 PR d'un autre compte ; conversations résolues ; checks
 requis verts : les 4 jobs de `ci.yml` (`Lint · Test · Build (nx affected)`,
-`CI scripts tests`, `Prettier --check`, `Terraform fmt -check`)).
+`CI scripts tests`, `Prettier --check`, `Terraform fmt -check`, ce dernier
+lançant aussi les tests de plan hors ligne `terraform test`)).
 L'approbation de Claude est définie par `.github/scripts/claude-verdict.sh`, lu
 sur `main`. Le YAML d'un workflow vient de la PR : `.github/CODEOWNERS` réserve
 `.github/` au propriétaire (revue des propriétaires requise), pour qu'aucune PR
@@ -57,18 +88,21 @@ protègent journaux et artefacts.
   `claude-code-action` imprimerait alors toute sa sortie, publique ici.
 - **PR de fork** : ni reviewées (donc jamais approuvées par Claude : ni
   auto-merge, ni merge automatique), ni déployées (`deploy-pr.yml` refuse).
+- **Pas de journal de valeur secrète** : les gardes et l'écriture du fichier
+  de secrets n'impriment que des noms.
 - **Pas d'artefact de plan** : `terraform plan` reste dans le journal du run.
-- **Garde unique** : `cd.yml` et `deploy-pr.yml` vérifient les secrets une
-  seule fois par pipeline ; sans secrets, toute la chaîne de déploiement est
-  `skipped`, jamais rouge.
-- **Store pnpm** : `deploy-pr.yml` passe `save-cache: 'false'` à
-  `.github/actions/setup-pnpm`, qui restaure alors le store sans l'enregistrer :
-  ce run est dans la portée de cache de `main` avec le code non mergé de la PR.
+- **Garde unique** : `_deploy.yml` vérifie les secrets une seule fois par
+  déploiement ; sans identifiants, toute la chaîne de dev ou staging est
+  `skipped`, jamais rouge (en prod : échec).
+- **Store pnpm** : `_deploy.yml` ne l'enregistre que pour staging
+  (`save_cache: true` de `cd.yml`) ; dev et prod restaurent seulement
+  (`save-cache: 'false'` à `.github/actions/setup-pnpm`) : `deploy-pr.yml` est
+  dans la portée de cache de `main` avec le code non mergé de la PR.
 - **CI sur `pull_request` seulement** : le commit mergé sur `main` est vérifié
   par `verify` de `cd.yml`.
 - **Cache Nx persistant** (plafonné à 500 Mo par `maxCacheSize` de
   `nx.json`) : `.github/actions/restore-nx-cache` le restaure dans `affected`,
-  `verify` et les deux `deploy-pages` ; seuls `affected` (portée de la PR) et
+  `verify` (CD et prod) et `deploy-pages` ; seuls `affected` (portée de la PR) et
   `verify` sur `main` l'enregistrent. Les jobs de déploiement ne l'écrivent
   jamais : `deploy-pr.yml` tourne sur la ref qui le lance (`main` par défaut)
   avec le code non mergé de la PR, qui alimenterait sinon le cache de `main`.
@@ -77,5 +111,6 @@ protègent journaux et artefacts.
 `package.json` (corepack) et approuve les scripts de build via
 `pnpm-workspace.yaml` (`allowBuilds`).
 
-**Secrets/credentials** (token Cloudflare, account id, domaine) : fournis par
-l'humain — escalade **E4**.
+**Secrets/credentials** (token Cloudflare, account id, zone, secrets du
+Worker) : fournis par l'humain dans les environnements GitHub — escalade
+**E4**.

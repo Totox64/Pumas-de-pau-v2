@@ -80,14 +80,17 @@ la vitrine la lit par l'API ([DT-007](../decisions/decisions-techniques.md)).
   logos sont les fichiers de `apps/api/seed/partner-logos/`. Ces fichiers ne
   sont pas dans R2 tant que le script n'est pas lancé :
   ```
-  scripts/seed-partner-logos.sh <local|dev|staging>
+  scripts/seed-partner-logos.sh <local|dev|staging|prod>
   ```
   Le script (manuel, idempotent : réécrire un objet est sans effet) dépose
   chaque fichier sous `partners/<nom>` du bucket `pumas-media`,
-  `pumas-media-dev` ou `pumas-media-staging` avec son type de contenu. Ordre :
+  `pumas-media-dev`, `pumas-media-staging` ou `pumas-media-prod` avec son type
+  de contenu. Ordre :
   - `local` : après `pnpm nx run api:d1-migrate-local` ;
   - `dev` : avant l'ouverture de la PR ;
-  - `staging` : avant le merge.
+  - `staging` : avant le merge ;
+  - `prod` : une fois, après le premier déploiement de prod, avec le token de
+    prod (`docs/team/mise-en-production.md`, étape F3).
   Tant qu'il n'est pas lancé, la page `/partenaires` affiche les partenaires
   avec des logos introuvables (404).
 - **Tester en local** : `curl http://localhost:8787/api/public/partners` puis
