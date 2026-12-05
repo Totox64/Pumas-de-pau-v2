@@ -98,7 +98,8 @@ absent n'est pas posé : la fonction répond « non configuré ».
    chacun en **DNS only** (nuage gris). Puis **SSL/TLS → Edge Certificates →
    Always Use HTTPS** : activé.
 3. Espace client OVH → **Noms de domaine → pumasdepau.com** :
-   - onglet **DNSSEC** : désactiver, attendre la confirmation ;
+   - onglet **DNSSEC** : désactiver, attendre la confirmation, puis **24 h**
+     (durée de vie de l'ancienne signature dans les caches DNS) ;
    - onglet **Serveurs DNS → Modifier les serveurs DNS** : remplacer par les
      deux serveurs affichés par Cloudflare. Le domaine reste enregistré chez
      OVH.

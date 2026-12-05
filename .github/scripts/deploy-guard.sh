@@ -5,9 +5,10 @@
 #   - the 4 infra credentials: CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID,
 #     AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY;
 #   - the required Worker secrets (REQUIRED_WORKER_SECRETS below, kept in step
-#     with apps/api/tools/write-worker-secrets.mjs by a contract test);
-#   - REQUIRE_CREDENTIALS (true for prod), CHECK_WORKER_SECRETS (false for
-#     deploy-infra.yml, which deploys no Worker; default true), GITHUB_OUTPUT.
+#     with apps/api/tools/write-worker-secrets.mjs by
+#     worker-secrets-contract.test.sh);
+#   - REQUIRE_CREDENTIALS (true for prod), CHECK_WORKER_SECRETS (exactly
+#     `false` for deploy-infra.yml, which deploys no Worker), GITHUB_OUTPUT.
 # Outcome:
 #   - an infra credential missing: `has_credentials=false` (the chain is
 #     skipped, never red, DT-020), or a failure when REQUIRE_CREDENTIALS=true
@@ -42,10 +43,11 @@ if [ -n "$missing_infra" ]; then
   exit 0
 fi
 
-if [ "${CHECK_WORKER_SECRETS:-true}" = "true" ]; then
-  missing_worker="$(missing_names "${REQUIRED_WORKER_SECRETS[@]}")"
-else
+# Only the exact value `false` disables the check: a typo keeps it on.
+if [ "${CHECK_WORKER_SECRETS:-true}" = "false" ]; then
   missing_worker=""
+else
+  missing_worker="$(missing_names "${REQUIRED_WORKER_SECRETS[@]}")"
 fi
 if [ -n "$missing_worker" ]; then
   echo "::error::Secrets du Worker requis absents de l'environnement GitHub : ${missing_worker}. Rien n'est déployé."

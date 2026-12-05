@@ -108,32 +108,6 @@
         "command": "wrangler d1 migrations apply pumas-db-{args.environment} --remote --env {args.environment}",
         "cwd": "apps/api"
       }
-    },
-    "test": {
-      "inputs": [
-        "default",
-        "^production",
-        {
-          "fileset": "{projectRoot}/tsconfig.spec.json",
-          "dependencies": true
-        },
-        {
-          "fileset": "{projectRoot}/tsconfig.storybook.json",
-          "dependencies": true
-        },
-        {
-          "externalDependencies": ["vitest"]
-        },
-        {
-          "env": "CI"
-        },
-        {
-          "dependentTasksOutputFiles": "**/*.js",
-          "transitive": true
-        },
-        "{workspaceRoot}/.github/workflows/_deploy.yml",
-        "{workspaceRoot}/.github/scripts/deploy-guard.sh"
-      ]
     }
   }
 }

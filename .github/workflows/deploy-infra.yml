@@ -54,7 +54,7 @@ env:
 jobs:
   # Same guard as the deploy sequence (.github/scripts/deploy-guard.sh), infra
   # credentials only: this wrapper deploys no Worker. Missing credentials:
-  # plan/apply skipped (DT-020).
+  # plan/apply skipped in dev/staging, failure in prod (DT-020).
   guard:
     name: Guard (infra credentials)
     runs-on: ubuntu-latest
@@ -75,6 +75,7 @@ jobs:
           AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
           CHECK_WORKER_SECRETS: 'false'
+          REQUIRE_CREDENTIALS: ${{ inputs.env == 'prod' }}
         run: .github/scripts/deploy-guard.sh
 
   terraform:

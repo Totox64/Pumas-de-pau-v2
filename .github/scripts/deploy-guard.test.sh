@@ -76,6 +76,10 @@ check "infra only, Worker secrets missing -> credentials ok" 0 "has_credentials=
 run_guard false CHECK_WORKER_SECRETS=false AWS_ACCESS_KEY_ID=
 check "infra only, R2 key missing -> skipped" 0 "has_credentials=false"
 
+# Only the exact value `false` disables the Worker secrets check.
+run_guard false CHECK_WORKER_SECRETS=False SESSION_SECRET=
+check "CHECK_WORKER_SECRETS other than false -> still checked" 1 ""
+
 if [ "$failures" -gt 0 ]; then
   echo "$failures failure(s)"
   exit 1

@@ -325,21 +325,20 @@ courant**, pas l'historique du raisonnement.
   `affected` via `nrwl/nx-set-shas@v4` (`main-branch-name: main`, `nx.json` intact), base par `git
   merge-base`. Cache Nx écrit par `affected` et `verify` sur `main` seulement (DT-066). Séquence commune
   `_deploy.yml` : garde → `_terraform.yml` → migrations D1 → `wrangler deploy --secrets-file` ; `pages
-  deploy` des deux fronts en parallèle, après l'infra. Appelants : `cd.yml` (staging, push `main`),
-  `deploy-pr.yml` (dev), `deploy-prod.yml` (prod : évènement `released`, release publiée ou pré-release
-  promue, dont le commit est dans `main`, ou lancement manuel sur `main`, `verify` complet avant).
-  Identifiants et secrets du Worker dans les environnements GitHub `dev`, `staging`, `prod`, déclarés par
-  chaque job qui les lit ; chaque appel de workflow réutilisable passe `secrets: inherit` (sinon secrets
-  vides, sans erreur) ; rien au niveau du dépôt. `prod` n'accepte que `main` et les tags `v*` ; une règle
-  de dépôt réserve les tags `v*` au propriétaire. Garde : identifiants d'infra absents → `skipped` en
-  dev/staging, échec en prod ; secret Worker requis absent → échec partout. Targets Nx env-aware
-  (`--environment`, wrangler `--env`). Node 24.
-- **Pourquoi** : CI sans secret ; une seule séquence à faire évoluer ; une release qui ne déploie rien
-  doit se voir ; un workflow de release tourne avec les secrets de prod.
+  deploy` des fronts en parallèle, après l'infra. Appelants : `cd.yml` (staging, push `main`), `deploy-pr.yml`
+  (dev), `deploy-prod.yml` (prod : `released`, release publiée ou pré-release promue dont le commit est dans
+  `main`, ou lancement manuel sur `main` ; `verify` complet avant). Identifiants et secrets du Worker dans
+  les environnements GitHub `dev`, `staging`, `prod`, déclarés par chaque job qui les lit ; chaque appel
+  réutilisable passe `secrets: inherit` (sinon secrets vides, sans erreur) ; rien au niveau du dépôt. `prod`
+  n'accepte que `main` et les tags `v*`, réservés au propriétaire par une règle. Garde : identifiants
+  d'infra absents → `skipped` en dev/staging, échec en prod ; secret Worker requis absent → échec partout.
+  Worker par `.github/scripts/deploy-worker.sh` (une target Nx perd `--secrets-file`), migrations par
+  target Nx env-aware. Node 24.
+- **Pourquoi** : CI sans secret ; une seule séquence ; une release qui ne déploie rien doit se voir.
 - **Écarté** : `defaultBase` de `nx.json` ; clic d'approbation avant la prod (opérateur unique) ;
   workflow de prod autonome (séquence en trois exemplaires) ; migrations/déploiement par Terraform.
-- **Impact** : GitHub replie un secret ou une variable absent de l'environnement sur celui du dépôt : la
-  garde de zone (DT-024) couvre le mauvais compte. Une release dont le tag précède `deploy-prod.yml` ne déclenche rien.
+- **Impact** : un secret ou une variable absent de l'environnement retombe sur celui du dépôt : la garde
+  de zone (DT-024) couvre le mauvais compte. Une release dont le tag précède `deploy-prod.yml` : rien.
 
 ### [DT-021] Topologie front ↔ back : same-origin
 - 2026-08-17 · actée (révisée 2026-10-25) · liens : DT-018, DT-024, PO-T8, PO-T11 · arbitrage humain
@@ -1226,7 +1225,7 @@ courant**, pas l'historique du raisonnement.
   ses notifications, affichées ou à venir, restent actionnables tant que nul ne s'y reconnecte.
 
 ### [DT-066] Dépôt public
-- 2026-11-29 · actée (révisée 2026-12-05) · liens : DT-020, DT-025, DT-033, DT-054 · arbitrage humain
+- 2026-11-29 · actée (révisée 2026-12-05) · liens : DT-020, DT-025, DT-033, DT-054, DT-067 · arbitrage humain
 - **Décision** : dépôt public, historique tel quel, tous droits réservés (`UNLICENSED`, `README.md`).
   Règles : aucun secret ni donnée personnelle réelle dans le dépôt, les journaux ou les artefacts
   (adresses de test en domaine d'exemple, pas d'artefact de plan, Claude en sortie discrète) ; seuls
@@ -1237,14 +1236,14 @@ courant**, pas l'historique du raisonnement.
   sont illimitées en dépôt public.
 - **Écarté** : regrouper les jobs (pipelines plus lents) ; payer (coût récurrent) ; runner
   auto-hébergé (machine à maintenir) ; réécrire l'historique (arbitrage).
-- **Impact** : réglages hors dépôt : environnements GitHub et leurs secrets (DT-020), règle des tags `v*`,
-  approbation des workflows de tous les contributeurs externes,
-  analyse des secrets et protection au push, limite d'interaction à renouveler tous les 6 mois, règle
-  de `main` de DT-054 ; seuls les comptes ayant l'écriture sont invités comme collaborateurs
-  (`COLLABORATOR` couvre aussi lecture et triage). Un thread ouvert par un tiers bloque le merge, levé
-  à la main. Le filtrage combine une étape sans modèle et une consigne de prompt ; les outils de
-  Claude ne sont pas restreints. Déclenché par un compte de confiance, `claude.yml` lit tout le fil de
-  la PR ou de l'issue, commentaires de tiers compris : pas de mention `@claude` sur un contenu tiers.
+- **Impact** : réglages hors dépôt : environnements GitHub (DT-020), règle des tags `v*`, approbation des
+  workflows des contributeurs externes, analyse des secrets et protection au push, limite d'interaction
+  (6 mois), règle de `main` (DT-054) ; seuls les comptes en écriture sont collaborateurs (`COLLABORATOR`
+  couvre aussi lecture et triage). Un thread de tiers bloque le merge, levé à la main. Filtrage : étape
+  sans modèle + consigne de prompt ; outils de Claude non restreints. `claude.yml` lit tout le fil,
+  tiers compris : pas de `@claude` sur un contenu tiers. Risque accepté : `deploy-pr.yml` exécute du
+  code non mergé dans la portée de cache de `main` et peut y écrire une entrée Nx que restaure le build
+  de prod ; tenable tant que le propriétaire est seul en écriture (DT-067), sinon prod sans cache.
 
 ### [DT-067] Review Claude réservée aux PR du propriétaire
 - 2026-11-29 · actée (révisée 2026-12-01) · liens : DT-033, DT-054, DT-066 · arbitrage humain

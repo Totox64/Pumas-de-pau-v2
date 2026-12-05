@@ -32,8 +32,12 @@ l'infra), appelée par trois workflows :
 - **Garde** (`.github/scripts/deploy-guard.sh`) : identifiants d'infra absents
   → chaîne `skipped` en dev/staging, échec en prod ; secret du Worker requis
   (`SESSION_SECRET`, `VAPID_PRIVATE_KEY`) absent → échec partout, avant tout
-  déploiement. `deploy-prod.yml` refuse en plus toute réf hors de `main`
+  déploiement ; en dev, la PR est commentée aussi dans ce cas.
+  `deploy-infra.yml` utilise la même garde, identifiants d'infra seulement.
+  `deploy-prod.yml` refuse en plus toute réf hors de `main`
   (`.github/scripts/prod-ref-check.sh`).
+- **Jeton Cloudflare** : dans l'`env` des seules étapes wrangler, jamais au
+  niveau du job : l'installation et les builds ne le voient pas.
 - **Secrets du Worker** : écrits par `apps/api/tools/write-worker-secrets.mjs`
   dans `$RUNNER_TEMP` (mode 0600, supprimé en fin de job) et envoyés avec la
   version par `wrangler deploy --secrets-file`, lancé par
@@ -62,9 +66,9 @@ GitHub merge en squash dès que la règle de `main` est satisfaite (1 approbatio
 sur le dernier commit, de n'importe quel compte en écriture : celle de Claude
 pour une PR du propriétaire, celle du propriétaire, demandé en review, pour une
 PR d'un autre compte ; conversations résolues ; checks
-requis verts : 4 jobs de `ci.yml` (`Lint · Test · Build (nx affected)`,
-`CI scripts tests`, `Prettier --check`, `Terraform fmt -check`) ; le 5e,
-`Terraform test (offline)`, lance les tests de plan hors ligne).
+requis verts : les 4 jobs de `ci.yml` (`Lint · Test · Build (nx affected)`,
+`CI scripts tests`, `Prettier --check`, `Terraform fmt -check`, ce dernier
+lançant aussi les tests de plan hors ligne `terraform test`)).
 L'approbation de Claude est définie par `.github/scripts/claude-verdict.sh`, lu
 sur `main`. Le YAML d'un workflow vient de la PR : `.github/CODEOWNERS` réserve
 `.github/` au propriétaire (revue des propriétaires requise), pour qu'aucune PR
@@ -107,9 +111,11 @@ protègent journaux et artefacts.
 - **Cache Nx persistant** (plafonné à 500 Mo par `maxCacheSize` de
   `nx.json`) : `.github/actions/restore-nx-cache` le restaure dans `affected`,
   `verify` (CD et prod) et `deploy-pages` ; seuls `affected` (portée de la PR)
-  et `verify` sur `main` l'enregistrent. Les jobs de déploiement ne l'écrivent
-  jamais : `deploy-pr.yml` tourne sur la ref qui le lance (`main` par défaut)
-  avec le code non mergé de la PR, qui alimenterait sinon le cache de `main`.
+  et `verify` sur `main` l'enregistrent. Les jobs de déploiement ne
+  l'enregistrent jamais. `deploy-pr.yml` tourne pourtant dans la portée de
+  cache de `main` avec le code non mergé de la PR, qui pourrait y écrire une
+  entrée restaurée ensuite par le build de prod : risque accepté tant que le
+  propriétaire est le seul compte en écriture (DT-066).
 
 **Reproductibilité** : la CI épingle **pnpm** via le champ `packageManager` de
 `package.json` (corepack) et approuve les scripts de build via

@@ -156,9 +156,9 @@ Aucun credential n'est committé. Avant tout `apply` réel :
    `SESSION_SECRET` et `VAPID_PRIVATE_KEY` (requis), `META_PAGE_ACCESS_TOKEN`,
    `HELLOASSO_CLIENT_ID` et `HELLOASSO_CLIENT_SECRET` (facultatifs). Ce sont des
    **secrets de l'environnement GitHub** (`dev`, `staging`, `prod`) : la
-   séquence de déploiement (`_deploy.yml`) les pousse sur le Worker à chaque déploiement
-   par `wrangler deploy --secrets-file` (fichier hors dépôt, additif : un secret
-   absent n'est ni posé ni supprimé). Un requis absent fait échouer le
+   séquence de déploiement (`_deploy.yml`) les pousse sur le Worker à chaque
+   déploiement par `wrangler deploy --secrets-file` (fichier hors dépôt,
+   additif : un secret absent n'est ni posé ni supprimé). Un requis absent fait échouer le
    déploiement ; un facultatif absent laisse sa fonction répondre 503 « non
    configuré ». Jamais dans `[env.*.vars]` (une var en clair écraserait le
    secret à chaque déploiement). **Paire VAPID** : une par env, générée avec
@@ -371,7 +371,7 @@ l'environnement. Les tests de `tests/*.tftest.hcl` rejouent le plan et l'apply
 avec un **provider Cloudflare simulé** (`mock_provider`) : aucun compte, aucune
 ressource créée, état en mémoire. Ils couvrent la garde de zone (nom, compte,
 `zone_id` vide), les hôtes et la cible `pages.dev` des records, et la
-redirection `www`. La CI les lance dans le job `Terraform test (offline)` de
+redirection `www`. La CI les lance dans le job requis `Terraform fmt -check` de
 `ci.yml` :
 
 ```bash
