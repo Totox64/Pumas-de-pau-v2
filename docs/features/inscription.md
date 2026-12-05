@@ -99,7 +99,7 @@ limite les jetons (50 par heure) et le quota d'écritures KV reste ménagé (DT-
   `PATCH /:fileName` (renommage), `PUT /:fileName` (remplacement du fichier),
   `DELETE /:fileName`. Toutes exigent `bureau-admin`, vérifié avant toute lecture
   du corps.
-- **Règles** : 10 Mo au plus par fichier (413 sinon) ; extensions `pdf`, `zip`,
+- **Règles** : 50 Mo au plus par fichier (413 sinon) ; extensions `pdf`, `zip`,
   `docx`, `odt` ; le contenu est contrôlé contre l'extension (signature du
   fichier, `http/file-signature.ts`) ; nom d'affichage de 1 à 100 caractères,
   unique à la casse près ; 20 documents au plus (409). Le renommage écrit le

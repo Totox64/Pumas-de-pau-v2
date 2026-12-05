@@ -35,7 +35,7 @@ describe('documentFailureMessage', () => {
       it('fichier trop lourd', () => {
         expect(
           documentFailureMessage(apiError(codes.DOCUMENT_TOO_LARGE, 413)),
-        ).toBe('Ce fichier dépasse 10 Mo.');
+        ).toBe('Ce fichier dépasse 50 Mo.');
       });
 
       it('type refusé', () => {
@@ -146,11 +146,11 @@ describe('documentFileError', () => {
     );
   });
 
-  it('refuse plus de 10 Mo, admet 10 Mo tout juste', () => {
-    expect(documentFileError(sizedFile('a.pdf', 10_000_001))).toBe(
-      'Ce fichier dépasse 10 Mo.',
+  it('refuse plus de 50 Mo, admet 50 Mo tout juste', () => {
+    expect(documentFileError(sizedFile('a.pdf', 50_000_001))).toBe(
+      'Ce fichier dépasse 50 Mo.',
     );
-    expect(documentFileError(sizedFile('a.pdf', 10_000_000))).toBeNull();
+    expect(documentFileError(sizedFile('a.pdf', 50_000_000))).toBeNull();
   });
 
   it('refuse un fichier vide', () => {

@@ -24,7 +24,7 @@ export interface PublicDocumentsResponse {
   readonly documents: readonly PublicDocumentDto[];
 }
 
-export const PUBLIC_DOCUMENT_MAX_BYTES = 10_000_000;
+export const PUBLIC_DOCUMENT_MAX_BYTES = 50_000_000;
 export const PUBLIC_DOCUMENT_LABEL_MAX = 100;
 export const PARTNERSHIP_DOCUMENTS_MAX = 1;
 

@@ -239,6 +239,16 @@ describe('administration des documents d’inscription (bureau-admin)', () => {
       expect(media.keys()).toEqual([]);
     });
 
+    it('accepte un fichier de 50 Mo tout juste (201)', async () => {
+      const exact = new Uint8Array(50_000_000);
+      exact.set(PDF);
+      const res = await post('Gros', pdf('gros.pdf', exact));
+      expect(res.status).toBe(201);
+      expect(
+        ((await res.json()) as { document: Listed }).document.sizeBytes,
+      ).toBe(50_000_000);
+    }, 30_000);
+
     it('répond 502 quand R2 refuse l’écriture', async () => {
       media.failingPut = true;
       const res = await post('A');

@@ -1031,10 +1031,10 @@ courant**, pas l'historique du raisonnement.
   `docx`, `odt`. Liste en cache de bord 5 min (échec 1 min), 60 s côté navigateur ; fichier :
   300 s. Type déduit de l'extension, jamais des métadonnées ; nom hostile : `404`, rien hors du
   préfixe n'est lu. Les routes d'écriture `…/registration/documents` et
-  `…/partnership/documents` sont réservées à `bureau-admin` : envoi `multipart`, 10 Mo, nom
-  affiché de 1 à 100 caractères unique à la casse près, contenu contrôlé contre l'extension,
-  20 documents et 1 dossier ; renommage par écriture puis suppression ; pas de purge du cache
-  de bord.
+  `…/partnership/documents` sont réservées à `bureau-admin` : envoi `multipart`, 50 Mo écrits dans
+  R2 sans copie en mémoire, nom affiché de 1 à 100 caractères unique à la casse près, contenu
+  contrôlé contre l'extension, 20 documents et 1 dossier ; renommage par écriture en flux puis
+  suppression ; pas de purge du cache de bord.
 - **Pourquoi** : le bureau gère les fichiers sans développeur, sans exposer le bucket.
 - **Écarté** : bucket R2 exposé directement (liste et type non maîtrisés) ; liens dans le code
   (une livraison par mise à jour) ; libellé en métadonnée (saisie à prévoir).

@@ -86,6 +86,32 @@ describe('administration du dossier de partenariat (bureau-admin)', () => {
     expect(await codeOf(second)).toBe('PARTNERSHIP_DOCUMENT_LIMIT_REACHED');
   });
 
+  const sized = (size: number): File => {
+    const bytes = new Uint8Array(size);
+    bytes.set(PDF);
+    return new File([bytes as BlobPart], 'dossier.pdf');
+  };
+
+  it('accepte un dossier de 50 Mo tout juste (201)', async () => {
+    const res = await call(BASE, {
+      method: 'POST',
+      body: form({ label: 'Dossier', file: sized(50_000_000) }),
+    });
+    expect(res.status).toBe(201);
+  }, 30_000);
+
+  it('refuse un dossier de plus de 50 Mo (413) sans rien écrire', async () => {
+    const res = await call(BASE, {
+      method: 'POST',
+      body: form({ label: 'Dossier', file: sized(50_000_001) }),
+    });
+    expect(res.status).toBe(413);
+    expect(await codeOf(res)).toBe('PARTNERSHIP_DOCUMENT_TOO_LARGE');
+    expect(media.keys().filter((k) => k.startsWith('partnership/'))).toEqual(
+      [],
+    );
+  }, 30_000);
+
   it('remplace le dossier déjà en place (200)', async () => {
     await post('Dossier');
     const res = await call(`${BASE}/${encodeURIComponent('Dossier.pdf')}`, {
