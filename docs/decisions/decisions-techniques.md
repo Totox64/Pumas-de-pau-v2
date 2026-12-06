@@ -1027,20 +1027,20 @@ courant**, pas l'historique du raisonnement.
   sous-dossier : `registration/` (inscription) et `partnership/` (dossier de partenariat). Chaque
   préfixe a son jeu de routes (`GET /api/public/registration/documents` et
   `/api/public/partnership/documents`, avec `…/:fileName`) et ses propres codes d'erreur dans le
-  contrat, une seule mise en œuvre. Libellé = nom sans extension ; extensions `pdf`, `zip`,
-  `docx`, `odt`. Liste en cache de bord 5 min (échec 1 min), 60 s côté navigateur ; fichier :
-  300 s. Type déduit de l'extension, jamais des métadonnées ; nom hostile : `404`, rien hors du
-  préfixe n'est lu. Écriture réservée à `bureau-admin` : `multipart` de 50 Mo lu une fois puis
-  écrit tel quel dans R2, nom affiché de 1 à 100 caractères unique à la casse près, contenu contrôlé
-  contre l'extension, 20 documents et 1 dossier ; renommage par écriture en flux puis suppression ;
-  pas de purge du cache de bord.
+  contrat, une seule mise en œuvre. Libellé = nom sans extension ; extensions `pdf`, `zip`, `docx`,
+  `odt`. Liste en cache de bord 5 min (échec 1 min), 60 s côté navigateur ; fichier : 300 s. Type
+  déduit de l'extension, jamais des métadonnées ; nom hostile : `404`, rien hors du préfixe n'est
+  lu. Écriture réservée à `bureau-admin` : `multipart` de 50 Mo écrit tel quel dans R2, nom affiché
+  de 1 à 100 caractères unique à la casse près, contenu contrôlé contre l'extension, 20 documents et
+  1 dossier ; renommage par écriture en flux puis suppression ; pas de purge du cache de bord.
 - **Pourquoi** : le bureau gère les fichiers sans développeur, sans exposer le bucket.
 - **Écarté** : bucket R2 exposé (liste et type non maîtrisés) ; liens dans le code (une livraison par
   mise à jour) ; libellé en métadonnée ; envoi direct vers R2 par lien signé (circuit disproportionné).
 - **Impact** : le bureau nomme le fichier comme il doit se lire ; un envoi paraît sous 6 min environ.
   Écritures concurrentes non verrouillées : même fichier, la dernière l'emporte ; même libellé à la
   casse ou à l'extension près, les deux coexistent ; des envois simultanés peuvent dépasser la limite.
-  Le fichier tient une fois dans la mémoire du Worker (128 Mo) : au-delà de 50 Mo, envoi direct.
+  **Dette assumée** : le multipart découpé tient plusieurs fois en mémoire (128 Mo), pic à 50 Mo non
+  mesuré ; à reprendre en corps brut écrit en flux dans R2 (~½ jour), lien signé au-delà de 100 Mo.
 
 ### [DT-057] Relais de la boutique HelloAsso : la boutique ouverte la plus récente
 - 2026-11-11 · actée (révisée 2026-11-21) · liens : DF-018, DT-002, DT-006, DT-027, DT-055, DT-063 · arbitrage humain
