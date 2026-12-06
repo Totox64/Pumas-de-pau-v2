@@ -75,25 +75,13 @@
           }
         </mat-form-field>
 
-        <mat-form-field appearance="outline" class="register__field">
-          <mat-label>Mot de passe</mat-label>
-          <input
-            matInput
-            type="password"
-            formControlName="password"
-            autocomplete="new-password"
-          />
-          @if (form.controls.password.touched &&
-          form.controls.password.hasError('required')) {
-          <mat-error>Le mot de passe est requis.</mat-error>
-          } @else if (form.controls.password.touched &&
-          form.controls.password.hasError('minlength')) {
-          <mat-error
-            >Le mot de passe doit contenir au moins {{ minPasswordLength }}
-            caractères.</mat-error
-          >
-          }
-        </mat-form-field>
+        <app-password-field
+          class="register__field"
+          [control]="form.controls.password"
+          label="Mot de passe"
+          autocomplete="new-password"
+          [errorMessages]="passwordErrors"
+        />
 
         <p class="register__gdpr">
           Nom, prénom et date de naissance servent à vous rattacher à une

@@ -1,4 +1,4 @@
--- Migration 0023 — contact details of a member (DF-024, DT-069).
+-- Migration 0023 — contact details of a member (DF-024, DT-070).
 -- Eight nullable columns on `users`: phone, postal address (3 columns) and up
 -- to two emergency contacts typed by the member (name + phone each).
 -- Applied by wrangler/CI, never by Terraform (DT-003). Purely additive: no

@@ -278,7 +278,7 @@ export class Accounts implements OnInit {
     });
   }
 
-  /** CSV built in the browser from the loaded list (DT-069). */
+  /** CSV built in the browser from the loaded list (DT-070). */
   protected exportCsv(): void {
     downloadFile(
       this.document,

@@ -4,7 +4,7 @@ import type {
 } from '@pumas/shared-contracts';
 import { UPDATED_AT } from '../auth/updated-at';
 
-/** The contact columns of a `users` row (DT-069). */
+/** The contact columns of a `users` row (DT-070). */
 export interface ContactDetailsRow {
   phone: string | null;
   address_street: string | null;

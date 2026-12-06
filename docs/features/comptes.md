@@ -325,7 +325,7 @@ Codes d'erreur (`AUTH_ERROR_CODES`) :
 | `PARENTS_LIMIT_REACHED` | 409 | Un troisième parent pour un compte. |
 | `CHILDREN_LIMIT_REACHED` | 409 | Un onzième enfant pour un parent. |
 
-## Coordonnées et export CSV (DF-024, DT-069)
+## Coordonnées et export CSV (DF-024, DT-070)
 - **Lecture** : les `contactDetails` de chaque compte arrivent avec
   `GET /users` et alimentent les zones « Coordonnées » et « Contacts
   d'urgence » du dialogue d'édition (lecture seule).
@@ -529,7 +529,7 @@ par `/officiels` (détail dans [`officiels.md`](officiels.md)).
 - Décisions : [DF-021](../decisions/decisions-fonctionnelles.md) et
   [DT-062](../decisions/decisions-techniques.md) (comptes enfant reliés),
   [DF-024](../decisions/decisions-fonctionnelles.md) et
-  [DT-069](../decisions/decisions-techniques.md) (coordonnées, contacts
+  [DT-070](../decisions/decisions-techniques.md) (coordonnées, contacts
   d'urgence, export CSV).
 - Contrat partagé : `libs/shared-contracts/src/lib/auth.ts`,
   `libs/shared-contracts/src/lib/family.ts`,

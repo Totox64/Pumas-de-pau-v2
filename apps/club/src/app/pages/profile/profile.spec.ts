@@ -127,7 +127,7 @@ function saveStatus(compiled: HTMLElement): string | undefined {
 /** Text of the `mat-error` under the field bound to `name`, if any. */
 function fieldError(root: ParentNode, name: string): string | undefined {
   return root
-    .querySelector(`[formControlName="${name}"]`)
+    .querySelector(`[formControlName="${name}"], [data-testid="${name}"]`)
     ?.closest('mat-form-field')
     ?.querySelector('mat-error')
     ?.textContent?.trim();
@@ -421,7 +421,7 @@ describe('Profile (page /profil)', () => {
       const { fixture, compiled } = setup();
       const passwordField = () =>
         compiled.querySelector(
-          '.profile__form [formControlName="currentPassword"]',
+          '.profile__form [data-testid="email-current-password"]',
         );
 
       expect(passwordField()).toBeNull();
@@ -435,9 +435,38 @@ describe('Profile (page /profil)', () => {
       expect(passwordField()).not.toBeNull();
       expect(saveButton(compiled).disabled).toBe(true);
 
-      setInput(compiled, '[formControlName="currentPassword"]', 'secret123');
+      setInput(compiled, '[data-testid="email-current-password"]', 'secret123');
       fixture.detectChanges();
       expect(saveButton(compiled).disabled).toBe(false);
+    });
+
+    it('le mot de passe actuel revient masqué quand le champ réapparaît', () => {
+      const { fixture, compiled } = setup();
+      const field = () =>
+        compiled.querySelector(
+          '[data-testid="email-current-password"]',
+        ) as HTMLInputElement;
+      const eye = () =>
+        compiled.querySelector(
+          '.profile__reauth [data-testid="toggle-password"]',
+        ) as HTMLButtonElement;
+
+      setInput(compiled, '[formControlName="email"]', 'julien@club.fr');
+      fixture.detectChanges();
+      eye().click();
+      fixture.detectChanges();
+      expect(field().type).toBe('text');
+
+      setInput(compiled, '[formControlName="email"]', 'julien@pumas.fr');
+      fixture.detectChanges();
+      expect(field()).toBeNull();
+      setInput(compiled, '[formControlName="email"]', 'julien@club.fr');
+      fixture.detectChanges();
+
+      expect(field().type).toBe('password');
+      expect(eye().querySelector('mat-icon')?.textContent?.trim()).toBe(
+        'visibility',
+      );
     });
   });
 
@@ -635,7 +664,7 @@ describe('Profile (page /profil)', () => {
       const { fixture, compiled, profileService } = setup();
       setInput(compiled, '[formControlName="email"]', 'julien@club.fr');
       fixture.detectChanges();
-      setInput(compiled, '[formControlName="currentPassword"]', 'secret123');
+      setInput(compiled, '[data-testid="email-current-password"]', 'secret123');
       fixture.detectChanges();
       profileService.update.mockReturnValue(
         of({ ...ADULT, email: 'julien@club.fr' }),
@@ -646,7 +675,7 @@ describe('Profile (page /profil)', () => {
       fixture.detectChanges();
 
       expect(
-        compiled.querySelector('[formControlName="currentPassword"]'),
+        compiled.querySelector('[data-testid="email-current-password"]'),
       ).not.toBeNull();
       expect(compiled.querySelectorAll('mat-error')).toHaveLength(0);
     });
@@ -656,7 +685,7 @@ describe('Profile (page /profil)', () => {
 
       setInput(compiled, '[formControlName="email"]', 'julien@club.fr');
       fixture.detectChanges();
-      setInput(compiled, '[formControlName="currentPassword"]', 'secret123');
+      setInput(compiled, '[data-testid="email-current-password"]', 'secret123');
       fixture.detectChanges();
       saveButton(compiled).click();
 
@@ -677,7 +706,7 @@ describe('Profile (page /profil)', () => {
       ctx.fixture.detectChanges();
       setInput(
         ctx.compiled,
-        '[formControlName="currentPassword"]',
+        '[data-testid="email-current-password"]',
         'wrong-pass',
       );
       ctx.fixture.detectChanges();
@@ -691,7 +720,7 @@ describe('Profile (page /profil)', () => {
         AUTH_ERROR_CODES.INVALID_CURRENT_PASSWORD,
       );
 
-      expect(fieldError(compiled, 'currentPassword')).toBe(
+      expect(fieldError(compiled, 'email-current-password')).toBe(
         'Mot de passe actuel incorrect.',
       );
       expect(byTestId(compiled, 'save-error')).toBeNull();
@@ -700,15 +729,19 @@ describe('Profile (page /profil)', () => {
       expect(
         (
           compiled.querySelector(
-            '[formControlName="currentPassword"]',
+            '[data-testid="email-current-password"]',
           ) as HTMLInputElement
         ).value,
       ).toBe('wrong-pass');
       expect(saveButton(compiled).disabled).toBe(true);
 
-      setInput(compiled, '[formControlName="currentPassword"]', 'right-pass');
+      setInput(
+        compiled,
+        '[data-testid="email-current-password"]',
+        'right-pass',
+      );
       fixture.detectChanges();
-      expect(fieldError(compiled, 'currentPassword')).toBeUndefined();
+      expect(fieldError(compiled, 'email-current-password')).toBeUndefined();
       expect(saveButton(compiled).disabled).toBe(false);
     });
 
@@ -720,7 +753,7 @@ describe('Profile (page /profil)', () => {
       expect(
         (
           compiled.querySelector(
-            '[formControlName="currentPassword"]',
+            '[data-testid="email-current-password"]',
           ) as HTMLInputElement
         ).value,
       ).toBe('wrong-pass');

@@ -69,8 +69,9 @@ function setup(data: ChildAccessDialogData) {
 }
 
 function setInput(el: HTMLElement, name: string, value: string): void {
-  const input = el.querySelector(`[formControlName="${name}"]`) as
-    HTMLInputElement | undefined;
+  const input = el.querySelector(
+    `[formControlName="${name}"], [data-testid="${name}"]`,
+  ) as HTMLInputElement | undefined;
   if (!input) throw new Error(`No field ${name}`);
   input.value = value;
   input.dispatchEvent(new Event('input'));
@@ -82,7 +83,7 @@ function submitButton(el: HTMLElement): HTMLButtonElement {
 
 function fieldError(el: HTMLElement, name: string): string | undefined {
   return el
-    .querySelector(`[formControlName="${name}"]`)
+    .querySelector(`[formControlName="${name}"], [data-testid="${name}"]`)
     ?.closest('mat-form-field')
     ?.querySelector('mat-error')
     ?.textContent?.trim();
@@ -108,9 +109,7 @@ describe('ChildAccessDialog', () => {
     ]);
     expect(text(el.querySelector('mat-hint'))).toBe('Au moins 8 caractères.');
     expect(
-      el.querySelector(
-        '.child-access__reauth [formControlName="currentPassword"]',
-      ),
+      el.querySelector('.child-access__reauth [data-testid="currentPassword"]'),
     ).not.toBeNull();
     expect(text(submitButton(el))).toBe('Donner l’accès');
   });
@@ -118,7 +117,7 @@ describe('ChildAccessDialog', () => {
   it('le bouton d’œil montre et masque le mot de passe de l’enfant', () => {
     const { fixture, el } = setup({ mode: 'give', child: HUGO });
     const input = el.querySelector(
-      '[formControlName="password"]',
+      '[data-testid="password"]',
     ) as HTMLInputElement;
     const eye = el.querySelector(
       '[data-testid="toggle-password"]',
@@ -130,6 +129,21 @@ describe('ChildAccessDialog', () => {
     fixture.detectChanges();
     expect(input.type).toBe('text');
     expect(text(eye.querySelector('mat-icon'))).toBe('visibility_off');
+  });
+
+  it('le mot de passe actuel du parent a son propre œil', () => {
+    const { fixture, el } = setup({ mode: 'give', child: HUGO });
+    const eyes = el.querySelectorAll<HTMLButtonElement>(
+      '[data-testid="toggle-password"]',
+    );
+    const input = (name: string) =>
+      el.querySelector(`[data-testid="${name}"]`) as HTMLInputElement;
+
+    expect(eyes).toHaveLength(2);
+    eyes[1].click();
+    fixture.detectChanges();
+    expect(input('currentPassword').type).toBe('text');
+    expect(input('password').type).toBe('password');
   });
 
   it('le mot de passe de l’enfant doit faire 8 caractères', () => {
@@ -216,7 +230,7 @@ describe('ChildAccessDialog', () => {
     const { el } = setup({ mode: 'email', child: LEA });
 
     expect(el.querySelectorAll('input[type="password"]')).toHaveLength(1);
-    expect(el.querySelector('[formControlName="password"]')).toBeNull();
+    expect(el.querySelector('[data-testid="password"]')).toBeNull();
     expect(text(el.querySelector('.app-dialog__kicker'))).toBe('Accès de Léa');
     expect(text(el.querySelector('.app-dialog__title'))).toBe(
       'Changer l’email de Léa',
@@ -305,7 +319,7 @@ describe('ChildAccessDialog', () => {
     const { fixture, el } = setup({ mode: 'give', child: HUGO });
     for (const name of ['email', 'password', 'currentPassword']) {
       const input = el.querySelector(
-        `[formControlName="${name}"]`,
+        `[formControlName="${name}"], [data-testid="${name}"]`,
       ) as HTMLInputElement;
       input.dispatchEvent(new Event('blur'));
     }

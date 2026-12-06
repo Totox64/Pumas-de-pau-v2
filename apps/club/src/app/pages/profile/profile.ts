@@ -35,6 +35,7 @@ import {
   toContactDetails,
 } from '../../shared/contact-details/contact-details-form';
 import { Page } from '../../shared/page/page';
+import { PasswordField } from '../../shared/password-field/password-field';
 import { openConfirmDialog } from '../../shared/dialog/confirm-dialog';
 import { minorConfirmation } from './minor-confirmation';
 import { PasswordChange } from './password-change';
@@ -79,6 +80,7 @@ function normalizedEmail(email: string): string {
     ContactDetailsFields,
     Page,
     PasswordChange,
+    PasswordField,
     ProfileChildren,
     ProfileClubInfo,
     ProfileParents,
@@ -104,6 +106,12 @@ export class Profile {
   protected readonly saveError = signal<string | null>(null);
   /** The typed email differs from the saved one: the current password is required. */
   protected readonly emailChanged = signal(false);
+  protected readonly currentPasswordHint =
+    "Requis pour changer d'email. Le nouvel email sert d'identifiant dès l'enregistrement.";
+  protected readonly currentPasswordErrors = {
+    incorrect: 'Mot de passe actuel incorrect.',
+    required: 'Le mot de passe actuel est requis.',
+  };
 
   /** Saved contacts coming from a parent: a contact added but not saved does not move them. */
   protected readonly parentContacts = computed(() =>

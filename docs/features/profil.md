@@ -24,7 +24,7 @@ Le téléphone, l'adresse et deux contacts d'urgence au plus permettent de
 joindre un proche en cas de problème et nourrissent les dossiers de subvention
 du bureau ([DF-024](../decisions/decisions-fonctionnelles.md)) ; ils sont des
 colonnes de `users`, les contacts effectifs étant calculés à la lecture
-([DT-069](../decisions/decisions-techniques.md)).
+([DT-070](../decisions/decisions-techniques.md)).
 
 ## Comment ça marche
 
@@ -69,6 +69,16 @@ colonnes de `users`, les contacts effectifs étant calculés à la lecture
   encart doré (« Requis pour changer d'email. Le nouvel email sert
   d'identifiant dès l'enregistrement. ») et est exigé tant que l'email diffère
   de l'email enregistré.
+- **Champs mot de passe** : tous ceux de la page et de ses dialogues (carte
+  « Mot de passe », mot de passe actuel du changement d'email, dialogue
+  « Donner l'accès / Changer l'email » d'un enfant, `ConfirmDialog` avec
+  `passwordLabel` comme « Retirer l'accès ») utilisent le composant partagé
+  `PasswordField` (DT-069) : bouton œil en suffixe pour afficher ou masquer la
+  saisie (libellé fixe « Afficher le mot de passe », état dans `aria-pressed`),
+  masqué par défaut et à nouveau après un changement de mot de passe réussi
+  (remise à zéro du formulaire), un œil par champ, rien de mémorisé ; affichée
+  en clair, la saisie reste exclue de la correction orthographique, de la
+  correction automatique et de la majuscule automatique.
 - **Passage en mineur confirmé** : si le compte enregistré est majeur et que
   la date saisie le rendrait mineur (`isMinorAt`), « Enregistrer » ouvre
   d'abord le dialogue de confirmation partagé (`ConfirmDialog`, données de
@@ -259,7 +269,7 @@ reçu sur une route publique, il efface seulement la session locale.
   (`409 HAS_CHILDREN_FORBIDDEN`) : la page marque alors la date (« Vous avez des
   enfants reliés : votre compte ne peut pas devenir mineur. ») sans ouvrir la
   confirmation.
-- **Contacts d'urgence effectifs** (DF-024, DT-069) : calculés à chaque
+- **Contacts d'urgence effectifs** (DF-024, DT-070) : calculés à chaque
   lecture, jamais stockés : les contacts saisis d'abord, puis les parents à
   lien effectif qui ont un numéro (nom du parent, `parentId` renseigné), deux
   au plus. Un parent et son enfant mineur écrivent le même groupe (dernière
@@ -361,14 +371,15 @@ reçu sur une route publique, il efface seulement la session locale.
 - Front : `apps/club/src/app/pages/profile/` (`profile`, `profile-club-info`,
   `profile-parents`, `profile-children`, `child-dialog`, `child-add-dialog`,
   `child-access-dialog`, `child-confirmations`, `password-change`),
+  `apps/club/src/app/shared/password-field/password-field.ts`,
   `apps/club/src/app/core/profile/` (`profile.service.ts`,
   `children.service.ts`),
   `apps/club/src/app/shared/contact-details/` (`contact-details-fields`,
   `contact-details-form`, `phone-link`),
   `apps/club/src/app/shared/account-menu/`, `apps/club/src/app/pages/awaiting-access/`.
-- Décisions : DF-024, DT-069, DF-012, DF-021, DF-004, DF-020, DT-046, DT-062, DT-048, DT-023, DT-006, DT-043, DT-059.
+- Décisions : DF-024, DT-070, DF-012, DF-021, DF-004, DF-020, DT-046, DT-062, DT-048, DT-023, DT-006, DT-043, DT-059, DT-069.
 - Voir aussi [`comptes.md`](comptes.md),
   [`identite-et-droits.md`](identite-et-droits.md).
 
 ## Dernière mise à jour
-2026-12-03
+2026-12-06

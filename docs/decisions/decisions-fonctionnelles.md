@@ -446,7 +446,7 @@ pas l'historique du raisonnement.
   mise à jour.
 
 ### [DF-024] Coordonnées et contacts d'urgence
-- 2026-12-02 · actée · liens : DF-006, DF-012, DF-021, DT-069 · arbitrage humain
+- 2026-12-02 · actée · liens : DF-006, DF-012, DF-021, DT-070 · arbitrage humain
 - **Décision** : téléphone, adresse (adresse, code postal, ville) et deux contacts d'urgence (nom,
   téléphone) facultatifs, saisis par le membre, ou par le parent pour son enfant mineur (dernière
   écriture gagnante). Contacts effectifs : les saisis d'abord, puis les parents effectifs qui ont un

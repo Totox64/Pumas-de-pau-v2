@@ -3,7 +3,7 @@ import { hasControlCharacter } from './public-documents';
 /** Emergency contact slots per member (DF-024). */
 export const MAX_EMERGENCY_CONTACTS = 2;
 
-/** Maximum text lengths of the contact fields (DT-069). */
+/** Maximum text lengths of the contact fields (DT-070). */
 export const CONTACT_TEXT_MAX = {
   street: 120,
   city: 80,
