@@ -1,14 +1,21 @@
 import {
-  ChangeDetectionStrategy,
+  ChangeDetectorRef,
   Component,
+  inject,
   input,
   signal,
 } from '@angular/core';
-import { type FormControl, ReactiveFormsModule } from '@angular/forms';
+import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
+import {
+  type FormControl,
+  FormGroupDirective,
+  ReactiveFormsModule,
+} from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
+import { EMPTY, merge, type Observable, switchMap } from 'rxjs';
 
 /**
  * The club app's single password field (DT-069): a Material outline field
@@ -19,13 +26,12 @@ import { MatInputModule } from '@angular/material/input';
  * field. Errors carried by the form (e.g. a confirmation mismatch) stay on the
  * page.
  *
- * `Eager`: the field is checked with its page, like markup written in the
- * page. With `OnPush` its `MatInput` would miss the parent form's submission
- * and the errors set on the control by the page.
+ * Being `OnPush`, it checks its view again on every event of the control and
+ * on the parent form's submission: Material reads both in `MatInput`'s
+ * `ngDoCheck`, which a plain field in the page gets from the page's checks.
  */
 @Component({
   selector: 'app-password-field',
-  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     ReactiveFormsModule,
     MatButtonModule,
@@ -92,6 +98,18 @@ export class PasswordField {
   readonly initialFocus = input(false);
 
   protected readonly shown = signal(false);
+
+  constructor() {
+    const changeDetector = inject(ChangeDetectorRef);
+    const submissions: Observable<unknown> =
+      inject(FormGroupDirective, { optional: true })?.ngSubmit ?? EMPTY;
+    merge(
+      toObservable(this.control).pipe(switchMap((control) => control.events)),
+      submissions,
+    )
+      .pipe(takeUntilDestroyed())
+      .subscribe(() => changeDetector.markForCheck());
+  }
 
   protected errorMessage(): string | null {
     const control = this.control();

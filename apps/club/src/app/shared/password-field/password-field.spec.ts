@@ -53,15 +53,15 @@ function setup() {
   const el = fixture.nativeElement as HTMLElement;
   const host = fixture.componentInstance;
   const field = (id: string) =>
-    el
-      .querySelector(`input[data-testid="${id}"]`)!
-      .closest('app-password-field') as HTMLElement;
+    (el.querySelector(`input[data-testid="${id}"]`) as HTMLElement).closest(
+      'app-password-field',
+    ) as HTMLElement;
   const input = (id: string) =>
-    el.querySelector<HTMLInputElement>(`input[data-testid="${id}"]`)!;
+    el.querySelector(`input[data-testid="${id}"]`) as HTMLInputElement;
   const eye = (id: string) =>
-    field(id).querySelector<HTMLButtonElement>(
+    field(id).querySelector(
       '[data-testid="toggle-password"]',
-    )!;
+    ) as HTMLButtonElement;
   const icon = (id: string) =>
     eye(id).querySelector('mat-icon')?.textContent?.trim();
   const errors = (id: string) =>
@@ -189,7 +189,7 @@ describe('PasswordField', () => {
   it('formulaire soumis sans toucher : l’erreur apparaît', () => {
     const { el, host, errors, click } = setup();
 
-    click(el.querySelector<HTMLButtonElement>('[data-testid="submit"]')!);
+    click(el.querySelector('[data-testid="submit"]') as HTMLButtonElement);
 
     expect(host.submitted).toBe(true);
     expect(host.form.controls.first.touched).toBe(false);
