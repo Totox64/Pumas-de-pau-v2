@@ -6,9 +6,7 @@ import {
 } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
-import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
-import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import {
@@ -21,6 +19,7 @@ import { passwordsMatch } from '../../core/auth/passwords-match.validator';
 import { PasswordResetService } from '../../core/auth/password-reset.service';
 import { apiErrorCode } from '../../core/http/api-error';
 import { Page } from '../../shared/page/page';
+import { PasswordField } from '../../shared/password-field/password-field';
 
 type State = 'checking' | 'invalid' | 'check-error' | 'form' | 'done';
 
@@ -37,11 +36,10 @@ type State = 'checking' | 'invalid' | 'check-error' | 'form' | 'done';
     RouterLink,
     MatButtonModule,
     MatCardModule,
-    MatFormFieldModule,
     MatIconModule,
-    MatInputModule,
     MatProgressSpinnerModule,
     Page,
+    PasswordField,
   ],
   templateUrl: './new-password.html',
   styleUrl: './new-password.scss',
@@ -57,7 +55,14 @@ export class NewPassword {
     ) ?? ''
   ).trim();
 
-  protected readonly minPasswordLength = MIN_PASSWORD_LENGTH;
+  protected readonly minLengthMessage = `Au moins ${MIN_PASSWORD_LENGTH} caractères.`;
+  protected readonly newPasswordErrors = {
+    required: 'Le nouveau mot de passe est requis.',
+    minlength: this.minLengthMessage,
+  };
+  protected readonly confirmationErrors = {
+    required: 'La confirmation est requise.',
+  };
   protected readonly state = signal<State>('checking');
   protected readonly email = signal('');
   protected readonly submitting = signal(false);

@@ -18,6 +18,7 @@ import {
 import { AuthService } from '../../core/auth/auth.service';
 import { apiErrorCode } from '../../core/http/api-error';
 import { Page } from '../../shared/page/page';
+import { PasswordField } from '../../shared/password-field/password-field';
 
 /** UX validator aligned with the contract's `validBirthDate` (the back end is authoritative). */
 export function birthDateValidator(
@@ -47,6 +48,7 @@ export function birthDateValidator(
     MatFormFieldModule,
     MatInputModule,
     Page,
+    PasswordField,
   ],
   templateUrl: './register.html',
   styleUrl: './register.scss',
@@ -66,7 +68,10 @@ export class Register {
     ],
   });
 
-  protected readonly minPasswordLength = MIN_PASSWORD_LENGTH;
+  protected readonly passwordErrors = {
+    required: 'Le mot de passe est requis.',
+    minlength: `Le mot de passe doit contenir au moins ${MIN_PASSWORD_LENGTH} caractères.`,
+  };
   protected readonly submitting = signal(false);
   protected readonly succeeded = signal(false);
   protected readonly errorMessage = signal<string | null>(null);
