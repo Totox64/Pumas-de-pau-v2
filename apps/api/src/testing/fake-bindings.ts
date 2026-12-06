@@ -2339,15 +2339,27 @@ export class FakeR2Bucket {
   failingDelete = false;
   readonly requestedKeys: string[] = [];
   private readonly objects = new Map<string, Uint8Array>();
+  /** Bodies returned by `get`: like R2's, their length is known. */
+  private readonly knownLengthStreams = new WeakSet<ReadableStream>();
 
-  /** Stores synchronously (test seeding) but rejects when `failingPut`. */
+  /**
+   * Stores strings and buffers synchronously (test seeding without `await`);
+   * a Blob or a stream is read first. Like R2, refuses a stream of unknown
+   * length (only bodies returned by `get` are known). Rejects when
+   * `failingPut`.
+   */
   async put(
     key: string,
-    body: string | ArrayBuffer | ArrayBufferView,
+    body: string | ArrayBuffer | ArrayBufferView | Blob | ReadableStream,
   ): Promise<void> {
     if (this.failingPut) throw new Error('R2 unavailable');
+    if (body instanceof ReadableStream && !this.knownLengthStreams.has(body)) {
+      throw new TypeError('Provided readable stream must have a known length');
+    }
     let bytes: Uint8Array;
-    if (typeof body === 'string') bytes = new TextEncoder().encode(body);
+    if (body instanceof Blob || body instanceof ReadableStream)
+      bytes = new Uint8Array(await new Response(body).arrayBuffer());
+    else if (typeof body === 'string') bytes = new TextEncoder().encode(body);
     else if (ArrayBuffer.isView(body))
       bytes = new Uint8Array(
         body.buffer.slice(body.byteOffset, body.byteOffset + body.byteLength),
@@ -2394,8 +2406,10 @@ export class FakeR2Bucket {
     if (this.failing) throw new Error('R2 unavailable');
     const bytes = this.objects.get(key);
     if (bytes === undefined) return null;
+    const body = new Response(bytes.slice()).body as ReadableStream;
+    this.knownLengthStreams.add(body);
     return {
-      body: new Response(bytes.slice()).body as ReadableStream,
+      body,
       size: bytes.length,
       httpEtag: `"etag-${bytes.length}"`,
       arrayBuffer: async () => bytes.slice().buffer,

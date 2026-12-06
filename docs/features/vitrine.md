@@ -96,7 +96,10 @@ partenaires : DF-019.
     mentions spéciales » ; puis l'encart « Devenir partenaire ». Chaque partenaire
     est un logo seul, cliquable, qui ouvre son site dans un nouvel onglet
     (`noopener noreferrer`) ; le nom ne sert que de texte alternatif. Un groupe
-    vide n'est pas affiché.
+    vide n'est pas affiché. Les logos d'un groupe sont rangés par trois ; une
+    ligne incomplète (groupe de 1 ou 2, dernière ligne d'un groupe plus grand)
+    est centrée, le titre du groupe restant à gauche ; en mobile, une colonne
+    pleine largeur.
   - **Liste lue depuis l'API** : `PartnersApi` (`core/api/partners-api.ts`) appelle
     `GET /api/public/partners` une fois à l'ouverture ; l'ordre de la réponse est
     l'ordre d'affichage. Chaque logo est servi par
@@ -397,4 +400,4 @@ partenaires : DF-019.
   `scripts/tf-plan-guard.mjs`, `.github/workflows/`
 - Décisions : DT-006, DT-007, DT-009, DT-013, DT-021, DT-022, DT-024, DT-025, DT-026, DT-030, DT-031, DT-049, DT-050, DT-051, DT-052, DT-055, DT-056, DT-058, DT-063, DF-014, DF-015, DF-017, DF-019, DF-023, DF-024
 
-Dernière mise à jour : 2026-12-03
+Dernière mise à jour : 2026-12-05
