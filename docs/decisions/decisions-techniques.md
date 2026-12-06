@@ -1039,8 +1039,8 @@ courant**, pas l'historique du raisonnement.
 - **Impact** : le bureau nomme le fichier comme il doit se lire ; un envoi paraît sous 6 min environ.
   Écritures concurrentes non verrouillées : même fichier, la dernière l'emporte ; même libellé à la
   casse ou à l'extension près, les deux coexistent ; des envois simultanés peuvent dépasser la limite.
-  **Dette assumée** : le multipart occupe ~2 fois sa taille dans la mémoire du Worker (limite 128 Mo),
-  pic à 50 Mo non mesuré. Reprise : corps brut écrit en flux (~½ jour) ; lien signé au-delà de 100 Mo.
+  **Dette assumée** : le multipart prend ~2× sa taille (3× sans `Content-Length`) en mémoire du Worker
+  (limite 128 Mo), non mesuré à 50 Mo. Reprise : corps brut en flux (~½ jour) ; lien signé dès 100 Mo.
 
 ### [DT-057] Relais de la boutique HelloAsso : la boutique ouverte la plus récente
 - 2026-11-11 · actée (révisée 2026-11-21) · liens : DF-018, DT-002, DT-006, DT-027, DT-055, DT-063 · arbitrage humain
