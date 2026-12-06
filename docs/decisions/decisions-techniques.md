@@ -1291,6 +1291,24 @@ courant**, pas l'historique du raisonnement.
 
 ---
 
+### [DT-069] Champs mot de passe : composant partagé `PasswordField`
+- 2026-12-06 · actée · liens : DT-009, DT-010, DT-030, DT-040, DT-047 · arbitrage humain
+- **Décision** : tout champ mot de passe de l'appli club passe par `PasswordField`
+  (`apps/club/src/app/shared/password-field/`). La page lui donne son contrôle, son libellé,
+  son `autocomplete`, une aide facultative et ses messages par clé d'erreur, dans l'ordre de
+  priorité. Le composant porte l'œil qui affiche ou masque la saisie, indépendant par champ.
+- **Pourquoi** : éviter les fautes de frappe, surtout sur mobile, sans champ de confirmation
+  en plus ; un seul comportement et une seule accessibilité pour tous les écrans.
+- **Écarté** : un bouton œil partagé posé dans chaque champ (balisage dupliqué) ; recopier le
+  motif dans chaque écran (divergences) ; un `ControlValueAccessor` (état d'erreur Material à
+  recâbler).
+- **Impact** : composant `OnPush` qui se revérifie à chaque événement du contrôle et à la
+  soumission du formulaire parent, pour afficher ses erreurs au même moment qu'un champ écrit
+  dans la page ; les erreurs portées par le formulaire (`mismatch`) restent dans la page ;
+  les gates bloquent un `input` mot de passe écrit à part.
+
+---
+
 ## Points ouverts / différés
 
 | Id | Sujet | État |

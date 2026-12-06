@@ -177,6 +177,14 @@ describe('NewPassword (page nouveau mot de passe — DF-020)', () => {
     );
   });
 
+  it('chaque champ mot de passe a son œil', () => {
+    const { el } = setup();
+    const eyes = el.querySelectorAll('[data-testid="toggle-password"]');
+
+    expect(eyes).toHaveLength(2);
+    expect(eyes[0].getAttribute('aria-label')).toBe('Afficher le mot de passe');
+  });
+
   it('erreur « Le nouveau mot de passe est requis. » après passage dans le champ', () => {
     const { el, type } = setup();
     type('Nouveau mot de passe', '');

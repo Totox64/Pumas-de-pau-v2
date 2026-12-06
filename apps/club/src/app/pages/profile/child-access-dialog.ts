@@ -5,7 +5,6 @@ import {
   ReactiveFormsModule,
   Validators,
 } from '@angular/forms';
-import { MatButtonModule } from '@angular/material/button';
 import {
   MAT_DIALOG_DATA,
   MatDialog,
@@ -13,7 +12,6 @@ import {
   type MatDialogConfig,
 } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import {
   AUTH_ERROR_CODES,
@@ -26,6 +24,7 @@ import { ChildrenService } from '../../core/profile/children.service';
 import type { DialogAction } from '../../shared/dialog/dialog-action';
 import { frameDialogConfig } from '../../shared/dialog/dialog-config';
 import { DialogFrame } from '../../shared/dialog/dialog-frame';
+import { PasswordField } from '../../shared/password-field/password-field';
 import { SnackService } from '../../shared/snack-bar/snack.service';
 import { showStaleChild, staleChildOf } from './child-feedback';
 import { flagField } from './server-refusal';
@@ -55,10 +54,9 @@ export interface ChildAccessResult {
   imports: [
     ReactiveFormsModule,
     DialogFrame,
-    MatButtonModule,
     MatFormFieldModule,
-    MatIconModule,
     MatInputModule,
+    PasswordField,
   ],
   template: `
     <app-dialog-frame
@@ -99,58 +97,23 @@ export interface ChildAccessResult {
           }
         </mat-form-field>
         @if (data.mode === 'give') {
-          <mat-form-field appearance="outline">
-            <mat-label>Mot de passe de {{ data.child.firstName }}</mat-label>
-            <input
-              matInput
-              [type]="passwordShown() ? 'text' : 'password'"
-              formControlName="password"
-              autocomplete="new-password"
-              required
-            />
-            <button
-              mat-icon-button
-              matSuffix
-              type="button"
-              data-testid="toggle-password"
-              [attr.aria-label]="
-                passwordShown()
-                  ? 'Masquer le mot de passe'
-                  : 'Afficher le mot de passe'
-              "
-              [attr.aria-pressed]="passwordShown()"
-              (click)="passwordShown.set(!passwordShown())"
-            >
-              <mat-icon>{{
-                passwordShown() ? 'visibility_off' : 'visibility'
-              }}</mat-icon>
-            </button>
-            <mat-hint>Au moins {{ minPasswordLength }} caractères.</mat-hint>
-            @if (form.controls.password.hasError('required')) {
-              <mat-error>Le mot de passe est requis.</mat-error>
-            } @else if (form.controls.password.hasError('minlength')) {
-              <mat-error
-                >Au moins {{ minPasswordLength }} caractères.</mat-error
-              >
-            }
-          </mat-form-field>
+          <app-password-field
+            [control]="form.controls.password"
+            [label]="'Mot de passe de ' + data.child.firstName"
+            autocomplete="new-password"
+            [hint]="minLengthMessage"
+            [errorMessages]="childPasswordErrors"
+            testId="password"
+          />
         }
         <div class="child-access__reauth">
-          <mat-form-field appearance="outline">
-            <mat-label>Votre mot de passe actuel</mat-label>
-            <input
-              matInput
-              type="password"
-              formControlName="currentPassword"
-              autocomplete="current-password"
-              required
-            />
-            @if (form.controls.currentPassword.hasError('incorrect')) {
-              <mat-error>Mot de passe actuel incorrect.</mat-error>
-            } @else if (form.controls.currentPassword.hasError('required')) {
-              <mat-error>Le mot de passe actuel est requis.</mat-error>
-            }
-          </mat-form-field>
+          <app-password-field
+            [control]="form.controls.currentPassword"
+            label="Votre mot de passe actuel"
+            autocomplete="current-password"
+            [errorMessages]="currentPasswordErrors"
+            testId="currentPassword"
+          />
         </div>
       </form>
     </app-dialog-frame>
@@ -189,7 +152,15 @@ export class ChildAccessDialog {
   private readonly snack = inject(SnackService);
   private readonly fb = inject(NonNullableFormBuilder);
 
-  protected readonly minPasswordLength = MIN_PASSWORD_LENGTH;
+  protected readonly minLengthMessage = `Au moins ${MIN_PASSWORD_LENGTH} caractères.`;
+  protected readonly childPasswordErrors = {
+    required: 'Le mot de passe est requis.',
+    minlength: this.minLengthMessage,
+  };
+  protected readonly currentPasswordErrors = {
+    incorrect: 'Mot de passe actuel incorrect.',
+    required: 'Le mot de passe actuel est requis.',
+  };
   private readonly give = this.data.mode === 'give';
   private readonly firstName = this.data.child.firstName;
 
@@ -204,7 +175,6 @@ export class ChildAccessDialog {
     : `Nouvel email de ${this.firstName}`;
 
   protected readonly saving = signal(false);
-  protected readonly passwordShown = signal(false);
   /** Refusal without a field of its own. */
   protected readonly error = signal<string | null>(null);
 

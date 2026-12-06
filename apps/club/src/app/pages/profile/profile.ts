@@ -28,6 +28,7 @@ import { apiErrorCode, isUnauthorized } from '../../core/http/api-error';
 import { SnackService } from '../../shared/snack-bar/snack.service';
 import { ProfileService } from '../../core/profile/profile.service';
 import { Page } from '../../shared/page/page';
+import { PasswordField } from '../../shared/password-field/password-field';
 import { openConfirmDialog } from '../../shared/dialog/confirm-dialog';
 import { minorConfirmation } from './minor-confirmation';
 import { PasswordChange } from './password-change';
@@ -71,6 +72,7 @@ function normalizedEmail(email: string): string {
     MatInputModule,
     Page,
     PasswordChange,
+    PasswordField,
     ProfileChildren,
     ProfileClubInfo,
     ProfileParents,
@@ -96,6 +98,12 @@ export class Profile {
   protected readonly saveError = signal<string | null>(null);
   /** The typed email differs from the saved one: the current password is required. */
   protected readonly emailChanged = signal(false);
+  protected readonly currentPasswordHint =
+    "Requis pour changer d'email. Le nouvel email sert d'identifiant dès l'enregistrement.";
+  protected readonly currentPasswordErrors = {
+    incorrect: 'Mot de passe actuel incorrect.',
+    required: 'Le mot de passe actuel est requis.',
+  };
 
   protected readonly form = this.fb.group({
     firstName: ['', [Validators.required, notBlank]],

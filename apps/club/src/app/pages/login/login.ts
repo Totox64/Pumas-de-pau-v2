@@ -16,6 +16,7 @@ import {
   safeReturnPath,
 } from '../../core/auth/safe-return-path';
 import { Page } from '../../shared/page/page';
+import { PasswordField } from '../../shared/password-field/password-field';
 
 /**
  * Login screen (US-001). Material reactive form, mobile-first.
@@ -39,6 +40,7 @@ import { Page } from '../../shared/page/page';
     MatFormFieldModule,
     MatInputModule,
     Page,
+    PasswordField,
   ],
   templateUrl: './login.html',
   styleUrl: './login.scss',
@@ -55,6 +57,9 @@ export class Login {
     password: ['', [Validators.required]],
   });
 
+  protected readonly passwordErrors = {
+    required: 'Le mot de passe est requis.',
+  };
   protected readonly submitting = signal(false);
   protected readonly errorMessage = signal<string | null>(null);
 

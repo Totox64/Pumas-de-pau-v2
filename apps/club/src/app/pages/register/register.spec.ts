@@ -85,6 +85,15 @@ describe('Register (écran inscription — identité obligatoire, compte sans r�
     expect(compiled.querySelector('button[type="submit"]')).toBeTruthy();
   });
 
+  it('chaque champ mot de passe a son œil', () => {
+    const { fixture } = setup();
+    const compiled = fixture.nativeElement as HTMLElement;
+    const eyes = compiled.querySelectorAll('[data-testid="toggle-password"]');
+
+    expect(eyes).toHaveLength(1);
+    expect(eyes[0].getAttribute('aria-label')).toBe('Afficher le mot de passe');
+  });
+
   it('ne soumet pas et affiche les erreurs de validation si le formulaire est vide', () => {
     const { fixture, fakeAuth } = setup();
     const compiled = fixture.nativeElement as HTMLElement;

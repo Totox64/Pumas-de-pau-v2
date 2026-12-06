@@ -409,6 +409,32 @@ describe('ConfirmDialog — mot de passe', () => {
     expect(button('confirm').disabled).toBe(false);
   });
 
+  it('le champ et son œil sont désactivés pendant l’action', () => {
+    const pending = new Subject<void>();
+    const { fixture, el, button } = setup({
+      title: 'T',
+      confirmLabel: 'OK',
+      passwordLabel: 'Votre mot de passe',
+      action: () => pending,
+    });
+    const input = () =>
+      el.querySelector('[data-testid="confirm-password"]') as HTMLInputElement;
+    const eye = () =>
+      el.querySelector('[data-testid="toggle-password"]') as HTMLButtonElement;
+    type(fixture, el, 'secret');
+
+    button('confirm').click();
+    fixture.detectChanges();
+    expect(input().disabled).toBe(true);
+    expect(eye().disabled).toBe(true);
+
+    pending.error(new Error('403'));
+    fixture.detectChanges();
+    expect(input().disabled).toBe(false);
+    expect(eye().disabled).toBe(false);
+    expect(input().value).toBe('secret');
+  });
+
   it('sans passwordLabel, rien ne change', () => {
     const { el, button } = setup({ title: 'T', confirmLabel: 'OK' });
 

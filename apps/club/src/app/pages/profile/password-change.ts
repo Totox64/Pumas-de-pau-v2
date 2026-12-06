@@ -8,14 +8,13 @@ import {
 } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatInputModule } from '@angular/material/input';
 import { AUTH_ERROR_CODES, MIN_PASSWORD_LENGTH } from '@pumas/shared-contracts';
 import { apiErrorCode, isUnauthorized } from '../../core/http/api-error';
 import { SnackService } from '../../shared/snack-bar/snack.service';
 import { AuthService } from '../../core/auth/auth.service';
 import { passwordsMatch } from '../../core/auth/passwords-match.validator';
 import { ProfileService } from '../../core/profile/profile.service';
+import { PasswordField } from '../../shared/password-field/password-field';
 import { flagField } from './server-refusal';
 
 /**
@@ -27,13 +26,7 @@ import { flagField } from './server-refusal';
  */
 @Component({
   selector: 'app-password-change',
-  imports: [
-    ReactiveFormsModule,
-    MatButtonModule,
-    MatCardModule,
-    MatFormFieldModule,
-    MatInputModule,
-  ],
+  imports: [ReactiveFormsModule, MatButtonModule, MatCardModule, PasswordField],
   templateUrl: './password-change.html',
   styleUrl: './password-change.scss',
 })
@@ -46,7 +39,18 @@ export class PasswordChange {
   /** Needed to clear the `submitted` flag, which `FormGroup.reset()` keeps. */
   private readonly formDirective = viewChild.required(FormGroupDirective);
 
-  protected readonly minPasswordLength = MIN_PASSWORD_LENGTH;
+  protected readonly minLengthMessage = `Au moins ${MIN_PASSWORD_LENGTH} caractères.`;
+  protected readonly currentPasswordErrors = {
+    incorrect: 'Mot de passe actuel incorrect.',
+    required: 'Le mot de passe actuel est requis.',
+  };
+  protected readonly newPasswordErrors = {
+    required: 'Le nouveau mot de passe est requis.',
+    minlength: this.minLengthMessage,
+  };
+  protected readonly confirmationErrors = {
+    required: 'La confirmation est requise.',
+  };
   protected readonly saving = signal(false);
   protected readonly error = signal<string | null>(null);
 
