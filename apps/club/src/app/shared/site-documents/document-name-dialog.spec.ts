@@ -34,7 +34,7 @@ async function setup(overrides: Partial<DocumentNameDialogData> = {}) {
     initialLabel: 'bulletin_adhesion_2027_v3',
     file: sizedFile('bulletin_adhesion_2027_v3.pdf'),
     submit,
-    failureMessage: () => 'Ce fichier dépasse 10 Mo.',
+    failureMessage: () => 'Ce fichier dépasse 50 Mo.',
     ...overrides,
   };
   TestBed.configureTestingModule({
@@ -141,7 +141,7 @@ describe('DocumentNameDialog — ajout', () => {
     await type('Mon bulletin');
     await click('submit');
     const alert = el.querySelector('[role="alert"]');
-    expect(alert?.textContent).toContain('Ce fichier dépasse 10 Mo.');
+    expect(alert?.textContent).toContain('Ce fichier dépasse 50 Mo.');
     expect(close).not.toHaveBeenCalled();
     expect(input().value).toBe('Mon bulletin');
     expect(input().disabled).toBe(false);

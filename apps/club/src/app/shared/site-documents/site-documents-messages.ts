@@ -11,7 +11,7 @@ import {
 } from '@pumas/shared-contracts';
 import { apiErrorCode } from '../../core/http/api-error';
 
-const TOO_LARGE = 'Ce fichier dépasse 10 Mo.';
+const TOO_LARGE = 'Ce fichier dépasse 50 Mo.';
 const TYPE_REJECTED =
   'Type de fichier refusé. Formats admis : PDF, ZIP, DOCX, ODT.';
 const UNAVAILABLE = 'Les documents sont indisponibles, réessayez plus tard.';

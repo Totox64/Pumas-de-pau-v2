@@ -3,7 +3,7 @@ import {
   normalizeDocumentLabel,
   type PublicDocumentDto,
 } from '@pumas/shared-contracts';
-import { matchesSignature } from '../http/file-signature';
+import { matchesSignature, signatureBytesFor } from '../http/file-signature';
 import {
   admittedDocuments,
   LIST_LIMIT,
@@ -29,9 +29,10 @@ export type DocumentWriteResult =
         | 'limit-reached';
     };
 
-export interface UploadedFile {
+/** A public document as received: written to R2 as is, never copied. */
+export interface UploadedDocument {
   readonly name: string;
-  readonly bytes: Uint8Array;
+  readonly content: Blob;
 }
 
 /** Admitted documents under the prefix, sorted like the public list; uncached; throws when R2 fails. */
@@ -69,10 +70,13 @@ type Checked =
   | { readonly ok: true; readonly extension: PublicDocumentDto['extension'] }
   | { readonly ok: false; readonly kind: 'type-rejected' | 'content-rejected' };
 
-function checkFile(file: UploadedFile): Checked {
+async function checkFile(file: UploadedDocument): Promise<Checked> {
   const extension = documentExtensionOf(file.name);
   if (extension === null) return { ok: false, kind: 'type-rejected' };
-  if (!matchesSignature(extension, file.bytes)) {
+  const head = new Uint8Array(
+    await file.content.slice(0, signatureBytesFor(extension)).arrayBuffer(),
+  );
+  if (!matchesSignature(extension, head)) {
     return { ok: false, kind: 'content-rejected' };
   }
   return { ok: true, extension };
@@ -83,26 +87,26 @@ export async function addDocument(
   source: PublicDocumentsSource,
   input: {
     readonly label: string;
-    readonly file: UploadedFile;
+    readonly file: UploadedDocument;
     readonly max: number;
   },
 ): Promise<DocumentWriteResult> {
   const label = normalizeDocumentLabel(input.label);
   if (label === null) return { kind: 'name-invalid' };
-  const checked = checkFile(input.file);
+  const checked = await checkFile(input.file);
   if (!checked.ok) return { kind: checked.kind };
   const documents = await listDocuments(bucket, source);
   if (documents.length >= input.max) return { kind: 'limit-reached' };
   if (isTaken(documents, label, null)) return { kind: 'name-taken' };
   const fileName = `${label}.${checked.extension}`;
-  await bucket.put(keyOf(source, fileName), input.file.bytes);
+  await bucket.put(keyOf(source, fileName), input.file.content);
   return {
     kind: 'ok',
     document: {
       fileName,
       label,
       extension: checked.extension,
-      sizeBytes: input.file.bytes.length,
+      sizeBytes: input.file.content.size,
     },
   };
 }
@@ -124,7 +128,7 @@ export async function renameDocument(
   const object = await bucket.get(keyOf(source, fileName));
   if (object === null) return { kind: 'not-found' };
   const newFileName = `${next}.${current.extension}`;
-  await bucket.put(keyOf(source, newFileName), await object.arrayBuffer());
+  await bucket.put(keyOf(source, newFileName), object.body);
   await bucket.delete(keyOf(source, fileName));
   return {
     kind: 'ok',
@@ -136,11 +140,11 @@ export async function replaceDocument(
   bucket: R2Bucket,
   source: PublicDocumentsSource,
   fileName: string,
-  file: UploadedFile,
+  file: UploadedDocument,
 ): Promise<DocumentWriteResult> {
   const parsed = parseDocumentFileName(fileName);
   if (parsed === null) return { kind: 'not-found' };
-  const checked = checkFile(file);
+  const checked = await checkFile(file);
   if (!checked.ok) return { kind: checked.kind };
   const documents = await listDocuments(bucket, source);
   if (!documents.some((d) => d.fileName === fileName)) {
@@ -153,7 +157,7 @@ export async function replaceDocument(
   ) {
     return { kind: 'name-taken' };
   }
-  await bucket.put(keyOf(source, newFileName), file.bytes);
+  await bucket.put(keyOf(source, newFileName), file.content);
   if (newFileName !== fileName) await bucket.delete(keyOf(source, fileName));
   return {
     kind: 'ok',
@@ -161,7 +165,7 @@ export async function replaceDocument(
       fileName: newFileName,
       label: parsed.label,
       extension: checked.extension,
-      sizeBytes: file.bytes.length,
+      sizeBytes: file.content.size,
     },
   };
 }

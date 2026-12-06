@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { signatureBytesFor } from '../http/file-signature';
 import { FakeR2Bucket } from '../testing/fake-bindings';
 import { PARTNERSHIP_DOCUMENTS, REGISTRATION_DOCUMENTS } from './sources';
 import {
@@ -7,10 +8,16 @@ import {
   removeDocument,
   renameDocument,
   replaceDocument,
+  type UploadedDocument,
 } from './store';
 
 const PDF = new TextEncoder().encode('%PDF-1.7');
 const ZIP = new Uint8Array([0x50, 0x4b, 0x03, 0x04, 1]);
+
+const upload = (name: string, bytes: Uint8Array): UploadedDocument => ({
+  name,
+  content: new Blob([bytes as BlobPart]),
+});
 
 async function bytesOf(bucket: FakeR2Bucket, key: string): Promise<number[]> {
   const object = await bucket.get(key);
@@ -36,7 +43,7 @@ describe('magasin de documents publics (écriture)', () => {
       REGISTRATION_DOCUMENTS,
       {
         label: ' Bulletin 2027 ',
-        file: { name: 'Scan.PDF', bytes: PDF },
+        file: upload('Scan.PDF', PDF),
         max: 20,
       },
     );
@@ -63,10 +70,80 @@ describe('magasin de documents publics (écriture)', () => {
     expect(
       await addDocument(bucket as unknown as R2Bucket, REGISTRATION_DOCUMENTS, {
         label,
-        file: { name, bytes },
+        file: upload(name, bytes),
         max: 20,
       }),
     ).toEqual({ kind });
+  });
+
+  it('écrit le fichier reçu tel quel, sans copie', async () => {
+    const put = vi.spyOn(bucket, 'put');
+    const content = new Blob([PDF, new Uint8Array(1_000_000)]);
+    const r = await addDocument(
+      bucket as unknown as R2Bucket,
+      REGISTRATION_DOCUMENTS,
+      { label: 'Gros', file: { name: 'g.pdf', content }, max: 20 },
+    );
+    expect(r).toMatchObject({
+      kind: 'ok',
+      document: { sizeBytes: PDF.length + 1_000_000 },
+    });
+    expect(put.mock.calls[0]?.[0]).toBe('registration/Gros.pdf');
+    expect(put.mock.calls[0]?.[1]).toBe(content);
+    expect(
+      (await bytesOf(bucket, 'registration/Gros.pdf')).slice(0, PDF.length),
+    ).toEqual([...PDF]);
+  });
+
+  it.each([
+    ['accepte', 'f.zip', { kind: 'ok' }],
+    ['refuse', 'f.pdf', { kind: 'content-rejected' }],
+  ])(
+    'contrôle le type sur les premiers octets, sans lire tout le fichier (%s)',
+    async (_case, name, expected) => {
+      vi.spyOn(bucket, 'put').mockResolvedValue(undefined);
+      const content = new Blob([ZIP, new Uint8Array(1_000_000)]);
+      const slice = vi.spyOn(content, 'slice');
+      const reads = (['arrayBuffer', 'bytes', 'text', 'stream'] as const).map(
+        (method) => vi.spyOn(content, method),
+      );
+      expect(
+        await addDocument(
+          bucket as unknown as R2Bucket,
+          REGISTRATION_DOCUMENTS,
+          { label: 'Lu', file: { name, content }, max: 20 },
+        ),
+      ).toMatchObject(expected);
+      expect(slice).toHaveBeenCalledTimes(1);
+      expect(slice.mock.calls[0]?.[0]).toBe(0);
+      expect(slice.mock.calls[0]?.[1]).toBe(signatureBytesFor('zip'));
+      for (const read of reads) expect(read).not.toHaveBeenCalled();
+    },
+  );
+
+  it('remplace avec un gros ZIP valide : écrit le Blob reçu', async () => {
+    const put = vi.spyOn(bucket, 'put');
+    const content = new Blob([ZIP, new Uint8Array(1_000_000)]);
+    const r = await replaceDocument(
+      bucket as unknown as R2Bucket,
+      REGISTRATION_DOCUMENTS,
+      'Charte du club.pdf',
+      { name: 'c.zip', content },
+    );
+    expect(r.kind).toBe('ok');
+    expect(put.mock.calls[0]?.[0]).toBe('registration/Charte du club.zip');
+    expect(put.mock.calls[0]?.[1]).toBe(content);
+  });
+
+  it('renomme en flux : l’objet est réécrit depuis son corps R2', async () => {
+    const put = vi.spyOn(bucket, 'put');
+    await renameDocument(
+      bucket as unknown as R2Bucket,
+      REGISTRATION_DOCUMENTS,
+      'Charte du club.pdf',
+      'Règlement',
+    );
+    expect(put.mock.calls[0][1]).toBeInstanceOf(ReadableStream);
   });
 
   it('limite : seuls les documents admis comptent', async () => {
@@ -75,7 +152,7 @@ describe('magasin de documents publics (écriture)', () => {
     expect(
       await addDocument(b, PARTNERSHIP_DOCUMENTS, {
         label: 'Plaquette',
-        file: { name: 'p.pdf', bytes: PDF },
+        file: upload('p.pdf', PDF),
         max: 1,
       }),
     ).toEqual({ kind: 'limit-reached' });
@@ -84,7 +161,7 @@ describe('magasin de documents publics (écriture)', () => {
       (
         await addDocument(b, PARTNERSHIP_DOCUMENTS, {
           label: 'Plaquette',
-          file: { name: 'p.pdf', bytes: PDF },
+          file: upload('p.pdf', PDF),
           max: 1,
         })
       ).kind,
@@ -196,10 +273,7 @@ describe('magasin de documents publics (écriture)', () => {
       b,
       REGISTRATION_DOCUMENTS,
       'Charte du club.pdf',
-      {
-        name: 'n.PDF',
-        bytes: other,
-      },
+      upload('n.PDF', other),
     );
     expect(same).toEqual({
       kind: 'ok',
@@ -217,10 +291,7 @@ describe('magasin de documents publics (écriture)', () => {
       b,
       REGISTRATION_DOCUMENTS,
       'Charte du club.pdf',
-      {
-        name: 'n.zip',
-        bytes: ZIP,
-      },
+      upload('n.zip', ZIP),
     );
     expect(changed.kind).toBe('ok');
     expect(bucket.keys().filter((k) => k.startsWith('registration/'))).toEqual([
@@ -232,16 +303,20 @@ describe('magasin de documents publics (écriture)', () => {
   it('remplace : refuse un type ou un contenu invalide, sans toucher R2', async () => {
     const b = bucket as unknown as R2Bucket;
     expect(
-      await replaceDocument(b, REGISTRATION_DOCUMENTS, 'Charte du club.pdf', {
-        name: 'x.txt',
-        bytes: PDF,
-      }),
+      await replaceDocument(
+        b,
+        REGISTRATION_DOCUMENTS,
+        'Charte du club.pdf',
+        upload('x.txt', PDF),
+      ),
     ).toEqual({ kind: 'type-rejected' });
     expect(
-      await replaceDocument(b, REGISTRATION_DOCUMENTS, 'Charte du club.pdf', {
-        name: 'x.pdf',
-        bytes: ZIP,
-      }),
+      await replaceDocument(
+        b,
+        REGISTRATION_DOCUMENTS,
+        'Charte du club.pdf',
+        upload('x.pdf', ZIP),
+      ),
     ).toEqual({ kind: 'content-rejected' });
     expect(await bytesOf(bucket, 'registration/Charte du club.pdf')).toEqual([
       ...PDF,
@@ -252,10 +327,12 @@ describe('magasin de documents publics (écriture)', () => {
     const b = bucket as unknown as R2Bucket;
     bucket.put('registration/Charte du club.zip', ZIP);
     expect(
-      await replaceDocument(b, REGISTRATION_DOCUMENTS, 'Charte du club.pdf', {
-        name: 'n.zip',
-        bytes: new Uint8Array([0x50, 0x4b, 0x03, 0x04, 2]),
-      }),
+      await replaceDocument(
+        b,
+        REGISTRATION_DOCUMENTS,
+        'Charte du club.pdf',
+        upload('n.zip', new Uint8Array([0x50, 0x4b, 0x03, 0x04, 2])),
+      ),
     ).toEqual({ kind: 'name-taken' });
     expect(await bytesOf(bucket, 'registration/Charte du club.pdf')).toEqual([
       ...PDF,
@@ -268,16 +345,20 @@ describe('magasin de documents publics (écriture)', () => {
   it('remplace un document absent : not-found', async () => {
     const b = bucket as unknown as R2Bucket;
     expect(
-      await replaceDocument(b, REGISTRATION_DOCUMENTS, 'absent.pdf', {
-        name: 'x.pdf',
-        bytes: PDF,
-      }),
+      await replaceDocument(
+        b,
+        REGISTRATION_DOCUMENTS,
+        'absent.pdf',
+        upload('x.pdf', PDF),
+      ),
     ).toEqual({ kind: 'not-found' });
     expect(
-      await replaceDocument(b, REGISTRATION_DOCUMENTS, '../x.pdf', {
-        name: 'x.pdf',
-        bytes: PDF,
-      }),
+      await replaceDocument(
+        b,
+        REGISTRATION_DOCUMENTS,
+        '../x.pdf',
+        upload('x.pdf', PDF),
+      ),
     ).toEqual({ kind: 'not-found' });
   });
 
@@ -296,14 +377,16 @@ describe('magasin de documents publics (écriture)', () => {
     const b = bucket as unknown as R2Bucket;
     await addDocument(b, REGISTRATION_DOCUMENTS, {
       label: 'Neuf',
-      file: { name: 'n.pdf', bytes: PDF },
+      file: upload('n.pdf', PDF),
       max: 20,
     });
     await renameDocument(b, REGISTRATION_DOCUMENTS, 'Neuf.pdf', 'Renommé');
-    await replaceDocument(b, REGISTRATION_DOCUMENTS, 'Renommé.pdf', {
-      name: 'z.zip',
-      bytes: ZIP,
-    });
+    await replaceDocument(
+      b,
+      REGISTRATION_DOCUMENTS,
+      'Renommé.pdf',
+      upload('z.zip', ZIP),
+    );
     await removeDocument(b, REGISTRATION_DOCUMENTS, 'Renommé.zip');
     await removeDocument(b, REGISTRATION_DOCUMENTS, '../partners/logo.png');
     expect(bucket.keys().filter((k) => !k.startsWith('registration/'))).toEqual(
@@ -330,7 +413,7 @@ describe('magasin de documents publics (écriture)', () => {
     await expect(
       addDocument(bucket as unknown as R2Bucket, REGISTRATION_DOCUMENTS, {
         label: 'X',
-        file: { name: 'x.pdf', bytes: PDF },
+        file: upload('x.pdf', PDF),
         max: 20,
       }),
     ).rejects.toThrow();

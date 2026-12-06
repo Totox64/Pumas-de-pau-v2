@@ -20,7 +20,7 @@ import {
   renameDocument,
   replaceDocument,
   type DocumentWriteResult,
-  type UploadedFile,
+  type UploadedDocument,
 } from './store';
 
 /**
@@ -117,29 +117,32 @@ export function adminDocumentsRoutes<C extends string>(
     return c.json(body, status);
   };
 
-  const parseMultipart = async (
-    c: Context,
-  ): Promise<Record<string, unknown> | null> => {
+  /**
+   * The multipart fields, parsed once from the raw request: the raw body is
+   * not kept beside the file (`parseBody` would cache it).
+   */
+  const parseMultipart = async (c: Context): Promise<FormData | null> => {
     try {
-      return await c.req.parseBody();
+      return await c.req.formData();
     } catch {
       return null;
     }
   };
 
-  /** The uploaded file, or a ready error response. */
-  const readFile = async (
+  /** The uploaded document, or a ready error response. */
+  const uploadedDocumentOf = (
     c: Context,
-    body: Record<string, unknown>,
-  ): Promise<UploadedFile | Response> => {
-    const file = body['file'];
-    if (!(file instanceof File)) {
+    body: FormData,
+  ): UploadedDocument | Response => {
+    const files = body.getAll('file');
+    const file = files[0];
+    if (files.length !== 1 || !(file instanceof File)) {
       return fail(c, 400, 'DOCUMENT_CONTENT_REJECTED');
     }
     if (file.size > PUBLIC_DOCUMENT_MAX_BYTES) {
       return fail(c, 413, 'DOCUMENT_TOO_LARGE');
     }
-    return { name: file.name, bytes: new Uint8Array(await file.arrayBuffer()) };
+    return { name: file.name, content: file };
   };
 
   return new Hono<AppEnv>()
@@ -158,10 +161,11 @@ export function adminDocumentsRoutes<C extends string>(
     .post(path, admin, limit, async (c) => {
       const body = await parseMultipart(c);
       if (body === null) return fail(c, 400, 'DOCUMENT_CONTENT_REJECTED');
-      const file = await readFile(c, body);
+      const file = uploadedDocumentOf(c, body);
       if (file instanceof Response) return file;
-      const label = body['label'];
-      if (typeof label !== 'string') {
+      const labels = body.getAll('label');
+      const label = labels[0];
+      if (labels.length !== 1 || typeof label !== 'string') {
         return fail(c, 400, 'DOCUMENT_NAME_INVALID');
       }
       try {
@@ -201,7 +205,7 @@ export function adminDocumentsRoutes<C extends string>(
     .put(`${path}/:fileName`, admin, limit, async (c) => {
       const body = await parseMultipart(c);
       if (body === null) return fail(c, 400, 'DOCUMENT_CONTENT_REJECTED');
-      const file = await readFile(c, body);
+      const file = uploadedDocumentOf(c, body);
       if (file instanceof Response) return file;
       try {
         return respond(

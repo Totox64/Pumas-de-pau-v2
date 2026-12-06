@@ -66,6 +66,14 @@ function isSvg(bytes: Uint8Array): boolean {
   return /^<svg[\s>/]/.test(stripSvgPrologue(text));
 }
 
+/** Longest binary signature read: WebP's "WEBP" ends at byte 12. */
+const BINARY_SIGNATURE_BYTES = 12;
+
+/** How many leading bytes `matchesSignature` needs for this extension. */
+export function signatureBytesFor(extension: SignedExtension): number {
+  return extension === 'svg' ? SVG_SNIFF_BYTES : BINARY_SIGNATURE_BYTES;
+}
+
 /**
  * True when the first bytes fit the extension. svg: UTF-8 text whose root
  * element is <svg>, within the first 8 KB.

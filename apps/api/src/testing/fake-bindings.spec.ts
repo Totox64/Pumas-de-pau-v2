@@ -14,6 +14,16 @@ describe('FakeR2Bucket — écriture', () => {
     expect((await bucket.get('a/t.txt'))?.size).toBe(3);
   });
 
+  it('refuse un flux de longueur inconnue, accepte le corps d’un objet R2, comme R2', async () => {
+    const bucket = new FakeR2Bucket();
+    bucket.put('a', new Uint8Array([1, 2, 3]));
+    const unknown = new Response(new Uint8Array([9])).body as ReadableStream;
+    await expect(bucket.put('b', unknown)).rejects.toThrow();
+    const object = await bucket.get('a');
+    await bucket.put('c', object?.body as ReadableStream);
+    expect((await bucket.get('c'))?.size).toBe(3);
+  });
+
   it('supprime et liste les clés triées', async () => {
     const bucket = new FakeR2Bucket();
     bucket.put('b', 'x');

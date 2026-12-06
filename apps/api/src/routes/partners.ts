@@ -18,9 +18,8 @@ import { noStore } from '../http/no-store';
 import { readJson } from '../http/request';
 import { error } from '../http/responses';
 import { requireRole } from '../middleware/auth';
-import { deleteLogo, storeLogo } from '../partners/logos';
+import { deleteLogo, storeLogo, type UploadedLogo } from '../partners/logos';
 import { PartnerRepository } from '../partners/partners';
-import type { UploadedFile } from '../public-documents/store';
 
 /** Multipart overhead allowed on top of the logo itself. */
 const MULTIPART_OVERHEAD_BYTES = 16_384;
@@ -59,26 +58,33 @@ interface PartnerFields {
   readonly logo: File | null;
 }
 
+/** The field's only value; null when it is absent or sent twice. */
+function single(body: FormData, key: string): FormDataEntryValue | null {
+  const values = body.getAll(key);
+  return values.length === 1 ? (values[0] ?? null) : null;
+}
+
 /** The validated form fields, or a ready error response. */
 async function readFields(c: Context): Promise<PartnerFields | Response> {
-  let body: Record<string, unknown>;
+  let body: FormData;
   try {
-    body = await c.req.parseBody();
+    body = await c.req.formData();
   } catch {
     return fail(c, 400, CODES.VALIDATION_ERROR);
   }
+  const rawName = single(body, 'name');
+  const rawUrl = single(body, 'url');
   const name =
-    typeof body['name'] === 'string'
-      ? normalizePartnerName(body['name'])
-      : null;
-  const url =
-    typeof body['url'] === 'string' ? normalizePartnerUrl(body['url']) : null;
-  const group = body['group'];
-  const logo = body['logo'];
+    typeof rawName === 'string' ? normalizePartnerName(rawName) : null;
+  const url = typeof rawUrl === 'string' ? normalizePartnerUrl(rawUrl) : null;
+  const group = single(body, 'group');
+  const logos = body.getAll('logo');
+  const logo = logos[0];
   if (
     name === null ||
     url === null ||
     !isPartnerGroupKey(group) ||
+    logos.length > 1 ||
     (logo !== undefined && !(logo instanceof File))
   ) {
     return fail(c, 400, CODES.VALIDATION_ERROR);
@@ -86,7 +92,7 @@ async function readFields(c: Context): Promise<PartnerFields | Response> {
   return { name, url, group, logo: logo ?? null };
 }
 
-async function readLogo(file: File): Promise<UploadedFile> {
+async function readLogo(file: File): Promise<UploadedLogo> {
   return { name: file.name, bytes: new Uint8Array(await file.arrayBuffer()) };
 }
 

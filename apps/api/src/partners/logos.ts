@@ -3,7 +3,12 @@ import {
   type PartnerLogoExtension,
 } from '@pumas/shared-contracts';
 import { matchesSignature } from '../http/file-signature';
-import type { UploadedFile } from '../public-documents/store';
+
+/** A partner logo as received, read in full. */
+export interface UploadedLogo {
+  readonly name: string;
+  readonly bytes: Uint8Array;
+}
 
 /** R2 prefix of the partner logos; nothing is read or written elsewhere. */
 export const PARTNER_LOGOS_PREFIX = 'partners/';
@@ -34,7 +39,7 @@ const hasSeparator = (fileName: string): boolean =>
 /** Stores under `partners/<random uuid>.<extension>`; throws when R2 fails. */
 export async function storeLogo(
   bucket: R2Bucket,
-  file: UploadedFile,
+  file: UploadedLogo,
 ): Promise<StoreLogoResult> {
   const extension = partnerLogoExtensionOf(file.name);
   if (extension === null) return { kind: 'type-rejected' };

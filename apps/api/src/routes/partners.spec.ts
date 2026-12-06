@@ -221,6 +221,19 @@ describe('administration des partenaires (bureau-admin)', () => {
       expect(db.partners).toHaveLength(0);
     });
 
+    it.each(['name', 'url', 'group', 'logo'])(
+      'refuse un champ %s en double (400) sans rien écrire',
+      async (key) => {
+        const data = form(valid());
+        data.append(key, key === 'logo' ? png('autre.png') : 'doublon');
+        const res = await admin(BASE, { method: 'POST', body: data });
+        expect(res.status).toBe(400);
+        expect(await codeOf(res)).toBe('PARTNERS_VALIDATION_ERROR');
+        expect(logoKeys()).toEqual([]);
+        expect(db.partners).toHaveLength(0);
+      },
+    );
+
     it('refuse un type de logo non admis', async () => {
       const res = await post({ ...valid(), logo: png('logo.gif') });
       expect(res.status).toBe(400);

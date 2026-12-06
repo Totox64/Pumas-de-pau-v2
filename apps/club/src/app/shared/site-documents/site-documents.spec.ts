@@ -230,7 +230,7 @@ describe('SiteDocuments — contrôle du fichier avant tout dialogue', () => {
       sizedFile('notes.txt'),
       'Type de fichier refusé. Formats admis : PDF, ZIP, DOCX, ODT.',
     ],
-    [sizedFile('lourd.pdf', 10_000_001), 'Ce fichier dépasse 10 Mo.'],
+    [sizedFile('lourd.pdf', 50_000_001), 'Ce fichier dépasse 50 Mo.'],
     [sizedFile('vide.pdf', 0), 'Ce fichier est vide.'],
   ] as const) {
     it(`${file.name} : « ${message} » sous la liste, sans dialogue`, async () => {
