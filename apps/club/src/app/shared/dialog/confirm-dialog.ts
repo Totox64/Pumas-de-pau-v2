@@ -1,4 +1,6 @@
 import { Component, computed, inject, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { FormControl } from '@angular/forms';
 import {
   MAT_DIALOG_DATA,
   MatDialog,
@@ -8,6 +10,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { map, type Observable } from 'rxjs';
+import { PasswordField } from '../password-field/password-field';
 import { ChoiceCards, type ChoiceCard } from './choice-cards';
 import type { DialogAction, DialogTone } from './dialog-action';
 import { DialogFrame } from './dialog-frame';
@@ -96,6 +99,7 @@ export const GENERIC_FAILURE = 'L’opération a échoué. Réessayez.';
     MatFormFieldModule,
     MatIconModule,
     MatInputModule,
+    PasswordField,
   ],
   template: `
     <app-dialog-frame
@@ -172,19 +176,13 @@ export const GENERIC_FAILURE = 'L’opération a échoué. Réessayez.';
           </mat-form-field>
         }
         @if (data.passwordLabel; as label) {
-          <mat-form-field appearance="outline" class="confirm__field">
-            <mat-label>{{ label }}</mat-label>
-            <input
-              matInput
-              type="password"
-              data-testid="confirm-password"
-              cdkFocusInitial
-              autocomplete="current-password"
-              [disabled]="running()"
-              [value]="password()"
-              (input)="password.set($any($event.target).value)"
-            />
-          </mat-form-field>
+          <app-password-field
+            [control]="passwordControl"
+            [label]="label"
+            autocomplete="current-password"
+            testId="confirm-password"
+            [initialFocus]="true"
+          />
         }
         @if (error(); as message) {
           <p class="confirm__error" role="alert">{{ message }}</p>
@@ -278,7 +276,12 @@ export class ConfirmDialog {
   protected readonly typed = signal('');
   protected readonly running = signal(false);
   protected readonly error = signal<string | null>(null);
-  protected readonly password = signal('');
+  protected readonly passwordControl = new FormControl('', {
+    nonNullable: true,
+  });
+  protected readonly password = toSignal(this.passwordControl.valueChanges, {
+    initialValue: '',
+  });
   /** Initial focus: the password or confirm word, else the scope choice, else Cancel. */
   protected readonly initialFocus: 'word' | 'choice' | 'cancel' = this.data
     .confirmWord
@@ -346,6 +349,8 @@ export class ConfirmDialog {
    */
   private setRunning(running: boolean): void {
     this.running.set(running);
+    if (running) this.passwordControl.disable();
+    else this.passwordControl.enable();
     this.ref.disableClose = running;
   }
 }
