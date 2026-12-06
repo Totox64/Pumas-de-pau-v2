@@ -132,6 +132,20 @@ describe('PasswordField', () => {
     expect(input('second').type).toBe('password');
   });
 
+  it('appuyer sur l’œil laisse le focus dans le champ', () => {
+    const { input, eye } = setup();
+    input('first').focus();
+    const press = new MouseEvent('mousedown', {
+      bubbles: true,
+      cancelable: true,
+    });
+
+    eye('first').dispatchEvent(press);
+
+    expect(press.defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(input('first'));
+  });
+
   it('basculer garde la saisie et ne touche pas le champ', () => {
     const { host, input, eye, errors, type, click } = setup();
 

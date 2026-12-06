@@ -1,4 +1,5 @@
 import {
+  ChangeDetectionStrategy,
   ChangeDetectorRef,
   Component,
   inject,
@@ -20,7 +21,9 @@ import { EMPTY, merge, type Observable, switchMap } from 'rxjs';
 /**
  * The club app's single password field (DT-069): a Material outline field
  * with an eye button that shows or masks the input, each field on its own,
- * masked again whenever the component is created. It binds the page's own
+ * masked again whenever the component is created. Pressing the eye keeps the
+ * focus in the input: no blur, so the field is not marked touched mid-typing
+ * and the mobile keyboard stays open. It binds the page's own
  * control, so Material's error state (touched or parent form submitted) and
  * its required marker (from `Validators.required`) stay those of a plain
  * field. Errors carried by the form (e.g. a confirmation mismatch) stay on the
@@ -32,6 +35,7 @@ import { EMPTY, merge, type Observable, switchMap } from 'rxjs';
  */
 @Component({
   selector: 'app-password-field',
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     ReactiveFormsModule,
     MatButtonModule,
@@ -60,6 +64,7 @@ import { EMPTY, merge, type Observable, switchMap } from 'rxjs';
           shown() ? 'Masquer le mot de passe' : 'Afficher le mot de passe'
         "
         [attr.aria-pressed]="shown()"
+        (mousedown)="$event.preventDefault()"
         (click)="shown.set(!shown())"
       >
         <mat-icon>{{ shown() ? 'visibility_off' : 'visibility' }}</mat-icon>
