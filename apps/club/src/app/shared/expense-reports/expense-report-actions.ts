@@ -26,6 +26,7 @@ import {
 } from '@pumas/shared-contracts';
 import { ExpenseReportsService } from '../../core/expense-reports/expense-reports.service';
 import { openConfirmDialog } from '../dialog/confirm-dialog';
+import { downloadFile } from '../download/download-file';
 import { SnackService } from '../snack-bar/snack.service';
 import { openExpenseDetailDialog } from './expense-report-detail-dialog';
 import { openExpenseReportDialog } from './expense-report-dialog';
@@ -34,7 +35,6 @@ import { expenseFailureMessage } from './expense-messages';
 import type { ArchiveTicket } from './export/expense-report-archive';
 
 const SNACK_DURATION_MS = 4000;
-const REVOKE_DELAY_MS = 10_000;
 const EXPORT_FAILED_MESSAGE = 'Export impossible, réessayez plus tard.';
 
 /**
@@ -208,15 +208,11 @@ export class ExpenseReportActions {
   }
 
   private download(fileName: string, bytes: Uint8Array): void {
-    const url = URL.createObjectURL(
+    downloadFile(
+      this.document,
+      fileName,
       new Blob([bytes as BlobPart], { type: 'application/zip' }),
     );
-    const link = this.document.createElement('a');
-    link.href = url;
-    link.download = fileName;
-    link.click();
-    // Released later: some browsers still read the blob after `click()`.
-    setTimeout(() => URL.revokeObjectURL(url), REVOKE_DELAY_MS);
   }
 
   private fail(err: unknown): void {

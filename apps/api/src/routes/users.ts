@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import {
   AUTH_ERROR_CODES,
+  EMPTY_CONTACT_DETAILS,
   clubToday,
   hasRole,
   isMinorAt,
@@ -33,6 +34,7 @@ import {
   gainedTeamIds,
 } from '../attendance/team-joined-convocation';
 import { runInBackground } from '../http/background-task';
+import { contactDetailsOf } from '../contact-details/emergency-contacts';
 import { FamilyRepository } from '../family/family-repository';
 import {
   effectiveChildrenOf,
@@ -129,6 +131,7 @@ function soleParentMessage(
  * simultaneous admins is accepted).
  */
 export const usersRoute = new Hono<AppEnv>()
+  .use('/users', noStore)
   .get('/users', requireRole('bureau-admin'), async (c) => {
     const users = new UserRepository(c.env.DB);
     const now = new Date();
@@ -138,13 +141,26 @@ export const usersRoute = new Hono<AppEnv>()
       new FamilyRepository(c.env.DB).allLinks(),
     ]);
     const family = effectiveLinkIndex(list, links, now);
+    const contactDetails = contactDetailsOf(
+      list,
+      links,
+      new Map(list.map((u) => [u.id, u])),
+      now,
+    );
     const body: UsersListResponse = {
       accounts: list.map((u) =>
-        toAccountDto(u, now, states.get(u.id), family.get(u.id)),
+        toAccountDto(
+          u,
+          contactDetails.get(u.id) ?? EMPTY_CONTACT_DETAILS,
+          now,
+          states.get(u.id),
+          family.get(u.id),
+        ),
       ),
     };
     return c.json(body, 200);
   })
+  .use('/users/:id', noStore)
   .put('/users/:id', requireRole('bureau-admin'), async (c) => {
     const id = c.req.param('id');
     const users = new UserRepository(c.env.DB);

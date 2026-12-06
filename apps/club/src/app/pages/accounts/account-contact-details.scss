@@ -1,0 +1,91 @@
+@use '../../shared/styles/components' as charter;
+
+// "Coordonnées" / "Contacts d'urgence" zones of the account dialog (design
+// screen 05 B): set apart by a rule like the "Parents" and "Mot de passe"
+// zones that follow them.
+:host {
+  display: contents;
+}
+
+.account-contact-details__zone {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-top: var(--space-6);
+  padding-top: var(--space-6);
+  border-top: 1px solid var(--grey-200);
+}
+.account-contact-details__title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  mat-icon {
+    width: 18px;
+    height: 18px;
+    font-size: 18px;
+    color: var(--pumas-gold-text);
+  }
+}
+
+.account-contact-details__facts {
+  margin: 0;
+}
+.account-contact-details__fact {
+  display: grid;
+  grid-template-columns: 132px minmax(0, 1fr);
+  gap: var(--space-4);
+  align-items: baseline;
+  padding: 11px 0;
+  & + & {
+    border-top: 1px solid var(--grey-50);
+  }
+  dt {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--grey-700);
+  }
+  dd {
+    margin: 0;
+    font-size: 15px;
+    line-height: 1.45;
+  }
+  @media (max-width: 959.98px) {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 3px;
+  }
+}
+.account-contact-details__line {
+  display: block;
+}
+
+.account-contact-details__contacts {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.account-contact-details__contact {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  font-size: 14.5px;
+}
+.account-contact-details__phone {
+  margin-left: auto;
+}
+.account-contact-details__tag {
+  @include charter.badge;
+  white-space: nowrap;
+}
+
+.account-contact-details__none {
+  margin: 0;
+  font-size: 15px;
+  color: var(--grey-700);
+}

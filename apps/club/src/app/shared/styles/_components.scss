@@ -13,7 +13,7 @@
 //   stylesheet: they emit shared class names (`<block>__filters`…), so they
 //   require the emulated encapsulation. Never include them under
 //   `ViewEncapsulation.None` (the classes would apply app-wide).
-// - Element mixins (`text-link`, `filter-dot`), included inside the
+// - Element mixins (`text-link`, `filter-dot`, `badge`), included inside the
 //   element's own rule.
 
 // Filter chips: active in black / white, inactive on `--grey-50` with a
@@ -109,4 +109,19 @@
   height: 8px;
   border-radius: 999px;
   background: var(--pumas-gold);
+}
+
+// Small gold-pale mark next to a name ("Mineur", "Parent"): label font in
+// capitals on a gold-light border. Included inside the mark's own rule.
+@mixin badge {
+  padding: 3px 7px;
+  border-radius: var(--radius-card);
+  background: var(--pumas-gold-pale);
+  border: 1px solid var(--pumas-gold-light);
+  font-family: var(--font-label);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink);
 }

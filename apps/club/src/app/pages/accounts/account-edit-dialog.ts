@@ -51,6 +51,7 @@ import { DialogFrame } from '../../shared/dialog/dialog-frame';
 import { DESKTOP_DIALOG_CONFIG } from '../../shared/dialog/dialog-config';
 import { accountDeleteConfirmation } from './account-delete-confirmation';
 import { AccountFamily } from './account-family';
+import { AccountContactDetails } from './account-contact-details';
 import {
   PasswordResetLinkDialog,
   type PasswordResetLinkDialogData,
@@ -100,7 +101,10 @@ function integerOrNull(
  * `LAST_ADMIN_FORBIDDEN`, `SELF_DEMOTION_FORBIDDEN`, `USER_NOT_FOUND`). Input
  * is never lost.
  *
- * "Parents" / "Enfants" zones (design screen 08, DF-021), between the form
+ * "Coordonnées" / "Contacts d'urgence" zones (design screen 05 B, DF-024),
+ * right after the form: read-only, never part of the saved body.
+ *
+ * "Parents" / "Enfants" zones (design screen 08, DF-021), between those
  * and the password zone: each link or unlink applies at once, independently
  * of the form, and `familyChanged` tells the page to reload its list.
  *
@@ -120,6 +124,7 @@ function integerOrNull(
     ReactiveFormsModule,
     MatButtonModule,
     MatCheckboxModule,
+    AccountContactDetails,
     AccountFamily,
     DialogFrame,
     MatFormFieldModule,

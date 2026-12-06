@@ -190,35 +190,68 @@ describe('FamilyRepository — SQL réel sur les migrations réelles', () => {
     expect(await repo.linksOf([])).toEqual([]);
   });
 
-  it('updateChildIdentity remplace prénom, nom et date', async () => {
-    linkRow('kid', 'p1');
+  const contacts = (id: string) =>
+    db
+      .prepare(
+        'SELECT phone, address_street, address_postal_code, address_city, emergency_contact1_name, emergency_contact1_phone, emergency_contact2_name, emergency_contact2_phone FROM users WHERE id = ?',
+      )
+      .get(id);
+  const update = {
+    firstName: 'Nora',
+    lastName: 'Iribarne',
+    birthDate: yearsAgo(9),
+  };
+  const contactDetails = {
+    phone: '0612345678',
+    address: { street: '1 rue des Pumas', postalCode: '64000', city: 'Pau' },
+    enteredContacts: [
+      { name: 'Alice Martin', phone: '0511223344' },
+      { name: 'Bob Martin', phone: '+34600111222' },
+    ],
+  };
 
-    expect(
-      await repo.updateChildIdentity(kidLink, {
-        firstName: 'Nora',
-        lastName: 'Iribarne',
-        birthDate: yearsAgo(9),
-      }),
-    ).toBe(true);
+  it('updateChild remplace prénom, nom et date, coordonnées intactes sans groupe', async () => {
+    linkRow('kid', 'p1');
+    const before = contacts('kid');
+
+    expect(await repo.updateChild(kidLink, update)).toBe(true);
 
     expect(identity('kid')).toEqual({
       first_name: 'Nora',
       last_name: 'Iribarne',
       birth_date: yearsAgo(9),
     });
+    expect(contacts('kid')).toEqual(before);
   });
 
-  it('updateChildIdentity n’écrit rien sans le lien', async () => {
-    const before = identity('kid');
+  it('updateChild avec le groupe écrit les 8 colonnes des coordonnées', async () => {
+    linkRow('kid', 'p1');
 
-    expect(
-      await repo.updateChildIdentity(kidLink, {
-        firstName: 'Nora',
-        lastName: 'Iribarne',
-        birthDate: yearsAgo(9),
-      }),
-    ).toBe(false);
-    expect(identity('kid')).toEqual(before);
+    expect(await repo.updateChild(kidLink, { ...update, contactDetails })).toBe(
+      true,
+    );
+
+    expect(contacts('kid')).toEqual({
+      phone: '0612345678',
+      address_street: '1 rue des Pumas',
+      address_postal_code: '64000',
+      address_city: 'Pau',
+      emergency_contact1_name: 'Alice Martin',
+      emergency_contact1_phone: '0511223344',
+      emergency_contact2_name: 'Bob Martin',
+      emergency_contact2_phone: '+34600111222',
+    });
+  });
+
+  it('updateChild n’écrit rien sans le lien, ni identité ni coordonnées', async () => {
+    const before = { identity: identity('kid'), contacts: contacts('kid') };
+
+    expect(await repo.updateChild(kidLink, { ...update, contactDetails })).toBe(
+      false,
+    );
+    expect({ identity: identity('kid'), contacts: contacts('kid') }).toEqual(
+      before,
+    );
   });
 
   it('deleteChild supprime le compte, seulement par son lien', async () => {

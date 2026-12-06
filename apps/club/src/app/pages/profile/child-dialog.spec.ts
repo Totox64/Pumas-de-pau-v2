@@ -9,7 +9,11 @@ import {
 import { MatTooltip } from '@angular/material/tooltip';
 import { By } from '@angular/platform-browser';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
-import { AUTH_ERROR_CODES, type ChildDto } from '@pumas/shared-contracts';
+import {
+  AUTH_ERROR_CODES,
+  EMPTY_CONTACT_DETAILS,
+  type ChildDto,
+} from '@pumas/shared-contracts';
 import { EMPTY, Subject, of, throwError, type Observable } from 'rxjs';
 import { vi } from 'vitest';
 import { ChildrenService } from '../../core/profile/children.service';
@@ -22,7 +26,7 @@ import {
 import { SnackService } from '../../shared/snack-bar/snack.service';
 import { ChildDialog } from './child-dialog';
 
-const PARENT = { firstName: 'Julien', lastName: 'Etcheverry' };
+const PARENT = { id: 'p1', firstName: 'Julien', lastName: 'Etcheverry' };
 
 const LEA: ChildDto = {
   id: 'k1',
@@ -36,6 +40,7 @@ const LEA: ChildDto = {
   licenceNumber: 2023417,
   otherParent: { firstName: 'Marie', lastName: 'Etcheverry' },
   lastBureauAdmin: false,
+  contactDetails: EMPTY_CONTACT_DETAILS,
 };
 
 const HUGO: ChildDto = {
@@ -117,6 +122,17 @@ function setInput(el: HTMLElement, name: string, value: string): void {
   input.dispatchEvent(new Event('input'));
 }
 
+/** The identity-form inputs use `formControlName`; the shared fields use `formControl`. */
+function setPhone(el: HTMLElement, value: string): void {
+  const field = Array.from(el.querySelectorAll('mat-form-field')).find(
+    (f) => f.querySelector('mat-label')?.textContent?.trim() === 'Téléphone',
+  );
+  const input = field?.querySelector('input');
+  if (!input) throw new Error('No phone field');
+  input.value = value;
+  input.dispatchEvent(new Event('input'));
+}
+
 function button(el: HTMLElement, testId: string): HTMLButtonElement | null {
   return el.querySelector<HTMLButtonElement>(`[data-testid="${testId}"]`);
 }
@@ -187,6 +203,7 @@ describe('ChildDialog', () => {
       firstName: 'Hugo-Jean',
       lastName: 'Etcheverry',
       birthDate: '2017-09-02',
+      contactDetails: { phone: null, address: null, enteredContacts: [] },
     });
     expect(close).toHaveBeenCalledWith(updated);
     expect(snack.show).toHaveBeenCalledWith(
@@ -251,6 +268,79 @@ describe('ChildDialog', () => {
       el.querySelectorAll('.app-dialog__actions button'),
     ).map(text);
     expect(actions).toEqual(['Fermer', 'key Donner l’accès']);
+  });
+
+  it('un mineur a les sections Coordonnées et Contacts d’urgence entre l’identité et l’accès', () => {
+    const { el } = setup(LEA);
+    const titles = Array.from(el.querySelectorAll('h3')).map((h) => text(h));
+
+    expect(titles.slice(0, 4)).toEqual([
+      'Identité',
+      'Coordonnées',
+      "Contacts d'urgence",
+      'key Accès à l’application',
+    ]);
+  });
+
+  it('les contacts des parents sont en lecture seule, l’appelant suivi de « · vous »', () => {
+    const { el } = setup({
+      ...LEA,
+      contactDetails: {
+        ...EMPTY_CONTACT_DETAILS,
+        emergencyContacts: [
+          {
+            name: 'Julien Etcheverry',
+            phone: '0612345678',
+            parentId: 'p1',
+          },
+          { name: 'Marie Etcheverry', phone: '0698765432', parentId: 'p2' },
+        ],
+      },
+    });
+    const content = text(el);
+
+    expect(content).toContain('Julien Etcheverry · vous');
+    expect(content).toContain('Marie Etcheverry');
+    expect(el.querySelectorAll('[data-testid="parent-contact"]').length).toBe(
+      2,
+    );
+  });
+
+  it('modifier seulement le téléphone active Enregistrer et l’envoie', () => {
+    const { fixture, el, children } = setup(HUGO);
+    children.update.mockReturnValue(of(HUGO));
+
+    expect(button(el, 'save')?.disabled).toBe(true);
+    setPhone(el, '06 12 34 56 78');
+    fixture.detectChanges();
+    expect(button(el, 'save')?.disabled).toBe(false);
+    button(el, 'save')?.click();
+
+    expect(children.update).toHaveBeenCalledWith(
+      'k2',
+      expect.objectContaining({
+        contactDetails: {
+          phone: '0612345678',
+          address: null,
+          enteredContacts: [],
+        },
+      }),
+    );
+  });
+
+  it('un téléphone invalide garde Enregistrer inactif', () => {
+    const { fixture, el } = setup(HUGO);
+    setPhone(el, '123');
+    fixture.detectChanges();
+
+    expect(button(el, 'save')?.disabled).toBe(true);
+  });
+
+  it('un majeur sans accès n’a ni coordonnées ni contacts d’urgence', () => {
+    const { el } = setup(NATHAN);
+
+    expect(text(el)).not.toContain('Coordonnées');
+    expect(text(el)).not.toContain("Contacts d'urgence");
   });
 
   it('ni rôles ni diplômes ne sont affichés', () => {

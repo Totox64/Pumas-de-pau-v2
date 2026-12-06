@@ -1,3 +1,4 @@
+import { vi } from 'vitest';
 import { hashPassword, verifyPassword } from '../auth/password';
 import { PasswordResetRepository } from '../auth/password-reset-repository';
 import { EmailAlreadyUsedError, UserRepository } from '../auth/users';
@@ -54,6 +55,66 @@ describe('ProfileRepository', () => {
     await expect(
       repo.saveProfile(user.id, identity('taken@example.com')),
     ).rejects.toBeInstanceOf(EmailAlreadyUsedError);
+  });
+
+  it('saveProfile avec coordonnées : identité puis coordonnées en un seul batch', async () => {
+    const { db, repo, users } = setup();
+    const user = await seed(users, 'lea@example.com');
+    const batch = vi.spyOn(db, 'batch');
+    await repo.saveProfile(user.id, identity('lea@example.com'), {
+      phone: '0645217890',
+      address: {
+        street: '12 rue des Pyrénées',
+        postalCode: '64000',
+        city: 'Pau',
+      },
+      enteredContacts: [
+        { name: 'Jean Bidegain', phone: '0612345678' },
+        { name: 'Ana Etche', phone: '+34612345678' },
+      ],
+    });
+    expect(batch).toHaveBeenCalledTimes(1);
+    expect(batch.mock.calls[0][0]).toHaveLength(2);
+    expect((await users.findById(user.id))?.contactDetails).toEqual({
+      phone: '0645217890',
+      address: {
+        street: '12 rue des Pyrénées',
+        postalCode: '64000',
+        city: 'Pau',
+      },
+      enteredContacts: [
+        { name: 'Jean Bidegain', phone: '0612345678' },
+        { name: 'Ana Etche', phone: '+34612345678' },
+      ],
+    });
+  });
+
+  it('saveProfile sans coordonnées laisse les colonnes intactes', async () => {
+    const { db, repo, users } = setup();
+    const user = await seed(users, 'lea@example.com');
+    db.users[0].phone = '0645217890';
+    db.users[0].emergency_contact1_name = 'Jean Bidegain';
+    db.users[0].emergency_contact1_phone = '0612345678';
+    await repo.saveProfile(user.id, identity('lea@example.com'));
+    expect(db.users[0]).toMatchObject({
+      phone: '0645217890',
+      emergency_contact1_name: 'Jean Bidegain',
+      emergency_contact1_phone: '0612345678',
+    });
+  });
+
+  it('saveProfile avec coordonnées vers l’email d’un autre compte lève EmailAlreadyUsedError', async () => {
+    const { repo, users } = setup();
+    const user = await seed(users, 'lea@example.com');
+    await seed(users, 'taken@example.com');
+    await expect(
+      repo.saveProfile(user.id, identity('taken@example.com'), {
+        phone: '0645217890',
+        address: null,
+        enteredContacts: [],
+      }),
+    ).rejects.toBeInstanceOf(EmailAlreadyUsedError);
+    expect((await users.findById(user.id))?.contactDetails.phone).toBeNull();
   });
 
   it('setPassword incrémente la génération de session', async () => {

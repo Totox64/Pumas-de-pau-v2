@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { EMPTY_CONTACT_DETAILS } from '@pumas/shared-contracts';
 import type { ProfileDto } from '@pumas/shared-contracts';
 import { ProfileClubInfo } from './profile-club-info';
 
@@ -45,6 +46,7 @@ const PROFILE: ProfileDto = {
       expiresAt: null,
     },
   ],
+  contactDetails: EMPTY_CONTACT_DETAILS,
 };
 
 const EMPTY: ProfileDto = {

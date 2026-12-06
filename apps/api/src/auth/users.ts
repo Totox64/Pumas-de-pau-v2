@@ -1,13 +1,20 @@
 import { DIPLOMA_CODES, ageAt, clubNow, isRole } from '@pumas/shared-contracts';
 import type {
   AccountDto,
+  ContactDetails,
+  ContactDetailsDto,
   DiplomaCode,
   HeldDiplomaDto,
   Role,
   UpdateAccountRequest,
   UserDto,
 } from '@pumas/shared-contracts';
+import {
+  contactDetailsOf,
+  type ContactDetailsRow,
+} from '../contact-details/contact-details-sql';
 import type { StoredPassword } from './password';
+import { UPDATED_AT } from './updated-at';
 
 /**
  * Access to the `users` / `user_roles` / `user_teams` tables (D1). Encapsulates
@@ -28,6 +35,8 @@ export interface UserRecord {
   readonly playedTeamIds: string[];
   /** Held diplomas with their obtained date, in contract order. */
   readonly diplomas: HeldDiplomaDto[];
+  /** Phone, address and typed emergency contacts (DF-024). */
+  readonly contactDetails: ContactDetails;
   /** `null` exactly when {@link email} is `null`. */
   readonly password: StoredPassword | null;
   /** Bumped to invalidate every session issued before (DT-005). */
@@ -58,7 +67,7 @@ export type UpdateAccountInput = Omit<UpdateAccountRequest, 'playedTeamIds'> & {
   readonly playedTeamIds: readonly string[];
 };
 
-interface UserRow {
+interface UserRow extends ContactDetailsRow {
   id: string;
   email: string | null;
   password_hash: string | null;
@@ -106,6 +115,7 @@ function toRecord(
     teamIds,
     playedTeamIds,
     diplomas,
+    contactDetails: contactDetailsOf(row),
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     password:
@@ -151,9 +161,13 @@ export interface PasswordResetState {
   readonly linkExpiresAt: string | null;
 }
 
-/** Row of the accounts page (age computed at read time). */
+/**
+ * Row of the accounts page (age computed at read time). `contactDetails` is
+ * required: the caller resolves the emergency contacts.
+ */
 export function toAccountDto(
   user: UserRecord,
+  contactDetails: ContactDetailsDto,
   now: Date = new Date(),
   reset: PasswordResetState = { requestedAt: null, linkExpiresAt: null },
   family: {
@@ -179,6 +193,7 @@ export function toAccountDto(
     passwordResetLinkExpiresAt: reset.linkExpiresAt,
     parentIds: [...family.parentIds],
     childIds: [...family.childIds],
+    contactDetails,
   };
 }
 
@@ -205,9 +220,6 @@ export class LicenceAlreadyUsedError extends Error {
     this.name = 'LicenceAlreadyUsedError';
   }
 }
-
-/** `SET` fragment stamping `users.updated_at`, shared by the repositories writing `users`. */
-export const UPDATED_AT = "updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')";
 
 /**
  * D1 error raised by a `UNIQUE` constraint on exactly `column` (e.g.

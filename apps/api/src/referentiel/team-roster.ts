@@ -1,4 +1,6 @@
 import { isMinorAt, type RosterPlayerDto } from '@pumas/shared-contracts';
+import { UserRepository } from '../auth/users';
+import { loadContactDetails } from '../contact-details/emergency-contacts';
 
 // "The players of a team" as read by the Effectif page and by
 // `GET /events/teams/:id/joueurs`: accounts with the `joueur` role that play in
@@ -45,16 +47,29 @@ export class TeamRosterRepository {
     }));
   }
 
-  /** The roster projection: `isMinor` derived at `now`, birth date dropped. */
+  /**
+   * The roster projection: `isMinor` derived at `now`, birth date dropped,
+   * phone and effective emergency contacts added. The address never leaves.
+   */
   async players(
     teamId: string,
     now: Date = new Date(),
   ): Promise<RosterPlayerDto[]> {
-    return (await this.accounts(teamId)).map((account) => ({
-      id: account.id,
-      firstName: account.firstName,
-      lastName: account.lastName,
-      isMinor: isMinorAt(account.birthDate, now),
-    }));
+    const accounts = await this.accounts(teamId);
+    const users = await new UserRepository(this.db).findByIds(
+      accounts.map((a) => a.id),
+    );
+    const details = await loadContactDetails(this.db, users, now);
+    return accounts.map((account) => {
+      const contact = details.get(account.id);
+      return {
+        id: account.id,
+        firstName: account.firstName,
+        lastName: account.lastName,
+        isMinor: isMinorAt(account.birthDate, now),
+        phone: contact?.phone ?? null,
+        emergencyContacts: contact?.emergencyContacts ?? [],
+      };
+    });
   }
 }

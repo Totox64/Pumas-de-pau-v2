@@ -2,6 +2,7 @@ import { BreakpointObserver, Breakpoints } from '@angular/cdk/layout';
 import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import {
   Component,
+  DOCUMENT,
   ElementRef,
   OnInit,
   afterRenderEffect,
@@ -26,6 +27,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import {
   ACCOUNT_FILTERS,
   ACCOUNT_FILTER_QUERY_PARAM,
+  clubToday,
   isAccountFilter,
   isUnlinkedMinor,
   type AccountDto,
@@ -68,6 +70,8 @@ import {
   injectResizeCount,
 } from '../../shared/cut-text/cut-text';
 import { fitRoleCount, type RoleFitWidths } from './fit-role-count';
+import { downloadFile } from '../../shared/download/download-file';
+import { accountsCsv, accountsCsvFileName } from './accounts-csv';
 
 /**
  * Filter chip labels. Exhaustive: a new role in `ROLES` does not compile
@@ -89,7 +93,8 @@ const FILTER_LABELS: Record<AccountFilter, string> = {
  * a Diplômes column after Rôles. The roles of an account hold on one line,
  * in display order, the ones that do not fit summarized by a "+N" chip.
  * A "Mot de passe oublié" tag marks the accounts with a pending reset
- * request (DF-020).
+ * request (DF-020). "Exporter (CSV)" downloads every loaded account with its
+ * contact details (DF-024), whatever the filter and the search.
  */
 @Component({
   selector: 'app-accounts',
@@ -121,10 +126,13 @@ export class Accounts implements OnInit {
   private readonly breakpoints = inject(BreakpointObserver);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
+  private readonly document = inject(DOCUMENT);
 
   protected readonly accounts = signal<AccountDto[]>([]);
   protected readonly teams = signal<TeamDto[]>([]);
   protected readonly loading = signal(true);
+  /** The last `GET /users` succeeded: the list can be exported. */
+  protected readonly accountsLoaded = signal(false);
   protected readonly errorMessage = signal<string | null>(null);
   protected readonly search = signal('');
   protected readonly filter = signal<AccountFilter>('tous');
@@ -259,13 +267,26 @@ export class Accounts implements OnInit {
     this.accountsService.list().subscribe({
       next: (res) => {
         this.accounts.set([...res.accounts]);
+        this.accountsLoaded.set(true);
         this.loading.set(false);
       },
       error: () => {
+        this.accountsLoaded.set(false);
         this.loading.set(false);
         this.errorMessage.set('Impossible de charger les comptes.');
       },
     });
+  }
+
+  /** CSV built in the browser from the loaded list (DT-069). */
+  protected exportCsv(): void {
+    downloadFile(
+      this.document,
+      accountsCsvFileName(clubToday()),
+      new Blob([accountsCsv(this.accounts())], {
+        type: 'text/csv;charset=utf-8',
+      }),
+    );
   }
 
   protected isSelf(account: AccountDto): boolean {
