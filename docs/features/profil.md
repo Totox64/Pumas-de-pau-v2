@@ -46,6 +46,13 @@ partagé front/back ([DT-023](../decisions/decisions-techniques.md)).
   encart doré (« Requis pour changer d'email. Le nouvel email sert
   d'identifiant dès l'enregistrement. ») et est exigé tant que l'email diffère
   de l'email enregistré.
+- **Champs mot de passe** : tous ceux de la page et de ses dialogues (carte
+  « Mot de passe », mot de passe actuel du changement d'email, dialogue
+  « Donner l'accès / Changer l'email » d'un enfant, `ConfirmDialog` avec
+  `passwordLabel` comme « Retirer l'accès ») utilisent le composant partagé
+  `PasswordField` (DT-069) : bouton œil en suffixe pour afficher ou masquer la
+  saisie (libellé « Afficher le mot de passe » / « Masquer le mot de passe »,
+  `aria-pressed`), masqué par défaut, un œil par champ, rien de mémorisé.
 - **Passage en mineur confirmé** : si le compte enregistré est majeur et que
   la date saisie le rendrait mineur (`isMinorAt`), « Enregistrer » ouvre
   d'abord le dialogue de confirmation partagé (`ConfirmDialog`, données de
@@ -319,10 +326,11 @@ reçu sur une route publique, il efface seulement la session locale.
 - Front : `apps/club/src/app/pages/profile/` (`profile`, `profile-club-info`,
   `profile-parents`, `profile-children`, `child-dialog`, `child-add-dialog`,
   `child-access-dialog`, `child-confirmations`, `password-change`),
+  `apps/club/src/app/shared/password-field/password-field.ts`,
   `apps/club/src/app/core/profile/` (`profile.service.ts`,
   `children.service.ts`),
   `apps/club/src/app/shared/account-menu/`, `apps/club/src/app/pages/awaiting-access/`.
-- Décisions : DF-012, DF-021, DF-004, DF-020, DT-046, DT-062, DT-048, DT-023, DT-006, DT-043, DT-059.
+- Décisions : DF-012, DF-021, DF-004, DF-020, DT-046, DT-062, DT-048, DT-023, DT-006, DT-043, DT-059, DT-069.
 - Voir aussi [`comptes.md`](comptes.md),
   [`identite-et-droits.md`](identite-et-droits.md).
 

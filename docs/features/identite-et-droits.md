@@ -340,6 +340,13 @@ compte au plus, supprimées avec le compte).
     `safeReturnPath(retour)` (`core/auth/safe-return-path.ts`) : la page
     demandée avant la connexion si `retour` est un chemin interne sûr, `/`
     sinon (DT-039).
+  - **Champs mot de passe** : tous (connexion, inscription, nouveau mot de
+    passe après réinitialisation) passent par le composant partagé
+    `PasswordField` (`shared/password-field/`, DT-069) : un bouton œil en
+    suffixe (`visibility` masqué, `visibility_off` affiché ; libellé
+    « Afficher le mot de passe » / « Masquer le mot de passe », `aria-pressed`).
+    Champ masqué par défaut, un œil par champ (la confirmation a le sien),
+    rien de mémorisé.
   - `register/` : sous le même titre de page `app-page`, formulaire réactif avec identité obligatoire (prénom, nom,
     date de naissance) en plus d'email/mot de passe, validation alignée sur
     le back, **pas de redirection automatique** après succès — message de
@@ -478,6 +485,7 @@ compte au plus, supprimées avec le compte).
 
 ## Références
 
+- Composant partagé : `apps/club/src/app/shared/password-field/password-field.ts` (DT-069).
 - Décisions : [DF-021](../decisions/decisions-fonctionnelles.md) et
   [DT-062](../decisions/decisions-techniques.md) (comptes sans identifiants,
   liens parent ↔ enfant).

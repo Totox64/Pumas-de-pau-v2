@@ -1299,7 +1299,7 @@ courant**, pas l'historique du raisonnement.
   priorité. Le composant porte l'œil qui affiche ou masque la saisie, indépendant par champ.
 - **Pourquoi** : éviter les fautes de frappe, surtout sur mobile, sans champ de confirmation
   en plus ; un seul comportement et une seule accessibilité pour tous les écrans.
-- **Écarté** : un bouton œil seul posé dans chaque champ (balisage dupliqué) ; recopier le
+- **Écarté** : un bouton œil partagé posé dans chaque champ (balisage dupliqué) ; recopier le
   motif dans chaque écran (divergences) ; un `ControlValueAccessor` (état d'erreur Material à
   recâbler).
 - **Impact** : composant `OnPush` qui se revérifie à chaque événement du contrôle et à la
