@@ -110,24 +110,14 @@
           </mat-form-field>
           @if (emailChanged()) {
           <div class="profile__reauth">
-            <mat-form-field appearance="outline">
-              <mat-label>Mot de passe actuel</mat-label>
-              <input
-                matInput
-                type="password"
-                formControlName="currentPassword"
-                autocomplete="current-password"
-              />
-              <mat-hint
-                >Requis pour changer d'email. Le nouvel email sert d'identifiant
-                dès l'enregistrement.</mat-hint
-              >
-              @if (form.controls.currentPassword.hasError('incorrect')) {
-              <mat-error>Mot de passe actuel incorrect.</mat-error>
-              } @else if (form.controls.currentPassword.hasError('required')) {
-              <mat-error>Le mot de passe actuel est requis.</mat-error>
-              }
-            </mat-form-field>
+            <app-password-field
+              [control]="form.controls.currentPassword"
+              label="Mot de passe actuel"
+              autocomplete="current-password"
+              [hint]="currentPasswordHint"
+              [errorMessages]="currentPasswordErrors"
+              testId="email-current-password"
+            />
           </div>
           }
         </section>

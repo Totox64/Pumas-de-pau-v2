@@ -28,7 +28,7 @@ function setup(changePassword = vi.fn().mockReturnValue(of(undefined))) {
   fixture.detectChanges();
   const root = fixture.nativeElement as HTMLElement;
   const input = (name: string) =>
-    root.querySelector<HTMLInputElement>(`input[formControlName="${name}"]`)!;
+    root.querySelector<HTMLInputElement>(`input[data-testid="${name}"]`)!;
   const type = (name: string, value: string) => {
     const el = input(name);
     el.value = value;
@@ -70,6 +70,15 @@ function setup(changePassword = vi.fn().mockReturnValue(of(undefined))) {
 }
 
 describe('PasswordChange', () => {
+  it('chaque champ a son œil, masqué par défaut', () => {
+    const { root } = setup();
+
+    expect(
+      root.querySelectorAll('[data-testid="toggle-password"]'),
+    ).toHaveLength(3);
+    expect(root.querySelectorAll('input[type="password"]')).toHaveLength(3);
+  });
+
   it('shows the length rule and warns that other devices get signed out', () => {
     const { root } = setup();
 
