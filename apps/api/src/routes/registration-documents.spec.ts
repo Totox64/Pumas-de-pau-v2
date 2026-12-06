@@ -249,7 +249,7 @@ describe('administration des documents d’inscription (bureau-admin)', () => {
       ).toBe(50_000_000);
     }, 30_000);
 
-    it('ne garde pas le corps brut de la requête en mémoire (multipart lu une fois)', async () => {
+    it('lit le multipart par formData, sans parseBody', async () => {
       const raw = vi.spyOn(Request.prototype, 'arrayBuffer');
       const res = await post('Brut');
       expect(res.status).toBe(201);
@@ -334,7 +334,7 @@ describe('administration des documents d’inscription (bureau-admin)', () => {
   });
 
   describe('PUT', () => {
-    it('ne garde pas le corps brut de la requête en mémoire (multipart lu une fois)', async () => {
+    it('lit le multipart par formData, sans parseBody', async () => {
       await post('Charte');
       const raw = vi.spyOn(Request.prototype, 'arrayBuffer');
       const res = await put('Charte.pdf');

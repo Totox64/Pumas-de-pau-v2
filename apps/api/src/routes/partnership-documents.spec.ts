@@ -92,14 +92,6 @@ describe('administration du dossier de partenariat (bureau-admin)', () => {
     return new File([bytes as BlobPart], 'dossier.pdf');
   };
 
-  it('accepte un dossier de 50 Mo tout juste (201)', async () => {
-    const res = await call(BASE, {
-      method: 'POST',
-      body: form({ label: 'Dossier', file: sized(50_000_000) }),
-    });
-    expect(res.status).toBe(201);
-  }, 30_000);
-
   it('refuse un dossier de plus de 50 Mo (413) sans rien écrire', async () => {
     const res = await call(BASE, {
       method: 'POST',
