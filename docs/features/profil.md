@@ -51,8 +51,11 @@ partagé front/back ([DT-023](../decisions/decisions-techniques.md)).
   « Donner l'accès / Changer l'email » d'un enfant, `ConfirmDialog` avec
   `passwordLabel` comme « Retirer l'accès ») utilisent le composant partagé
   `PasswordField` (DT-069) : bouton œil en suffixe pour afficher ou masquer la
-  saisie (libellé « Afficher le mot de passe » / « Masquer le mot de passe »,
-  `aria-pressed`), masqué par défaut, un œil par champ, rien de mémorisé.
+  saisie (libellé fixe « Afficher le mot de passe », état dans `aria-pressed`),
+  masqué par défaut et à nouveau après un changement de mot de passe réussi
+  (remise à zéro du formulaire), un œil par champ, rien de mémorisé ; affichée
+  en clair, la saisie reste exclue de la correction orthographique, de la
+  correction automatique et de la majuscule automatique.
 - **Passage en mineur confirmé** : si le compte enregistré est majeur et que
   la date saisie le rendrait mineur (`isMinorAt`), « Enregistrer » ouvre
   d'abord le dialogue de confirmation partagé (`ConfirmDialog`, données de
@@ -335,4 +338,4 @@ reçu sur une route publique, il efface seulement la session locale.
   [`identite-et-droits.md`](identite-et-droits.md).
 
 ## Dernière mise à jour
-2026-11-29
+2026-12-06

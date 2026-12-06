@@ -343,10 +343,12 @@ compte au plus, supprimées avec le compte).
   - **Champs mot de passe** : tous (connexion, inscription, nouveau mot de
     passe après réinitialisation) passent par le composant partagé
     `PasswordField` (`shared/password-field/`, DT-069) : un bouton œil en
-    suffixe (`visibility` masqué, `visibility_off` affiché ; libellé
-    « Afficher le mot de passe » / « Masquer le mot de passe », `aria-pressed`).
-    Champ masqué par défaut, un œil par champ (la confirmation a le sien),
-    rien de mémorisé.
+    suffixe (`visibility` masqué, `visibility_off` affiché ; libellé fixe
+    « Afficher le mot de passe », état dans `aria-pressed`). Champ masqué par
+    défaut et à nouveau à la remise à zéro du formulaire, un œil par champ
+    (la confirmation a le sien), rien de mémorisé. Affichée en clair, la
+    saisie reste exclue de la correction orthographique, de la correction
+    automatique et de la majuscule automatique.
   - `register/` : sous le même titre de page `app-page`, formulaire réactif avec identité obligatoire (prénom, nom,
     date de naissance) en plus d'email/mot de passe, validation alignée sur
     le back, **pas de redirection automatique** après succès — message de
@@ -534,4 +536,4 @@ compte au plus, supprimées avec le compte).
   rôle.
 
 ## Dernière mise à jour
-2026-11-27
+2026-12-06

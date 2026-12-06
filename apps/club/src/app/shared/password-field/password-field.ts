@@ -10,6 +10,7 @@ import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import {
   type FormControl,
   FormGroupDirective,
+  FormResetEvent,
   ReactiveFormsModule,
 } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -21,13 +22,15 @@ import { EMPTY, merge, type Observable, switchMap } from 'rxjs';
 /**
  * The club app's single password field (DT-069): a Material outline field
  * with an eye button that shows or masks the input, each field on its own,
- * masked again whenever the component is created. Pressing the eye keeps the
- * focus in the input: no blur, so the field is not marked touched mid-typing
- * and the mobile keyboard stays open. It binds the page's own
- * control, so Material's error state (touched or parent form submitted) and
- * its required marker (from `Validators.required`) stay those of a plain
- * field. Errors carried by the form (e.g. a confirmation mismatch) stay on the
- * page.
+ * masked again whenever the component is created or the control is reset.
+ * The eye is a toggle button: a fixed label, its state in `aria-pressed`.
+ * Pressing it keeps the focus in the input: no blur, so the field is not
+ * marked touched mid-typing and the mobile keyboard stays open. Shown as
+ * text, the input stays out of spell checking, autocorrect and
+ * autocapitalization, like a masked one. It binds the page's own control, so
+ * Material's error state (touched or parent form submitted) and its required
+ * marker (from `Validators.required`) stay those of a plain field. Errors
+ * carried by the form (e.g. a confirmation mismatch) stay on the page.
  *
  * Being `OnPush`, it checks its view again on every event of the control and
  * on the parent form's submission: Material reads both in `MatInput`'s
@@ -51,6 +54,9 @@ import { EMPTY, merge, type Observable, switchMap } from 'rxjs';
         [formControl]="control()"
         [type]="shown() ? 'text' : 'password'"
         [attr.autocomplete]="autocomplete()"
+        spellcheck="false"
+        autocorrect="off"
+        autocapitalize="none"
         [attr.data-testid]="testId() ?? null"
         [attr.cdkFocusInitial]="initialFocus() ? '' : null"
       />
@@ -60,9 +66,7 @@ import { EMPTY, merge, type Observable, switchMap } from 'rxjs';
         type="button"
         data-testid="toggle-password"
         [disabled]="control().disabled"
-        [attr.aria-label]="
-          shown() ? 'Masquer le mot de passe' : 'Afficher le mot de passe'
-        "
+        aria-label="Afficher le mot de passe"
         [attr.aria-pressed]="shown()"
         (mousedown)="$event.preventDefault()"
         (click)="shown.set(!shown())"
@@ -113,7 +117,12 @@ export class PasswordField {
       submissions,
     )
       .pipe(takeUntilDestroyed())
-      .subscribe(() => changeDetector.markForCheck());
+      .subscribe((event) => {
+        if (event instanceof FormResetEvent) {
+          this.shown.set(false);
+        }
+        changeDetector.markForCheck();
+      });
   }
 
   protected errorMessage(): string | null {

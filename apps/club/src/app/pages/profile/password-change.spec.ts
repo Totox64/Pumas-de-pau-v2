@@ -134,6 +134,21 @@ describe('PasswordChange', () => {
     });
   });
 
+  it('champs affichés masqués à nouveau après un changement réussi', () => {
+    const { fixture, root, snack, submit, fill } = setup();
+    root
+      .querySelectorAll<HTMLButtonElement>('[data-testid="toggle-password"]')
+      .forEach((eye) => eye.click());
+    fixture.detectChanges();
+    expect(root.querySelectorAll('input[type="text"]')).toHaveLength(3);
+
+    fill('oldpassword', 'newpassword1');
+    submit();
+
+    expect(snack.show).toHaveBeenCalled();
+    expect(root.querySelectorAll('input[type="password"]')).toHaveLength(3);
+  });
+
   it('shows no required error under the emptied fields after a success', () => {
     const { snack, submit, fill } = setup();
     fill('oldpassword', 'newpassword1');
