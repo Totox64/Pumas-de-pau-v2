@@ -130,6 +130,41 @@ describe('CoachedTeamsService', () => {
     expect(service.singleTeam()?.id).toBe('t1');
   });
 
+  it('garde la liste connue quand un rechargement échoue', async () => {
+    const { service, httpMock } = setup(user('u1', ['coach']));
+    httpMock
+      .expectOne('/api/events/teams')
+      .flush({ teams: [team('t1', 'Élite 15U', true)] });
+    await settle();
+
+    service.reload();
+    TestBed.tick();
+    httpMock
+      .expectOne('/api/events/teams')
+      .flush({}, { status: 0, statusText: 'Unknown Error' });
+    await settle();
+    expect(service.failed()).toBe(false);
+    expect(service.singleTeam()?.id).toBe('t1');
+    expect(service.firstLoading()).toBe(false);
+  });
+
+  it('oublie la liste d’un autre compte même si le rechargement échoue', async () => {
+    const { service, httpMock, currentUser } = setup(user('u1', ['coach']));
+    httpMock
+      .expectOne('/api/events/teams')
+      .flush({ teams: [team('t1', 'Élite 15U', true)] });
+    await settle();
+
+    currentUser.set(user('u5', ['coach']));
+    TestBed.tick();
+    httpMock
+      .expectOne('/api/events/teams')
+      .flush({}, { status: 500, statusText: 'Server Error' });
+    await settle();
+    expect(service.teams()).toBeUndefined();
+    expect(service.failed()).toBe(true);
+  });
+
   it('recharge quand le compte connecté change', async () => {
     const { service, httpMock, currentUser } = setup(user('u1', ['coach']));
     httpMock

@@ -28,7 +28,7 @@ export class MyTeams implements OnInit {
 
   constructor() {
     effect(() => {
-      // Wait for the list reloaded by this visit, not the cached one.
+      // Wait for this visit's reload (the cached list is kept if it fails).
       const team = this.coachedTeams.singleTeam();
       if (team && !this.coachedTeams.loading()) {
         void this.router.navigate(

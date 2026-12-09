@@ -186,4 +186,23 @@ describe('MyTeams', () => {
     await settle(fixture);
     expect(navigate).not.toHaveBeenCalled();
   });
+
+  it('garde la liste en cache quand le rechargement échoue, sans erreur', async () => {
+    configure();
+    TestBed.inject(CoachedTeamsService);
+    const httpMock = TestBed.inject(HttpTestingController);
+    TestBed.tick();
+    httpMock.expectOne('/api/events/teams').flush({
+      teams: [team('t1', 'Élite 15U', true), team('t2', 'Seniors', true)],
+    });
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    const { fixture, el } = render();
+    httpMock
+      .expectOne('/api/events/teams')
+      .flush({}, { status: 0, statusText: 'Unknown Error' });
+    await settle(fixture);
+    expect(el.querySelector('[role="alert"]')).toBeNull();
+    expect(el.querySelectorAll('a').length).toBe(2);
+  });
 });
