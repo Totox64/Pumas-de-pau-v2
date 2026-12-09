@@ -111,9 +111,9 @@ describe('accountsCsv', () => {
           'Prénom;Nom;Date de naissance;Mineur;Téléphone;Adresse;Code postal;Ville',
           'Noé;Castets;18/04/2011;oui;;;;',
           'Iban;Duhalde;09/07/2011;oui;07 12 34 56 78;;;',
-          'Ane;Etcheverry;14/05/2015;oui;;12 rue des Cordeliers;64000;Pau',
-          'Léo;Etcheverry;03/02/2010;oui;06 45 21 78 90;12 rue des Cordeliers;64000;Pau',
-          'Peio;Lasserre;21/09/1992;non;06 98 76 54 32;4 chemin de Bordeneuve, bât. B;64230;Lescar',
+          'Ane;Etcheverry;14/05/2015;oui;;12 rue des Cordeliers;"=""64000""";Pau',
+          'Léo;Etcheverry;03/02/2010;oui;06 45 21 78 90;12 rue des Cordeliers;"=""64000""";Pau',
+          'Peio;Lasserre;21/09/1992;non;06 98 76 54 32;4 chemin de Bordeneuve, bât. B;"=""64230""";Lescar',
         ]
           .map((line) => `${line}\r\n`)
           .join(''),
@@ -147,8 +147,18 @@ describe('accountsCsv', () => {
       ),
     ]).split('\r\n');
     expect(line).toBe(
-      `"'=HYPERLINK(""x"")";'@Nom;01/01/2000;non;'+447700900123;"'-1; ""rue""\nB";64000;Pau`,
+      `"'=HYPERLINK(""x"")";'@Nom;01/01/2000;non;'+447700900123;"'-1; ""rue""\nB";"=""64000""";Pau`,
     );
+  });
+
+  it('écrit le code postal comme un texte pour qu’Excel garde le zéro de tête', () => {
+    const [, line] = accountsCsv([
+      account(
+        { lastName: 'Ariège' },
+        { address: { street: '1 rue', postalCode: '09000', city: 'Foix' } },
+      ),
+    ]).split('\r\n');
+    expect(line).toBe(';Ariège;01/01/2000;non;;1 rue;"=""09000""";Foix');
   });
 });
 

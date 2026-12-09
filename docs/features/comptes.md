@@ -339,8 +339,10 @@ Codes d'erreur (`AUTH_ERROR_CODES`) :
   fins de ligne `\r\n`. **Les contacts d'urgence n'y figurent pas.** Une valeur
   que le tableur lirait comme une formule (début `=`, `+`, `-`, `@`, tabulation
   ou retour chariot) est préfixée d'une apostrophe ; une valeur contenant `;`,
-  un guillemet ou un saut de ligne est entre guillemets. Usage : les dossiers
-  de subvention selon la commune.
+  un guillemet ou un saut de ligne est entre guillemets. Seul le code postal
+  fait exception : il est écrit `="09000"`, qu'Excel garde en texte, avec son
+  zéro de tête. Usage :
+  les dossiers de subvention selon la commune.
 
 ## Mot de passe oublié dans la page (DF-020)
 - **Filtre et étiquette** : chip « Mot de passe oublié »

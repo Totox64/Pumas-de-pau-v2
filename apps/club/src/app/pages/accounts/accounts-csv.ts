@@ -39,7 +39,7 @@ export function csvCell(value: string): string {
 /**
  * Accounts export of the bureau (DF-024), ready for Excel: UTF-8 with BOM,
  * `;` separator, sorted by last name then first name. Identity, minor flag and
- * contact details; never the emergency contacts.
+ * contact details, the postal code as text; never the emergency contacts.
  */
 export function accountsCsv(accounts: readonly AccountDto[]): string {
   const rows = [...accounts]
@@ -48,29 +48,41 @@ export function accountsCsv(accounts: readonly AccountDto[]): string {
         a.lastName.localeCompare(b.lastName, 'fr') ||
         a.firstName.localeCompare(b.firstName, 'fr'),
     )
-    .map(accountRow);
+    .map(accountCells);
   return (
     BOM +
-    [HEADER, ...rows]
-      .map((cells) => cells.map(csvCell).join(SEPARATOR) + LINE_END)
+    [HEADER.map(csvCell), ...rows]
+      .map((cells) => cells.join(SEPARATOR) + LINE_END)
       .join('')
   );
+}
+
+/**
+ * Postal code cell: a five-digit code is written as the text formula
+ * `="09000"`, otherwise Excel reads it as a number and drops the leading zero
+ * (departments 01 to 09). Only digits get there, so the formula runs nothing.
+ */
+function postalCodeCell(postalCode: string): string {
+  return /^\d{5}$/.test(postalCode)
+    ? `"=""${postalCode}"""`
+    : csvCell(postalCode);
 }
 
 export function accountsCsvFileName(today: string): string {
   return `comptes-${today}.csv`;
 }
 
-function accountRow(account: AccountDto): readonly string[] {
+/** The encoded CSV cells of one account. */
+function accountCells(account: AccountDto): readonly string[] {
   const { phone, address } = account.contactDetails;
   return [
-    account.firstName,
-    account.lastName,
-    formatIsoDate(account.birthDate),
+    csvCell(account.firstName),
+    csvCell(account.lastName),
+    csvCell(formatIsoDate(account.birthDate)),
     account.age < MINOR_AGE_THRESHOLD ? 'oui' : 'non',
-    phone === null ? '' : formatPhone(phone),
-    address?.street ?? '',
-    address?.postalCode ?? '',
-    address?.city ?? '',
+    phone === null ? '' : csvCell(formatPhone(phone)),
+    csvCell(address?.street ?? ''),
+    address ? postalCodeCell(address.postalCode) : '',
+    csvCell(address?.city ?? ''),
   ];
 }

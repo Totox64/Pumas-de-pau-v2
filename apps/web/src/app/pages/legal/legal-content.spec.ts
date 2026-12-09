@@ -117,6 +117,9 @@ describe('contenus légaux', () => {
     );
     const list = club?.blocks.find((b) => b.kind === 'list');
     expect(list?.items).toContain(
+      'Compte : identité, date de naissance, numéro de licence, adresse e-mail et mot de passe, stocké haché.',
+    );
+    expect(list?.items).toContain(
       'Coordonnées : téléphone et adresse postale, facultatifs.',
     );
     expect(list?.items).toContain(
@@ -136,7 +139,7 @@ describe('contenus légaux', () => {
     const acces = PRIVACY_POLICY.sections.find((s) => s.id === 'acces');
     const text = flatText({ ...PRIVACY_POLICY, sections: [acces!] });
     expect(text).toContain(
-      "Le téléphone, l'adresse et les contacts d'urgence d'un membre sont lus par lui-même, par ses parents reliés et par le bureau. Les coachs de ses équipes lisent son téléphone, ses contacts d'urgence, son email, son numéro de licence, son âge et ses équipes, jamais son adresse, ainsi que le nom, l'email et le téléphone de ses parents reliés. Le téléphone d'un parent, contact d'urgence de son enfant, est lu par cet enfant, par l'autre parent et par les coachs de l'enfant.",
+      "Le téléphone, l'adresse et les contacts d'urgence d'un membre sont lus par lui-même, par ses parents reliés et par le bureau. Les coachs de ses équipes lisent son téléphone, ses contacts d'urgence, son adresse e-mail, son numéro de licence, son âge et ses équipes, jamais son adresse postale, ainsi que le nom, l'adresse e-mail et le téléphone de ses parents quand il est mineur ou n'a pas accès à l'application. Le téléphone d'un parent, contact d'urgence de son enfant, est lu par cet enfant, par l'autre parent et par les coachs de l'enfant.",
     );
   });
 
