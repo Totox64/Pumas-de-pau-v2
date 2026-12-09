@@ -68,8 +68,8 @@
         mat-list-item
         [routerLink]="myTeamsEntry().link"
         [queryParams]="myTeamsEntry().queryParams"
-        routerLinkActive="app-shell__nav-link--active"
-        ariaCurrentWhenActive="page"
+        [class.app-shell__nav-link--active]="isMyTeamsSectionActive()"
+        [attr.aria-current]="myTeamsAriaCurrent()"
         data-testid="nav-my-teams"
         (click)="closeDrawer()"
       >
@@ -233,8 +233,8 @@
           <a
             [routerLink]="myTeamsEntry().link"
             [queryParams]="myTeamsEntry().queryParams"
-            routerLinkActive="app-shell__nav-link--active"
-            ariaCurrentWhenActive="page"
+            [class.app-shell__nav-link--active]="isMyTeamsSectionActive()"
+            [attr.aria-current]="myTeamsAriaCurrent()"
             class="app-shell__nav-link"
             data-testid="nav-my-teams"
           >

@@ -158,12 +158,41 @@ export class App {
     { initialValue: this.router.url },
   );
 
+  /** The current page is a roster opened from "Mes équipes" / "Mon équipe". */
+  private readonly isFromMyTeams = computed(
+    () =>
+      this.router.parseUrl(this.currentUrl()).queryParamMap.get('depuis') ===
+      FROM_MY_TEAMS.depuis,
+  );
+
+  /**
+   * "Mes équipes" / "Mon équipe" stays active on the rosters opened from it,
+   * which live under `/referentiel` and are not its own link.
+   */
+  protected readonly isMyTeamsSectionActive = computed(
+    () =>
+      /^\/mes-equipes(?:$|[/?#])/.test(this.currentUrl()) ||
+      this.isFromMyTeams(),
+  );
+
+  /** `page` on its own target (list, or the single team's roster), `true` elsewhere in its section. */
+  protected readonly myTeamsAriaCurrent = computed(() => {
+    if (!this.isMyTeamsSectionActive()) return null;
+    return this.coachedTeams.singleTeam() ||
+      /^\/mes-equipes(?:$|[?#])/.test(this.currentUrl())
+      ? 'page'
+      : 'true';
+  });
+
   /**
    * "Bureau admin" stays active on the pages it leads to (reference data),
    * not only on its own hub: `routerLinkActive` only knows `/bureau-admin`.
+   * A roster opened from "Mes équipes" belongs to that entry instead.
    */
-  protected readonly isBureauSectionActive = computed(() =>
-    /^\/(bureau-admin|referentiel)(?:$|[/?#])/.test(this.currentUrl()),
+  protected readonly isBureauSectionActive = computed(
+    () =>
+      /^\/(bureau-admin|referentiel)(?:$|[/?#])/.test(this.currentUrl()) &&
+      !this.isFromMyTeams(),
   );
 
   /** `page` on the hub itself, `true` on a page of its section. */

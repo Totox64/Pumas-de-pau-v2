@@ -371,6 +371,71 @@ describe('App — format étendu (≥ 960 px) : barre haute, liens en ligne', ()
     // A page of the section, not the hub itself.
     expect(bureau?.getAttribute('aria-current')).toBe('true');
   });
+
+  const ROSTER_FROM_MY_TEAMS =
+    '/referentiel/equipes/t1/effectif?depuis=mes-equipes';
+  const COACH_ADMIN: UserDto = { ...COACH, roles: ['coach', 'bureau-admin'] };
+  const rosterRoutes = [
+    { path: '', component: Stub },
+    { path: 'mes-equipes', component: Stub },
+    { path: 'referentiel/equipes/:id/effectif', component: Stub },
+  ];
+  const sessionLink = (fixture: ComponentFixture<App>, selector: string) =>
+    q(fixture, `nav[data-testid="session-nav"] ${selector}`);
+
+  it('sur l’effectif ouvert depuis « Mes équipes », seul « Mes équipes » est actif', async () => {
+    configureShell({ compact: false, user: COACH_ADMIN, routes: rosterRoutes });
+    const fixture = await render();
+    await TestBed.inject(Router).navigateByUrl(ROSTER_FROM_MY_TEAMS);
+    fixture.detectChanges();
+
+    const bureau = sessionLink(fixture, 'a[routerLink="/bureau-admin"]');
+    expect(bureau?.classList).not.toContain('app-shell__nav-link--active');
+    expect(bureau?.hasAttribute('aria-current')).toBe(false);
+    const myTeams = sessionLink(fixture, 'a[data-testid="nav-my-teams"]');
+    expect(myTeams?.classList).toContain('app-shell__nav-link--active');
+    // A page reached from "Mes équipes", not the list itself.
+    expect(myTeams?.getAttribute('aria-current')).toBe('true');
+  });
+
+  it('marque « Mes équipes » aria-current="page" sur la liste elle-même', async () => {
+    configureShell({ compact: false, user: COACH_ADMIN, routes: rosterRoutes });
+    const fixture = await render();
+    await TestBed.inject(Router).navigateByUrl('/mes-equipes');
+    fixture.detectChanges();
+
+    const myTeams = sessionLink(fixture, 'a[data-testid="nav-my-teams"]');
+    expect(myTeams?.classList).toContain('app-shell__nav-link--active');
+    expect(myTeams?.getAttribute('aria-current')).toBe('page');
+  });
+
+  it('sur l’effectif de son unique équipe, seul « Mon équipe » est actif', async () => {
+    configureShell({
+      compact: false,
+      user: COACH_ADMIN,
+      routes: rosterRoutes,
+      singleTeam: {
+        id: 't1',
+        categoryId: 'cat-1',
+        name: 'Élite 15U',
+        officialDefaults: null,
+        createdAt: '2026-01-01T00:00:00.000Z',
+        updatedAt: '2026-01-01T00:00:00.000Z',
+        editable: true,
+        coached: true,
+      },
+    });
+    const fixture = await render();
+    await TestBed.inject(Router).navigateByUrl(ROSTER_FROM_MY_TEAMS);
+    fixture.detectChanges();
+
+    const bureau = sessionLink(fixture, 'a[routerLink="/bureau-admin"]');
+    expect(bureau?.classList).not.toContain('app-shell__nav-link--active');
+    expect(bureau?.hasAttribute('aria-current')).toBe(false);
+    const myTeams = sessionLink(fixture, 'a[data-testid="nav-my-teams"]');
+    expect(myTeams?.classList).toContain('app-shell__nav-link--active');
+    expect(myTeams?.getAttribute('aria-current')).toBe('page');
+  });
 });
 
 describe('App — format compact (< 960 px) : hamburger + menu latéral', () => {

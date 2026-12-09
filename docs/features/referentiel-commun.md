@@ -145,8 +145,10 @@ sauf si l'on vient de « Mes équipes » (`?depuis=mes-equipes`) : le fil
 d'Ariane est alors « Mes équipes ». Un coach sans `bureau-admin`, qui n'a pas
 accès aux pages du référentiel, a toujours le fil « Mes équipes ». Dans ces
 deux cas, un coach d'une seule équipe n'a aucun fil d'Ariane, puisque « Mes
-équipes » ramènerait à cet effectif. Dans la barre, l'entrée « Bureau admin » reste active sur toutes les
-pages `/referentiel/*`.
+équipes » ramènerait à cet effectif. Dans la barre, l'entrée « Bureau admin »
+reste active sur les pages `/referentiel/*`, sauf sur un effectif ouvert depuis
+« Mes équipes » (`?depuis=mes-equipes`), où « Mes équipes » / « Mon équipe »
+l'est à sa place.
 
 ## Comment l'utiliser
 
