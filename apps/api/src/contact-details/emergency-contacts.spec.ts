@@ -3,7 +3,8 @@ import type { UserRecord } from '../auth/users';
 import { UserRepository } from '../auth/users';
 import { asD1, migratedDatabase } from '../testing/sqlite-d1';
 import {
-  contactDetailsOf,
+  contactDetailsByUser,
+  effectiveParentsOf,
   emergencyContactsOf,
   loadContactDetails,
   loadEffectiveParents,
@@ -92,7 +93,32 @@ describe('toContactDetailsDto', () => {
   });
 });
 
-describe('contactDetailsOf', () => {
+describe('effectiveParentsOf', () => {
+  it('ne garde que les enfants à lien effectif, parents dans l’ordre des liens', () => {
+    const kid = user('k1', null, { birthDate: '2016-01-01', email: 'k@x.fr' });
+    const adult = user('a1', null, { email: 'a@x.fr' });
+    const orphan = user('o1', null, { birthDate: '2016-01-01' });
+    const p1 = user('p1', '0600000001');
+    const p2 = user('p2', '0600000002');
+    const links = [
+      { childId: 'k1', parentId: 'p2' },
+      { childId: 'a1', parentId: 'p1' },
+      { childId: 'k1', parentId: 'p1' },
+      { childId: 'absent', parentId: 'p1' },
+      { childId: 'k1', parentId: 'unknown' },
+    ];
+    const parents = effectiveParentsOf(
+      [kid, adult, orphan],
+      links,
+      new Map([p1, p2].map((p) => [p.id, p])),
+      NOW,
+    );
+    expect([...parents.keys()]).toEqual(['k1']);
+    expect(parents.get('k1')?.map((p) => p.id)).toEqual(['p2', 'p1']);
+  });
+});
+
+describe('contactDetailsByUser', () => {
   it('ne retient que les parents des liens effectifs, dans l’ordre des liens', () => {
     const kid = user('k1', null, { birthDate: '2016-01-01', email: 'k@x.fr' });
     const adult = user('a1', null, { email: 'a@x.fr' });
@@ -104,7 +130,7 @@ describe('contactDetailsOf', () => {
       { childId: 'k1', parentId: 'p1' },
       { childId: 'absent', parentId: 'p1' },
     ];
-    const map = contactDetailsOf(
+    const map = contactDetailsByUser(
       [kid, adult],
       links,
       new Map([p1, p2].map((p) => [p.id, p])),

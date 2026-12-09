@@ -34,7 +34,7 @@ import {
   gainedTeamIds,
 } from '../attendance/team-joined-convocation';
 import { runInBackground } from '../http/background-task';
-import { contactDetailsOf } from '../contact-details/emergency-contacts';
+import { contactDetailsByUser } from '../contact-details/emergency-contacts';
 import { FamilyRepository } from '../family/family-repository';
 import {
   effectiveChildrenOf,
@@ -141,7 +141,7 @@ export const usersRoute = new Hono<AppEnv>()
       new FamilyRepository(c.env.DB).allLinks(),
     ]);
     const family = effectiveLinkIndex(list, links, now);
-    const contactDetails = contactDetailsOf(
+    const contactDetails = contactDetailsByUser(
       list,
       links,
       new Map(list.map((u) => [u.id, u])),

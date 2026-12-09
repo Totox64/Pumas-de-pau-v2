@@ -45,7 +45,7 @@ function contactOf(
 }
 
 /** Contact details of a row; the contacts are packed (contact 2 needs contact 1). */
-export function contactDetailsOf(row: ContactDetailsRow): ContactDetails {
+export function contactDetailsOfRow(row: ContactDetailsRow): ContactDetails {
   const { address_street: street, address_city: city } = row;
   const postalCode = row.address_postal_code;
   return {

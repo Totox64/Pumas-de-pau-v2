@@ -6,6 +6,7 @@ import { presenceAnswerActions } from '../push/answer-actions';
 import { answerKey } from '../push/answer-token';
 import { enqueueDeliveries, enqueuePersonalDeliveries } from '../push/outbox';
 import { reserveKvSlot } from '../push/kv-window';
+import { TeamRepository } from '../referentiel/teams';
 import { drainOutbox, type PushNotification } from '../push/send';
 import { AttendanceRepository, type DueEvent } from './attendance-repository';
 import type { InviteeRecord } from './invitees';
@@ -169,14 +170,9 @@ export async function eventRefs(
   events: readonly DueEvent[],
 ): Promise<EventRef[]> {
   if (events.length === 0) return [];
-  const teamIds = [...new Set(events.map((e) => e.teamId))];
-  const { results } = await db
-    .prepare(
-      'SELECT id, name FROM teams WHERE id IN (SELECT value FROM json_each(?))',
-    )
-    .bind(JSON.stringify(teamIds))
-    .all<{ id: string; name: string }>();
-  const names = new Map(results.map((t) => [t.id, t.name]));
+  const names = await new TeamRepository(db).namesByIds(
+    events.map((e) => e.teamId),
+  );
   return events.map((e) => ({
     id: e.id,
     teamId: e.teamId,

@@ -73,6 +73,21 @@ export class TeamRepository {
     return created;
   }
 
+  /**
+   * Name of each team of `ids` (id → name), in one query; duplicates allowed,
+   * unknown ids left out, no query for an empty list.
+   */
+  async namesByIds(ids: readonly string[]): Promise<Map<string, string>> {
+    if (ids.length === 0) return new Map();
+    const { results } = await this.db
+      .prepare(
+        'SELECT id, name FROM teams WHERE id IN (SELECT value FROM json_each(?))',
+      )
+      .bind(JSON.stringify([...new Set(ids)]))
+      .all<{ id: string; name: string }>();
+    return new Map(results.map((t) => [t.id, t.name]));
+  }
+
   /** Every team, sorted by name, with its officials default. */
   async list(): Promise<TeamDto[]> {
     const [{ results }, { results: defaults }] = await Promise.all([

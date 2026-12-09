@@ -10,7 +10,7 @@ import type {
   UserDto,
 } from '@pumas/shared-contracts';
 import {
-  contactDetailsOf,
+  contactDetailsOfRow,
   type ContactDetailsRow,
 } from '../contact-details/contact-details-sql';
 import type { StoredPassword } from './password';
@@ -115,7 +115,7 @@ function toRecord(
     teamIds,
     playedTeamIds,
     diplomas,
-    contactDetails: contactDetailsOf(row),
+    contactDetails: contactDetailsOfRow(row),
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     password:

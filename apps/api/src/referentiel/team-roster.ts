@@ -69,13 +69,16 @@ export class TeamRosterRepository {
     now: Date = new Date(),
   ): Promise<RosterPlayerDto[]> {
     const accounts = await this.accounts(teamId);
-    const [users, teams] = await Promise.all([
-      new UserRepository(this.db).findByIds(accounts.map((a) => a.id)),
-      new TeamRepository(this.db).list(),
-    ]);
+    const users = await new UserRepository(this.db).findByIds(
+      accounts.map((a) => a.id),
+    );
     const usersById = new Map(users.map((u) => [u.id, u]));
-    const parentsOf = await loadEffectiveParents(this.db, users, now);
-    const teamNames = new Map(teams.map((t) => [t.id, t.name]));
+    const [parentsOf, teamNames] = await Promise.all([
+      loadEffectiveParents(this.db, users, now),
+      new TeamRepository(this.db).namesByIds(
+        users.flatMap((u) => u.playedTeamIds),
+      ),
+    ]);
     return accounts.flatMap((account) => {
       const user = usersById.get(account.id);
       if (!user) return [];
