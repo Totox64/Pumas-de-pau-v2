@@ -32,6 +32,7 @@ import {
   contactDetailsForm,
   enteredContactGroup,
   parentContactsOf,
+  sameContactDetails,
   toContactDetails,
 } from '../../shared/contact-details/contact-details-form';
 import { Page } from '../../shared/page/page';
@@ -226,7 +227,7 @@ export class Profile {
     });
   }
 
-  /** `PUT /profil` with the form as it stands (full replacement). */
+  /** `PUT /profil` with the form as it stands (full replacement of the identity). */
   private submit(): void {
     this.saving.set(true);
     this.saveError.set(null);
@@ -294,15 +295,24 @@ export class Profile {
     }
   }
 
-  /** Only the self-editable fields; `currentPassword` only on an email change. */
+  /**
+   * Only the self-editable fields; `currentPassword` only on an email change.
+   * `contactDetails` only when it differs from the last loaded or saved
+   * profile: absent leaves the stored group alone (DT-070), so details a
+   * parent entered meanwhile are not overwritten by an untouched form.
+   */
   private requestBody(): UpdateProfileRequest {
     const raw = this.form.getRawValue();
+    const contactDetails = toContactDetails(raw.contactDetails);
+    const saved = this.profile()?.contactDetails;
+    const contactsChanged =
+      !saved || !sameContactDetails(contactDetails, saved);
     return {
       firstName: raw.firstName.trim(),
       lastName: raw.lastName.trim(),
       birthDate: raw.birthDate,
       email: raw.email.trim(),
-      contactDetails: toContactDetails(raw.contactDetails),
+      ...(contactsChanged ? { contactDetails } : {}),
       ...(this.emailChanged() ? { currentPassword: raw.currentPassword } : {}),
     };
   }

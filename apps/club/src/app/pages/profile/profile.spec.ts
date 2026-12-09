@@ -638,7 +638,6 @@ describe('Profile (page /profil)', () => {
         lastName: 'Aguirre',
         birthDate: '2011-05-02',
         email: 'julien@pumas.fr',
-        contactDetails: { phone: null, address: null, enteredContacts: [] },
       });
       expect(profileService.update.mock.calls[0][0]).not.toHaveProperty(
         'currentPassword',
@@ -855,6 +854,39 @@ describe('Profile (page /profil)', () => {
             enteredContacts: [],
           },
         }),
+      );
+    });
+
+    it('n’envoie pas les coordonnées quand seule l’identité change', () => {
+      const { fixture, compiled, profileService } = setup(WITH_CONTACTS);
+      setInput(compiled, '[formControlName="firstName"]', 'Jules');
+      fixture.detectChanges();
+      saveButton(compiled).click();
+
+      expect(profileService.update).toHaveBeenCalledTimes(1);
+      expect(profileService.update.mock.calls[0][0]).not.toHaveProperty(
+        'contactDetails',
+      );
+    });
+
+    it('compare les coordonnées aux dernières enregistrées', () => {
+      const { fixture, compiled, profileService } = setup();
+      profileService.update.mockReturnValue(of(WITH_CONTACTS));
+      setInput(
+        compiled,
+        'app-contact-details-fields input[type="tel"]',
+        '0645217890',
+      );
+      fixture.detectChanges();
+      saveButton(compiled).click();
+      fixture.detectChanges();
+      setInput(compiled, '[formControlName="firstName"]', 'Jules');
+      fixture.detectChanges();
+      saveButton(compiled).click();
+
+      expect(profileService.update).toHaveBeenCalledTimes(2);
+      expect(profileService.update.mock.calls[1][0]).not.toHaveProperty(
+        'contactDetails',
       );
     });
 

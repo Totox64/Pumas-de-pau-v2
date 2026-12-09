@@ -160,6 +160,15 @@ export class ChildDialog {
     parentContactsOf(this.child().contactDetails),
   );
 
+  /** The typed contact details differ from the child's saved ones. */
+  private readonly contactsEdited = computed(
+    () =>
+      !sameContactDetails(
+        toContactDetails(this.value().contactDetails ?? {}),
+        this.child().contactDetails ?? toContactDetails({}),
+      ),
+  );
+
   /** A field differs from the child's identity or contact details. */
   private readonly edited = computed(() => {
     const value = this.value();
@@ -168,10 +177,7 @@ export class ChildDialog {
       value.firstName?.trim() !== child.firstName ||
       value.lastName?.trim() !== child.lastName ||
       value.birthDate !== child.birthDate ||
-      !sameContactDetails(
-        toContactDetails(value.contactDetails ?? {}),
-        child.contactDetails ?? toContactDetails({}),
-      )
+      this.contactsEdited()
     );
   });
 
@@ -283,6 +289,11 @@ export class ChildDialog {
     });
   }
 
+  /**
+   * `contactDetails` is sent only when edited: absent leaves the stored group
+   * alone (DT-070), so details entered meanwhile by the other parent or the
+   * child are not overwritten by an untouched form.
+   */
   protected save(): void {
     if (this.saving() || !this.edited() || this.form.invalid) return;
     const raw = this.form.getRawValue();
@@ -293,7 +304,9 @@ export class ChildDialog {
         firstName: raw.firstName.trim(),
         lastName: raw.lastName.trim(),
         birthDate: raw.birthDate,
-        contactDetails: toContactDetails(raw.contactDetails),
+        ...(this.contactsEdited()
+          ? { contactDetails: toContactDetails(raw.contactDetails) }
+          : {}),
       })
       .subscribe({
         next: (child) => {

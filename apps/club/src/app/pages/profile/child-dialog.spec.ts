@@ -203,7 +203,6 @@ describe('ChildDialog', () => {
       firstName: 'Hugo-Jean',
       lastName: 'Etcheverry',
       birthDate: '2017-09-02',
-      contactDetails: { phone: null, address: null, enteredContacts: [] },
     });
     expect(close).toHaveBeenCalledWith(updated);
     expect(snack.show).toHaveBeenCalledWith(
@@ -325,6 +324,29 @@ describe('ChildDialog', () => {
           enteredContacts: [],
         },
       }),
+    );
+  });
+
+  it('n’envoie pas les coordonnées quand seule l’identité change', () => {
+    const { fixture, el, children } = setup({
+      ...HUGO,
+      contactDetails: {
+        phone: '0645217890',
+        address: { street: '1 rue du Stade', postalCode: '64000', city: 'Pau' },
+        enteredContacts: [{ name: 'Tante Rose', phone: '0611223344' }],
+        emergencyContacts: [
+          { name: 'Tante Rose', phone: '0611223344', parentId: null },
+        ],
+      },
+    });
+    children.update.mockReturnValue(of(HUGO));
+    setInput(el, 'firstName', 'Hugues');
+    fixture.detectChanges();
+    button(el, 'save')?.click();
+
+    expect(children.update).toHaveBeenCalledTimes(1);
+    expect(children.update.mock.calls[0][1]).not.toHaveProperty(
+      'contactDetails',
     );
   });
 
