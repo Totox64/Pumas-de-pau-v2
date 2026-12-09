@@ -2,7 +2,7 @@ import { LegalDocument } from './legal-content';
 
 export const PRIVACY_POLICY: LegalDocument = {
   heading: 'Politique de confidentialité',
-  updatedOn: '2 décembre 2026',
+  updatedOn: '9 décembre 2026',
   sections: [
     {
       id: 'responsable',
@@ -184,7 +184,7 @@ export const PRIVACY_POLICY: LegalDocument = {
         {
           kind: 'paragraph',
           segments: [
-            "Le téléphone, l'adresse et les contacts d'urgence d'un membre sont lus par lui-même, par ses parents reliés et par le bureau ; son téléphone et ses contacts d'urgence, jamais son adresse, par les coachs de ses équipes. Le téléphone d'un parent, contact d'urgence de son enfant, est lu par cet enfant, par l'autre parent et par les coachs de l'enfant.",
+            "Le téléphone, l'adresse et les contacts d'urgence d'un membre sont lus par lui-même, par ses parents reliés et par le bureau. Les coachs de ses équipes lisent son téléphone, ses contacts d'urgence, son email, son numéro de licence et son âge, jamais son adresse, ainsi que le nom, l'email et le téléphone de ses parents reliés. Le téléphone d'un parent, contact d'urgence de son enfant, est lu par cet enfant, par l'autre parent et par les coachs de l'enfant.",
           ],
         },
         {

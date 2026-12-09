@@ -107,8 +107,8 @@ describe('contenus légaux', () => {
     expect(list?.items[1]).toContain('navigateur');
   });
 
-  it('la date de mise à jour de la politique est le 2 décembre 2026', () => {
-    expect(PRIVACY_POLICY.updatedOn).toBe('2 décembre 2026');
+  it('la date de mise à jour de la politique est le 9 décembre 2026', () => {
+    expect(PRIVACY_POLICY.updatedOn).toBe('9 décembre 2026');
   });
 
   it('la liste des données de l’espace club couvre les coordonnées et les contacts d’urgence', () => {
@@ -136,7 +136,7 @@ describe('contenus légaux', () => {
     const acces = PRIVACY_POLICY.sections.find((s) => s.id === 'acces');
     const text = flatText({ ...PRIVACY_POLICY, sections: [acces!] });
     expect(text).toContain(
-      "Le téléphone, l'adresse et les contacts d'urgence d'un membre sont lus par lui-même, par ses parents reliés et par le bureau ; son téléphone et ses contacts d'urgence, jamais son adresse, par les coachs de ses équipes. Le téléphone d'un parent, contact d'urgence de son enfant, est lu par cet enfant, par l'autre parent et par les coachs de l'enfant.",
+      "Le téléphone, l'adresse et les contacts d'urgence d'un membre sont lus par lui-même, par ses parents reliés et par le bureau. Les coachs de ses équipes lisent son téléphone, ses contacts d'urgence, son email, son numéro de licence et son âge, jamais son adresse, ainsi que le nom, l'email et le téléphone de ses parents reliés. Le téléphone d'un parent, contact d'urgence de son enfant, est lu par cet enfant, par l'autre parent et par les coachs de l'enfant.",
     );
   });
 

@@ -451,7 +451,9 @@ pas l'historique du raisonnement.
   téléphone) facultatifs, saisis par le membre, ou par le parent pour son enfant mineur (dernière
   écriture gagnante). Contacts effectifs : les saisis d'abord, puis les parents effectifs qui ont un
   numéro. Lecture par le membre, ses parents reliés, le bureau (lecture et export CSV sans contacts) et
-  les coachs de ses équipes (sans l'adresse) ; le téléphone d'un parent, contact effectif, est lu par
+  les coachs de ses équipes (email, numéro de licence, âge, équipes jouées, téléphone et contacts
+  d'urgence, sans l'adresse ; nom, email et téléphone de ses parents effectifs ; fiche joueur en
+  lecture seule depuis l'effectif) ; le téléphone d'un parent, contact effectif, est lu par
   l'enfant, l'autre parent et les coachs de l'enfant. Entrée « Mes équipes » pour tout coach,
   « Mon équipe » menant droit à l'effectif pour le coach d'une seule équipe.
 - **Pourquoi** : joindre un proche en cas de problème (coachs) ; dossiers de subvention selon la
