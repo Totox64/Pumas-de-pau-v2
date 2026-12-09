@@ -410,8 +410,8 @@ export class AccountEditDialog {
         height: compact ? '100dvh' : undefined,
         ...(compact ? {} : DESKTOP_DIALOG_CONFIG),
         panelClass: 'account-edit-dialog',
-        // Only "Fermer" or the close cross leave the dialog (no backdrop or
-        // Escape dismissal): the link can never be shown again.
+        // Only the close cross leaves the dialog (no backdrop or Escape
+        // dismissal): the link can never be shown again.
         disableClose: true,
         // On "Copier le lien": the readonly input would scroll to its end and
         // hide the domain.

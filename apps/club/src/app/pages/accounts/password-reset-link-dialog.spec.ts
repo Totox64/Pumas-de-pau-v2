@@ -159,14 +159,18 @@ describe('PasswordResetLinkDialog', () => {
     expect(snack.show).not.toHaveBeenCalled();
   });
 
-  it('« Fermer » et la croix ferment le dialogue', () => {
-    const { el, button, close } = setup();
-    button('Fermer')?.click();
-    expect(close).toHaveBeenCalledTimes(1);
+  it('la croix ferme le dialogue ; aucun « Fermer » dans la barre', () => {
+    const { el, close } = setup();
+    const bar = Array.from(
+      el.querySelectorAll<HTMLButtonElement>('.app-dialog__actions button'),
+    )
+      .filter((b) => b.dataset['testid'] !== 'dialog-menu')
+      .map((b) => b.textContent?.replace(/\s+/g, ' ').trim());
+    expect(bar).toEqual(['content_copy Copier le lien']);
     el.querySelector<HTMLButtonElement>(
       '[data-testid="dialog-close"]',
     )?.click();
-    expect(close).toHaveBeenCalledTimes(2);
+    expect(close).toHaveBeenCalledTimes(1);
   });
 
   it('le menu ne contient que « Partager » quand le partage natif existe', async () => {
