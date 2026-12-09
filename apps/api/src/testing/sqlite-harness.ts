@@ -44,6 +44,7 @@ export interface SqliteHarness {
       lastName?: string;
       birthDate?: string;
       email?: string | null;
+      licenceNumber?: number;
       roles?: Role[];
       coached?: string[];
       played?: string[];
@@ -196,8 +197,8 @@ export async function sqliteHarness(): Promise<SqliteHarness> {
         const email = a.email === undefined ? `${a.id}@x.fr` : a.email;
         const access = email !== null;
         db.prepare(
-          `INSERT INTO users (id, email, password_hash, password_salt, password_iterations, first_name, last_name, birth_date)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+          `INSERT INTO users (id, email, password_hash, password_salt, password_iterations, first_name, last_name, birth_date, licence_number)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         ).run(
           a.id,
           email,
@@ -207,6 +208,7 @@ export async function sqliteHarness(): Promise<SqliteHarness> {
           a.firstName ?? 'Prénom',
           a.lastName ?? 'Nom',
           a.birthDate ?? '1990-01-01',
+          a.licenceNumber ?? null,
         );
         if (a.contactDetails) {
           db.prepare(CONTACT_DETAILS_UPDATE_SQL).run(

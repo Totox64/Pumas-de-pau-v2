@@ -72,15 +72,15 @@ export function contactDetailsOf(
 }
 
 /**
- * {@link contactDetailsOf} with the links and parents read in a fixed number
- * of queries whatever the number of accounts, only for accounts with an
- * effective link.
+ * Effective parents of each of `users` (child id → parents, in link order),
+ * read in a fixed number of queries whatever the number of accounts, only for
+ * accounts with an effective link. A child without a parent has no entry.
  */
-export async function loadContactDetails(
+export async function loadEffectiveParents(
   db: D1Database,
   users: readonly UserRecord[],
   now: Date = new Date(),
-): Promise<Map<string, ContactDetailsDto>> {
+): Promise<Map<string, UserRecord[]>> {
   const withParents = users.filter((u) => isEffectiveLink(u, now));
   const links = await new FamilyRepository(db).linksOf(
     withParents.map((u) => u.id),
@@ -89,5 +89,17 @@ export async function loadContactDetails(
   const parents = new Map(
     (await new UserRepository(db).findByIds(parentIds)).map((p) => [p.id, p]),
   );
-  return contactDetailsOf(users, links, parents, now);
+  return parentsByChild(links, parents);
+}
+
+/** {@link contactDetailsOf} with the effective parents of {@link loadEffectiveParents}. */
+export async function loadContactDetails(
+  db: D1Database,
+  users: readonly UserRecord[],
+  now: Date = new Date(),
+): Promise<Map<string, ContactDetailsDto>> {
+  const parentsOf = await loadEffectiveParents(db, users, now);
+  return new Map(
+    users.map((u) => [u.id, toContactDetailsDto(u, parentsOf.get(u.id) ?? [])]),
+  );
 }

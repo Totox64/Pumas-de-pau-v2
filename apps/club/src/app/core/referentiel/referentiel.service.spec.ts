@@ -32,9 +32,14 @@ const PLAYER: RosterPlayerDto = {
   id: 'player-1',
   firstName: 'Jean',
   lastName: 'Dupont',
+  licenceNumber: null,
+  age: 30,
   isMinor: false,
+  email: null,
   phone: null,
   emergencyContacts: [],
+  playedTeams: [],
+  parents: [],
 };
 
 function setup(): {

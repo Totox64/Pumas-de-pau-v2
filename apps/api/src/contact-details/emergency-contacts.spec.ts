@@ -6,6 +6,7 @@ import {
   contactDetailsOf,
   emergencyContactsOf,
   loadContactDetails,
+  loadEffectiveParents,
   toContactDetailsDto,
 } from './emergency-contacts';
 
@@ -149,6 +150,21 @@ describe('loadContactDetails', () => {
       loadContactDetails(d1, await new UserRepository(d1).findByIds(ids), NOW);
     return { db, d1, account, link, load };
   }
+
+  it('loadEffectiveParents ne renvoie que les parents des liens effectifs, dans l’ordre du lien', async () => {
+    const { d1, account, link } = setup();
+    account('kid', '2016-01-01', true);
+    account('adult', '1990-01-01', true);
+    account('p1', '1960-01-01', true, '0600000001');
+    account('p2', '1960-01-01', false);
+    link('kid', 'p2');
+    link('kid', 'p1');
+    link('adult', 'p1');
+    const users = await new UserRepository(d1).findByIds(['kid', 'adult']);
+    const parents = await loadEffectiveParents(d1, users, NOW);
+    expect([...parents.keys()]).toEqual(['kid']);
+    expect(parents.get('kid')?.map((p) => p.id)).toEqual(['p2', 'p1']);
+  });
 
   it('un enfant mineur relié à deux parents les voit dans l’ordre des liens', async () => {
     const { account, link, load } = setup();

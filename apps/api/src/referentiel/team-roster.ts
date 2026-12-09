@@ -1,11 +1,22 @@
-import { isMinorAt, type RosterPlayerDto } from '@pumas/shared-contracts';
-import { UserRepository } from '../auth/users';
-import { loadContactDetails } from '../contact-details/emergency-contacts';
+import {
+  ageAt,
+  isMinorAt,
+  type RosterParentDto,
+  type RosterPlayerDto,
+  type RosterTeamDto,
+} from '@pumas/shared-contracts';
+import { UserRepository, type UserRecord } from '../auth/users';
+import {
+  loadEffectiveParents,
+  toContactDetailsDto,
+} from '../contact-details/emergency-contacts';
+import { TeamRepository } from './teams';
 
 // "The players of a team" as read by the Effectif page and by
 // `GET /events/teams/:id/joueurs`: accounts with the `joueur` role that play in
-// the team. The birth date never leaves the API: the roster
-// derives only `isMinor` from it.
+// the team. The birth date never leaves the API: the roster derives only `age`
+// and `isMinor` from it. No address (of the player or of a parent) leaves it
+// either: the roster only carries phones and emails.
 const TEAM_PLAYERS = `
 SELECT u.id, u.first_name, u.last_name, u.birth_date
 FROM user_played_teams upt
@@ -48,28 +59,66 @@ export class TeamRosterRepository {
   }
 
   /**
-   * The roster projection: `isMinor` derived at `now`, birth date dropped,
-   * phone and effective emergency contacts added. The address never leaves.
+   * The roster projection: `age` and `isMinor` derived at `now`, birth date
+   * dropped; licence, email, phone, effective emergency contacts, played teams
+   * (sorted by name) and effective parents added. The address never leaves.
+   * Fixed number of queries whatever the number of players.
    */
   async players(
     teamId: string,
     now: Date = new Date(),
   ): Promise<RosterPlayerDto[]> {
     const accounts = await this.accounts(teamId);
-    const users = await new UserRepository(this.db).findByIds(
-      accounts.map((a) => a.id),
-    );
-    const details = await loadContactDetails(this.db, users, now);
-    return accounts.map((account) => {
-      const contact = details.get(account.id);
-      return {
-        id: account.id,
-        firstName: account.firstName,
-        lastName: account.lastName,
-        isMinor: isMinorAt(account.birthDate, now),
-        phone: contact?.phone ?? null,
-        emergencyContacts: contact?.emergencyContacts ?? [],
-      };
+    const [users, teams] = await Promise.all([
+      new UserRepository(this.db).findByIds(accounts.map((a) => a.id)),
+      new TeamRepository(this.db).list(),
+    ]);
+    const usersById = new Map(users.map((u) => [u.id, u]));
+    const parentsOf = await loadEffectiveParents(this.db, users, now);
+    const teamNames = new Map(teams.map((t) => [t.id, t.name]));
+    return accounts.flatMap((account) => {
+      const user = usersById.get(account.id);
+      if (!user) return [];
+      const parents = parentsOf.get(user.id) ?? [];
+      const { phone, emergencyContacts } = toContactDetailsDto(user, parents);
+      return [
+        {
+          id: user.id,
+          firstName: user.firstName,
+          lastName: user.lastName,
+          licenceNumber: user.licenceNumber,
+          age: ageAt(user.birthDate, now),
+          isMinor: isMinorAt(user.birthDate, now),
+          email: user.email,
+          phone,
+          emergencyContacts,
+          playedTeams: playedTeamsOf(user, teamNames),
+          parents: parents.map(toRosterParent),
+        },
+      ];
     });
   }
+}
+
+/** Played teams of `user` with their name, sorted by name. */
+function playedTeamsOf(
+  user: UserRecord,
+  teamNames: ReadonlyMap<string, string>,
+): RosterTeamDto[] {
+  return user.playedTeamIds
+    .flatMap((id) => {
+      const name = teamNames.get(id);
+      return name === undefined ? [] : [{ id, name }];
+    })
+    .sort((a, b) => a.name.localeCompare(b.name, 'fr'));
+}
+
+function toRosterParent(parent: UserRecord): RosterParentDto {
+  return {
+    id: parent.id,
+    firstName: parent.firstName,
+    lastName: parent.lastName,
+    email: parent.email,
+    phone: parent.contactDetails.phone,
+  };
 }
