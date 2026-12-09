@@ -388,7 +388,8 @@ const DIALOG_FRAME_STYLES = `
           <ng-content select="[appDialogNote]" />
         </div>
         <span class="app-dialog__spacer"></span>
-        @if (cancelAction(); as a) {
+        <!-- "Annuler" only beside a validation: alone it would be a "Fermer". -->
+        @if (primaryAction() && cancelAction(); as a) {
           <button
             mat-stroked-button
             type="button"
@@ -396,7 +397,7 @@ const DIALOG_FRAME_STYLES = `
             [attr.data-testid]="a.testId ?? null"
             [attr.cdkFocusInitial]="a.initialFocus ? '' : null"
             [disabled]="!!a.disabled"
-            (click)="cancel(a)"
+            (click)="a.run()"
           >
             Annuler
           </button>
@@ -461,10 +462,7 @@ export class DialogFrame {
   protected readonly note = contentChild(DialogNote);
   protected readonly hasBar = computed(
     () =>
-      !!this.cancelAction() ||
-      !!this.primaryAction() ||
-      this.menuActions().length > 0 ||
-      !!this.note(),
+      !!this.primaryAction() || this.menuActions().length > 0 || !!this.note(),
   );
 
   /**
@@ -477,11 +475,6 @@ export class DialogFrame {
       tooltip.show();
       return;
     }
-    if (action.disabled) return;
-    action.run();
-  }
-
-  protected cancel(action: DialogCancelAction): void {
     if (action.disabled) return;
     action.run();
   }

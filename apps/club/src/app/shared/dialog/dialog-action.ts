@@ -28,9 +28,10 @@ export interface DialogAction {
 }
 
 /**
- * The "Annuler" button of a {@link DialogFrame}, beside a validation. Its
- * label is fixed by the frame: no dialog shows "Fermer" in the bar, the
- * header's close cross closes.
+ * The "Annuler" button of a {@link DialogFrame}, rendered only beside a
+ * primary validation. Its label is fixed by the frame: no dialog shows
+ * "Fermer" in the bar (lint forbids any `label: 'Fermer'`), the header's close
+ * cross closes.
  */
 export type DialogCancelAction = Pick<
   DialogAction,

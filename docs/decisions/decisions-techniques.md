@@ -1124,14 +1124,14 @@ courant**, pas l'historique du raisonnement.
 ### [DT-061] Cadre de modale unique : `DialogFrame`
 - 2026-11-15 · actée (révisée 2026-12-09) · liens : DT-009, DT-022, DT-030, DT-031, DT-047, DT-060, DT-064 · arbitrage humain
 - **Décision** : toute modale de `apps/club` est rendue par `DialogFrame`
-  (`apps/club/src/app/shared/dialog/`). La barre montre au plus « Annuler », libellé
-  fixé par le cadre (`DialogCancelAction`), et un principal `DialogAction` qui valide :
-  il accomplit l'objet de la modale sur place. Jamais de « Fermer » : la croix de
+  (`apps/club/src/app/shared/dialog/`). La barre montre au plus un principal
+  `DialogAction` qui valide (il accomplit l'objet de la modale sur place) et, à
+  côté de lui seulement, « Annuler », libellé fixé par le cadre (`DialogCancelAction`). Jamais de « Fermer » : la croix de
   l'en-tête ferme. Une action qui ouvre un autre écran va dans le menu « Autres
   actions », les destructives en dernier ; le menu peut rester seul dans la barre,
   sans action ni note il n'y a pas de barre. `[appDialogTabs]` porte `app-tab-bar` ;
-  une raison métier s'affiche en infobulle (barre) ou sur la ligne du menu.
-  `no-restricted-imports` interdit hors de `shared/dialog/` la mise en page Material.
+  une raison métier s'affiche en infobulle (barre) ou sur la ligne du menu. Le lint
+  interdit la mise en page Material hors de `shared/dialog/` et `label: 'Fermer'` hors specs.
 - **Pourquoi** : les barres et les en-têtes divergeaient d'une modale à l'autre ;
   « Fermer » doublait la croix et un principal de navigation brouillait la validation.
 - **Écarté** : boutons empilés sur mobile (barre jusqu'à ~260 px de haut) ;

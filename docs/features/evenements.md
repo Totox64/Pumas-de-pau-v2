@@ -385,9 +385,9 @@ de menu « Événements » affichée dans les mêmes conditions. Consomme `apps/
   principale, qui valide sur place, est « Verrouiller la liste » ou
   « Déverrouiller » selon l'état, pour l'`officiel-admin` sur un match au
   besoin validé (onglet Officiels), y compris s'il peut aussi modifier
-  l'événement ; sinon il n'y a pas de bouton plein. Les actions qui ouvrent un
-  autre écran sont dans le menu « Autres actions » (⋮), seul en bas à gauche
-  de la barre quand il n'y a pas de principal :
+  l'événement ; sinon il n'y a pas de bouton plein. Les autres actions sont
+  dans le menu « Autres actions » (⋮), seul en bas à gauche de la barre quand
+  il n'y a pas de principal :
   - « Modifier » : événement éditable, rouvre le dialogue d'édition
     pré-rempli ;
   - « Modifier le besoin » : `officiel-admin`, match au besoin validé ;

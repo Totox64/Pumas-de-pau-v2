@@ -70,13 +70,16 @@ class SlotsHost {}
 @Component({
   imports: [DialogFrame],
   template: `
-    <app-dialog-frame title="Titre" [cancelAction]="cancel">
+    <app-dialog-frame title="Titre" [primaryAction]="primary">
       <span appDialogNote data-testid="note">* champs obligatoires</span>
     </app-dialog-frame>
   `,
 })
 class NoImportNoteHost {
-  readonly cancel: DialogCancelAction = { run: () => undefined };
+  readonly primary: DialogAction = {
+    label: 'Enregistrer',
+    run: () => undefined,
+  };
 }
 
 @Component({
@@ -239,11 +242,20 @@ describe('DialogFrame', () => {
       run: vi.fn(),
     };
     host.cancel.set(cancel);
+    host.primary.set(action({ testId: 'save' }));
     render();
     const button = byTestId('cancel') as HTMLButtonElement;
     expect(button.hasAttribute('disabled')).toBe(true);
     button.click();
     expect(cancel.run).not.toHaveBeenCalled();
+  });
+
+  it('« Annuler » sans principal : ni bouton ni barre', () => {
+    const { host, render, el, byTestId } = setup();
+    host.cancel.set({ testId: 'cancel', run: vi.fn() });
+    render();
+    expect(byTestId('cancel')).toBeNull();
+    expect(el.querySelector('mat-dialog-actions')).toBeNull();
   });
 
   it('menu seul : la barre ne contient que le ⋮', () => {
