@@ -45,7 +45,7 @@ export interface EventsFiltersDialogData {
  * compact mode it carries all the filters (design screen 05); on desktop, only
  * status / staffing (team and type stay as inline chips). Applied live: each
  * tap is reported via `onStatus` / `onStaffing` / `onTeam` / `onType`; the
- * "Fermer" button only closes. Built on the shared dialog frame.
+ * "Voir les résultats" button only closes. Built on the shared dialog frame.
  */
 @Component({
   selector: 'app-events-filters-dialog',
@@ -97,8 +97,8 @@ export class EventsFiltersDialog {
   }
 
   protected readonly primaryAction: DialogAction = {
-    label: 'Fermer',
-    testId: 'close-filters',
+    label: 'Voir les résultats',
+    testId: 'show-results',
     run: () => this.close(),
   };
 
