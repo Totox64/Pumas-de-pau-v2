@@ -445,7 +445,7 @@ et Diplômes (sélection multiple en OU, groupée par filière). Desktop : barre
 chips et liste déroulante « Diplômes » au-dessus du tableau. Compact (< 960 px)
 : bouton « Filtres » (pastille or si un filtre est actif) à côté de « Durées de
 validité », ouvrant `officials-filters-dialog.ts` en plein écran, appliqué en
-direct (« Fermer » ferme seulement). Sans résultat : « Aucun diplôme ne
+direct (« Voir les résultats » ferme seulement). Sans résultat : « Aucun diplôme ne
 correspond aux filtres » et bouton « Réinitialiser les filtres ». Le bouton
 crayon (desktop) ou le tap sur la personne (compact) ouvre
 `AccountDiplomasDialog` avec la personne complète, tous ses diplômes même sous
@@ -483,9 +483,9 @@ visible au seul `officiel-admin`, entrée de menu « Comptes » visible du seul
 - **Verrouiller/déverrouiller les officiels d'un match** : se connecter en
   `officiel-admin`, ouvrir le match sur `/evenements`, sélectionner les
   présents éligibles à retenir par poste, « Verrouiller la liste » (ou
-  « Déverrouiller »). C'est l'action principale de la consultation, sauf pour
-  un compte qui peut aussi modifier l'événement : elle est alors dans le menu
-  « Autres actions » (⋮), « Modifier » occupant l'action principale.
+  « Déverrouiller »). C'est l'action principale (bouton plein) de la consultation, y
+  compris pour un compte qui peut aussi modifier l'événement : « Modifier » est
+  alors dans le menu « Autres actions » (⋮).
 - **Attribuer/modifier des diplômes et leur date d'obtention** : `/officiels`
   (`officiel-admin`), crayon (ou tap en compact) de la personne, cocher le
   diplôme et saisir sa date. Un compte sans diplôme n'y figure qu'avec le rôle `officiel`
@@ -616,4 +616,4 @@ visible au seul `officiel-admin`, entrée de menu « Comptes » visible du seul
   (rôles indépendants, `requireAnyRole`/`roleGuard` en liste).
 
 ## Dernière mise à jour
-2026-11-27
+2026-12-09

@@ -135,12 +135,16 @@ dialogues fixes (confirmations, « Diplômes ») restent centrés. Toute modale 
 `apps/club` est rendue par le cadre commun `DialogFrame`
 (`apps/club/src/app/shared/dialog/dialog-frame.ts`, DT-061) : en-tête (sur-titre
 or, titre, ligne d'information facultative, croix « Fermer » sur chaque
-modale), contenu défilant avec 24 px avant la barre, barre d'actions collée au
+modale, qui ferme), contenu défilant avec 24 px avant la barre, barre d'actions collée au
 bas de l'écran en plein écran mobile. Les actions sont décrites par
-`DialogAction` (`dialog-action.ts`) : la barre montre au plus deux boutons
-(sortie et principal) ; les autres actions vont dans le menu « Autres actions »
-(⋮) à gauche de la barre, les destructives en dernier, en rouge, après un
-séparateur. L'action choisie dans le menu s'exécute une fois le menu fermé et
+`DialogAction` (`dialog-action.ts`) : la barre ne montre jamais « Fermer » : au plus
+« Annuler » (libellé fixé par le cadre, `DialogCancelAction`), à côté d'un
+principal qui valide, c'est-à-dire accomplit l'objet de la modale sur place
+(enregistrer, confirmer, verrouiller, copier). Une action qui ouvre un autre
+écran (« Modifier », « Donner l'accès ») va dans le menu « Autres actions » (⋮)
+à gauche de la barre, les destructives en dernier, en rouge, après un
+séparateur ; le ⋮ peut rester seul, et sans action ni note il n'y a pas de
+barre. L'action choisie dans le menu s'exécute une fois le menu fermé et
 le focus revenu sur ⋮ : une confirmation ouverte par elle rend le focus à ⋮
 en se fermant. Une action bloquée pour une raison métier l'explique : bouton de
 barre grisé avec une icône `info` et une infobulle au clic, au toucher et au
@@ -414,4 +418,4 @@ par `<app-page>` (§E « En-tête de page »).
   `libs/theme/assets/theme/fonts/**`, `apps/club/src/app/app.ts`, `app.html`,
   `app.scss` (shell de navigation).
 
-**Dernière mise à jour** : 2026-11-26.
+**Dernière mise à jour** : 2026-12-09.

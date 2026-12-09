@@ -117,7 +117,8 @@ partagé front/back ([DT-023](../decisions/decisions-techniques.md)).
     suppression par le bureau : compte, rôles, équipes et liens supprimés,
     sessions révoquées.
 - Un enfant **devenu majeur et sans accès** reste dans la liste, avec la pastille
-  « Majeur » : son dialogue n'offre que « Donner l'accès » (identité, informations
+  « Majeur » : son dialogue n'offre que « Donner l'accès », dans le menu « Autres actions »
+  (⋮) seul en bas à gauche de la barre, sans bouton plein (identité, informations
   du club et suppression ne sont plus accessibles au parent). Donner l'accès
   efface tous les liens du compte, qui devient un compte majeur ordinaire. Un
   enfant devenu majeur **avec** accès n'apparaît plus.
@@ -127,8 +128,8 @@ partagé front/back ([DT-023](../decisions/decisions-techniques.md)).
   entre-temps par l'autre parent (`ACCESS_ALREADY_GIVEN`,
   `ACCOUNT_WITHOUT_ACCESS`) : « L'accès de X a changé entre-temps. » ; enfant
   devenu majeur sans accès (`CHILD_IS_ADULT`) : « X a atteint la majorité. ».
-- Le dialogue se ferme par « Annuler » (ou « Fermer »), la croix, Échap ou un
-  clic à côté ; tant qu'une requête tourne, aucun ne le ferme. Quel que soit le
+- Le dialogue se ferme par « Annuler » (mineur), la croix, Échap ou un clic à
+  côté ; tant qu'une requête tourne, aucun ne le ferme. Quel que soit le
   moyen, la liste se recharge dès qu'une action a changé quelque chose.
 - Carte **Informations du club** (`profile-club-info`), en lecture seule :
   icône de cadenas et phrase « Ces informations sont tenues par le bureau du
@@ -338,4 +339,4 @@ reçu sur une route publique, il efface seulement la session locale.
   [`identite-et-droits.md`](identite-et-droits.md).
 
 ## Dernière mise à jour
-2026-12-06
+2026-12-09

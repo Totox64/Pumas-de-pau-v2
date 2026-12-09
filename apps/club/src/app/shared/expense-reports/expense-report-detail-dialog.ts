@@ -123,7 +123,6 @@ export class ExpenseDetailDialog {
     () => this.data.scope === 'coach' && this.paid() && !this.missing(),
   );
 
-  /** An action in progress keeps the dialog open: closing would drop it. */
   private readonly editAction = computed<DialogAction>(() => ({
     label: 'Modifier',
     testId: 'edit',

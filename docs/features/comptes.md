@@ -338,9 +338,9 @@ Codes d'erreur (`AUTH_ERROR_CODES`) :
 - **Dialogue « Lien de réinitialisation »** : ouvert par-dessus celui du
   compte, affiche le lien (`<origine>/nouveau-mot-de-passe?jeton=…`) **une
   seule fois**, dans le cadre de modale commun : « Copier le lien » est
-  l'action principale, « Fermer » la sortie, et « Partager » est dans le menu
-  « Autres actions » (seulement si l'appareil offre le partage natif). Il n'est fermable ni par Échap ni par un
-  clic extérieur ; une fois fermé, il faut créer un nouveau lien. Copier
+  l'action principale et « Partager » est dans le menu « Autres actions »
+  (seulement si l'appareil offre le partage natif). Seule la croix de
+  l'en-tête le ferme (ni Échap ni clic extérieur) ; une fois fermé, il faut créer un nouveau lien. Copier
   affiche une snack-bar de succès « Lien copié. » (4 s) ; en cas d'échec, une
   snack-bar d'échec avec croix « Fermer » (8 s) : « La copie a échoué.
   Sélectionnez le lien pour le copier. ».
@@ -529,4 +529,4 @@ par `/officiels` (détail dans [`officiels.md`](officiels.md)).
   diplômes, écran `/officiels`).
 
 ## Dernière mise à jour
-2026-11-29
+2026-12-09
