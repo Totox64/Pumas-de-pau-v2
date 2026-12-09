@@ -21,7 +21,10 @@ import {
 import { map, type Observable } from 'rxjs';
 import { apiErrorCode, isUnauthorized } from '../../core/http/api-error';
 import { ChildrenService } from '../../core/profile/children.service';
-import type { DialogAction } from '../../shared/dialog/dialog-action';
+import type {
+  DialogAction,
+  DialogCancelAction,
+} from '../../shared/dialog/dialog-action';
 import { frameDialogConfig } from '../../shared/dialog/dialog-config';
 import { DialogFrame } from '../../shared/dialog/dialog-frame';
 import { PasswordField } from '../../shared/password-field/password-field';
@@ -64,7 +67,7 @@ export interface ChildAccessResult {
       [title]="title"
       [meta]="meta"
       [closeDisabled]="saving()"
-      [exitAction]="exitAction()"
+      [cancelAction]="cancelAction()"
       [primaryAction]="primaryAction()"
       (closeRequested)="cancel()"
     >
@@ -194,8 +197,7 @@ export class ChildAccessDialog {
     { initialValue: this.form.valid },
   );
 
-  protected readonly exitAction = computed<DialogAction>(() => ({
-    label: 'Annuler',
+  protected readonly cancelAction = computed<DialogCancelAction>(() => ({
     disabled: this.saving(),
     run: () => this.cancel(),
   }));

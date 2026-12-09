@@ -20,7 +20,11 @@ import { MatDividerModule } from '@angular/material/divider';
 import { MatIcon } from '@angular/material/icon';
 import { MatMenu, MatMenuItem, MatMenuTrigger } from '@angular/material/menu';
 import { MatTooltip } from '@angular/material/tooltip';
-import type { DialogAction, DialogTone } from './dialog-action';
+import type {
+  DialogAction,
+  DialogCancelAction,
+  DialogTone,
+} from './dialog-action';
 
 /**
  * Marks the bar note of a {@link DialogFrame} (« * champs obligatoires »,
@@ -249,9 +253,10 @@ const DIALOG_FRAME_STYLES = `
 
 /**
  * Shared frame of every club dialog: header (kicker, title, meta, close
- * cross), scrolling content and actions bar (note, exit and primary buttons).
- * Used as the root of each dialog's template; the dialog keeps its own logic
- * and wires the cross through `closeRequested`.
+ * cross), scrolling content and actions bar (menu, note, Annuler and primary
+ * buttons). The cross is the only close: the bar never shows "Fermer". Used as
+ * the root of each dialog's template; the dialog keeps its own logic and wires
+ * the cross through `closeRequested`.
  */
 @Component({
   selector: 'app-dialog-frame',
@@ -362,28 +367,17 @@ const DIALOG_FRAME_STYLES = `
           <ng-content select="[appDialogNote]" />
         </div>
         <span class="app-dialog__spacer"></span>
-        @if (exitAction(); as a) {
+        @if (cancelAction(); as a) {
           <button
             mat-stroked-button
             type="button"
             class="app-dialog__action"
-            #tooltip="matTooltip"
             [attr.data-testid]="a.testId ?? null"
-            [attr.aria-busy]="a.busy || null"
             [attr.cdkFocusInitial]="a.initialFocus ? '' : null"
-            [disabled]="!!a.disabled || !!a.disabledReason"
-            [disabledInteractive]="!!a.disabledReason"
-            [matTooltip]="a.disabledReason ?? ''"
-            matTooltipTouchGestures="off"
-            (click)="activate(a, tooltip)"
+            [disabled]="!!a.disabled"
+            (click)="cancel(a)"
           >
-            @if (a.icon) {
-              <mat-icon>{{ a.icon }}</mat-icon>
-            }
-            {{ a.label }}
-            @if (a.disabledReason) {
-              <mat-icon iconPositionEnd>info</mat-icon>
-            }
+            Annuler
           </button>
         }
         @if (primaryAction(); as a) {
@@ -422,7 +416,7 @@ export class DialogFrame {
   readonly meta = input<string>();
   readonly tone = input<DialogTone>('neutral');
   readonly closeDisabled = input(false);
-  readonly exitAction = input<DialogAction>();
+  readonly cancelAction = input<DialogCancelAction>();
   readonly primaryAction = input<DialogAction>();
   readonly menuActions = input<readonly DialogAction[]>([]);
 
@@ -446,7 +440,7 @@ export class DialogFrame {
   protected readonly note = contentChild(DialogNote);
   protected readonly hasBar = computed(
     () =>
-      !!this.exitAction() ||
+      !!this.cancelAction() ||
       !!this.primaryAction() ||
       this.menuActions().length > 0 ||
       !!this.note(),
@@ -462,6 +456,11 @@ export class DialogFrame {
       tooltip.show();
       return;
     }
+    if (action.disabled) return;
+    action.run();
+  }
+
+  protected cancel(action: DialogCancelAction): void {
     if (action.disabled) return;
     action.run();
   }

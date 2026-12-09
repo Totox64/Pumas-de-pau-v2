@@ -32,7 +32,10 @@ import {
 import { apiErrorCode, isUnauthorized } from '../../core/http/api-error';
 import { ChildrenService } from '../../core/profile/children.service';
 import { openConfirmDialog } from '../../shared/dialog/confirm-dialog';
-import type { DialogAction } from '../../shared/dialog/dialog-action';
+import type {
+  DialogAction,
+  DialogCancelAction,
+} from '../../shared/dialog/dialog-action';
 import { frameDialogConfig } from '../../shared/dialog/dialog-config';
 import { DialogFrame } from '../../shared/dialog/dialog-frame';
 import { formatIsoDate } from '../../shared/officials/officials-display';
@@ -179,15 +182,15 @@ export class ChildDialog {
   });
 
   /** Cancel beside Save for a minor; an adult's sheet has no form. */
-  protected readonly exitAction = computed<DialogAction | undefined>(() =>
-    this.child().minor
-      ? {
-          label: 'Annuler',
-          testId: 'cancel',
-          disabled: this.saving(),
-          run: () => this.cancel(),
-        }
-      : undefined,
+  protected readonly cancelAction = computed<DialogCancelAction | undefined>(
+    () =>
+      this.child().minor
+        ? {
+            testId: 'cancel',
+            disabled: this.saving(),
+            run: () => this.cancel(),
+          }
+        : undefined,
   );
   protected readonly primaryAction = computed<DialogAction | undefined>(() =>
     this.child().minor

@@ -46,7 +46,10 @@ import { ROLE_DISPLAY_ORDER, roleLabel } from '../../core/auth/role-label';
 import { AccountsService } from '../../core/accounts/accounts.service';
 import { apiErrorCode } from '../../core/http/api-error';
 import { openConfirmDialog } from '../../shared/dialog/confirm-dialog';
-import type { DialogAction } from '../../shared/dialog/dialog-action';
+import type {
+  DialogAction,
+  DialogCancelAction,
+} from '../../shared/dialog/dialog-action';
 import { DialogFrame } from '../../shared/dialog/dialog-frame';
 import { DESKTOP_DIALOG_CONFIG } from '../../shared/dialog/dialog-config';
 import { accountDeleteConfirmation } from './account-delete-confirmation';
@@ -420,8 +423,7 @@ export class AccountEditDialog {
     );
   }
 
-  protected readonly exitAction: DialogAction = {
-    label: 'Annuler',
+  protected readonly cancelAction: DialogCancelAction = {
     run: () => this.cancel(),
   };
   protected readonly primaryAction = computed<DialogAction>(() => ({

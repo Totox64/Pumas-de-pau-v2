@@ -12,7 +12,11 @@ import { MatInputModule } from '@angular/material/input';
 import { map, type Observable } from 'rxjs';
 import { PasswordField } from '../password-field/password-field';
 import { ChoiceCards, type ChoiceCard } from './choice-cards';
-import type { DialogAction, DialogTone } from './dialog-action';
+import type {
+  DialogAction,
+  DialogCancelAction,
+  DialogTone,
+} from './dialog-action';
 import { DialogFrame } from './dialog-frame';
 
 /** Bulleted consequence; `kept` marks what the action leaves in place. */
@@ -108,7 +112,7 @@ export const GENERIC_FAILURE = 'L’opération a échoué. Réessayez.';
       [meta]="data.meta"
       [tone]="data.tone ?? 'neutral'"
       [closeDisabled]="running()"
-      [exitAction]="exitAction()"
+      [cancelAction]="cancelAction()"
       [primaryAction]="primaryAction()"
       (closeRequested)="close(false)"
     >
@@ -299,8 +303,7 @@ export class ConfirmDialog {
       (!this.data.passwordLabel || this.password() !== ''),
   );
 
-  protected readonly exitAction = computed<DialogAction>(() => ({
-    label: 'Annuler',
+  protected readonly cancelAction = computed<DialogCancelAction>(() => ({
     testId: 'cancel',
     disabled: this.running(),
     initialFocus: this.initialFocus === 'cancel' && !this.data.passwordLabel,

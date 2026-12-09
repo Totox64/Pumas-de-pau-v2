@@ -5,7 +5,11 @@ import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { By } from '@angular/platform-browser';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { vi } from 'vitest';
-import type { DialogAction, DialogTone } from './dialog-action';
+import type {
+  DialogAction,
+  DialogCancelAction,
+  DialogTone,
+} from './dialog-action';
 import { DialogFrame, DialogNote, DialogTabs } from './dialog-frame';
 import {
   clickDialogMenuAction,
@@ -22,7 +26,7 @@ import {
       [meta]="meta()"
       [tone]="tone()"
       [closeDisabled]="closeDisabled()"
-      [exitAction]="exit()"
+      [cancelAction]="cancel()"
       [primaryAction]="primary()"
       [menuActions]="menu()"
       (closeRequested)="closed()"
@@ -40,7 +44,7 @@ class Host {
   readonly meta = signal<string | undefined>(undefined);
   readonly tone = signal<DialogTone>('neutral');
   readonly closeDisabled = signal(false);
-  readonly exit = signal<DialogAction | undefined>(undefined);
+  readonly cancel = signal<DialogCancelAction | undefined>(undefined);
   readonly primary = signal<DialogAction | undefined>(undefined);
   readonly menu = signal<readonly DialogAction[]>([]);
   readonly withNote = signal(false);
@@ -61,13 +65,13 @@ class SlotsHost {}
 @Component({
   imports: [DialogFrame],
   template: `
-    <app-dialog-frame title="Titre" [exitAction]="exit">
+    <app-dialog-frame title="Titre" [cancelAction]="cancel">
       <span appDialogNote data-testid="note">* champs obligatoires</span>
     </app-dialog-frame>
   `,
 })
 class NoImportNoteHost {
-  readonly exit: DialogAction = { label: 'Annuler', run: () => undefined };
+  readonly cancel: DialogCancelAction = { run: () => undefined };
 }
 
 @Component({
@@ -188,11 +192,11 @@ describe('DialogFrame', () => {
     expect(host.closed).not.toHaveBeenCalled();
   });
 
-  it('renders exit then primary in the bar, with their testIds', () => {
+  it('« Annuler » : libellé fixé par le cadre, avant le principal', () => {
     const { host, render, barButtons } = setup();
-    const exit = action({ label: 'Annuler', testId: 'cancel' });
+    const cancel: DialogCancelAction = { testId: 'cancel', run: vi.fn() };
     const primary = action({ label: 'Enregistrer', testId: 'save' });
-    host.exit.set(exit);
+    host.cancel.set(cancel);
     host.primary.set(primary);
     render();
 
@@ -206,9 +210,33 @@ describe('DialogFrame', () => {
     expect(second.textContent?.trim()).toBe('Enregistrer');
 
     first.click();
-    expect(exit.run).toHaveBeenCalledTimes(1);
+    expect(cancel.run).toHaveBeenCalledTimes(1);
     second.click();
     expect(primary.run).toHaveBeenCalledTimes(1);
+  });
+
+  it('« Annuler » désactivé ne lance rien', () => {
+    const { host, render, byTestId } = setup();
+    const cancel: DialogCancelAction = {
+      testId: 'cancel',
+      disabled: true,
+      run: vi.fn(),
+    };
+    host.cancel.set(cancel);
+    render();
+    const button = byTestId('cancel') as HTMLButtonElement;
+    expect(button.hasAttribute('disabled')).toBe(true);
+    button.click();
+    expect(cancel.run).not.toHaveBeenCalled();
+  });
+
+  it('menu seul : la barre ne contient que le ⋮', () => {
+    const { host, render, el, barButtons, byTestId } = setup();
+    host.menu.set([action({ label: 'Modifier', testId: 'edit' })]);
+    render();
+    expect(el.querySelector('mat-dialog-actions')).not.toBeNull();
+    expect(barButtons()).toHaveLength(0);
+    expect(byTestId('dialog-menu')).not.toBeNull();
   });
 
   it('renders the action icon before the label', () => {
@@ -264,7 +292,7 @@ describe('DialogFrame', () => {
 
   it('initialFocus sets cdkfocusinitial', () => {
     const { host, render, byTestId } = setup();
-    host.exit.set(action({ label: 'Annuler', testId: 'cancel' }));
+    host.cancel.set({ testId: 'cancel', run: vi.fn() });
     host.primary.set(action({ testId: 'copy', initialFocus: true }));
     render();
     expect(byTestId('copy')?.hasAttribute('cdkfocusinitial')).toBe(true);

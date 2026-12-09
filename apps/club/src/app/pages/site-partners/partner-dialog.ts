@@ -18,7 +18,10 @@ import {
   PartnersService,
   type PartnerInput,
 } from '../../core/site-content/partners.service';
-import type { DialogAction } from '../../shared/dialog/dialog-action';
+import type {
+  DialogAction,
+  DialogCancelAction,
+} from '../../shared/dialog/dialog-action';
 import { DialogFrame } from '../../shared/dialog/dialog-frame';
 import { ChoiceCards, type ChoiceCard } from '../../shared/dialog/choice-cards';
 import { PARTNER_GROUP_TITLES } from './partner-groups';
@@ -146,8 +149,7 @@ export class PartnerDialog {
       (this.editing || this.logo() !== undefined),
   );
 
-  protected readonly exitAction = computed<DialogAction>(() => ({
-    label: 'Annuler',
+  protected readonly cancelAction = computed<DialogCancelAction>(() => ({
     testId: 'cancel',
     disabled: this.sending(),
     run: () => this.cancel(),
