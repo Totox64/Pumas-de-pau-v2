@@ -51,11 +51,6 @@ function primaryButton(el: HTMLElement): HTMLButtonElement | null {
   return el.querySelector('.app-dialog__actions button[mat-flat-button]');
 }
 
-/** The exit (stroked) button of the actions bar. */
-function exitButton(el: HTMLElement): HTMLButtonElement | null {
-  return el.querySelector('.app-dialog__actions button[mat-stroked-button]');
-}
-
 /** Keys of the rendered tabs, in order. */
 function tabKeys(el: HTMLElement): string[] {
   return Array.from(el.querySelectorAll('[role=tab]')).map(
@@ -284,13 +279,17 @@ describe('EventConsultationDialog — commun', () => {
     expect(el.querySelector('[data-testid="facts"]')).not.toBeNull();
   });
 
-  it('coach/bureau : « Modifier » (principal) ferme en edit, « Supprimer » (menu) passe par le dialogue de confirmation ; désactivé si verrouillé', async () => {
-    const { el, close } = setup({
+  it('coach/bureau : « Modifier » (menu) ferme en edit, « Supprimer » (menu) passe par le dialogue de confirmation ; désactivé si verrouillé', async () => {
+    const { el, fixture, close } = setup({
       item: { ...MATCH, editable: true },
     });
-    expect(primaryButton(el)?.getAttribute('data-testid')).toBe('edit');
-    expect(primaryButton(el)?.textContent).toContain('Modifier');
-    primaryButton(el)?.click();
+    expect(primaryButton(el)).toBeNull();
+    expect(el.querySelector('[data-testid="edit"]')).toBeNull();
+    await openDialogMenu(fixture);
+    expect(menuLabels()).toEqual(['Modifier', 'Supprimer']);
+    dialogMenuItem('edit')?.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
     expect(close).toHaveBeenCalledWith({ kind: 'edit' });
     expect(el.querySelector('[data-testid="delete"]')).toBeNull();
     // The first close ends the dialog: deletion is checked on a fresh one.
@@ -310,7 +309,7 @@ describe('EventConsultationDialog — commun', () => {
     ).toBe(DELETE_LOCK_REASON);
   });
 
-  it('cadre : type et équipe en surtitre, libellé en titre, date courte et horaires en méta ; la croix ferme comme « Fermer »', () => {
+  it('cadre : type et équipe en surtitre, libellé en titre, date courte et horaires en méta ; la croix ferme', () => {
     const { el, c, close } = setup();
     expect(el.querySelector('h2[mat-dialog-title]')?.textContent?.trim()).toBe(
       'Pumas U15 – Stade Nayais',
@@ -334,15 +333,25 @@ describe('EventConsultationDialog — commun', () => {
     expect(el.querySelector('[cdkfocusinitial]')).toBeNull();
   });
 
-  it('Fermer is shown with other actions', () => {
+  it('aucun « Fermer » dans la barre : la croix ferme', () => {
     const { el, close } = setup({ item: { ...MATCH, editable: true } }, ADMIN);
     expect(primaryButton(el)).not.toBeNull();
     expect(el.querySelector('[data-testid="dialog-menu"]')).not.toBeNull();
-    const exit = exitButton(el);
-    expect(exit?.textContent?.trim()).toBe('Fermer');
-    expect(el.querySelector('.cons__close--redundant')).toBeNull();
-    exit?.click();
+    expect(
+      el.querySelector('.app-dialog__actions button[mat-stroked-button]'),
+    ).toBeNull();
+    expect(el.querySelector('.app-dialog__actions')?.textContent).not.toContain(
+      'Fermer',
+    );
+    (
+      el.querySelector('[data-testid="dialog-close"]') as HTMLButtonElement
+    ).click();
     expect(close).toHaveBeenCalledWith(undefined);
+  });
+
+  it('un lecteur sans droit n’a pas de barre du bas', () => {
+    const { el } = setup({ item: TRAINING });
+    expect(el.querySelector('.app-dialog__actions')).toBeNull();
   });
 
   it('Échap ou clic sur le fond après un changement : fermeture en changed ; sans changement : undefined', () => {
@@ -494,17 +503,14 @@ describe('EventConsultationDialog — onglets', () => {
       ['officiel-admin'],
     );
     openTab('detail');
-    expect(primaryButton(el)?.getAttribute('data-testid')).toBe('edit');
+    expect(primaryButton(el)).toBeNull();
     expect(el.querySelector('[data-testid="lock-summary"]')).toBeNull();
     await openDialogMenu(fixture);
-    expect(menuLabels()).toEqual(['Supprimer']);
+    expect(menuLabels()).toEqual(['Modifier', 'Supprimer']);
 
     const notEditor = setup({}, ADMIN, ['officiel-admin']);
     notEditor.openTab('detail');
-    expect(primaryButton(notEditor.el)).toBeNull();
-    expect(
-      notEditor.el.querySelector('[data-testid="dialog-menu"]'),
-    ).toBeNull();
+    expect(notEditor.el.querySelector('.app-dialog__actions')).toBeNull();
   });
 
   it('l’en-tête reste commun aux onglets', () => {
@@ -560,7 +566,7 @@ describe('EventConsultationDialog — onglets', () => {
 });
 
 describe('EventConsultationDialog — barre sous l’onglet Officiels', () => {
-  it('le résumé d’encadrement est la note de la barre ; éditeur : menu Modifier le besoin, Verrouiller la liste, puis Supprimer ; le verrouillage part de la barre', async () => {
+  it('le résumé d’encadrement est la note de la barre ; éditeur : Verrouiller la liste en principal, menu Modifier, Modifier le besoin, puis Supprimer', async () => {
     const { el, fixture, http } = setup(
       { item: { ...MATCH, editable: true } },
       ADMIN,
@@ -570,14 +576,15 @@ describe('EventConsultationDialog — barre sous l’onglet Officiels', () => {
       summary?.closest('.app-dialog__actions .app-dialog__note'),
     ).not.toBeNull();
     expect(summary?.textContent).toContain('0 arbitre et 0 scoreur retenus');
-    expect(primaryButton(el)?.getAttribute('data-testid')).toBe('edit');
+    expect(primaryButton(el)?.getAttribute('data-testid')).toBe('lock');
     await openDialogMenu(fixture);
     expect(menuLabels()).toEqual([
+      'Modifier',
       'Modifier le besoin',
-      'Verrouiller la liste',
       'Supprimer',
     ]);
-    dialogMenuItem('lock')?.click();
+    expect(dialogMenuItem('lock')).toBeNull();
+    primaryButton(el)?.click();
     fixture.detectChanges();
     await fixture.whenStable();
     expect(
@@ -607,14 +614,16 @@ describe('EventConsultationDialog — barre sous l’onglet Officiels', () => {
   });
 
   it('locked: edit-requirement and delete items carry their reasons', async () => {
-    const { fixture } = setup(
+    const { el, fixture } = setup(
       { item: { ...LOCKED_MATCH, editable: true } },
       { ...ADMIN, locked: true, lockedAt: 'x' },
     );
+    expect(primaryButton(el)?.getAttribute('data-testid')).toBe('unlock');
+    expect(primaryButton(el)?.disabled).toBe(false);
     await openDialogMenu(fixture);
     expect(menuLabels()).toEqual([
+      'Modifier',
       'Modifier le besoin',
-      'Déverrouiller',
       'Supprimer',
     ]);
     const requirement = dialogMenuItem('edit-requirement');
@@ -629,9 +638,6 @@ describe('EventConsultationDialog — barre sous l’onglet Officiels', () => {
     expect(
       remove?.querySelector('.app-dialog__menu-reason')?.textContent?.trim(),
     ).toBe(DELETE_LOCK_REASON);
-    const unlock = dialogMenuItem('unlock');
-    expect(unlock?.disabled).toBe(false);
-    expect(unlock?.querySelector('.app-dialog__menu-reason')).toBeNull();
   });
 
   it('pendant une opération, « Verrouiller la liste » et « Modifier le besoin » sont grisés sans raison', async () => {
@@ -639,22 +645,20 @@ describe('EventConsultationDialog — barre sous l’onglet Officiels', () => {
       { item: { ...MATCH, editable: true } },
       ADMIN,
     );
-    await openDialogMenu(fixture);
-    dialogMenuItem('lock')?.click();
+    primaryButton(el)?.click();
     fixture.detectChanges();
     await fixture.whenStable();
     // The lock request stays pending: the officials actions are busy.
     http.expectOne('/api/events/e1/officiels/verrou');
+    expect(primaryButton(el)?.disabled).toBe(true);
     await openDialogMenu(fixture);
-    for (const id of ['lock', 'edit-requirement']) {
-      const item = dialogMenuItem(id);
-      expect(item?.disabled).toBe(true);
-      expect(item?.querySelector('.app-dialog__menu-reason')).toBeNull();
-    }
-    expect(primaryButton(el)?.disabled).toBe(false);
+    const requirement = dialogMenuItem('edit-requirement');
+    expect(requirement?.disabled).toBe(true);
+    expect(requirement?.querySelector('.app-dialog__menu-reason')).toBeNull();
+    expect(dialogMenuItem('edit')?.disabled).toBe(false);
   });
 
-  it('officiel-admin, besoin à valider : « Fermer » reste la seule action', () => {
+  it('officiel-admin, besoin à valider : aucune barre du bas', () => {
     const { el } = setup(
       {
         item: {
@@ -667,9 +671,7 @@ describe('EventConsultationDialog — barre sous l’onglet Officiels', () => {
     );
     expect(el.querySelector('[data-testid="requirement-form"]')).not.toBeNull();
     expect(el.querySelector('[data-testid="lock-summary"]')).toBeNull();
-    expect(primaryButton(el)).toBeNull();
-    expect(el.querySelector('[data-testid="dialog-menu"]')).toBeNull();
-    expect(exitButton(el)?.textContent?.trim()).toBe('Fermer');
+    expect(el.querySelector('.app-dialog__actions')).toBeNull();
   });
 
   it('« Modifier le besoin » (menu) ouvre le formulaire et quitte le menu', async () => {
