@@ -151,9 +151,12 @@ const DIALOG_FRAME_STYLES = `
     padding-bottom: var(--space-6);
   }
 
+  /* Start-aligned, unlike Material: the spacer pushes the buttons to the
+     end, and a lone ⋮ stays on the left even on mobile (spacer hidden). */
   .app-dialog__actions.mat-mdc-dialog-actions {
     flex: none;
     flex-wrap: wrap;
+    justify-content: flex-start;
     align-items: center;
     gap: var(--space-2) var(--space-3);
     padding: var(--space-4) var(--space-6) 20px;

@@ -237,6 +237,12 @@ describe('DialogFrame', () => {
     expect(el.querySelector('mat-dialog-actions')).not.toBeNull();
     expect(barButtons()).toHaveLength(0);
     expect(byTestId('dialog-menu')).not.toBeNull();
+    // Material aligns the bar to the end: the ⋮ alone must stay on the left,
+    // where it sits beside buttons (the spacer is hidden on mobile).
+    expect(
+      getComputedStyle(el.querySelector('mat-dialog-actions') as Element)
+        .justifyContent,
+    ).toBe('flex-start');
   });
 
   it('renders the action icon before the label', () => {
