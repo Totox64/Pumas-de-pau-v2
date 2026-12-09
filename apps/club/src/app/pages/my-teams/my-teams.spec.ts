@@ -66,6 +66,19 @@ function render(): {
   return { fixture, httpMock, el: fixture.nativeElement as HTMLElement };
 }
 
+/** Configures TestBed and loads `teams` into the coached-teams cache. */
+async function primeCache(
+  teams: EventTeamDto[],
+): Promise<HttpTestingController> {
+  configure();
+  TestBed.inject(CoachedTeamsService);
+  const httpMock = TestBed.inject(HttpTestingController);
+  TestBed.tick();
+  httpMock.expectOne('/api/events/teams').flush({ teams });
+  await TestBed.inject(ApplicationRef).whenStable();
+  return httpMock;
+}
+
 /** Lets the flushed response settle, then renders it. */
 async function settle(
   fixture: ReturnType<typeof TestBed.createComponent<MyTeams>>,
@@ -167,14 +180,7 @@ describe('MyTeams', () => {
   });
 
   it('ne redirige pas sur une liste en cache périmée : attend la liste rechargée', async () => {
-    configure();
-    TestBed.inject(CoachedTeamsService);
-    const httpMock = TestBed.inject(HttpTestingController);
-    TestBed.tick();
-    httpMock
-      .expectOne('/api/events/teams')
-      .flush({ teams: [team('t1', 'Élite 15U', true)] });
-    await TestBed.inject(ApplicationRef).whenStable();
+    const httpMock = await primeCache([team('t1', 'Élite 15U', true)]);
 
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate');
     const { fixture } = render();
@@ -188,14 +194,10 @@ describe('MyTeams', () => {
   });
 
   it('garde la liste en cache quand le rechargement échoue, sans erreur', async () => {
-    configure();
-    TestBed.inject(CoachedTeamsService);
-    const httpMock = TestBed.inject(HttpTestingController);
-    TestBed.tick();
-    httpMock.expectOne('/api/events/teams').flush({
-      teams: [team('t1', 'Élite 15U', true), team('t2', 'Seniors', true)],
-    });
-    await TestBed.inject(ApplicationRef).whenStable();
+    const httpMock = await primeCache([
+      team('t1', 'Élite 15U', true),
+      team('t2', 'Seniors', true),
+    ]);
 
     const { fixture, el } = render();
     httpMock
@@ -204,5 +206,25 @@ describe('MyTeams', () => {
     await settle(fixture);
     expect(el.querySelector('[role="alert"]')).toBeNull();
     expect(el.querySelectorAll('a').length).toBe(2);
+  });
+
+  it('redirige vers l’équipe en cache une fois le rechargement échoué', async () => {
+    const httpMock = await primeCache([team('t1', 'Élite 15U', true)]);
+
+    const navigate = vi
+      .spyOn(TestBed.inject(Router), 'navigate')
+      .mockResolvedValue(true);
+    const { fixture } = render();
+    expect(navigate).not.toHaveBeenCalled();
+
+    httpMock
+      .expectOne('/api/events/teams')
+      .flush({}, { status: 0, statusText: 'Unknown Error' });
+    await settle(fixture);
+    expect(navigate).toHaveBeenCalledTimes(1);
+    expect(navigate).toHaveBeenCalledWith(
+      ['/referentiel/equipes', 't1', 'effectif'],
+      { queryParams: FROM_MY_TEAMS, replaceUrl: true },
+    );
   });
 });
