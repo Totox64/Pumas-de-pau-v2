@@ -100,6 +100,8 @@
               ></ng-container>
             </td>
             <td>
+              <!-- Own links, not app-email-link/app-phone-link: the « … » cut
+                   needs a measurable #cutText span inside the link. -->
               <div class="roster__stack">
                 @for (line of row.emails; track $index) {
                 <span class="roster__line">

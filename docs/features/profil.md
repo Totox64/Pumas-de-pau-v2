@@ -274,8 +274,10 @@ reçu sur une route publique, il efface seulement la session locale.
   lien effectif qui ont un numéro (nom du parent, `parentId` renseigné), deux
   au plus. Un parent et son enfant mineur écrivent le même groupe (dernière
   écriture gagnante). Lecture : le membre, ses parents reliés, le bureau
-  (`/comptes`, lecture seule) et les coachs de ses équipes (Effectif, sans
-  l'adresse) ; le téléphone d'un parent, contact effectif, est lu par l'enfant,
+  (`/comptes`, lecture seule) et les coachs de ses équipes (Effectif : email,
+  licence, âge, équipes jouées, téléphone, contacts d'urgence, et nom, email et
+  téléphone de ses parents effectifs, sans l'adresse ni la date de naissance) ;
+  le téléphone d'un parent, contact effectif, est lu par l'enfant,
   l'autre parent et les coachs de l'enfant, d'où l'exposition de `parentId`.
   Le bureau ne modifie pas ces données.
 - **Lien parent ↔ enfant** : deux parents au plus par enfant, dix enfants au plus
@@ -382,4 +384,4 @@ reçu sur une route publique, il efface seulement la session locale.
   [`identite-et-droits.md`](identite-et-droits.md).
 
 ## Dernière mise à jour
-2026-12-06
+2026-12-09
