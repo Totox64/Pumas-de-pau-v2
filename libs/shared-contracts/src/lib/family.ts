@@ -1,3 +1,4 @@
+import type { ContactDetails, ContactDetailsDto } from './contact-details';
 import type { NamedRefDto, PersonNameDto } from './refs';
 
 /** Family links between accounts (DF-021): parents and their children. */
@@ -20,12 +21,23 @@ export interface ChildDto {
   readonly otherParent: PersonNameDto | null;
   /** Last `bureau-admin` with access: access removal and deletion are refused. */
   readonly lastBureauAdmin: boolean;
+  /** Contact details (DF-024); `null` for an adult without access. */
+  readonly contactDetails: ContactDetailsDto | null;
 }
 
+/** `POST /profil/enfants` body. */
 export interface ChildIdentityRequest {
   firstName: string;
   lastName: string;
   birthDate: string;
+}
+
+/**
+ * `PUT /profil/enfants/:id` body. `contactDetails` absent = stored details
+ * unchanged; present = the whole group is replaced.
+ */
+export interface UpdateChildRequest extends ChildIdentityRequest {
+  contactDetails?: ContactDetails;
 }
 
 export interface GiveChildAccessRequest {

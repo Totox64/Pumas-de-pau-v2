@@ -1,7 +1,11 @@
 import { TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
-import { AUTH_ERROR_CODES, type ChildDto } from '@pumas/shared-contracts';
+import {
+  AUTH_ERROR_CODES,
+  EMPTY_CONTACT_DETAILS,
+  type ChildDto,
+} from '@pumas/shared-contracts';
 import { EMPTY, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 import { ChildrenService } from '../../core/profile/children.service';
@@ -23,6 +27,7 @@ const HUGO: ChildDto = {
   licenceNumber: null,
   otherParent: null,
   lastBureauAdmin: false,
+  contactDetails: EMPTY_CONTACT_DETAILS,
 };
 
 const LEA: ChildDto = {

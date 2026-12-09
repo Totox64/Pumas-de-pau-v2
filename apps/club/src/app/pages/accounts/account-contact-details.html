@@ -1,0 +1,72 @@
+<!-- account-contact-details.html -->
+@let contactDetails = details();
+<section
+  class="account-contact-details__zone"
+  aria-labelledby="account-contact-details-coordinates"
+>
+  <h3
+    id="account-contact-details-coordinates"
+    class="account-contact-details__title"
+  >
+    <mat-icon aria-hidden="true">home</mat-icon>Coordonnées
+  </h3>
+  <dl class="account-contact-details__facts">
+    <div class="account-contact-details__fact">
+      <dt>Téléphone</dt>
+      <dd>
+        @if (contactDetails.phone; as phone) {
+        <app-phone-link [phone]="phone" />
+        } @else {
+        <span class="account-contact-details__none">Non renseigné</span>
+        }
+      </dd>
+    </div>
+    <div class="account-contact-details__fact">
+      <dt>Adresse</dt>
+      <dd>
+        @if (contactDetails.address; as address) {
+        <span class="account-contact-details__line">{{ address.street }}</span>
+        <span class="account-contact-details__line"
+          >{{ address.postalCode }} {{ address.city }}</span
+        >
+        } @else {
+        <span class="account-contact-details__none">Non renseignée</span>
+        }
+      </dd>
+    </div>
+  </dl>
+</section>
+<section
+  class="account-contact-details__zone"
+  aria-labelledby="account-contact-details-emergency"
+>
+  <h3
+    id="account-contact-details-emergency"
+    class="account-contact-details__title"
+  >
+    <mat-icon aria-hidden="true">call</mat-icon>Contacts d'urgence
+  </h3>
+  @if (contactDetails.emergencyContacts.length > 0) {
+  <ul class="account-contact-details__contacts">
+    @for (contact of contactDetails.emergencyContacts; track $index) {
+    <li
+      class="account-contact-details__contact"
+      data-testid="emergency-contact"
+    >
+      <span>{{ contact.name }}</span>
+      @if (contact.parentId !== null) {
+      <span class="account-contact-details__tag">Parent</span>
+      }
+      <app-phone-link
+        class="account-contact-details__phone"
+        [phone]="contact.phone"
+      />
+    </li>
+    }
+  </ul>
+  } @else {
+  <p class="account-contact-details__none" data-testid="no-contact">
+    Aucun contact
+  </p>
+  }
+</section>

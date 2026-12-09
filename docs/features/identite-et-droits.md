@@ -395,10 +395,13 @@ compte au plus, supprimées avec le compte).
   propriété `title` de chaque route.
 - **Accessibilité du shell** : lien courant marqué `aria-current="page"`
   (`ariaCurrentWhenActive="page"`) dans la barre étendue comme dans le menu
-  latéral. Exception : « Bureau admin » porte `[attr.aria-current]`
+  latéral. Exceptions : « Bureau admin » porte `[attr.aria-current]`
   (`bureauAriaCurrent`) — `page` sur le hub `/bureau-admin`, `true` sur une
   page de sa section (`/bureau-admin/*`, `/referentiel/*`), où le lien reste
-  aussi affiché actif ; hamburger relié au tiroir par `aria-expanded` +
+  aussi affiché actif ; « Mes équipes » / « Mon équipe » de même
+  (`myTeamsAriaCurrent`) — `page` sur sa cible, `true` sur un effectif ouvert
+  depuis lui (`?depuis=mes-equipes`), qui n'active alors pas « Bureau
+  admin » ; hamburger relié au tiroir par `aria-expanded` +
   `aria-controls="app-shell-drawer"` ; landmarks `<nav aria-label="Navigation
   principale">` (barre étendue) et `mat-nav-list aria-label="Navigation
   principale"` (menu compact), toolbar enveloppée dans un landmark banner
@@ -536,4 +539,4 @@ compte au plus, supprimées avec le compte).
   rôle.
 
 ## Dernière mise à jour
-2026-12-06
+2026-12-09

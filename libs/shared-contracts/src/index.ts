@@ -27,3 +27,4 @@ export * from './lib/partners';
 export * from './lib/password-reset';
 export * from './lib/attendance';
 export * from './lib/expense-reports';
+export * from './lib/contact-details';

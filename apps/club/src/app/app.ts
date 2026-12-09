@@ -29,10 +29,15 @@ import {
 } from './core/auth/role-label';
 import { PageTitleStrategy } from './core/navigation/page-title.strategy';
 import { InstallationService } from './core/pwa/installation.service';
+import { CoachedTeamsService } from './core/teams/coached-teams.service';
+import { FROM_MY_TEAMS } from './pages/my-teams/my-teams-link';
 import { AccountMenu } from './shared/account-menu/account-menu';
 
 /** Maximum number of named role badges displayed inline. */
 const MAX_VISIBLE_ROLE_BADGES = 2;
+
+/** A team roster, the only page "Mes équipes" opens with `FROM_MY_TEAMS`. */
+const ROSTER_PATH = /^\/referentiel\/equipes\/([^/?#]+)\/effectif(?:$|[?#])/;
 
 /**
  * Root component: mobile-first app shell (DT-009/010, theme guide §E).
@@ -100,6 +105,23 @@ export class App {
     hasRole(this.auth.roles(), 'coach'),
   );
 
+  private readonly coachedTeams = inject(CoachedTeamsService);
+
+  /**
+   * Coach navigation entry: "Mes équipes" (`/mes-equipes`), or "Mon équipe"
+   * straight to the roster when the coach coaches a single team.
+   */
+  protected readonly myTeamsEntry = computed(() => {
+    const team = this.coachedTeams.singleTeam();
+    return team
+      ? {
+          label: 'Mon équipe',
+          link: ['/referentiel/equipes', team.id, 'effectif'],
+          queryParams: FROM_MY_TEAMS,
+        }
+      : { label: 'Mes équipes', link: ['/mes-equipes'], queryParams: null };
+  });
+
   protected readonly isOfficialAdmin = computed(() =>
     hasRole(this.auth.roles(), 'officiel-admin'),
   );
@@ -139,12 +161,48 @@ export class App {
     { initialValue: this.router.url },
   );
 
+  /** Team id of the current page when it is a team roster, else `null`. */
+  private readonly rosterTeamId = computed(
+    () => ROSTER_PATH.exec(this.currentUrl())?.[1] ?? null,
+  );
+
+  /** The current page is a roster opened from "Mes équipes" / "Mon équipe". */
+  private readonly isFromMyTeams = computed(
+    () =>
+      this.rosterTeamId() !== null &&
+      this.router.parseUrl(this.currentUrl()).queryParamMap.get('depuis') ===
+        FROM_MY_TEAMS.depuis,
+  );
+
+  /**
+   * "Mes équipes" / "Mon équipe" stays active on the rosters opened from it,
+   * which live under `/referentiel` and are not its own link.
+   */
+  protected readonly isMyTeamsSectionActive = computed(
+    () =>
+      /^\/mes-equipes(?:$|[/?#])/.test(this.currentUrl()) ||
+      this.isFromMyTeams(),
+  );
+
+  /** `page` on its own target (list, or the single team's roster), `true` elsewhere in its section. */
+  protected readonly myTeamsAriaCurrent = computed(() => {
+    if (!this.isMyTeamsSectionActive()) return null;
+    const team = this.coachedTeams.singleTeam();
+    const isOwnTarget = team
+      ? this.rosterTeamId() === team.id
+      : /^\/mes-equipes(?:$|[?#])/.test(this.currentUrl());
+    return isOwnTarget ? 'page' : 'true';
+  });
+
   /**
    * "Bureau admin" stays active on the pages it leads to (reference data),
    * not only on its own hub: `routerLinkActive` only knows `/bureau-admin`.
+   * A roster opened from "Mes équipes" belongs to that entry instead.
    */
-  protected readonly isBureauSectionActive = computed(() =>
-    /^\/(bureau-admin|referentiel)(?:$|[/?#])/.test(this.currentUrl()),
+  protected readonly isBureauSectionActive = computed(
+    () =>
+      /^\/(bureau-admin|referentiel)(?:$|[/?#])/.test(this.currentUrl()) &&
+      !this.isFromMyTeams(),
   );
 
   /** `page` on the hub itself, `true` on a page of its section. */

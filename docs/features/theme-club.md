@@ -134,9 +134,10 @@ et les actions restent visibles au lieu de sortir de l'écran. Les petits
 dialogues fixes (confirmations, « Diplômes ») restent centrés. Toute modale de
 `apps/club` est rendue par le cadre commun `DialogFrame`
 (`apps/club/src/app/shared/dialog/dialog-frame.ts`, DT-061) : en-tête (sur-titre
-or, titre, ligne d'information facultative, croix « Fermer » sur chaque
-modale, qui ferme), contenu défilant avec 24 px avant la barre, barre d'actions collée au
-bas de l'écran en plein écran mobile. Les actions sont décrites par
+or, titre suivi d'un complément facultatif `[appDialogTitleAddon]` placé dans
+le `h2`, ligne d'information facultative, croix « Fermer » sur chaque modale,
+qui ferme), contenu défilant avec 24 px avant la barre, barre d'actions collée
+au bas de l'écran en plein écran mobile. Les actions sont décrites par
 `DialogAction` (`dialog-action.ts`) : la barre ne montre jamais « Fermer » : au plus
 « Annuler » (libellé fixé par le cadre, `DialogCancelAction`), à côté d'un
 principal qui valide, c'est-à-dire accomplit l'objet de la modale sur place

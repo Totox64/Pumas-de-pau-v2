@@ -66,6 +66,17 @@
       } @if (isCoach()) {
       <a
         mat-list-item
+        [routerLink]="myTeamsEntry().link"
+        [queryParams]="myTeamsEntry().queryParams"
+        [class.app-shell__nav-link--active]="isMyTeamsSectionActive()"
+        [attr.aria-current]="myTeamsAriaCurrent()"
+        data-testid="nav-my-teams"
+        (click)="closeDrawer()"
+      >
+        {{ myTeamsEntry().label }}
+      </a>
+      <a
+        mat-list-item
         routerLink="/notes-de-frais"
         routerLinkActive="app-shell__nav-link--active"
         ariaCurrentWhenActive="page"
@@ -219,6 +230,16 @@
             Événements
           </a>
           } @if (isCoach()) {
+          <a
+            [routerLink]="myTeamsEntry().link"
+            [queryParams]="myTeamsEntry().queryParams"
+            [class.app-shell__nav-link--active]="isMyTeamsSectionActive()"
+            [attr.aria-current]="myTeamsAriaCurrent()"
+            class="app-shell__nav-link"
+            data-testid="nav-my-teams"
+          >
+            {{ myTeamsEntry().label }}
+          </a>
           <a
             routerLink="/notes-de-frais"
             routerLinkActive="app-shell__nav-link--active"

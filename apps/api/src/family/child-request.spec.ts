@@ -4,6 +4,7 @@ import {
   parseChildIdentity,
   parseGiveAccess,
   parseRemoveAccess,
+  parseUpdateChild,
 } from './child-request';
 
 describe('parseChildIdentity', () => {
@@ -32,6 +33,59 @@ describe('parseChildIdentity', () => {
     ],
   ])('refuse %s', (_label, body) => {
     expect(parseChildIdentity(body)).toBeNull();
+  });
+
+  it('ignore un groupe de coordonnées (création inchangée)', () => {
+    expect(
+      parseChildIdentity({
+        firstName: 'Lola',
+        lastName: 'Etcheverry',
+        birthDate,
+        contactDetails: { phone: '0612345678' },
+      }),
+    ).toEqual({ firstName: 'Lola', lastName: 'Etcheverry', birthDate });
+  });
+});
+
+describe('parseUpdateChild', () => {
+  const birthDate = yearsAgo(10);
+  const identity = { firstName: 'Lola', lastName: 'Etcheverry', birthDate };
+
+  it('accepte l’identité seule, sans clé contactDetails', () => {
+    const parsed = parseUpdateChild({ ...identity, email: 'lola@x.fr' });
+    expect(parsed).toEqual(identity);
+    expect(parsed).not.toHaveProperty('contactDetails');
+  });
+
+  it('accepte l’identité et le groupe, normalisé', () => {
+    expect(
+      parseUpdateChild({
+        ...identity,
+        contactDetails: {
+          phone: '06 12 34 56 78',
+          address: null,
+          enteredContacts: [{ name: ' Anne ', phone: '05.11.22.33.44' }],
+        },
+      }),
+    ).toEqual({
+      ...identity,
+      contactDetails: {
+        phone: '0612345678',
+        address: null,
+        enteredContacts: [{ name: 'Anne', phone: '0511223344' }],
+      },
+    });
+  });
+
+  it.each([
+    ['un groupe invalide', { ...identity, contactDetails: { phone: '123' } }],
+    ['un groupe non objet', { ...identity, contactDetails: 'x' }],
+    [
+      'une identité invalide',
+      { ...identity, firstName: ' ', contactDetails: { phone: null } },
+    ],
+  ])('refuse %s', (_label, body) => {
+    expect(parseUpdateChild(body)).toBeNull();
   });
 });
 

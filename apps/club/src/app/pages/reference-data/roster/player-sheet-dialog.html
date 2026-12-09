@@ -1,0 +1,104 @@
+<app-dialog-frame
+  [title]="player.firstName + ' ' + player.lastName"
+  (closeRequested)="close()"
+>
+  @if (player.isMinor) {
+  <span appDialogTitleAddon class="player-sheet__tag">Mineur</span>
+  }
+  <section
+    class="player-sheet__zone"
+    aria-labelledby="player-sheet-coordinates"
+  >
+    <h3 id="player-sheet-coordinates" class="player-sheet__title">
+      Coordonnées
+    </h3>
+    <dl class="player-sheet__facts">
+      <div class="player-sheet__fact">
+        <dt>Âge</dt>
+        <dd>{{ player.age }} ans</dd>
+      </div>
+      <div class="player-sheet__fact">
+        <dt>Adresse mail</dt>
+        <dd>
+          @if (player.email; as email) {
+          <app-email-link [email]="email" />
+          } @else {
+          <span class="player-sheet__none">Non renseigné</span>
+          }
+        </dd>
+      </div>
+      <div class="player-sheet__fact">
+        <dt>Téléphone</dt>
+        <dd>
+          @if (player.phone; as phone) {
+          <app-phone-link [phone]="phone" />
+          } @else {
+          <span class="player-sheet__none">Non renseigné</span>
+          }
+        </dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="player-sheet__zone" aria-labelledby="player-sheet-emergency">
+    <h3 id="player-sheet-emergency" class="player-sheet__title">
+      Contacts d'urgence
+    </h3>
+    @if (player.emergencyContacts.length > 0) {
+    <ul class="player-sheet__list">
+      @for (contact of player.emergencyContacts; track $index) {
+      <li class="player-sheet__block player-sheet__contact">
+        @if (contact.parentId !== null) {
+        <span class="player-sheet__tag">Parent</span>
+        }
+        <span class="player-sheet__name">{{ contact.name }}</span>
+        <app-phone-link [phone]="contact.phone" />
+      </li>
+      }
+    </ul>
+    } @else {
+    <p class="player-sheet__none">Aucun contact d'urgence</p>
+    }
+  </section>
+
+  <section class="player-sheet__zone" aria-labelledby="player-sheet-club">
+    <h3 id="player-sheet-club" class="player-sheet__title">
+      Informations du club
+    </h3>
+    <dl class="player-sheet__facts">
+      <div class="player-sheet__fact">
+        <dt>N° de licence</dt>
+        <dd class="player-sheet__num">
+          @if (player.licenceNumber !== null) { {{ player.licenceNumber }} }
+          @else {
+          <span class="player-sheet__none">Non renseigné</span>
+          }
+        </dd>
+      </div>
+      <div class="player-sheet__fact">
+        <dt>Équipes jouées</dt>
+        <dd>{{ playedTeams }}</dd>
+      </div>
+    </dl>
+  </section>
+
+  @if (player.parents.length > 0) {
+  <section class="player-sheet__zone" aria-labelledby="player-sheet-parents">
+    <h3 id="player-sheet-parents" class="player-sheet__title">Parents</h3>
+    <ul class="player-sheet__list">
+      @for (parent of player.parents; track parent.id) {
+      <li class="player-sheet__block player-sheet__parent">
+        <span class="player-sheet__name"
+          >{{ parent.firstName }} {{ parent.lastName }}</span
+        >
+        @if (parent.email; as email) {
+        <app-email-link [email]="email" />
+        } @if (parent.phone; as phone) {
+        <app-phone-link [phone]="phone" />
+        }
+      </li>
+      }
+    </ul>
+  </section>
+  }
+</app-dialog-frame>

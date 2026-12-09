@@ -1,0 +1,23 @@
+<app-page width="narrow" heading="Mes équipes">
+  @if (failed()) {
+  <div class="my-teams__error" role="alert">
+    <span>Impossible de charger vos équipes.</span>
+    <button mat-stroked-button type="button" (click)="load()">Réessayer</button>
+  </div>
+  } @else if (teams(); as coachedTeams) {
+  <div class="my-teams__card">
+    @for (team of coachedTeams; track team.id) {
+    <a
+      class="my-teams__row"
+      [routerLink]="['/referentiel/equipes', team.id, 'effectif']"
+      [queryParams]="fromMyTeams"
+    >
+      <span class="my-teams__name">{{ team.name }}</span>
+      <mat-icon aria-hidden="true">chevron_right</mat-icon>
+    </a>
+    } @empty {
+    <p class="my-teams__empty">Aucune équipe</p>
+    }
+  </div>
+  }
+</app-page>

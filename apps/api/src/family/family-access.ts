@@ -2,6 +2,7 @@ import type { AccountDto } from '@pumas/shared-contracts';
 import { PasswordResetRepository } from '../auth/password-reset-repository';
 import { UserRepository, hasAccess, toAccountDto } from '../auth/users';
 import type { UserRecord } from '../auth/users';
+import { loadContactDetails } from '../contact-details/emergency-contacts';
 import { FamilyRepository } from './family-repository';
 import type { ParentLink } from './family-repository';
 import { isEffectiveLink } from './family-rules';
@@ -117,9 +118,13 @@ export async function loadAccountDto(
 ): Promise<AccountDto | null> {
   const user = await new UserRepository(db).findById(id);
   if (!user) return null;
-  const [reset, family] = await Promise.all([
+  const [reset, family, contactDetails] = await Promise.all([
     new PasswordResetRepository(db).stateFor(id, now.toISOString()),
     effectiveFamilyOf(db, id, now),
+    loadContactDetails(db, [user], now),
   ]);
-  return toAccountDto(user, now, reset, family);
+  const details = contactDetails.get(id);
+  // loadContactDetails maps every account it is given.
+  if (!details) throw new Error('Contact details missing for the account');
+  return toAccountDto(user, details, now, reset, family);
 }

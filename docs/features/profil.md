@@ -2,9 +2,10 @@
 
 ## Résumé
 Tout compte connecté, avec ou sans rôle, dispose d'une page `/profil` où il
-consulte et corrige ses propres données (identité, email, mot de passe) et lit les données gérées par le club. Un
+consulte et corrige ses propres données (identité, email, mot de passe,
+téléphone, adresse et contacts d'urgence) et lit les données gérées par le club. Un
 mineur relié y lit le nom de ses parents ; un majeur y gère les comptes de ses
-enfants (liste, ajout, accès, suppression).
+enfants (liste, ajout, accès, coordonnées, suppression).
 
 ## Pourquoi
 Rendre chaque membre autonome sur ses données sans passer par le bureau
@@ -19,6 +20,11 @@ sur un enfant passent par `/profil/enfants`, à liste blanche de champs et lien
 revérifié à chaque appel
 ([DT-062](../decisions/decisions-techniques.md)) ; `MIN_PASSWORD_LENGTH` est
 partagé front/back ([DT-023](../decisions/decisions-techniques.md)).
+Le téléphone, l'adresse et deux contacts d'urgence au plus permettent de
+joindre un proche en cas de problème et nourrissent les dossiers de subvention
+du bureau ([DF-024](../decisions/decisions-fonctionnelles.md)) ; ils sont des
+colonnes de `users`, les contacts effectifs étant calculés à la lecture
+([DT-070](../decisions/decisions-techniques.md)).
 
 ## Comment ça marche
 
@@ -37,11 +43,28 @@ partagé front/back ([DT-023](../decisions/decisions-techniques.md)).
 - **Formulaire** : une seule carte, enregistrée par un seul `PUT /profil`
   (remplacement complet), avec les sections **Identité** (prénom, nom, date de
   naissance ; âge et mention « Mineur » issus du profil enregistré, pas de la
-  saisie en cours), et **Connexion** (email), puis une barre de pied avec un texte d'état (« Aucune
+  saisie en cours), et **Connexion** (email), puis les groupes **Coordonnées**
+  et **Contacts d'urgence** (voir ci-dessous), puis une barre de pied avec un texte d'état (« Aucune
   modification », « Modifications non enregistrées », « Complétez les champs
   signalés », « Enregistrement… ») et le bouton « Enregistrer ». En compact,
   la barre est masquée tant que le formulaire est intact, puis collée en bas de
   l'écran dès qu'il est modifié.
+- **Coordonnées et contacts d'urgence** (composant partagé
+  `app-contact-details-fields`, aussi utilisé dans le dialogue d'un enfant),
+  tous facultatifs :
+  - **Téléphone** : numéro français à 10 chiffres commençant par 0 suivi
+    d'un chiffre de 1 à 9 (un numéro en 00 est refusé), ou international `+…`
+    (8 à 15 chiffres, pas de 0 de tête après `+33`) ; espaces, points et
+    tirets tolérés, le numéro est enregistré sans eux.
+  - **Adresse** (adresse, code postal à 5 chiffres, ville) : tout ou rien ;
+    une info-bulle sur le libellé « Adresse » explique que le club en a besoin
+    car elle influe sur certaines subventions.
+  - **Contacts d'urgence** : deux contacts saisis au plus (nom et téléphone,
+    tout ou rien pour chacun ; « Ajouter un contact », corbeille pour
+    retirer). Sous eux, les contacts **venant d'un parent** (le téléphone d'un
+    parent relié, voir Règles) sont affichés en lecture seule avec la marque
+    « Parent » ; ils ne bougent pas tant que la saisie n'est pas enregistrée.
+  - Le numéro est un lien d'appel (`app-phone-link`, lien `tel:`).
 - **Changement d'email** : le champ « mot de passe actuel » apparaît dans un
   encart doré (« Requis pour changer d'email. Le nouvel email sert
   d'identifiant dès l'enregistrement. ») et est exigé tant que l'email diffère
@@ -109,6 +132,10 @@ partagé front/back ([DT-023](../decisions/decisions-techniques.md)).
     confirmation partagée (`ConfirmDialog`). Le mot de passe d'un enfant qui a
     déjà un accès ne se change pas ici : l'enfant le change depuis son profil,
     ou passe par « mot de passe oublié » (DF-020).
+  - **Coordonnées et contacts d'urgence** de l'enfant : mêmes champs que pour
+    soi, enregistrés avec l'identité par « Enregistrer » ; les contacts venant
+    d'un parent sont en lecture seule, le parent connecté étant signalé
+    « · vous ».
   - **Informations du club**, en lecture seule : équipes, numéro de licence.
   - **Parents** : le parent connecté (« vous ») et l'autre parent relié, s'il y
     en a un.
@@ -160,17 +187,17 @@ Les endpoints `/profil` agissent toujours sur le compte de la session
 
 | Endpoint | Rôle |
 |----------|------|
-| `GET /profil` | `200 {profile}` : identité, `age`, `minor`, rôles, licence, équipes coachées (`teams`), équipes jouées (`playedTeams`), diplômes (avec validité), `parents` (prénom et nom, pour un mineur relié) et `children` (`ChildDto`, pour un majeur). |
-| `PUT /profil` | Remplacement complet de `firstName`, `lastName`, `birthDate`, `email` (+ `currentPassword` si l'email change). Liste blanche de champs. `200 {profile}`. |
+| `GET /profil` | `200 {profile}` : identité, `age`, `minor`, rôles, licence, équipes coachées (`teams`), équipes jouées (`playedTeams`), diplômes (avec validité), `contactDetails` (téléphone, adresse, contacts saisis et contacts d'urgence effectifs), `parents` (prénom et nom, pour un mineur relié) et `children` (`ChildDto`, pour un majeur, avec ses `contactDetails`, `null` pour un majeur sans accès). |
+| `PUT /profil` | Remplacement complet de `firstName`, `lastName`, `birthDate`, `email` (+ `currentPassword` si l'email change). Groupe `contactDetails` (`phone`, `address`, `enteredContacts`) facultatif : absent = coordonnées inchangées, présent = remplacement complet. Liste blanche de champs. `200 {profile}`. |
 | `PUT /profil/mot-de-passe` | `{currentPassword, newPassword}` ; `204` sans corps. |
 | `POST /profil/enfants` | `{firstName, lastName, birthDate}` : crée un enfant mineur sans accès, relié au parent. `201 {child}`. |
-| `PUT /profil/enfants/:id` | Corrige prénom, nom, date de naissance d'un enfant mineur relié. `200 {child}`. |
+| `PUT /profil/enfants/:id` | Corrige prénom, nom, date de naissance d'un enfant mineur relié, et, si le groupe `contactDetails` est présent, remplace ses coordonnées (absent = inchangées), dans la même écriture. `200 {child}`. |
 | `DELETE /profil/enfants/:id` | Supprime le compte d'un enfant mineur relié ; `204`. |
 | `PUT /profil/enfants/:id/acces` | `{email, password, currentPassword}` : donne l'accès (email et mot de passe de l'enfant). `200 {child}`, ou `204` pour un enfant majeur, dont les liens sont effacés. |
 | `PUT /profil/enfants/:id/email` | `{email, currentPassword}` : change l'email d'un enfant qui a un accès. `200 {child}`. |
 | `DELETE /profil/enfants/:id/acces` | `{currentPassword}` : retire l'accès (email et mot de passe effacés). `200 {child}`. |
 
-Les routes `/profil/enfants` sont en `cache-control: no-store`. Le parent est
+Les réponses de `GET /profil` et `PUT /profil` (téléphone, adresse) et les routes `/profil/enfants` sont en `cache-control: no-store`. Le parent est
 toujours le compte de la session et doit être majeur ; chaque enfant passe par
 `findLinkedChild` avant toute lecture ou écriture : un compte inconnu, non relié
 ou majeur avec accès répond le même `404 USER_NOT_FOUND`. Chaque écriture
@@ -187,7 +214,7 @@ génération de session de l'enfant (il est déconnecté de tous ses appareils) 
 annule sa demande et son lien de réinitialisation en attente ; retirer l'accès
 supprime aussi ses abonnements push.
 
-Ordre des contrôles de `PUT /profil` : validation du corps (400), compte
+Ordre des contrôles de `PUT /profil` : validation du corps, groupe `contactDetails` compris (400, rien n'est écrit), compte
 toujours présent (401), refus mineur → majeur (403), refus d'un compte qui a des enfants et deviendrait mineur (409 `HAS_CHILDREN_FORBIDDEN`), mot de passe actuel si
 l'email change (403), unicité de l'email à l'enregistrement (409). Le mot de
 passe est donc vérifié **avant** l'unicité : l'endpoint ne révèle jamais
@@ -230,7 +257,8 @@ reçu sur une route publique, il efface seulement la session locale.
   (borne partagée avec `isMinorAt`).
 
 ### Règles
-- **Modifiable** : prénom, nom, date de naissance, email, mot de passe.
+- **Modifiable** : prénom, nom, date de naissance, email, mot de passe,
+  téléphone, adresse, contacts d'urgence saisis.
   **Lecture seule** : rôles, équipes coachées et jouées, licence, diplômes (gérés par le
   bureau / l'`officiel-admin`), parents.
 - **Passage mineur → majeur refusé** : un mineur ne peut pas saisir une date
@@ -242,6 +270,19 @@ reçu sur une route publique, il efface seulement la session locale.
   (`409 HAS_CHILDREN_FORBIDDEN`) : la page marque alors la date (« Vous avez des
   enfants reliés : votre compte ne peut pas devenir mineur. ») sans ouvrir la
   confirmation.
+- **Contacts d'urgence effectifs** (DF-024, DT-070) : calculés à chaque
+  lecture, jamais stockés : les contacts saisis d'abord, puis les parents à
+  lien effectif qui ont un numéro (nom du parent, `parentId` renseigné), deux
+  au plus. Un parent et son enfant mineur écrivent le même groupe (dernière
+  écriture gagnante) ; `/profil` et le dialogue « Compte de mon enfant »
+  n'envoient `contactDetails` que s'il a changé, pour ne pas écraser ce que
+  l'autre a saisi entre-temps. Lecture : le membre, ses parents reliés, le bureau
+  (`/comptes`, lecture seule) et les coachs de ses équipes (Effectif : email,
+  licence, âge, équipes jouées, téléphone, contacts d'urgence, et nom, email et
+  téléphone de ses parents effectifs, sans l'adresse ni la date de naissance) ;
+  le téléphone d'un parent, contact effectif, est lu par l'enfant,
+  l'autre parent et les coachs de l'enfant, d'où l'exposition de `parentId`.
+  Le bureau ne modifie pas ces données.
 - **Lien parent ↔ enfant** : deux parents au plus par enfant, dix enfants au plus
   par parent, mêmes pouvoirs pour les deux parents. Un parent est toujours un
   compte majeur avec accès. Le lien naît de la création de l'enfant par le
@@ -258,7 +299,7 @@ reçu sur une route publique, il efface seulement la session locale.
   l'enfant ne l'a pas changé, y compris après ses 18 ans, et peut donc se
   connecter à ce compte avec les rôles qu'il porte (DF-021).
 - **Visibilité** : un parent ne voit d'un enfant que son identité, ses
-  informations club en lecture seule, l'état de son accès (et son email) et le
+  coordonnées et contacts d'urgence, ses informations club en lecture seule, l'état de son accès (et son email) et le
   nom de l'autre parent ; jamais ses rôles, diplômes, événements ni mot de passe.
   Un mineur relié ne lit que le prénom et le nom de ses parents.
 - **Email** : effet immédiat, sans vérification par lien (l'application
@@ -311,6 +352,8 @@ reçu sur une route publique, il efface seulement la session locale.
 - **Aucune limitation des essais** sur le mot de passe actuel (pas de
   throttling dans l'API), assumée dans DT-046.
 - Numéro de licence non modifiable par le titulaire.
+- Aucune vérification du numéro ni de l'adresse, aucun rappel de saisie ; les
+  coordonnées sont facultatives.
 
 ## Références
 - API : `apps/api/src/routes/profile.ts`, `apps/api/src/profile/`
@@ -321,11 +364,14 @@ reçu sur une route publique, il efface seulement la session locale.
   dans `apps/api/src/auth/session.ts`), purge dans `apps/api/src/scheduled.ts`,
   suppression côté bureau dans `apps/api/src/routes/users.ts`.
 - API famille : `apps/api/src/routes/children.ts` (`/profil/enfants`),
+  `apps/api/src/contact-details/` (`emergency-contacts.ts`, `contact-details-sql.ts`),
   `apps/api/src/family/` (`family-repository.ts`, `family-access.ts`,
   `family-rules.ts`, `child-request.ts`, `child-projection.ts`).
 - Migrations : `migrations/0012_session_generation.sql`,
-  `migrations/0018_user_parents.sql`.
+  `migrations/0018_user_parents.sql`, `migrations/0023_user_contact_details.sql`
+  (huit colonnes facultatives de `users` : téléphone, adresse, deux contacts).
 - Contrat : `libs/shared-contracts/src/lib/profile.ts`, `family.ts`, `auth.ts`,
+  `contact-details.ts` (formats, parseur, `normalizePhone`, `formatPhone`),
   `birth-date.ts`.
 - Front : `apps/club/src/app/pages/profile/` (`profile`, `profile-club-info`,
   `profile-parents`, `profile-children`, `child-dialog`, `child-add-dialog`,
@@ -333,8 +379,10 @@ reçu sur une route publique, il efface seulement la session locale.
   `apps/club/src/app/shared/password-field/password-field.ts`,
   `apps/club/src/app/core/profile/` (`profile.service.ts`,
   `children.service.ts`),
+  `apps/club/src/app/shared/contact-details/` (`contact-details-fields`,
+  `contact-details-form`, `phone-link`),
   `apps/club/src/app/shared/account-menu/`, `apps/club/src/app/pages/awaiting-access/`.
-- Décisions : DF-012, DF-021, DF-004, DF-020, DT-046, DT-062, DT-048, DT-023, DT-006, DT-043, DT-059, DT-069.
+- Décisions : DF-024, DT-070, DF-012, DF-021, DF-004, DF-020, DT-046, DT-062, DT-048, DT-023, DT-006, DT-043, DT-059, DT-069.
 - Voir aussi [`comptes.md`](comptes.md),
   [`identite-et-droits.md`](identite-et-droits.md).
 

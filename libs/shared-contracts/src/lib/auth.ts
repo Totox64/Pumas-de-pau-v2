@@ -1,3 +1,4 @@
+import type { ContactDetailsDto } from './contact-details';
 import type { HeldDiplomaDto } from './diploma-validity';
 import type { DiplomaCode } from './officials';
 
@@ -162,6 +163,8 @@ export interface AccountDto {
   readonly passwordResetRequestedAt: string | null;
   /** Expiry (ISO) of the still valid reset link, `null` when none. */
   readonly passwordResetLinkExpiresAt: string | null;
+  /** Contact details with the effective emergency contacts (DF-024). */
+  readonly contactDetails: ContactDetailsDto;
   /** Parents by effective link, oldest first (empty for an adult with access). */
   readonly parentIds: readonly string[];
   /** Children by effective link (empty when the account is nobody's parent). */

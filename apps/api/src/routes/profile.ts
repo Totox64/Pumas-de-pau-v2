@@ -19,6 +19,7 @@ import {
   hasAccess,
 } from '../auth/users';
 import { effectiveChildrenOf } from '../family/family-access';
+import { noStore } from '../http/no-store';
 import { error } from '../http/responses';
 import { readJson } from '../http/request';
 import { requireAuth } from '../middleware/auth';
@@ -39,14 +40,17 @@ function parseChangePassword(body: unknown): ChangePasswordRequest | null {
  * Self-service profile ("Mon profil"). The account is always the session's
  * (`session.userId`), never an id parameter (DT-006).
  *
- * `PUT /profil` checks, in this order: body validation (400), account still
- * present (401), no minor → adult birth date (403), no adult with children
- * turned minor (409), current password when the
- * email changes (403), then email uniqueness on save (409). The password is
- * checked before uniqueness so the endpoint never reveals whether an email
- * is registered without the account's password.
+ * `PUT /profil` checks, in this order: body validation, identity and
+ * optional `contactDetails` group together (400, nothing written), account
+ * still present (401), no minor → adult birth date (403), no adult with
+ * children turned minor (409), current password when the email changes (403),
+ * then email uniqueness on save (409). The password is checked before
+ * uniqueness so the endpoint never reveals whether an email is registered
+ * without the account's password. Identity and contact details are saved in
+ * one batch; an absent group leaves the stored contact details unchanged.
  */
 export const profileRoute = new Hono<AppEnv>()
+  .use('/profil', noStore)
   .get('/profil', requireAuth, async (c) => {
     const profile = await loadProfile(c.env, c.get('session').userId);
     if (!profile) return rejectOrphanedSession(c);
@@ -100,14 +104,13 @@ export const profileRoute = new Hono<AppEnv>()
         'Mot de passe actuel incorrect.',
       );
 
-    const { firstName, lastName, birthDate, email } = input;
+    const { firstName, lastName, birthDate, email, contactDetails } = input;
     try {
-      await new ProfileRepository(c.env.DB).saveProfile(userId, {
-        firstName,
-        lastName,
-        birthDate,
-        email,
-      });
+      await new ProfileRepository(c.env.DB).saveProfile(
+        userId,
+        { firstName, lastName, birthDate, email },
+        contactDetails,
+      );
     } catch (err) {
       if (err instanceof EmailAlreadyUsedError)
         return error(
