@@ -29,6 +29,8 @@ import {
 } from './core/auth/role-label';
 import { PageTitleStrategy } from './core/navigation/page-title.strategy';
 import { InstallationService } from './core/pwa/installation.service';
+import { CoachedTeamsService } from './core/teams/coached-teams.service';
+import { FROM_MY_TEAMS } from './pages/my-teams/my-teams-link';
 import { AccountMenu } from './shared/account-menu/account-menu';
 
 /** Maximum number of named role badges displayed inline. */
@@ -99,6 +101,23 @@ export class App {
   protected readonly isCoach = computed(() =>
     hasRole(this.auth.roles(), 'coach'),
   );
+
+  private readonly coachedTeams = inject(CoachedTeamsService);
+
+  /**
+   * Coach navigation entry: "Mes équipes" (`/mes-equipes`), or "Mon équipe"
+   * straight to the roster when the coach coaches a single team.
+   */
+  protected readonly myTeamsEntry = computed(() => {
+    const team = this.coachedTeams.singleTeam();
+    return team
+      ? {
+          label: 'Mon équipe',
+          link: ['/referentiel/equipes', team.id, 'effectif'],
+          queryParams: FROM_MY_TEAMS,
+        }
+      : { label: 'Mes équipes', link: ['/mes-equipes'], queryParams: null };
+  });
 
   protected readonly isOfficialAdmin = computed(() =>
     hasRole(this.auth.roles(), 'officiel-admin'),

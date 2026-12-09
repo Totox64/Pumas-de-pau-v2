@@ -7,8 +7,9 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, provideRouter } from '@angular/router';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
-import type { EffectifDto, Role } from '@pumas/shared-contracts';
+import type { EffectifDto, EventTeamDto, Role } from '@pumas/shared-contracts';
 import { AuthService } from '../../../core/auth/auth.service';
+import { CoachedTeamsService } from '../../../core/teams/coached-teams.service';
 import { Roster } from './roster';
 
 const ROSTER: EffectifDto = {
@@ -35,6 +36,7 @@ const ROSTER: EffectifDto = {
 function setup(
   roles: readonly Role[] = ['coach'],
   query: Record<string, string> = {},
+  singleTeam: EventTeamDto | null = null,
 ): {
   fixture: ReturnType<typeof TestBed.createComponent<Roster>>;
   httpMock: HttpTestingController;
@@ -47,6 +49,10 @@ function setup(
       provideNoopAnimations(),
       provideRouter([]),
       { provide: AuthService, useValue: { roles: signal(roles) } },
+      {
+        provide: CoachedTeamsService,
+        useValue: { singleTeam: signal(singleTeam) },
+      },
       {
         provide: ActivatedRoute,
         useValue: {
@@ -166,6 +172,23 @@ describe('Roster — en-tête de page', () => {
     const el = fixture.nativeElement as HTMLElement;
     expect(crumbHrefs(el)).toEqual(['/mes-equipes']);
     expect(el.querySelector('nav a')?.textContent?.trim()).toBe('Mes équipes');
+  });
+
+  it('sans fil d’Ariane pour un coach d’une seule équipe (« Mon équipe » mène ici)', () => {
+    const { fixture, httpMock } = setup(
+      ['coach'],
+      { depuis: 'mes-equipes' },
+      {
+        ...ROSTER.team,
+        editable: true,
+        coached: true,
+      },
+    );
+    fixture.detectChanges();
+    httpMock.expectOne('/api/teams/team-1/effectif').flush(ROSTER);
+    fixture.detectChanges();
+
+    expect(crumbHrefs(fixture.nativeElement as HTMLElement)).toEqual([]);
   });
 
   it('sans paramètre, un coach sans rôle bureau suit « Mes équipes », sans lien vers le référentiel', () => {

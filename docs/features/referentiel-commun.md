@@ -6,7 +6,8 @@ consulté ensuite sans re-saisie par toutes les fonctions du club. L'**effectif*
 d'une équipe est lu à partir des **comptes joueurs** et réservé aux coachs de
 l'équipe, avec le téléphone et les contacts d'urgence de chaque joueur (jamais
 son adresse) ; aucune donnée personnelle de joueur n'est exposée en public. Les
-coachs y accèdent par l'entrée « Mes équipes ».
+coachs y accèdent par l'entrée « Mes équipes » (« Mon équipe » s'ils n'en
+coachent qu'une).
 
 ## Pourquoi
 Éviter de recréer, story après story, des silos de données pour les
@@ -123,7 +124,7 @@ que `core/auth/auth.service.ts`) :
 | `/referentiel/categories` | `categories` | CRUD catégories. |
 | `/referentiel/equipes` | `teams` | CRUD équipes (rattachées à une catégorie), besoin par défaut en officiels, lien vers l'effectif sur les seules équipes que l'appelant coache (`coached` de `GET /events/teams`). |
 | `/referentiel/equipes/:id/effectif` | `roster` | Vue **lecture seule** de l'effectif d'une équipe : par joueur, prénom, nom, pastille « Mineur », téléphone en lien d'appel, et ses contacts d'urgence (nom, marque « Parent » si le contact vient d'un parent, téléphone en lien d'appel) ; jamais l'adresse. Sans joueur : « Aucun joueur dans cette équipe pour le moment. » |
-| `/mes-equipes` | `my-teams` | « Mes équipes » (`roleGuard('coach')`, entrée de navigation des coachs, barre et tiroir) : les équipes que l'appelant coache (`coached` de `GET /events/teams`), triées par nom, chacune menant à son effectif avec `?depuis=mes-equipes` ; sans équipe : « Aucune équipe » ; échec de chargement : « Impossible de charger vos équipes. » et « Réessayer ». |
+| `/mes-equipes` | `my-teams` | « Mes équipes » (`roleGuard('coach')`, entrée de navigation des coachs, barre et tiroir) : les équipes que l'appelant coache (`coached` de `GET /events/teams`), triées par nom, chacune menant à son effectif avec `?depuis=mes-equipes` ; un coach d'une seule équipe est redirigé (`replaceUrl`) vers l'effectif de cette équipe, et l'entrée de navigation devient « Mon équipe » avec ce même lien direct (tant que la liste n'est pas chargée ou en échec, l'entrée reste « Mes équipes ») ; sans équipe : « Aucune équipe » ; échec de chargement : « Impossible de charger vos équipes. » et « Réessayer ». |
 
 Les 3 écrans de gestion (catégories, équipes, hub) sont protégés par
 `canActivate: [roleGuard('bureau-admin')]` ; la vue effectif est protégée par
@@ -141,7 +142,9 @@ effectif (`roster`) suit le référentiel
 (Bureau admin › Référentiel › Équipes) pour un compte `bureau-admin` et `coach`,
 sauf si l'on vient de « Mes équipes » (`?depuis=mes-equipes`) : le fil
 d'Ariane est alors « Mes équipes ». Un coach sans `bureau-admin`, qui n'a pas
-accès aux pages du référentiel, a toujours le fil « Mes équipes ». Dans la barre, l'entrée « Bureau admin » reste active sur toutes les
+accès aux pages du référentiel, a toujours le fil « Mes équipes ». Dans ces
+deux cas, un coach d'une seule équipe n'a aucun fil d'Ariane, puisque « Mes
+équipes » ramènerait à cet effectif. Dans la barre, l'entrée « Bureau admin » reste active sur toutes les
 pages `/referentiel/*`.
 
 ## Comment l'utiliser
@@ -152,7 +155,8 @@ pages `/referentiel/*`.
 - **Ajouter un joueur à une équipe** : depuis la page comptes, donner le rôle
   `joueur` au compte et lui attribuer l'équipe jouée ([`comptes.md`](comptes.md)).
 - **Consulter un effectif** (nominatif) : entrée « Mes équipes » (`/mes-equipes`)
-  puis l'équipe, ou `GET /teams/:id/effectif` (écran
+  puis l'équipe (un coach d'une seule équipe, entrée « Mon équipe », arrive
+  directement sur l'effectif), ou `GET /teams/:id/effectif` (écran
   `/referentiel/equipes/:id/effectif`), réservé aux coachs de l'équipe ; le
   téléphone et les contacts d'urgence des joueurs y figurent, saisis depuis
   `/profil` ([`profil.md`](profil.md)).
@@ -222,6 +226,8 @@ justifie.
   `migrations/0006_officiels.sql` (`team_official_defaults`),
   `migrations/0021_remove_players.sql`.
 - Front : `apps/club/src/app/core/referentiel/referentiel.service.ts`,
+  `apps/club/src/app/core/teams/coached-teams.service.ts` (équipes coachées,
+  partagées par la navigation, `my-teams` et `roster`),
   `apps/club/src/app/pages/reference-data/` (`reference-data-home/`,
   `categories/`, `teams/`, `roster/`), `apps/club/src/app/pages/my-teams/`,
   `apps/club/src/app/shared/contact-details/phone-link.ts`,

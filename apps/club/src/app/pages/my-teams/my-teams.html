@@ -4,9 +4,9 @@
     <span>Impossible de charger vos équipes.</span>
     <button mat-stroked-button type="button" (click)="load()">Réessayer</button>
   </div>
-  } @else if (!loading()) {
+  } @else if (teams(); as coachedTeams) {
   <div class="my-teams__card">
-    @for (team of coachedTeams(); track team.id) {
+    @for (team of coachedTeams; track team.id) {
     <a
       class="my-teams__row"
       [routerLink]="['/referentiel/equipes', team.id, 'effectif']"

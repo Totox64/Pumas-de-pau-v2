@@ -12,13 +12,14 @@ import { By } from '@angular/platform-browser';
 import { Router, TitleStrategy, provideRouter } from '@angular/router';
 import { BehaviorSubject, Subject, map, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
-import type { UserDto } from '@pumas/shared-contracts';
+import type { EventTeamDto, UserDto } from '@pumas/shared-contracts';
 import { App } from './app';
 import { appConfig } from './app.config';
 import { AuthService } from './core/auth/auth.service';
 import { PageTitleStrategy } from './core/navigation/page-title.strategy';
 import { InstallationService } from './core/pwa/installation.service';
 import type { Plateforme } from './core/pwa/plateforme';
+import { CoachedTeamsService } from './core/teams/coached-teams.service';
 
 /**
  * Fake `BreakpointObserver`: drives the compact layout (< 960 px) without
@@ -136,6 +137,8 @@ interface ShellOptions {
   routes?: Parameters<typeof provideRouter>[0];
   platform?: Plateforme;
   installed?: boolean;
+  /** The coach's only coached team (`singleTeam` of `CoachedTeamsService`). */
+  singleTeam?: EventTeamDto | null;
 }
 
 function configureShell({
@@ -145,6 +148,7 @@ function configureShell({
   routes = [],
   platform = 'autre',
   installed = false,
+  singleTeam = null,
 }: ShellOptions = {}) {
   const breakpoints = new FakeBreakpointObserver(compact);
   const auth = new FakeAuthService();
@@ -165,6 +169,10 @@ function configureShell({
       {
         provide: PageTitleStrategy,
         useValue: { pageTitle: signal(pageTitle) },
+      },
+      {
+        provide: CoachedTeamsService,
+        useValue: { singleTeam: signal(singleTeam) },
       },
     ],
   });
@@ -578,6 +586,29 @@ describe.each([
       );
       expect(link?.nextElementSibling).toBe(
         q(fixture, '[data-testid="nav-expense-reports"]'),
+      );
+    });
+
+    it('un coach d’une seule équipe voit « Mon équipe », qui mène droit à son effectif', async () => {
+      configureShell({
+        compact,
+        user: COACH,
+        singleTeam: {
+          id: 't1',
+          categoryId: 'cat-1',
+          name: 'Élite 15U',
+          officialDefaults: null,
+          createdAt: '2026-01-01T00:00:00.000Z',
+          updatedAt: '2026-01-01T00:00:00.000Z',
+          editable: true,
+          coached: true,
+        },
+      });
+      const fixture = await render();
+      const link = q(fixture, 'a[data-testid="nav-my-teams"]');
+      expect(link?.textContent?.trim()).toBe('Mon équipe');
+      expect(link?.getAttribute('href')).toBe(
+        '/referentiel/equipes/t1/effectif?depuis=mes-equipes',
       );
     });
 

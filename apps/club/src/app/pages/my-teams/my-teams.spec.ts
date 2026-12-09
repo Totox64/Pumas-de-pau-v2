@@ -3,10 +3,14 @@ import {
   HttpTestingController,
   provideHttpClientTesting,
 } from '@angular/common/http/testing';
+import { ApplicationRef, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
-import { provideRouter } from '@angular/router';
-import type { EventTeamDto } from '@pumas/shared-contracts';
+import { Router, provideRouter } from '@angular/router';
+import type { EventTeamDto, UserDto } from '@pumas/shared-contracts';
+import { vi } from 'vitest';
+import { AuthService } from '../../core/auth/auth.service';
+import { CoachedTeamsService } from '../../core/teams/coached-teams.service';
 import { MyTeams } from './my-teams';
 import { FROM_MY_TEAMS } from './my-teams-link';
 
@@ -23,11 +27,12 @@ function team(id: string, name: string, coached: boolean): EventTeamDto {
   };
 }
 
-function setup(): {
-  fixture: ReturnType<typeof TestBed.createComponent<MyTeams>>;
-  httpMock: HttpTestingController;
-  el: HTMLElement;
-} {
+const COACH = {
+  id: 'u1',
+  roles: ['coach'],
+} as Pick<UserDto, 'id' | 'roles'> as UserDto;
+
+function configure(): void {
   TestBed.configureTestingModule({
     imports: [MyTeams],
     providers: [
@@ -35,12 +40,38 @@ function setup(): {
       provideHttpClientTesting(),
       provideNoopAnimations(),
       provideRouter([]),
+      { provide: AuthService, useValue: { currentUser: signal(COACH) } },
     ],
   });
+}
+
+function setup(): {
+  fixture: ReturnType<typeof TestBed.createComponent<MyTeams>>;
+  httpMock: HttpTestingController;
+  el: HTMLElement;
+} {
+  configure();
+  return render();
+}
+
+function render(): {
+  fixture: ReturnType<typeof TestBed.createComponent<MyTeams>>;
+  httpMock: HttpTestingController;
+  el: HTMLElement;
+} {
   const fixture = TestBed.createComponent(MyTeams);
   const httpMock = TestBed.inject(HttpTestingController);
   fixture.detectChanges();
+  TestBed.tick();
   return { fixture, httpMock, el: fixture.nativeElement as HTMLElement };
+}
+
+/** Lets the flushed response settle, then renders it. */
+async function settle(
+  fixture: ReturnType<typeof TestBed.createComponent<MyTeams>>,
+): Promise<void> {
+  await TestBed.inject(ApplicationRef).whenStable();
+  fixture.detectChanges();
 }
 
 describe('MyTeams', () => {
@@ -48,7 +79,7 @@ describe('MyTeams', () => {
     expect(FROM_MY_TEAMS).toEqual({ depuis: 'mes-equipes' });
   });
 
-  it('liste les seules équipes coachées, triées par nom, avec un chevron', () => {
+  it('liste les seules équipes coachées, triées par nom, avec un chevron', async () => {
     const { fixture, httpMock, el } = setup();
     httpMock.expectOne('/api/events/teams').flush({
       teams: [
@@ -57,7 +88,7 @@ describe('MyTeams', () => {
         team('t1', 'Élite 15U', true),
       ],
     });
-    fixture.detectChanges();
+    await settle(fixture);
 
     const rows = Array.from(el.querySelectorAll<HTMLAnchorElement>('a'));
     expect(
@@ -77,22 +108,22 @@ describe('MyTeams', () => {
     expect(el.querySelector('.page__kicker')).toBeNull();
   });
 
-  it('affiche « Aucune équipe » sans équipe coachée', () => {
+  it('affiche « Aucune équipe » sans équipe coachée', async () => {
     const { fixture, httpMock, el } = setup();
     httpMock
       .expectOne('/api/events/teams')
       .flush({ teams: [team('t3', 'Autre équipe', false)] });
-    fixture.detectChanges();
+    await settle(fixture);
     expect(el.textContent).toContain('Aucune équipe');
     expect(el.querySelectorAll('a').length).toBe(0);
   });
 
-  it('affiche une erreur et « Réessayer » relance la requête', () => {
+  it('affiche une erreur et « Réessayer » relance la requête', async () => {
     const { fixture, httpMock, el } = setup();
     httpMock
       .expectOne('/api/events/teams')
       .flush({}, { status: 500, statusText: 'Server Error' });
-    fixture.detectChanges();
+    await settle(fixture);
     expect(el.querySelector('[role="alert"]')?.textContent).toContain(
       'Impossible de charger vos équipes.',
     );
@@ -101,11 +132,58 @@ describe('MyTeams', () => {
     );
     expect(retry).toBeTruthy();
     retry?.click();
+    TestBed.tick();
+    httpMock
+      .expectOne('/api/events/teams')
+      .flush({ teams: [team('t1', 'Élite 15U', true), team('t2', 'B', true)] });
+    await settle(fixture);
+    expect(el.querySelector('[role="alert"]')).toBeNull();
+    expect(el.textContent).toContain('Élite 15U');
+  });
+
+  it('ouvre directement l’effectif quand le coach n’a qu’une équipe', async () => {
+    const { fixture, httpMock } = setup();
+    const navigate = vi
+      .spyOn(TestBed.inject(Router), 'navigate')
+      .mockResolvedValue(true);
+    httpMock.expectOne('/api/events/teams').flush({
+      teams: [team('t1', 'Élite 15U', true), team('t3', 'Autre', false)],
+    });
+    await settle(fixture);
+    expect(navigate).toHaveBeenCalledWith(
+      ['/referentiel/equipes', 't1', 'effectif'],
+      { queryParams: FROM_MY_TEAMS, replaceUrl: true },
+    );
+  });
+
+  it('ne redirige pas avec plusieurs équipes', async () => {
+    const { fixture, httpMock } = setup();
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate');
+    httpMock.expectOne('/api/events/teams').flush({
+      teams: [team('t1', 'Élite 15U', true), team('t2', 'Seniors', true)],
+    });
+    await settle(fixture);
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it('ne redirige pas sur une liste en cache périmée : attend la liste rechargée', async () => {
+    configure();
+    TestBed.inject(CoachedTeamsService);
+    const httpMock = TestBed.inject(HttpTestingController);
+    TestBed.tick();
     httpMock
       .expectOne('/api/events/teams')
       .flush({ teams: [team('t1', 'Élite 15U', true)] });
-    fixture.detectChanges();
-    expect(el.querySelector('[role="alert"]')).toBeNull();
-    expect(el.textContent).toContain('Élite 15U');
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate');
+    const { fixture } = render();
+    expect(navigate).not.toHaveBeenCalled();
+
+    httpMock.expectOne('/api/events/teams').flush({
+      teams: [team('t1', 'Élite 15U', true), team('t2', 'Seniors', true)],
+    });
+    await settle(fixture);
+    expect(navigate).not.toHaveBeenCalled();
   });
 });
