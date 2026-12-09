@@ -74,7 +74,10 @@ import {
 } from '../../shared/officials/officials-display';
 import { addMinutes } from './calendar';
 import { ChoiceCards, type ChoiceCard } from '../../shared/dialog/choice-cards';
-import type { DialogAction } from '../../shared/dialog/dialog-action';
+import type {
+  DialogAction,
+  DialogCancelAction,
+} from '../../shared/dialog/dialog-action';
 import { DialogFrame, DialogNote } from '../../shared/dialog/dialog-frame';
 import { openConfirmDialog } from '../../shared/dialog/confirm-dialog';
 import { attendanceResetChoice } from './attendance-reset-choice';
@@ -589,8 +592,7 @@ export class EventDialog {
     initialValue: this.form.status,
   });
 
-  protected readonly exitAction: DialogAction = {
-    label: 'Annuler',
+  protected readonly cancelAction: DialogCancelAction = {
     run: () => this.cancel(),
   };
   protected readonly primaryAction = computed<DialogAction>(() => ({

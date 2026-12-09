@@ -254,19 +254,21 @@ describe('ChildDialog', () => {
     expect(button(el, 'remove-access')).toBeNull();
   });
 
-  it('un majeur sans accès n’a qu’une action', () => {
-    const { el } = setup(NATHAN);
+  it('un majeur sans accès : « Donner l’accès » seul au menu, pas de bouton', async () => {
+    const { fixture, el } = setup(NATHAN);
 
     expect(text(el.querySelector('.app-dialog__meta'))).toBe('18 ans · Majeur');
     expect(el.querySelector('form')).toBeNull();
-    expect(el.querySelector('[data-testid="dialog-menu"]')).toBeNull();
     expect(text(el.querySelector('[data-testid="adult-facts"]'))).toBe(
       'Prénom et nom Nathan Etcheverry Naissance 05/11/2008',
     );
-    const actions = Array.from(
-      el.querySelectorAll('.app-dialog__actions button'),
-    ).map(text);
-    expect(actions).toEqual(['Fermer', 'key Donner l’accès']);
+    expect(
+      el.querySelectorAll(
+        '.app-dialog__actions button:not([data-testid="dialog-menu"])',
+      ),
+    ).toHaveLength(0);
+    await openDialogMenu(fixture);
+    expect(text(dialogMenuItem('give-access'))).toBe('key Donner l’accès');
   });
 
   it('un mineur a les sections Coordonnées et Contacts d’urgence entre l’identité et l’accès', () => {
@@ -415,10 +417,10 @@ describe('ChildDialog', () => {
     expect(close).toHaveBeenCalledWith(true);
   });
 
-  it('l’accès donné à un majeur ferme le dialogue', () => {
-    const { el, dialog, close } = setup(NATHAN);
+  it('l’accès donné à un majeur (menu) ferme le dialogue', async () => {
+    const { fixture, dialog, close } = setup(NATHAN);
     dialog.open.mockReturnValue({ afterClosed: () => of({ child: null }) });
-    button(el, 'give-access')?.click();
+    await clickDialogMenuAction(fixture, 'give-access');
 
     expect(close).toHaveBeenCalledWith(true);
   });

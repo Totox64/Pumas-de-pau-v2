@@ -48,10 +48,6 @@ export class PasswordResetLinkDialog {
   /** "Partager" only exists where the browser offers the native share. */
   protected readonly canShare = typeof this.navigator?.share === 'function';
 
-  protected readonly exitAction: DialogAction = {
-    label: 'Fermer',
-    run: () => this.close(),
-  };
   protected readonly primaryAction: DialogAction = {
     label: 'Copier le lien',
     icon: 'content_copy',

@@ -211,10 +211,6 @@ export class EventConsultationDialog {
   );
   private changed = false;
 
-  protected readonly exitAction: DialogAction = {
-    label: 'Fermer',
-    run: () => this.close(),
-  };
   private readonly editAction: DialogAction | null = this.editable
     ? { label: 'Modifier', testId: 'edit', run: () => this.edit() }
     : null;
@@ -237,17 +233,15 @@ export class EventConsultationDialog {
   private readonly requirementAction = computed(
     () => this.activeOfficials()?.requirementAction() ?? null,
   );
-  /** Edit for an editor, else Lock / Unlock for the officials admin. */
+  /** Lock / Unlock for the officials admin, when available: a validation. */
   protected readonly primaryAction = computed(
-    () => this.editAction ?? this.lockAction() ?? undefined,
+    () => this.lockAction() ?? undefined,
   );
-  /** The secondary actions: Lock / Unlock joins them when Edit is the primary. */
+  /** Edit and Edit requirement open another screen: menu, Delete last. */
   protected readonly menuActions = computed(() =>
-    [
-      this.requirementAction(),
-      this.editAction ? this.lockAction() : null,
-      this.deleteAction(),
-    ].filter((action): action is DialogAction => !!action),
+    [this.editAction, this.requirementAction(), this.deleteAction()].filter(
+      (action): action is DialogAction => !!action,
+    ),
   );
 
   constructor() {

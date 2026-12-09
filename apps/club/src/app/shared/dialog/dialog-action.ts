@@ -2,9 +2,11 @@
 export type DialogTone = 'neutral' | 'danger';
 
 /**
- * An action of a {@link DialogFrame}: the exit or primary button of the bar,
- * or a line of the "Autres actions" menu. Described as data so the frame
- * renders every dialog's actions the same way.
+ * An action of a {@link DialogFrame}: the primary button of the bar or a line
+ * of the "Autres actions" menu. Described as data so the frame renders every
+ * dialog's actions the same way. The primary is a validation: it accomplishes
+ * the dialog's purpose in place (save, confirm, lock, copy...). An action that
+ * opens another screen (edit, give access) goes to the menu.
  */
 export interface DialogAction {
   readonly label: string;
@@ -24,3 +26,14 @@ export interface DialogAction {
   /** Receives `cdkFocusInitial`. */
   readonly initialFocus?: boolean;
 }
+
+/**
+ * The "Annuler" button of a {@link DialogFrame}, rendered only beside a
+ * primary validation. Its label is fixed by the frame: no dialog shows
+ * "Fermer" in the bar (lint forbids any `label: 'Fermer'`), the header's close
+ * cross closes.
+ */
+export type DialogCancelAction = Pick<
+  DialogAction,
+  'run' | 'testId' | 'disabled' | 'initialFocus'
+>;

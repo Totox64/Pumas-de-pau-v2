@@ -122,7 +122,7 @@ describe('EventsFiltersDialog', () => {
     expect(el.querySelector('h2')?.textContent).toContain('Statut et effectif');
   });
 
-  it('la croix referme le dialogue, comme « Fermer »', () => {
+  it('la croix referme le dialogue, comme « Voir les résultats »', () => {
     const { el, close } = setup();
     (
       el.querySelector('[data-testid="dialog-close"]') as HTMLButtonElement
@@ -130,12 +130,19 @@ describe('EventsFiltersDialog', () => {
     expect(close).toHaveBeenCalledTimes(1);
   });
 
-  it('« Fermer » referme le dialogue', () => {
-    const { el, close } = setup();
-    (
-      el.querySelector('[data-testid="close-filters"]') as HTMLButtonElement
-    ).click();
-    expect(close).toHaveBeenCalled();
+  it('« Voir les résultats » (principal) referme le dialogue sans toucher aux filtres', () => {
+    const { el, close, onTeam, onType, onStatus, onStaffing } = setup();
+    const show = el.querySelector<HTMLButtonElement>(
+      '[data-testid="show-results"]',
+    );
+    expect(show?.hasAttribute('mat-flat-button')).toBe(true);
+    expect(show?.textContent?.trim()).toBe('Voir les résultats');
+    expect(el.querySelector('[data-testid="close-filters"]')).toBeNull();
+    show?.click();
+    expect(close).toHaveBeenCalledTimes(1);
+    expect(close).toHaveBeenCalledWith();
+    for (const callback of [onTeam, onType, onStatus, onStaffing])
+      expect(callback).not.toHaveBeenCalled();
   });
 
   it('affiche les groupes Mon statut et Effectif seulement si demandés, masque Type si showType est faux, et remonte onStatus / onStaffing en direct', () => {

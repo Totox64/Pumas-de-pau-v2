@@ -9,7 +9,7 @@ import { MatIcon } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { normalizeDocumentLabel } from '@pumas/shared-contracts';
 import type { Observable } from 'rxjs';
-import type { DialogAction } from '../dialog/dialog-action';
+import type { DialogAction, DialogCancelAction } from '../dialog/dialog-action';
 import { DialogFrame } from '../dialog/dialog-frame';
 import {
   DOCUMENT_ACCEPT,
@@ -84,8 +84,7 @@ export class DocumentNameDialog {
     if (this.sending()) return 'Envoi en cours…';
     return this.adding ? 'Envoyer' : 'Renommer';
   });
-  protected readonly exitAction = computed<DialogAction>(() => ({
-    label: 'Annuler',
+  protected readonly cancelAction = computed<DialogCancelAction>(() => ({
     testId: 'cancel',
     disabled: this.sending(),
     run: () => this.cancel(),

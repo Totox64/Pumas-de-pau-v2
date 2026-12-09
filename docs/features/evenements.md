@@ -314,8 +314,9 @@ de menu « Événements » affichée dans les mêmes conditions. Consomme `apps/
   étendu ; en compact, dialogue plein écran (`EventsFiltersDialog`,
   bouton ⋮) proposant les mêmes chips plus Statut/Effectif, chaque sélection
   s'appliquant en direct (callbacks `onTeam`/`onType`/`onStatus`/
-  `onStaffing` branchés sur les setters de la page, bouton « Fermer » sans
-  « Appliquer »). Sur desktop, un `officiel`/`officiel-admin` a en plus un
+  `onStaffing` branchés sur les setters de la page, bouton plein « Voir les
+  résultats » qui ferme seulement, sans « Appliquer » : le filtrage reste en
+  direct). Sur desktop, un `officiel`/`officiel-admin` a en plus un
   bouton ⋮ ouvrant le même dialogue réduit à Statut/Effectif (équipe et type
   restent en chips inline) — voir [`officiels.md`](officiels.md). Une
   pastille or (`--pumas-gold`) signale, sur le ⋮, un filtre actif parmi ceux
@@ -375,22 +376,25 @@ de menu « Événements » affichée dans les mêmes conditions. Consomme `apps/
   séances ont disparu) et affiche « Suppression effectuée. ».
 - **Consultation puis édition** : clic sur un événement (grille ou liste)
   ouvre la fenêtre de consultation (elle signale « changed » à la page quel que
-  soit le mode de fermeture — Fermer, Échap, clic sur le fond — pour que liste,
+  soit le mode de fermeture — croix, Échap, clic sur le fond — pour que liste,
   badge et compteur se rafraîchissent ; demandés pendant l'envoi d'une réponse
   de Détail, la fermeture et « Modifier » attendent la fin de l'écriture et de
   la relecture qui suit un refus, 3 s au plus), projetée selon ce que le
   serveur autorise (`editable`, et pour un match `mine`/`admin` — voir [`officiels.md`](officiels.md)).
-  « Fermer » est toujours affiché. L'action principale est « Modifier » si
-  l'événement est éditable : elle rouvre le dialogue d'édition pré-rempli.
-  Sinon, pour l'`officiel-admin` sur un match au besoin validé, c'est
-  « Verrouiller la liste » ou « Déverrouiller » selon l'état. Le menu « Autres
-  actions » (⋮) porte, quand elles s'appliquent :
+  La croix de l'en-tête ferme. L'action
+  principale, qui valide sur place, est « Verrouiller la liste » ou
+  « Déverrouiller » selon l'état, pour l'`officiel-admin` sur un match au
+  besoin validé (onglet Officiels), y compris s'il peut aussi modifier
+  l'événement ; sinon il n'y a pas de bouton plein. Les autres actions sont
+  dans le menu « Autres actions » (⋮), seul en bas à gauche de la barre quand
+  il n'y a pas de principal :
+  - « Modifier » : événement éditable, rouvre le dialogue d'édition
+    pré-rempli ;
   - « Modifier le besoin » : `officiel-admin`, match au besoin validé ;
-  - « Verrouiller la liste » / « Déverrouiller » : `officiel-admin`, match au
-    besoin validé, quand « Modifier » occupe déjà l'action principale (compte
-    éditeur) ;
   - « Supprimer » : événement éditable ; en rouge, dernier, ouvre le dialogue
     de confirmation.
+
+  Un lecteur sans aucun droit d'action n'a pas de barre.
 
   Sur un match verrouillé, « Modifier le besoin » et « Supprimer » sont grisés
   avec leur raison (« Liste verrouillée : déverrouillez-la pour supprimer
@@ -434,7 +438,7 @@ de menu « Événements » affichée dans les mêmes conditions. Consomme `apps/
   ignoré sans appel réseau, et un `404 EVENT_NOT_FOUND` affiche le même encart
   « Cet évènement n’est plus disponible » ; toute autre erreur (réseau, 5xx)
   affiche « Impossible d’ouvrir l’évènement, réessayez. » (`deep-link-failed`),
-  avec « Fermer » dans les deux cas.
+  avec la croix pour fermer dans les deux cas.
 - **Filtre et compteur « À répondre »** : le filtre Statut « À répondre » et le
   compteur « À répondre · n » comptent un évènement dès qu'**une** réponse
   manque au lecteur, de joueur (invitation lancée, évènement à venir, aucun
@@ -624,4 +628,4 @@ de menu « Événements » affichée dans les mêmes conditions. Consomme `apps/
   [`presences.md`](presences.md) (convocations, réponses, taux).
 
 ## Dernière mise à jour
-2026-11-27
+2026-12-09

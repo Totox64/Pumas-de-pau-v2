@@ -3,7 +3,10 @@ import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { AUTH_ERROR_CODES, type HeldDiplomaDto } from '@pumas/shared-contracts';
 import { AccountsService } from '../../core/accounts/accounts.service';
 import { apiErrorCode } from '../../core/http/api-error';
-import type { DialogAction } from '../../shared/dialog/dialog-action';
+import type {
+  DialogAction,
+  DialogCancelAction,
+} from '../../shared/dialog/dialog-action';
 import { DialogFrame } from '../../shared/dialog/dialog-frame';
 import { DiplomaFields } from '../../shared/officials/diploma-fields';
 
@@ -31,7 +34,7 @@ export type AccountDiplomasDialogResult =
     <app-dialog-frame
       kicker="Diplômes"
       [title]="data.account.lastName + ' ' + data.account.firstName"
-      [exitAction]="exitAction"
+      [cancelAction]="cancelAction"
       [primaryAction]="primaryAction()"
       (closeRequested)="close()"
     >
@@ -60,8 +63,7 @@ export class AccountDiplomasDialog {
   protected readonly errorMessage = signal<string | null>(null);
   private readonly fields = viewChild(DiplomaFields);
 
-  protected readonly exitAction: DialogAction = {
-    label: 'Annuler',
+  protected readonly cancelAction: DialogCancelAction = {
     run: () => this.close(),
   };
   protected readonly primaryAction = computed<DialogAction>(() => ({

@@ -135,13 +135,17 @@ dialogues fixes (confirmations, « Diplômes ») restent centrés. Toute modale 
 `apps/club` est rendue par le cadre commun `DialogFrame`
 (`apps/club/src/app/shared/dialog/dialog-frame.ts`, DT-061) : en-tête (sur-titre
 or, titre suivi d'un complément facultatif `[appDialogTitleAddon]` placé dans
-le `h2`, ligne d'information facultative, croix « Fermer » sur chaque modale),
-contenu défilant avec 24 px avant la barre, barre d'actions collée au bas de
-l'écran en plein écran mobile. Les actions sont décrites par
-`DialogAction` (`dialog-action.ts`) : la barre montre au plus deux boutons
-(sortie et principal) ; les autres actions vont dans le menu « Autres actions »
-(⋮) à gauche de la barre, les destructives en dernier, en rouge, après un
-séparateur. L'action choisie dans le menu s'exécute une fois le menu fermé et
+le `h2`, ligne d'information facultative, croix « Fermer » sur chaque modale,
+qui ferme), contenu défilant avec 24 px avant la barre, barre d'actions collée
+au bas de l'écran en plein écran mobile. Les actions sont décrites par
+`DialogAction` (`dialog-action.ts`). La barre ne montre jamais « Fermer » : au
+plus « Annuler » (libellé fixé par le cadre, `DialogCancelAction`), rendu
+seulement à côté d'un principal qui valide, c'est-à-dire accomplit l'objet de la modale sur place
+(enregistrer, confirmer, verrouiller, copier). Une action qui ouvre un autre
+écran (« Modifier », « Donner l'accès ») va dans le menu « Autres actions » (⋮)
+à gauche de la barre, les destructives en dernier, en rouge, après un
+séparateur ; le ⋮ peut rester seul, et sans action ni note il n'y a pas de
+barre. L'action choisie dans le menu s'exécute une fois le menu fermé et
 le focus revenu sur ⋮ : une confirmation ouverte par elle rend le focus à ⋮
 en se fermant. Une action bloquée pour une raison métier l'explique : bouton de
 barre grisé avec une icône `info` et une infobulle au clic, au toucher et au
@@ -149,7 +153,8 @@ survol ; ligne de menu grisée avec la raison sous le libellé, atteinte au
 clavier et annoncée indisponible (`aria-disabled`), sans effet au clic. Une note
 (« * champs obligatoires », résumé de verrouillage) se place dans la barre
 (`appDialogNote`). Une règle de lint interdit les directives de mise en page
-des modales Material hors de `shared/dialog/`. Toutes les confirmations passent
+des modales Material hors de `shared/dialog/`, une autre une action libellée
+« Fermer » (hors specs). Toutes les confirmations passent
 par `ConfirmDialog`
 (`apps/club/src/app/shared/dialog/confirm-dialog.ts`, rendu par le cadre) :
 bouton de confirmation noir de la charte, le ton danger ne colorant que le

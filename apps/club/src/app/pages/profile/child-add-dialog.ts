@@ -21,7 +21,10 @@ import {
 import { map, type Observable } from 'rxjs';
 import { apiErrorCode, isUnauthorized } from '../../core/http/api-error';
 import { ChildrenService } from '../../core/profile/children.service';
-import type { DialogAction } from '../../shared/dialog/dialog-action';
+import type {
+  DialogAction,
+  DialogCancelAction,
+} from '../../shared/dialog/dialog-action';
 import { frameDialogConfig } from '../../shared/dialog/dialog-config';
 import { DialogFrame } from '../../shared/dialog/dialog-frame';
 import { childBirthDateValidator, notBlank } from './child-validators';
@@ -48,7 +51,7 @@ const LIMIT_MESSAGE = 'Dix enfants au plus par compte.';
       title="Ajouter un enfant"
       meta="Déjà un compte ? Demandez au bureau de le relier au vôtre."
       [closeDisabled]="saving()"
-      [exitAction]="exitAction()"
+      [cancelAction]="cancelAction()"
       [primaryAction]="primaryAction()"
       (closeRequested)="cancel()"
     >
@@ -155,8 +158,7 @@ export class ChildAddDialog {
     return value && validBirthDate(value) !== null ? ageAt(value) : null;
   });
 
-  protected readonly exitAction = computed<DialogAction>(() => ({
-    label: 'Annuler',
+  protected readonly cancelAction = computed<DialogCancelAction>(() => ({
     disabled: this.saving(),
     run: () => this.cancel(),
   }));

@@ -77,6 +77,30 @@ export default [
     },
   },
   {
+    // DT-061: the header's cross closes a dialog, no action is labelled
+    // "Fermer" (a primary validates, "Annuler" is labelled by DialogFrame).
+    // Sole owner of 'no-restricted-syntax' for TS files: a later block
+    // redefining it would replace these selectors, so extend this one.
+    files: ['**/*.ts'],
+    ignores: ['**/*.spec.ts'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: "Property[key.name='label'][value.value='Fermer']",
+          message:
+            'No "Fermer" action: the dialog cross closes, the primary validates (DT-061).',
+        },
+        {
+          selector:
+            "Property[key.name='label'] > TemplateLiteral[quasis.0.value.raw='Fermer']",
+          message:
+            'No "Fermer" action: the dialog cross closes, the primary validates (DT-061).',
+        },
+      ],
+    },
+  },
+  {
     files: ['**/*.html'],
     // Override or add rules here
     rules: {},

@@ -123,13 +123,6 @@ export class ExpenseDetailDialog {
     () => this.data.scope === 'coach' && this.paid() && !this.missing(),
   );
 
-  /** An action in progress keeps the dialog open: closing would drop it. */
-  protected readonly exitAction = computed<DialogAction>(() => ({
-    label: 'Fermer',
-    testId: 'close',
-    disabled: this.busy(),
-    run: () => this.close(),
-  }));
   private readonly editAction = computed<DialogAction>(() => ({
     label: 'Modifier',
     testId: 'edit',
@@ -145,9 +138,8 @@ export class ExpenseDetailDialog {
   }));
   protected readonly primaryAction = computed<DialogAction | undefined>(() => {
     if (this.missing()) return undefined;
-    if (this.data.scope === 'coach') {
-      return this.paid() ? undefined : this.editAction();
-    }
+    // Edit opens another screen: in the coach's menu, never the primary.
+    if (this.data.scope === 'coach') return undefined;
     return this.paid()
       ? this.exportAction()
       : {
@@ -167,7 +159,8 @@ export class ExpenseDetailDialog {
       disabled: this.busy(),
       run: () => this.remove(),
     };
-    if (this.data.scope === 'coach') return this.paid() ? [] : [remove];
+    if (this.data.scope === 'coach')
+      return this.paid() ? [] : [this.editAction(), remove];
     return this.paid()
       ? [
           {

@@ -18,7 +18,10 @@ import {
   type DiplomaCode,
   type ValidityYears,
 } from '@pumas/shared-contracts';
-import type { DialogAction } from '../../shared/dialog/dialog-action';
+import type {
+  DialogAction,
+  DialogCancelAction,
+} from '../../shared/dialog/dialog-action';
 import { DialogFrame } from '../../shared/dialog/dialog-frame';
 import { OfficialsAdminService } from '../../core/officials/officials-admin.service';
 import { diplomasByTrack } from '../../shared/officials/officials-display';
@@ -68,7 +71,7 @@ function wholeYears(control: AbstractControl<string>): ValidationErrors | null {
     <app-dialog-frame
       kicker="Officiels"
       title="Durées de validité"
-      [exitAction]="exitAction"
+      [cancelAction]="cancelAction"
       [primaryAction]="primaryAction()"
       (closeRequested)="close()"
     >
@@ -153,8 +156,7 @@ export class ValidityYearsDialog {
   protected readonly saving = signal(false);
   protected readonly errorMessage = signal<string | null>(null);
 
-  protected readonly exitAction: DialogAction = {
-    label: 'Annuler',
+  protected readonly cancelAction: DialogCancelAction = {
     run: () => this.close(),
   };
   protected readonly primaryAction = computed<DialogAction>(() => ({

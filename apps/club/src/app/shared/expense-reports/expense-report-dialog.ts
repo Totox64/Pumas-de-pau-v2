@@ -53,7 +53,7 @@ import {
 import { AuthService } from '../../core/auth/auth.service';
 import { apiErrorCode } from '../../core/http/api-error';
 import { ExpenseReportsService } from '../../core/expense-reports/expense-reports.service';
-import type { DialogAction } from '../dialog/dialog-action';
+import type { DialogAction, DialogCancelAction } from '../dialog/dialog-action';
 import { frameDialogConfig } from '../dialog/dialog-config';
 import { DialogFrame, DialogNote } from '../dialog/dialog-frame';
 import { SnackService } from '../snack-bar/snack.service';
@@ -283,8 +283,7 @@ export class ExpenseReportDialog {
     return this.data.storageFull ? STORAGE_FULL_MESSAGE : null;
   });
 
-  protected readonly exitAction = computed<DialogAction>(() => ({
-    label: 'Annuler',
+  protected readonly cancelAction = computed<DialogCancelAction>(() => ({
     disabled: this.saving(),
     run: () => this.cancel(),
   }));

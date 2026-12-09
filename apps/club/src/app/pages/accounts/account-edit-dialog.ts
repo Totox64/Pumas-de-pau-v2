@@ -46,7 +46,10 @@ import { ROLE_DISPLAY_ORDER, roleLabel } from '../../core/auth/role-label';
 import { AccountsService } from '../../core/accounts/accounts.service';
 import { apiErrorCode } from '../../core/http/api-error';
 import { openConfirmDialog } from '../../shared/dialog/confirm-dialog';
-import type { DialogAction } from '../../shared/dialog/dialog-action';
+import type {
+  DialogAction,
+  DialogCancelAction,
+} from '../../shared/dialog/dialog-action';
 import { DialogFrame } from '../../shared/dialog/dialog-frame';
 import { DESKTOP_DIALOG_CONFIG } from '../../shared/dialog/dialog-config';
 import { accountDeleteConfirmation } from './account-delete-confirmation';
@@ -415,8 +418,8 @@ export class AccountEditDialog {
         height: compact ? '100dvh' : undefined,
         ...(compact ? {} : DESKTOP_DIALOG_CONFIG),
         panelClass: 'account-edit-dialog',
-        // Only "Fermer" or the close cross leave the dialog (no backdrop or
-        // Escape dismissal): the link can never be shown again.
+        // Only the close cross leaves the dialog (no backdrop or Escape
+        // dismissal): the link can never be shown again.
         disableClose: true,
         // On "Copier le lien": the readonly input would scroll to its end and
         // hide the domain.
@@ -425,8 +428,7 @@ export class AccountEditDialog {
     );
   }
 
-  protected readonly exitAction: DialogAction = {
-    label: 'Annuler',
+  protected readonly cancelAction: DialogCancelAction = {
     run: () => this.cancel(),
   };
   protected readonly primaryAction = computed<DialogAction>(() => ({

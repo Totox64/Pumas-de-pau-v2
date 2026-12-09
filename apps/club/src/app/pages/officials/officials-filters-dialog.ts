@@ -34,7 +34,8 @@ export interface OfficialsFiltersDialogData {
 /**
  * Compact-mode filter dialog of the Officials table (validity, activity,
  * diplomas), behind the "Filtres" button; desktop shows the same filters
- * inline. Applied live, as the Events filters dialog; "Fermer" only closes.
+ * inline. Applied live, as the Events filters dialog; "Voir les résultats"
+ * only closes.
  * Diplomas: one multiple-choice listbox per track.
  */
 @Component({
@@ -82,8 +83,8 @@ export class OfficialsFiltersDialog {
   }
 
   protected readonly primaryAction: DialogAction = {
-    label: 'Fermer',
-    testId: 'close-filters',
+    label: 'Voir les résultats',
+    testId: 'show-results',
     run: () => this.close(),
   };
 

@@ -35,7 +35,10 @@ import {
   toContactDetails,
 } from '../../shared/contact-details/contact-details-form';
 import { openConfirmDialog } from '../../shared/dialog/confirm-dialog';
-import type { DialogAction } from '../../shared/dialog/dialog-action';
+import type {
+  DialogAction,
+  DialogCancelAction,
+} from '../../shared/dialog/dialog-action';
 import { frameDialogConfig } from '../../shared/dialog/dialog-config';
 import { DialogFrame } from '../../shared/dialog/dialog-frame';
 import { formatIsoDate } from '../../shared/officials/officials-display';
@@ -199,13 +202,18 @@ export class ChildDialog {
     return child.lastBureauAdmin ? lastBureauAdminReason(child) : null;
   });
 
-  protected readonly exitAction = computed<DialogAction>(() => ({
-    label: this.child().minor ? 'Annuler' : 'Fermer',
-    testId: 'cancel',
-    disabled: this.saving(),
-    run: () => this.cancel(),
-  }));
-  protected readonly primaryAction = computed<DialogAction>(() =>
+  /** Cancel beside Save for a minor; an adult's sheet has no form. */
+  protected readonly cancelAction = computed<DialogCancelAction | undefined>(
+    () =>
+      this.child().minor
+        ? {
+            testId: 'cancel',
+            disabled: this.saving(),
+            run: () => this.cancel(),
+          }
+        : undefined,
+  );
+  protected readonly primaryAction = computed<DialogAction | undefined>(() =>
     this.child().minor
       ? {
           label: 'Enregistrer',
@@ -214,12 +222,7 @@ export class ChildDialog {
           busy: this.saving(),
           run: () => this.save(),
         }
-      : {
-          label: 'Donner l’accès',
-          testId: 'give-access',
-          icon: 'key',
-          run: () => this.openAccess('give'),
-        },
+      : undefined,
   );
   protected readonly menuActions = computed<readonly DialogAction[]>(() =>
     this.child().minor
@@ -234,7 +237,15 @@ export class ChildDialog {
             run: () => this.askDelete(),
           },
         ]
-      : [],
+      : [
+          // Opens another screen: in the menu, not the primary.
+          {
+            label: 'Donner l’accès',
+            testId: 'give-access',
+            icon: 'key',
+            run: () => this.openAccess('give'),
+          },
+        ],
   );
 
   /** The service, watched for a confirmation's stale state. */

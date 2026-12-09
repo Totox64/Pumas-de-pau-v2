@@ -148,6 +148,13 @@ const leaves = (el: Element) =>
 const button = (el: HTMLElement, testId: string) =>
   el.querySelector<HTMLButtonElement>(`[data-testid="${testId}"]`);
 const hasMenu = (el: HTMLElement) => !!button(el, 'dialog-menu');
+/** Labels of the bar buttons, menu trigger excluded. */
+const barButtons = (el: HTMLElement) =>
+  Array.from(
+    el.querySelectorAll<HTMLButtonElement>('.app-dialog__actions button'),
+  )
+    .filter((b) => b.dataset['testid'] !== 'dialog-menu')
+    .map(text);
 
 /** Labels of the menu, opened first. */
 async function menuLabels(
@@ -237,20 +244,19 @@ describe('ExpenseDetailDialog', () => {
   });
 
   describe('barre selon le rôle et l’état', () => {
-    it('coach, non payée', async () => {
+    it('coach, non payée : « Modifier » et « Supprimer » au menu, aucun bouton', async () => {
       const { el, fixture, load } = setup('coach');
       await load();
-      expect(text(button(el, 'close'))).toBe('Fermer');
-      expect(text(button(el, 'edit'))).toBe('Modifier');
-      expect(button(el, 'edit')?.className).toContain('mat-mdc-unelevated');
+      expect(barButtons(el)).toEqual([]);
+      expect(button(el, 'edit')).toBeNull();
       expect(button(el, 'pay')).toBeNull();
-      expect(await menuLabels(fixture)).toEqual(['Supprimer']);
+      expect(await menuLabels(fixture)).toEqual(['Modifier', 'Supprimer']);
     });
 
     it('coach, payée', async () => {
       const { el, load } = setup('coach', 'paid');
       await load();
-      expect(text(button(el, 'close'))).toBe('Fermer');
+      expect(barButtons(el)).toEqual([]);
       expect(button(el, 'edit')).toBeNull();
       expect(hasMenu(el)).toBe(false);
       const note = el.querySelector('.app-dialog__note');
@@ -261,8 +267,7 @@ describe('ExpenseDetailDialog', () => {
     it('bureau, non payée', async () => {
       const { el, fixture, load } = setup('bureau');
       await load();
-      expect(text(button(el, 'close'))).toBe('Fermer');
-      expect(text(button(el, 'pay'))).toBe('Marquer payée');
+      expect(barButtons(el)).toEqual(['Marquer payée']);
       expect(button(el, 'edit')).toBeNull();
       expect(await menuLabels(fixture)).toEqual([
         'Modifier',
@@ -304,8 +309,7 @@ describe('ExpenseDetailDialog', () => {
     it('bureau, payée', async () => {
       const { el, fixture, load } = setup('bureau', 'paid');
       await load();
-      expect(text(button(el, 'close'))).toBe('Fermer');
-      expect(text(button(el, 'export'))).toBe('Exporter');
+      expect(barButtons(el)).toEqual(['Exporter']);
       expect(button(el, 'pay')).toBeNull();
       expect(el.querySelector('.app-dialog__note')?.textContent).not.toContain(
         'Payée, plus modifiable',
@@ -317,14 +321,14 @@ describe('ExpenseDetailDialog', () => {
     });
   });
 
-  it('« Fermer » ferme sans changement', async () => {
+  it('la croix ferme sans changement', async () => {
     const { el, close, load } = setup('coach');
     await load();
-    button(el, 'close')?.click();
+    button(el, 'dialog-close')?.click();
     expect(close).toHaveBeenCalledWith({ changed: false, edit: false });
   });
 
-  it('Échap et le fond ferment comme « Fermer »', async () => {
+  it('Échap et le fond ferment comme la croix', async () => {
     const { close, backdrop, keydown, load } = setup('coach');
     await load();
     keydown.next(new KeyboardEvent('keydown', { key: 'Escape' }));
@@ -333,7 +337,7 @@ describe('ExpenseDetailDialog', () => {
     expect(close).toHaveBeenLastCalledWith({ changed: false, edit: false });
   });
 
-  it('pendant une action, « Fermer », Échap et le fond ne ferment pas', async () => {
+  it('pendant une action, la croix, Échap et le fond ne ferment pas', async () => {
     const paying = new Subject<ExpenseReportDetailDto>();
     const pay = vi.fn(() => paying);
     const { el, close, backdrop, keydown, load, settle } = setup(
@@ -344,23 +348,23 @@ describe('ExpenseDetailDialog', () => {
     await load();
     button(el, 'pay')?.click();
     await settle();
-    expect(button(el, 'close')?.disabled).toBe(true);
-    button(el, 'close')?.click();
+    expect(button(el, 'dialog-close')?.disabled).toBe(true);
+    button(el, 'dialog-close')?.click();
     keydown.next(new KeyboardEvent('keydown', { key: 'Escape' }));
     backdrop.next(new MouseEvent('click'));
     expect(close).not.toHaveBeenCalled();
     paying.next(PAID);
     paying.complete();
     await settle();
-    expect(button(el, 'close')?.disabled).toBe(false);
-    button(el, 'close')?.click();
+    expect(button(el, 'dialog-close')?.disabled).toBe(false);
+    button(el, 'dialog-close')?.click();
     expect(close).toHaveBeenCalledWith({ changed: true, edit: false });
   });
 
-  it('« Modifier » ferme avec { changed: false, edit: true }', async () => {
-    const { el, close, load } = setup('coach');
+  it('« Modifier » (menu) ferme avec { changed: false, edit: true }', async () => {
+    const { fixture, close, load } = setup('coach');
     await load();
-    button(el, 'edit')?.click();
+    await clickDialogMenuAction(fixture, 'edit');
     expect(close).toHaveBeenCalledWith({ changed: false, edit: true });
   });
 
@@ -376,7 +380,7 @@ describe('ExpenseDetailDialog', () => {
       'le 28/11/2026 par Sophie Bidegain',
     );
     expect(button(el, 'pay')).toBeNull();
-    button(el, 'close')?.click();
+    button(el, 'dialog-close')?.click();
     expect(close).toHaveBeenCalledWith({ changed: true, edit: false });
   });
 
@@ -400,7 +404,7 @@ describe('ExpenseDetailDialog', () => {
     button(el, 'export')?.click();
     await settle();
     expect(exportReport).toHaveBeenCalledWith('r1');
-    button(el, 'close')?.click();
+    button(el, 'dialog-close')?.click();
     expect(close).toHaveBeenCalledWith({ changed: true, edit: false });
   });
 
@@ -415,7 +419,7 @@ describe('ExpenseDetailDialog', () => {
     await clickDialogMenuAction(fixture, 'export');
     await settle();
     expect(exportReport).toHaveBeenCalledWith('r1');
-    button(el, 'close')?.click();
+    button(el, 'dialog-close')?.click();
     expect(close).toHaveBeenCalledWith({ changed: true, edit: false });
   });
 
@@ -428,7 +432,7 @@ describe('ExpenseDetailDialog', () => {
     button(el, 'export')?.click();
     await settle();
     expect(button(el, 'export')?.disabled).toBe(false);
-    button(el, 'close')?.click();
+    button(el, 'dialog-close')?.click();
     expect(close).toHaveBeenCalledWith({ changed: false, edit: false });
   });
 
@@ -463,7 +467,7 @@ describe('ExpenseDetailDialog', () => {
     );
     expect(button(el, 'edit')).toBeNull();
     expect(hasMenu(el)).toBe(false);
-    button(el, 'close')?.click();
+    button(el, 'dialog-close')?.click();
     expect(close).toHaveBeenCalledWith({ changed: true, edit: false });
   });
 

@@ -85,7 +85,7 @@ describe('OfficialsFiltersDialog', () => {
     });
   });
 
-  it('la croix referme le dialogue, comme « Fermer »', () => {
+  it('la croix referme le dialogue, comme « Voir les résultats »', () => {
     const { el, close } = setup();
     (
       el.querySelector('[data-testid="dialog-close"]') as HTMLButtonElement
@@ -93,7 +93,7 @@ describe('OfficialsFiltersDialog', () => {
     expect(close).toHaveBeenCalledTimes(1);
   });
 
-  it('pré-sélectionne les filtres en cours ; « Fermer » ferme seulement', () => {
+  it('pré-sélectionne les filtres en cours ; « Voir les résultats » ferme seulement', () => {
     const { chips, el, close, onChange } = setup({
       validity: 'valid',
       active: null,
@@ -106,10 +106,15 @@ describe('OfficialsFiltersDialog', () => {
     expect(selected('validity')).toEqual(['Valide']);
     expect(selected('active')).toEqual(['Tous']);
     expect(selected('diplomas')).toEqual(['AI']);
-    el.querySelector<HTMLButtonElement>(
-      '[data-testid="close-filters"]',
-    )?.click();
-    expect(close).toHaveBeenCalled();
+    const show = el.querySelector<HTMLButtonElement>(
+      '[data-testid="show-results"]',
+    );
+    expect(show?.hasAttribute('mat-flat-button')).toBe(true);
+    expect(show?.textContent?.trim()).toBe('Voir les résultats');
+    expect(el.querySelector('[data-testid="close-filters"]')).toBeNull();
+    show?.click();
+    expect(close).toHaveBeenCalledTimes(1);
+    expect(close).toHaveBeenCalledWith();
     expect(onChange).not.toHaveBeenCalled();
   });
 });
