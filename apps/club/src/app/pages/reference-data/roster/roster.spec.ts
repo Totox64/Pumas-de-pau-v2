@@ -5,8 +5,10 @@ import {
 import { provideHttpClient } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { BreakpointObserver } from '@angular/cdk/layout';
 import { ActivatedRoute, provideRouter } from '@angular/router';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
+import { of } from 'rxjs';
 import type { EffectifDto, EventTeamDto, Role } from '@pumas/shared-contracts';
 import { AuthService } from '../../../core/auth/auth.service';
 import { CoachedTeamsService } from '../../../core/teams/coached-teams.service';
@@ -42,6 +44,7 @@ function setup(
   roles: readonly Role[] = ['coach'],
   query: Record<string, string> = {},
   singleTeam: EventTeamDto | null = null,
+  compact = false,
 ): {
   fixture: ReturnType<typeof TestBed.createComponent<Roster>>;
   httpMock: HttpTestingController;
@@ -53,6 +56,11 @@ function setup(
       provideHttpClientTesting(),
       provideNoopAnimations(),
       provideRouter([]),
+      // Fixed layout (desktop or compact): `matchMedia` is unreliable under jsdom.
+      {
+        provide: BreakpointObserver,
+        useValue: { observe: () => of({ matches: compact, breakpoints: {} }) },
+      },
       { provide: AuthService, useValue: { roles: signal(roles) } },
       {
         provide: CoachedTeamsService,
@@ -212,7 +220,7 @@ describe('Roster — en-tête de page', () => {
   });
 });
 
-describe('Roster — téléphone et contacts d’urgence des joueurs (DF-024)', () => {
+describe('Roster — tableau des joueurs (DF-024)', () => {
   const PLAYERS: EffectifDto = {
     ...ROSTER,
     players: [
@@ -220,20 +228,47 @@ describe('Roster — téléphone et contacts d’urgence des joueurs (DF-024)', 
         id: 'player-1',
         firstName: 'Iban',
         lastName: 'Duhalde',
-        licenceNumber: null,
-        age: 12,
+        licenceNumber: 2614587,
+        age: 14,
         isMinor: true,
-        email: null,
+        email: 'iban.duhalde@exemple.fr',
         phone: '0712345678',
         emergencyContacts: [
           { name: 'Maite Irigoyen', phone: '0687654321', parentId: null },
-          { name: 'Sophie Duhalde', phone: '0644556677', parentId: 'parent-1' },
         ],
         playedTeams: [],
         parents: [],
       },
       {
         id: 'player-2',
+        firstName: 'Lucas',
+        lastName: 'Bernard',
+        licenceNumber: 2614602,
+        age: 13,
+        isMinor: true,
+        email: null,
+        phone: null,
+        emergencyContacts: [],
+        playedTeams: [],
+        parents: [
+          {
+            id: 'parent-1',
+            firstName: 'Claire',
+            lastName: 'Bernard',
+            email: 'claire.bernard@exemple.fr',
+            phone: '0633221100',
+          },
+          {
+            id: 'parent-2',
+            firstName: 'Marc',
+            lastName: 'Bernard',
+            email: 'marc.bernard@exemple.fr',
+            phone: null,
+          },
+        ],
+      },
+      {
+        id: 'player-3',
         firstName: 'Noé',
         lastName: 'Castets',
         licenceNumber: null,
@@ -248,8 +283,8 @@ describe('Roster — téléphone et contacts d’urgence des joueurs (DF-024)', 
     ],
   };
 
-  function render(payload: unknown = PLAYERS): HTMLElement {
-    const { fixture, httpMock } = setup();
+  function render(payload: unknown = PLAYERS, compact = false): HTMLElement {
+    const { fixture, httpMock } = setup(['coach'], {}, null, compact);
     fixture.detectChanges();
     httpMock.expectOne('/api/teams/team-1/effectif').flush(payload as object);
     fixture.detectChanges();
@@ -257,64 +292,140 @@ describe('Roster — téléphone et contacts d’urgence des joueurs (DF-024)', 
   }
 
   const rows = (el: HTMLElement) => [
-    ...el.querySelectorAll<HTMLElement>('.roster__player'),
+    ...el.querySelectorAll<HTMLTableRowElement>('tbody tr'),
   ];
-  const text = (node: Element | null | undefined) =>
-    (node?.textContent ?? '').replace(/\s+/g, ' ').trim();
+  /** Text nodes joined by a space (the layout spaces them with a gap). */
+  const text = (node: Element | null | undefined) => {
+    const parts: string[] = [];
+    if (node) {
+      const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
+      for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+        parts.push(n.textContent ?? '');
+      }
+    }
+    return parts.join(' ').replace(/\s+/g, ' ').trim();
+  };
+  const cells = (row: HTMLTableRowElement) =>
+    [...row.querySelectorAll('td')].map((cell) => text(cell));
 
-  it('affiche les en-têtes de colonnes « Joueur » et « Contacts d’urgence »', () => {
+  it('affiche les en-têtes Joueur, N° de licence, Âge, Adresse mail, Téléphone', () => {
     const el = render();
-    expect(
-      [...el.querySelectorAll('.roster__head span')].map((s) => text(s)),
-    ).toEqual(['Joueur', "Contacts d'urgence"]);
+    expect([...el.querySelectorAll('thead th')].map((th) => text(th))).toEqual([
+      'Joueur',
+      'N° de licence',
+      'Âge',
+      'Adresse mail',
+      'Téléphone',
+    ]);
   });
 
-  it('marque un mineur « Mineur » avec la marque du profil, sans chip Material', () => {
+  it('une ligne montre nom, Mineur, licence, « 14 ans », email en mailto et téléphone en tel:', () => {
     const el = render();
-    expect(text(rows(el)[0].querySelector('.roster__badge'))).toBe('Mineur');
-    expect(el.querySelector('mat-chip')).toBeNull();
-    expect(el.querySelector('mat-list')).toBeNull();
+    const row = rows(el)[0];
+    expect(text(row.querySelector('button.roster__name'))).toBe('Iban Duhalde');
+    expect(text(row.querySelector('.roster__badge'))).toBe('Mineur');
+    expect(cells(row).slice(1, 3)).toEqual(['2614587', '14 ans']);
+    const [email, phone] = [...row.querySelectorAll<HTMLAnchorElement>('a')];
+    expect(email.getAttribute('href')).toBe('mailto:iban.duhalde@exemple.fr');
+    expect(text(email)).toBe('mail iban.duhalde@exemple.fr');
+    expect(phone.getAttribute('href')).toBe('tel:+33712345678');
+    expect(text(phone)).toBe('call 07 12 34 56 78');
+    // Own values: no "Parent" mark.
+    expect(cells(row).slice(3)).toEqual([
+      'mail iban.duhalde@exemple.fr',
+      'call 07 12 34 56 78',
+    ]);
   });
 
-  it('affiche le téléphone du joueur en lien cliquable sous son nom', () => {
+  it('sans email propre, montre l’email de chaque parent suivi de « Parent »', () => {
     const el = render();
-    const link = rows(el)[0].querySelector<HTMLAnchorElement>(
-      '.roster__identity app-phone-link a',
-    );
-    expect(link?.getAttribute('href')).toBe('tel:+33712345678');
-    expect(text(link)).toContain('07 12 34 56 78');
-  });
-
-  it('liste les contacts effectifs dans l’ordre : nom, marque « Parent » si parent, numéro', () => {
-    const el = render();
-    const contacts = [
-      ...rows(el)[0].querySelectorAll<HTMLElement>('.roster__contact'),
-    ];
+    const [, , emailCell, phoneCell] = [
+      ...rows(el)[1].querySelectorAll('td'),
+    ].slice(1);
     expect(
-      contacts.map((c) => text(c.querySelector('.roster__contact-name'))),
-    ).toEqual(['Maite Irigoyen', 'Sophie Duhalde']);
-    expect(
-      contacts.map((c) => text(c.querySelector('.roster__badge'))),
-    ).toEqual(['', 'Parent']);
-    expect(
-      contacts.map((c) =>
-        c.querySelector('app-phone-link a')?.getAttribute('href'),
+      [...emailCell.querySelectorAll('.roster__line')].map((line) =>
+        text(line),
       ),
-    ).toEqual(['tel:+33687654321', 'tel:+33644556677']);
-  });
-
-  it('un joueur sans téléphone ni contact n’a que son nom (ni « — » ni « Non renseigné »)', () => {
-    const el = render();
-    const row = rows(el)[1];
-    expect(text(row)).toBe('Noé Castets Mineur');
-    expect(row.querySelector('app-phone-link')).toBeNull();
-  });
-
-  it('en compact, le libellé « Contacts d’urgence » n’apparaît que pour un joueur qui en a', () => {
-    const el = render();
+    ).toEqual([
+      'mail claire.bernard@exemple.fr Parent',
+      'mail marc.bernard@exemple.fr Parent',
+    ]);
     expect(
-      rows(el).map((r) => text(r.querySelector('.roster__contacts-label'))),
-    ).toEqual(["Contacts d'urgence", '']);
+      [...emailCell.querySelectorAll('a')].map((a) => a.getAttribute('href')),
+    ).toEqual([
+      'mailto:claire.bernard@exemple.fr',
+      'mailto:marc.bernard@exemple.fr',
+    ]);
+    // Only the parent who has a phone.
+    expect(
+      [...phoneCell.querySelectorAll('.roster__line')].map((line) =>
+        text(line),
+      ),
+    ).toEqual(['call 06 33 22 11 00 Parent']);
+  });
+
+  it('un joueur sans licence, email ni téléphone a des cellules vides, sans « — » ni « Non renseigné »', () => {
+    const el = render();
+    expect(cells(rows(el)[2])).toEqual([
+      'Noé Castets Mineur',
+      '',
+      '12 ans',
+      '',
+      '',
+    ]);
+    expect(rows(el)[2].querySelector('a')).toBeNull();
+  });
+
+  it('les valeurs hors « Joueur » sont dans un texte coupable, sans infobulle tant qu’elles tiennent', () => {
+    const el = render();
+    const row = rows(el)[0];
+    expect(row.querySelectorAll('.roster__cut').length).toBe(4);
+    // jsdom lays nothing out: nothing is cut, so nothing gets a tab stop.
+    expect(row.querySelector('.roster__cut[tabindex]')).toBeNull();
+  });
+
+  it('n’affiche plus les contacts d’urgence dans la liste', () => {
+    const el = render();
+    expect(text(el)).not.toContain('Maite Irigoyen');
+  });
+
+  it('la page est large', () => {
+    const el = render();
+    expect(el.querySelector('app-page')?.classList.contains('page--wide')).toBe(
+      true,
+    );
+  });
+
+  it('en compact, une carte par joueur : bouton nom, « N° de licence 2614587 · 14 ans », puis emails et téléphones', () => {
+    const el = render(PLAYERS, true);
+    expect(el.querySelector('table')).toBeNull();
+    const cards = [...el.querySelectorAll<HTMLElement>('.roster__card')];
+    expect(cards.length).toBe(3);
+
+    const head = cards[0].querySelector('button.roster__card-head');
+    expect(text(head)).toBe('Iban Duhalde Mineur chevron_right');
+    expect(text(cards[0].querySelector('.roster__meta'))).toBe(
+      'N° de licence 2614587 · 14 ans',
+    );
+    expect(
+      [...cards[0].querySelectorAll('a')].map((a) => a.getAttribute('href')),
+    ).toEqual(['mailto:iban.duhalde@exemple.fr', 'tel:+33712345678']);
+    expect(cards[0].querySelector('app-phone-link')).not.toBeNull();
+
+    expect(
+      [...cards[1].querySelectorAll('.roster__line')].map((line) => text(line)),
+    ).toEqual([
+      'mail claire.bernard@exemple.fr Parent',
+      'mail marc.bernard@exemple.fr Parent',
+      'call 06 33 22 11 00 Parent',
+    ]);
+  });
+
+  it('en compact, sans licence, la ligne ne montre que « 12 ans »', () => {
+    const el = render(PLAYERS, true);
+    const card = el.querySelectorAll<HTMLElement>('.roster__card')[2];
+    expect(text(card.querySelector('.roster__meta'))).toBe('12 ans');
+    expect(card.querySelector('a')).toBeNull();
   });
 
   it('ne rend aucune adresse, même si la réponse en portait une', () => {

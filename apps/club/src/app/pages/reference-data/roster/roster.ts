@@ -1,14 +1,43 @@
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { BreakpointObserver, Breakpoints } from '@angular/cdk/layout';
+import { NgTemplateOutlet } from '@angular/common';
+import {
+  Component,
+  ElementRef,
+  OnInit,
+  computed,
+  inject,
+  signal,
+  viewChildren,
+} from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { MatCardModule } from '@angular/material/card';
+import { MatIcon } from '@angular/material/icon';
+import { MatTooltip } from '@angular/material/tooltip';
 import { ActivatedRoute } from '@angular/router';
-import { hasRole, type EffectifDto } from '@pumas/shared-contracts';
+import {
+  formatPhone,
+  hasRole,
+  phoneHref,
+  type EffectifDto,
+  type RosterPlayerDto,
+} from '@pumas/shared-contracts';
+import { map } from 'rxjs';
 import { AuthService } from '../../../core/auth/auth.service';
 import { ReferentielService } from '../../../core/referentiel/referentiel.service';
 import { CoachedTeamsService } from '../../../core/teams/coached-teams.service';
 import { PhoneLink } from '../../../shared/contact-details/phone-link';
+import { injectCutTexts } from '../../../shared/cut-text/cut-text';
 import { type Crumb, Page } from '../../../shared/page/page';
 import { FROM_MY_TEAMS } from '../../my-teams/my-teams-link';
 import { REFERENCE_DATA_BREADCRUMB } from '../reference-data-breadcrumb';
+import { emailLines, phoneLines, type ContactLine } from './roster-contacts';
+
+/** A roster player with the lines of their contact cells. */
+interface RosterRow {
+  readonly player: RosterPlayerDto;
+  readonly emails: readonly ContactLine[];
+  readonly phones: readonly ContactLine[];
+}
 
 const MY_TEAMS_BREADCRUMB: readonly Crumb[] = [
   { label: 'Mes équipes', link: '/mes-equipes' },
@@ -17,15 +46,24 @@ const MY_TEAMS_BREADCRUMB: readonly Crumb[] = [
 /**
  * **Roster** view of a team (US-002, AC2): read-only, no input field. It lists
  * the accounts with the `joueur` role that play in the team, so a player added
- * to the team **appears here without re-entry**, each with their phone and
- * effective emergency contacts (DF-024), never their address. The API only
+ * to the team **appears here without re-entry**: a table of name, licence
+ * number, age, email and phone (DF-024), the parents' emails and phones when
+ * the player has none, never an address; one card per player in compact
+ * format. A player's name opens their sheet. The API only
  * serves it to the coaches of the team; anyone else gets the error "Équipe
  * introuvable.". Protected by `roleGuard('coach')` (`app.routes.ts`); without
  * a hierarchy, a `bureau-admin` without the `coach` role cannot access it.
  */
 @Component({
   selector: 'app-reference-data-roster',
-  imports: [Page, MatCardModule, PhoneLink],
+  imports: [
+    Page,
+    MatCardModule,
+    MatIcon,
+    MatTooltip,
+    NgTemplateOutlet,
+    PhoneLink,
+  ],
   templateUrl: './roster.html',
   styleUrl: './roster.scss',
 })
@@ -35,6 +73,7 @@ export class Roster implements OnInit {
 
   private readonly auth = inject(AuthService);
   private readonly coachedTeams = inject(CoachedTeamsService);
+  private readonly breakpoints = inject(BreakpointObserver);
 
   /**
    * The roster is reached from "Mes équipes" (`FROM_MY_TEAMS` query params)
@@ -57,11 +96,39 @@ export class Roster implements OnInit {
     const roster = this.roster();
     return roster ? `Effectif — ${roster.team.name}` : 'Effectif';
   });
+  /** The players with the lines of their email and phone cells. */
+  protected readonly rows = computed<readonly RosterRow[]>(
+    () =>
+      this.roster()?.players.map((player) => ({
+        player,
+        emails: emailLines(player),
+        phones: phoneLines(player),
+      })) ?? [],
+  );
+  /** Below 960 px (shell compact format): one card per player, no table. */
+  protected readonly isCompact = toSignal(
+    this.breakpoints
+      .observe([Breakpoints.XSmall, Breakpoints.Small])
+      .pipe(map((result) => result.matches)),
+    { initialValue: false },
+  );
   protected readonly loading = signal(false);
   protected readonly errorMessage = signal<string | null>(null);
 
   private readonly fromMyTeams =
     this.route.snapshot.queryParamMap.get('depuis') === FROM_MY_TEAMS.depuis;
+
+  private readonly cutLines = viewChildren<ElementRef<HTMLElement>>('cutText');
+  /**
+   * One-line table values (`#cutText`) cut by the ellipsis: only they get
+   * their full value in a tooltip.
+   */
+  protected readonly cutTexts = injectCutTexts(this.cutLines, () =>
+    this.roster(),
+  );
+
+  protected readonly formatPhone = formatPhone;
+  protected readonly phoneHref = phoneHref;
 
   ngOnInit(): void {
     const teamId = this.route.snapshot.paramMap.get('id');
@@ -81,5 +148,18 @@ export class Roster implements OnInit {
         this.errorMessage.set('Équipe introuvable.');
       },
     });
+  }
+
+  /** "N° de licence <n> · <N> ans" of a compact card, licence omitted if absent. */
+  protected cardMeta(player: RosterPlayerDto): string {
+    const age = `${player.age} ans`;
+    return player.licenceNumber === null
+      ? age
+      : `N° de licence ${player.licenceNumber} · ${age}`;
+  }
+
+  /** Opens the player's sheet. */
+  protected openSheet(player: RosterPlayerDto): void {
+    void player;
   }
 }

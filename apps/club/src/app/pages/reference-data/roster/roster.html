@@ -1,4 +1,4 @@
-<app-page width="narrow" [heading]="heading()" [breadcrumb]="breadcrumb()">
+<app-page width="wide" [heading]="heading()" [breadcrumb]="breadcrumb()">
   <div class="reference-data-screen">
     @if (loading()) {
     <p>Chargement…</p>
@@ -12,44 +12,163 @@
       <p class="roster__empty">
         Aucun joueur dans cette équipe pour le moment.
       </p>
-      } @else {
-      <div class="roster__head">
-        <span>Joueur</span><span>Contacts d'urgence</span>
-      </div>
-      <ul class="roster__players">
-        @for (player of data.players; track player.id) {
-        <li class="roster__player">
-          <div class="roster__identity">
-            <span class="roster__name"
-              >{{ player.firstName }} {{ player.lastName }} @if (player.isMinor)
-              {<span class="roster__badge">Mineur</span>}</span
+      } @else if (isCompact()) {
+      <ul class="roster__cards">
+        @for (row of rows(); track row.player.id) {
+        <li class="roster__card">
+          <button
+            type="button"
+            class="roster__card-head"
+            (click)="openSheet(row.player)"
+          >
+            <span class="roster__card-name"
+              >{{ row.player.firstName }} {{ row.player.lastName }} @if
+              (row.player.isMinor) {<span class="roster__badge">Mineur</span
+              >}</span
             >
-            @if (player.phone; as phone) {
-            <app-phone-link [phone]="phone" />
-            }
-          </div>
-          @if (player.emergencyContacts.length > 0) {
-          <div class="roster__contacts">
-            <span class="roster__contacts-label">Contacts d'urgence</span>
-            @for (contact of player.emergencyContacts; track $index) {
-            <div class="roster__contact">
-              <span class="roster__contact-name">{{ contact.name }}</span>
-              @if (contact.parentId) {
-              <span class="roster__badge">Parent</span>
-              }
-              <app-phone-link
-                class="roster__contact-phone"
-                [phone]="contact.phone"
-              />
-            </div>
-            }
-          </div>
+            <mat-icon class="roster__chevron" aria-hidden="true"
+              >chevron_right</mat-icon
+            >
+          </button>
+          <span class="roster__meta">{{ cardMeta(row.player) }}</span>
+          @for (line of row.emails; track $index) {
+          <span class="roster__line roster__line--touch">
+            <a
+              class="roster__link roster__email"
+              [href]="'mailto:' + line.value"
+              ><mat-icon aria-hidden="true">mail</mat-icon>{{ line.value }}</a
+            >
+            @if (line.fromParent) {<span class="roster__badge">Parent</span>}
+          </span>
+          } @for (line of row.phones; track $index) {
+          <span class="roster__line roster__line--touch">
+            <app-phone-link [phone]="line.value" />
+            @if (line.fromParent) {<span class="roster__badge">Parent</span>}
+          </span>
           }
         </li>
         }
       </ul>
+      } @else {
+      <table class="roster__table">
+        <colgroup>
+          <col class="roster__col-player" />
+          <col class="roster__col-licence" />
+          <col class="roster__col-age" />
+          <col class="roster__col-email" />
+          <col />
+        </colgroup>
+        <thead>
+          <tr>
+            <th scope="col">Joueur</th>
+            <th scope="col">N° de licence</th>
+            <th scope="col">Âge</th>
+            <th scope="col">Adresse mail</th>
+            <th scope="col">Téléphone</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of rows(); track row.player.id) {
+          <!-- Mouse shortcut to the sheet: the name button is the keyboard
+            and screen reader entry, so the row gets no role. -->
+          <tr class="roster__row" (click)="openSheet(row.player)">
+            <td>
+              <span class="roster__identity"
+                ><button
+                  type="button"
+                  class="roster__name"
+                  (click)="openSheet(row.player); $event.stopPropagation()"
+                >
+                  {{ row.player.firstName }} {{ row.player.lastName }}</button
+                >@if (row.player.isMinor) {<span class="roster__badge"
+                  >Mineur</span
+                >}</span
+              >
+            </td>
+            <td class="roster__num">
+              @if (row.player.licenceNumber !== null) {
+              <ng-container
+                *ngTemplateOutlet="
+                  cutLine;
+                  context: { $implicit: row.player.licenceNumber }
+                "
+              ></ng-container>
+              }
+            </td>
+            <td class="roster__num">
+              <ng-container
+                *ngTemplateOutlet="
+                  cutLine;
+                  context: { $implicit: row.player.age + ' ans' }
+                "
+              ></ng-container>
+            </td>
+            <td>
+              <div class="roster__stack">
+                @for (line of row.emails; track $index) {
+                <span class="roster__line">
+                  <a
+                    class="roster__link roster__email"
+                    [href]="'mailto:' + line.value"
+                    [matTooltip]="line.value"
+                    [matTooltipDisabled]="!cutTexts().has(cutText)"
+                    matTooltipTouchGestures="off"
+                    ><mat-icon aria-hidden="true">mail</mat-icon
+                    ><span #cutText class="roster__cut"
+                      >{{ line.value }}</span
+                    ></a
+                  >
+                  @if (line.fromParent) {<span class="roster__badge"
+                    >Parent</span
+                  >}
+                </span>
+                }
+              </div>
+            </td>
+            <td>
+              <div class="roster__stack">
+                @for (line of row.phones; track $index) {
+                <span class="roster__line">
+                  <a
+                    class="roster__link roster__phone"
+                    [href]="phoneHref(line.value)"
+                    [matTooltip]="formatPhone(line.value)"
+                    [matTooltipDisabled]="!cutTexts().has(cutText)"
+                    matTooltipTouchGestures="off"
+                    ><mat-icon aria-hidden="true">call</mat-icon
+                    ><span #cutText class="roster__cut"
+                      >{{ formatPhone(line.value) }}</span
+                    ></a
+                  >
+                  @if (line.fromParent) {<span class="roster__badge"
+                    >Parent</span
+                  >}
+                </span>
+                }
+              </div>
+            </td>
+          </tr>
+          }
+        </tbody>
+      </table>
       }
     </mat-card>
     }
   </div>
 </app-page>
+
+<!-- One-line value cut by "…" at its cell width: the full value in a tooltip,
+  a tab stop and an aria-label only once cut (`cutTexts`). -->
+<ng-template #cutLine let-text>
+  <span
+    #cutText
+    class="roster__cut"
+    [matTooltip]="text"
+    [matTooltipDisabled]="!cutTexts().has(cutText)"
+    matTooltipTouchGestures="off"
+    [attr.tabindex]="cutTexts().has(cutText) ? 0 : null"
+    [attr.role]="cutTexts().has(cutText) ? 'img' : null"
+    [attr.aria-label]="cutTexts().has(cutText) ? text : null"
+    >{{ text }}</span
+  >
+</ng-template>
