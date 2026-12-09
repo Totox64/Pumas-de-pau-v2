@@ -598,6 +598,9 @@ describe('DialogFrame', () => {
     expect(title.contains(addon)).toBe(true);
     expect(title.firstChild?.textContent?.trim()).toBe('Iban Duhalde');
     expect(title.lastElementChild).toBe(addon);
+    expect(title.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+      'Iban Duhalde Mineur',
+    );
     expect(el.querySelector('mat-dialog-content')?.contains(addon)).toBe(false);
   });
 });

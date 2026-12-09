@@ -301,7 +301,7 @@ const DIALOG_FRAME_STYLES = `
           }
         </ng-content>
         <h2 mat-dialog-title class="app-dialog__title">
-          {{ title() }}<ng-content select="[appDialogTitleAddon]" />
+          {{ title() }} <ng-content select="[appDialogTitleAddon]" />
         </h2>
         <ng-content select="[appDialogMeta]">
           @if (meta()) {
