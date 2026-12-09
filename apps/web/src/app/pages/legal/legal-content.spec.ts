@@ -107,8 +107,40 @@ describe('contenus légaux', () => {
     expect(list?.items[1]).toContain('navigateur');
   });
 
-  it('la date de mise à jour de la politique est le 1er décembre 2026', () => {
-    expect(PRIVACY_POLICY.updatedOn).toBe('1er décembre 2026');
+  it('la date de mise à jour de la politique est le 9 décembre 2026', () => {
+    expect(PRIVACY_POLICY.updatedOn).toBe('9 décembre 2026');
+  });
+
+  it('la liste des données de l’espace club couvre les coordonnées et les contacts d’urgence', () => {
+    const club = PRIVACY_POLICY.sections.find(
+      (s) => s.id === 'donnees-espace-club',
+    );
+    const list = club?.blocks.find((b) => b.kind === 'list');
+    expect(list?.items).toContain(
+      'Compte : identité, date de naissance, numéro de licence, adresse e-mail et mot de passe, stocké haché.',
+    );
+    expect(list?.items).toContain(
+      'Coordonnées : téléphone et adresse postale, facultatifs.',
+    );
+    expect(list?.items).toContain(
+      "Contacts d'urgence : nom et téléphone de deux personnes au plus, saisis par le membre ou par son parent ; à défaut, le téléphone des parents reliés.",
+    );
+  });
+
+  it('la section finalités explique l’usage du téléphone, des contacts et de l’adresse', () => {
+    const finalites = PRIVACY_POLICY.sections.find((s) => s.id === 'finalites');
+    const text = flatText({ ...PRIVACY_POLICY, sections: [finalites!] });
+    expect(text).toContain(
+      "Le téléphone et les contacts d'urgence servent à joindre un proche en cas de problème à l'entraînement ou en match. L'adresse sert aux dossiers de subvention du club, dont certaines dépendent de la commune des membres.",
+    );
+  });
+
+  it('la section accès précise qui lit les coordonnées et les contacts d’urgence', () => {
+    const acces = PRIVACY_POLICY.sections.find((s) => s.id === 'acces');
+    const text = flatText({ ...PRIVACY_POLICY, sections: [acces!] });
+    expect(text).toContain(
+      "Le téléphone, l'adresse et les contacts d'urgence d'un membre sont lus par lui-même, par ses parents reliés et par le bureau. Les coachs de ses équipes lisent son téléphone, ses contacts d'urgence, son adresse e-mail, son numéro de licence, son âge et ses équipes, jamais son adresse postale, ainsi que le nom, l'adresse e-mail et le téléphone de ses parents quand il est mineur ou n'a pas accès à l'application. Le téléphone d'un parent, contact d'urgence de son enfant, est lu par cet enfant, par l'autre parent et par les coachs de l'enfant.",
+    );
   });
 
   it('la liste des données de l’espace club couvre les notes de frais', () => {

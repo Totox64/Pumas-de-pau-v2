@@ -68,16 +68,7 @@ mat-form-field {
 }
 
 .profile__badge {
-  padding: 3px 7px;
-  border-radius: var(--radius-card);
-  background: var(--pumas-gold-pale);
-  border: 1px solid var(--pumas-gold-light);
-  font-family: var(--font-label);
-  font-size: 10.5px;
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--ink);
+  @include charter.badge;
 }
 
 // Extra step of an email change: gold-pale inset around the current password.

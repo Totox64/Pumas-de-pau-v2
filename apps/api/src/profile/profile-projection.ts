@@ -8,7 +8,6 @@ import {
 import type {
   ChildDto,
   NamedRefDto,
-  PersonNameDto,
   ProfileDiplomaDto,
   ProfileDto,
   ValidityYears,
@@ -20,7 +19,8 @@ import {
   effectiveParentsOf,
 } from '../family/family-access';
 import { UserRepository, hasAccess } from '../auth/users';
-import type { AccessUserRecord } from '../auth/users';
+import type { AccessUserRecord, UserRecord } from '../auth/users';
+import { toContactDetailsDto } from '../contact-details/emergency-contacts';
 import { DiplomaRepository } from '../officials/diplomas';
 import { TeamRepository } from '../referentiel/teams';
 
@@ -29,7 +29,8 @@ export interface ProfileProjectionInput {
   readonly validityYears: ValidityYears;
   readonly teams: readonly NamedRefDto[];
   readonly playedTeams: readonly NamedRefDto[];
-  readonly parents: readonly PersonNameDto[];
+  /** Effective parents, oldest link first. */
+  readonly parents: readonly UserRecord[];
   readonly children: readonly ChildDto[];
   readonly now: Date;
 }
@@ -37,6 +38,8 @@ export interface ProfileProjectionInput {
 /**
  * Pure projection of an account onto its own profile. Diplomas keep the contract
  * order, expired ones included; roles are the ones stored in the database.
+ * Parents are exposed by name only; their phone reaches the profile solely as
+ * an effective emergency contact.
  */
 export function toProfileDto(input: ProfileProjectionInput): ProfileDto {
   const { user, validityYears, now } = input;
@@ -66,14 +69,19 @@ export function toProfileDto(input: ProfileProjectionInput): ProfileDto {
     teams: input.teams,
     playedTeams: input.playedTeams,
     diplomas,
-    parents: input.parents,
+    parents: input.parents.map((p) => ({
+      firstName: p.firstName,
+      lastName: p.lastName,
+    })),
     children: input.children,
+    contactDetails: toContactDetailsDto(user, input.parents),
   };
 }
 
 /**
  * Reads everything the profile needs; `null` when the account is gone or has
- * no access. The query count does not depend on the number of children.
+ * no access. The query count does not depend on the number of children. An
+ * account with access has effective parents only while minor (DF-021).
  */
 export async function loadProfile(
   env: Bindings,
@@ -103,10 +111,7 @@ export async function loadProfile(
     playedTeams: playedTeams.flatMap((t) =>
       t ? [{ id: t.id, name: t.name }] : [],
     ),
-    parents: parents.map((p) => ({
-      firstName: p.firstName,
-      lastName: p.lastName,
-    })),
+    parents,
     children,
     now,
   });

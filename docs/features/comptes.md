@@ -9,7 +9,9 @@ est fait de **rôles indépendants et cumulables** (`coach` /
 hiérarchique unique. Il crée aussi, pour tout compte avec accès, un **lien de
 réinitialisation de mot de passe** à transmettre au membre (DF-020). Il voit les
 **comptes sans accès** (enfants créés par un parent), repère les **mineurs non
-reliés** et les rattache à un parent, ou délie un parent (DF-021).
+reliés** et les rattache à un parent, ou délie un parent (DF-021). Il lit le
+téléphone, l'adresse et les contacts d'urgence de chaque compte (lecture seule)
+et exporte les comptes en CSV (DF-024).
 
 ## Pourquoi
 Une même personne cumule souvent plusieurs casquettes (coach **et** officiel,
@@ -72,7 +74,7 @@ required)`. `UserDto` porte `roles: readonly Role[]` plus l'identité
 `AccountDto` (page comptes) porte un `email` **facultatif** (`null` = compte
 sans accès) et ajoute `age` (calculé), `parentIds` et `childIds` (liens
 effectifs : parents du plus ancien au plus récent, enfants), `licenceNumber`, `teamIds` (équipes coachées), `playedTeamIds` (équipes jouées), `diplomas`, `createdAt`,
-`updatedAt` ; ses `diplomas` sont des `HeldDiplomaDto` (`{ code,
+`updatedAt`, `contactDetails` (`ContactDetailsDto` : `phone`, `address`, `enteredContacts` et `emergencyContacts` effectifs, DF-024) ; ses `diplomas` sont des `HeldDiplomaDto` (`{ code,
 obtainedAt }`), alors que `UserDto.diplomas` ne liste que les codes des
 diplômes **effectifs** (non périmés). `UsersListResponse` est `{ accounts:
 AccountDto[] }`. `UpdateAccountRequest` porte l'intégralité
@@ -232,8 +234,12 @@ suppression en cascade des deux côtés ; voir [`profil.md`](profil.md).
   cinq cases à cocher, une par rôle ; cochés, `coach` ouvre le champ « Équipes
   coachées » et `joueur` le champ « Équipes jouées », chacune sous son rôle) ;
   la case `bureau-admin` est désactivée sur son propre compte. Sous le formulaire, la zone **Parents / Enfants**
-  (`account-family`, voir ci-dessous). Les diplômes
-  ne s'y saisissent pas. L'enregistrement fait un seul `PUT /users/:id`.
+  (`account-family`, voir ci-dessous). Juste sous le formulaire, deux zones en
+  **lecture seule** « Coordonnées » (téléphone en lien d'appel, adresse) et
+  « Contacts d'urgence » (contacts effectifs, marque « Parent » pour ceux qui
+  viennent d'un parent, « Aucun contact » sinon) :
+  `account-contact-details`, jamais incluses dans le corps enregistré. Les
+  diplômes ne s'y saisissent pas. L'enregistrement fait un seul `PUT /users/:id`.
   Si l'appelant modifie un de ses propres
   rôles (`bureau-admin` étant verrouillé pour soi), un encadré « Vous
   modifiez vos propres rôles » s'affiche sous le bloc Rôles, dernier élément
@@ -291,8 +297,8 @@ suppression en cascade des deux côtés ; voir [`profil.md`](profil.md).
 
 | Endpoint | Protection | Effet | Réponses |
 |---|---|---|---|
-| `GET /users` | `bureau-admin` | Liste de tous les comptes : `{ accounts: AccountDto[] }`, chaque compte portant `passwordResetRequestedAt` (demande en attente) et `passwordResetLinkExpiresAt` (lien encore valable), `null` sinon. | `200` |
-| `PUT /users/:id` | `bureau-admin` | Remplace l'intégralité des champs éditables (`UpdateAccountRequest`) : identité, licence, équipes coachées (`teamIds`), équipes jouées (`playedTeamIds`, facultatif : absent = inchangées, vidées sans le rôle `joueur`), rôles. Écrit `users` puis resynchronise `user_roles`/`user_teams`/`user_played_teams` (delete + insert) en `batch` D1. Un compte qui gagne le rôle ou une équipe jouée reçoit, hors chemin de réponse, une convocation regroupée pour les évènements déjà lancés de ces équipes (voir [`presences.md`](presences.md)). Si le set de rôles change, révoque les sessions actives du compte. La réponse porte aussi l'état de réinitialisation. | `200 { account }` |
+| `GET /users` | `bureau-admin` | Liste de tous les comptes : `{ accounts: AccountDto[] }`, les réponses de `GET /users` et de `PUT /users/:id` (téléphones, adresses) sont en `Cache-Control: no-store` ; chaque compte portant ses `contactDetails` (contacts effectifs calculés en lot, nombre de requêtes D1 constant), `passwordResetRequestedAt` (demande en attente) et `passwordResetLinkExpiresAt` (lien encore valable), `null` sinon. | `200` |
+| `PUT /users/:id` | `bureau-admin` | Remplace l'intégralité des champs éditables (`UpdateAccountRequest`, qui ne lit ni n'écrit les coordonnées) : identité, licence, équipes coachées (`teamIds`), équipes jouées (`playedTeamIds`, facultatif : absent = inchangées, vidées sans le rôle `joueur`), rôles. Écrit `users` puis resynchronise `user_roles`/`user_teams`/`user_played_teams` (delete + insert) en `batch` D1. Un compte qui gagne le rôle ou une équipe jouée reçoit, hors chemin de réponse, une convocation regroupée pour les évènements déjà lancés de ces équipes (voir [`presences.md`](presences.md)). Si le set de rôles change, révoque les sessions actives du compte. La réponse porte aussi l'état de réinitialisation. | `200 { account }` |
 | `PUT /users/:id/diplomas` | `bureau-admin` **ou** `officiel-admin` | Remplace l'intégralité des diplômes d'un compte, code et date d'obtention (`UpdateDiplomasRequest`, seul chemin d'écriture ; appelé par l'écran `/officiels`, pas par `/comptes`) ; sans révocation de session (éligibilité relue à chaque requête). Périmètre `inOfficialsScope` (compte `officiel`, `coach` ou ayant au moins un diplôme) : un `officiel-admin` ciblant un compte hors périmètre reçoit `404` (pas d'oracle d'existence) ; un compte hors périmètre y entre en recevant le rôle `officiel` ou `coach` (donné par le `bureau-admin` sur `/comptes`). | `200 { diplomas }` |
 | `POST /users/:id/password-reset-link` | `bureau-admin` | Crée un lien de réinitialisation pour le compte (tout compte **avec accès**, y compris le sien ; un compte sans accès répond `409 ACCOUNT_WITHOUT_ACCESS`) : `{ token, expiresAt }`, **le jeton n'est renvoyé que cette fois** (seule son empreinte est stockée). Remplace le lien précédent, efface la demande en attente, `cache-control: no-store`. | `201`, `404 USER_NOT_FOUND` |
 | `DELETE /users/:id/password-reset-request` | `bureau-admin` | Ignore la demande en attente du compte sans créer de lien ; un lien encore valable le reste. Idempotent : un compte sans demande répond aussi `204`. `cache-control: no-store`. | `204`, `404 USER_NOT_FOUND` |
@@ -318,6 +324,25 @@ Codes d'erreur (`AUTH_ERROR_CODES`) :
 | `PARENT_NOT_ELIGIBLE` | 409 | Parent inconnu, mineur, sans accès, ou le compte lui-même. |
 | `PARENTS_LIMIT_REACHED` | 409 | Un troisième parent pour un compte. |
 | `CHILDREN_LIMIT_REACHED` | 409 | Un onzième enfant pour un parent. |
+
+## Coordonnées et export CSV (DF-024, DT-070)
+- **Lecture** : les `contactDetails` de chaque compte arrivent avec
+  `GET /users` et alimentent les zones « Coordonnées » et « Contacts
+  d'urgence » du dialogue d'édition (lecture seule).
+- **Bouton « Exporter (CSV) »** (`data-testid="export-csv"`, dans les actions
+  de l'en-tête, actif une fois la liste chargée) : télécharge
+  `comptes-<date du club>.csv` fabriqué **dans le navigateur** à partir de la
+  liste chargée (`accounts-csv.ts`, `downloadFile`), tous les comptes quel que
+  soit le filtre ou la recherche. Colonnes : Prénom, Nom, Date de naissance,
+  Mineur (oui/non), Téléphone, Adresse, Code postal, Ville ; triées par nom puis
+  prénom. Le fichier est en UTF-8 avec BOM, séparateur `;` (Excel français),
+  fins de ligne `\r\n`. **Les contacts d'urgence n'y figurent pas.** Une valeur
+  que le tableur lirait comme une formule (début `=`, `+`, `-`, `@`, tabulation
+  ou retour chariot) est préfixée d'une apostrophe ; une valeur contenant `;`,
+  un guillemet ou un saut de ligne est entre guillemets. Seul le code postal
+  fait exception : il est écrit `="09000"`, qu'Excel garde en texte, avec son
+  zéro de tête. Usage :
+  les dossiers de subvention selon la commune.
 
 ## Mot de passe oublié dans la page (DF-020)
 - **Filtre et étiquette** : chip « Mot de passe oublié »
@@ -470,8 +495,10 @@ par `/officiels` (détail dans [`officiels.md`](officiels.md)).
 - **Chaque rôle porte ses équipes** : `user_teams` pour les équipes coachées
   (rôle `coach`), `user_played_teams` pour les équipes jouées (rôle `joueur`),
   deux listes indépendantes ; l'effectif d'une équipe lit `user_played_teams`.
-- Pas de pagination ni d'export (volumétrie club, quelques centaines de
-  comptes au maximum).
+- Pas de pagination (volumétrie club, quelques centaines de comptes au
+  maximum). Le bureau ne modifie ni le téléphone, ni l'adresse, ni les
+  contacts d'urgence d'un compte : seul le titulaire, ou son parent s'il est
+  mineur, les saisit depuis `/profil` ([`profil.md`](profil.md)).
 - Le lien créé par le bureau n'est conservé nulle part en clair et aucune
   trace de sa création n'est gardée ; un `bureau-admin` peut créer un lien
   pour n'importe quel compte (risque accepté, DF-020).
@@ -502,26 +529,34 @@ par `/officiels` (détail dans [`officiels.md`](officiels.md)).
   (dossiers et page en anglais ; la route `/comptes` et les paramètres d'URL
   restent en français).
 - Décisions : [DF-021](../decisions/decisions-fonctionnelles.md) et
-  [DT-062](../decisions/decisions-techniques.md) (comptes enfant reliés).
+  [DT-062](../decisions/decisions-techniques.md) (comptes enfant reliés),
+  [DF-024](../decisions/decisions-fonctionnelles.md) et
+  [DT-070](../decisions/decisions-techniques.md) (coordonnées, contacts
+  d'urgence, export CSV).
 - Contrat partagé : `libs/shared-contracts/src/lib/auth.ts`,
   `libs/shared-contracts/src/lib/family.ts`,
   `libs/shared-contracts/src/lib/accounts.ts` (vocabulaire des filtres),
+  `libs/shared-contracts/src/lib/contact-details.ts`,
   `libs/shared-contracts/src/lib/password-reset.ts`,
   `libs/shared-contracts/src/lib/birth-date.ts`,
   `libs/shared-contracts/src/lib/officials.ts`.
 - Back : `apps/api/src/routes/users.ts`, `apps/api/src/routes/user-parents.ts`,
-  `apps/api/src/family/`, `apps/api/src/routes/auth.ts`,
+  `apps/api/src/contact-details/`, `apps/api/src/family/`, `apps/api/src/routes/auth.ts`,
   `apps/api/src/middleware/auth.ts`, `apps/api/src/auth/session.ts`,
   `apps/api/src/auth/users.ts`, `apps/api/src/auth/password-reset-repository.ts`,
   `migrations/0004_comptes.sql`, `migrations/0017_password_reset.sql`,
   `migrations/0006_officiels.sql`, `migrations/0013_remove_joueur_role.sql`,
-  `migrations/0018_user_parents.sql`, `migrations/0020_drop_user_category.sql`.
+  `migrations/0018_user_parents.sql`, `migrations/0020_drop_user_category.sql`,
+  `migrations/0023_user_contact_details.sql`.
 - Front : `apps/club/src/app/core/auth/role.guard.ts`,
   `apps/club/src/app/core/accounts/` (`accounts.service.ts`,
   `account-filters.ts`), `apps/club/src/app/pages/accounts/` (`accounts.ts`,
   `fit-role-count.ts`, `account-edit-dialog.ts`, `account-family.ts`,
   `account-family-confirmations.ts`, `account-delete-confirmation.ts`,
-  `password-reset-link-dialog.ts`), `apps/club/src/app/shared/dialog/`
+  `password-reset-link-dialog.ts`, `account-contact-details.ts`,
+  `accounts-csv.ts`), `apps/club/src/app/shared/download/download-file.ts`,
+  `apps/club/src/app/shared/contact-details/phone-link.ts`,
+  `apps/club/src/app/shared/dialog/`
   (`dialog-frame.ts`, `dialog-action.ts`),
   `apps/club/src/app/pages/bureau-admin-hub/`,
   `apps/club/src/app/pages/register/`, `apps/club/src/app/pages/awaiting-access/`.
@@ -529,4 +564,4 @@ par `/officiels` (détail dans [`officiels.md`](officiels.md)).
   diplômes, écran `/officiels`).
 
 ## Dernière mise à jour
-2026-11-29
+2026-12-03

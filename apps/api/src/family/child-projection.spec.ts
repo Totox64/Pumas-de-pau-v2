@@ -1,3 +1,4 @@
+import { EMPTY_CONTACT_DETAILS } from '@pumas/shared-contracts';
 import { FakeD1Database } from '../testing/fake-bindings';
 import { seedAccount, seedLink, yearsAgo } from '../testing/family-seed';
 import { UserRepository } from '../auth/users';
@@ -80,6 +81,7 @@ describe('projection d’un enfant', () => {
       licenceNumber: 4242,
       otherParent: { firstName: 'Paul', lastName: 'Martin' },
       lastBureauAdmin: true,
+      contactDetails: EMPTY_CONTACT_DETAILS,
     });
     expect(Object.keys(dto).sort()).toEqual(
       [
@@ -94,6 +96,7 @@ describe('projection d’un enfant', () => {
         'licenceNumber',
         'otherParent',
         'lastBureauAdmin',
+        'contactDetails',
       ].sort(),
     );
   });
@@ -117,8 +120,40 @@ describe('projection d’un enfant', () => {
       licenceNumber: null,
       otherParent: null,
       lastBureauAdmin: false,
+      contactDetails: null,
     });
     expect(dto).not.toHaveProperty('category');
+  });
+
+  it('les contacts effectifs viennent des parents dans l’ordre des liens, appelant compris', async () => {
+    await seedAccount(fake, {
+      id: 'other',
+      firstName: 'Paul',
+      lastName: 'Martin',
+      birthDate: yearsAgo(42),
+    });
+    await seedAccount(fake, { id: 'kid', birthDate: yearsAgo(12) });
+    Object.assign(userRow('parent'), { phone: '0600000001' });
+    Object.assign(userRow('other'), { phone: '0600000002' });
+    Object.assign(userRow('kid'), {
+      address_street: '1 rue des Pumas',
+      address_postal_code: '64000',
+      address_city: 'Pau',
+    });
+    seedLink(fake, 'kid', 'other');
+    seedLink(fake, 'kid', 'parent');
+
+    const dto = await loadChild(env, 'parent', await record('kid'));
+
+    expect(dto.contactDetails).toEqual({
+      phone: null,
+      address: { street: '1 rue des Pumas', postalCode: '64000', city: 'Pau' },
+      enteredContacts: [],
+      emergencyContacts: [
+        { name: 'Paul Martin', phone: '0600000002', parentId: 'other' },
+        { name: 'Anne Dupont', phone: '0600000001', parentId: 'parent' },
+      ],
+    });
   });
 
   it('lastBureauAdmin vrai pour le seul bureau-admin avec accès', async () => {
@@ -152,6 +187,7 @@ describe('projection d’un enfant', () => {
       child: await record('kid'),
       teams: [],
       otherParent: null,
+      parents: [],
       lastBureauAdmin: false,
       now: new Date(),
     });

@@ -17,11 +17,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatTooltip, MatTooltipModule } from '@angular/material/tooltip';
-import {
-  AUTH_ERROR_CODES,
-  type ChildDto,
-  type PersonNameDto,
-} from '@pumas/shared-contracts';
+import { AUTH_ERROR_CODES, type ChildDto } from '@pumas/shared-contracts';
 import {
   filter,
   map,
@@ -31,6 +27,13 @@ import {
 } from 'rxjs';
 import { apiErrorCode, isUnauthorized } from '../../core/http/api-error';
 import { ChildrenService } from '../../core/profile/children.service';
+import { ContactDetailsFields } from '../../shared/contact-details/contact-details-fields';
+import {
+  contactDetailsForm,
+  parentContactsOf,
+  sameContactDetails,
+  toContactDetails,
+} from '../../shared/contact-details/contact-details-form';
 import { openConfirmDialog } from '../../shared/dialog/confirm-dialog';
 import type { DialogAction } from '../../shared/dialog/dialog-action';
 import { frameDialogConfig } from '../../shared/dialog/dialog-config';
@@ -50,11 +53,12 @@ import {
 } from './child-feedback';
 import { childBirthDateValidator, notBlank } from './child-validators';
 import { flagField } from './server-refusal';
+import type { SignedInParent } from './signed-in-parent';
 
 export interface ChildDialogData {
   readonly child: ChildDto;
   /** The signed-in parent, first of the "Parents" zone. */
-  readonly parent: PersonNameDto;
+  readonly parent: SignedInParent;
 }
 
 /**
@@ -80,6 +84,7 @@ export type ChildDialogResult = ChildDto | boolean;
   imports: [
     ReactiveFormsModule,
     DialogFrame,
+    ContactDetailsFields,
     MatButtonModule,
     MatFormFieldModule,
     MatIconModule,
@@ -140,6 +145,7 @@ export class ChildDialog {
       this.data.child.birthDate,
       [Validators.required, childBirthDateValidator],
     ],
+    contactDetails: contactDetailsForm(this.fb, this.data.child.contactDetails),
   });
 
   private readonly value = toSignal(this.form.valueChanges, {
@@ -149,14 +155,29 @@ export class ChildDialog {
     this.form.statusChanges.pipe(map((status) => status === 'VALID')),
     { initialValue: this.form.valid },
   );
-  /** A field differs from the child's identity. */
+  /** Saved contacts coming from a parent: a contact added but not saved does not move them. */
+  protected readonly parentContacts = computed(() =>
+    parentContactsOf(this.child().contactDetails),
+  );
+
+  /** The typed contact details differ from the child's saved ones. */
+  private readonly contactsEdited = computed(
+    () =>
+      !sameContactDetails(
+        toContactDetails(this.value().contactDetails ?? {}),
+        this.child().contactDetails ?? toContactDetails({}),
+      ),
+  );
+
+  /** A field differs from the child's identity or contact details. */
   private readonly edited = computed(() => {
     const value = this.value();
     const child = this.child();
     return (
       value.firstName?.trim() !== child.firstName ||
       value.lastName?.trim() !== child.lastName ||
-      value.birthDate !== child.birthDate
+      value.birthDate !== child.birthDate ||
+      this.contactsEdited()
     );
   });
 
@@ -268,6 +289,11 @@ export class ChildDialog {
     });
   }
 
+  /**
+   * `contactDetails` is sent only when edited: absent leaves the stored group
+   * alone (DT-070), so details entered meanwhile by the other parent or the
+   * child are not overwritten by an untouched form.
+   */
   protected save(): void {
     if (this.saving() || !this.edited() || this.form.invalid) return;
     const raw = this.form.getRawValue();
@@ -278,6 +304,9 @@ export class ChildDialog {
         firstName: raw.firstName.trim(),
         lastName: raw.lastName.trim(),
         birthDate: raw.birthDate,
+        ...(this.contactsEdited()
+          ? { contactDetails: toContactDetails(raw.contactDetails) }
+          : {}),
       })
       .subscribe({
         next: (child) => {

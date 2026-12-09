@@ -1,3 +1,5 @@
+import { EMPTY_CONTACT_DETAILS } from '@pumas/shared-contracts';
+import type { ContactDetailsDto } from '@pumas/shared-contracts';
 import { FakeD1Database } from '../testing/fake-bindings';
 import {
   LicenceAlreadyUsedError,
@@ -135,9 +137,27 @@ describe('UserRepository (comptes, rôles cumulables)', () => {
   it('toAccountDto calcule l’âge et ne fuit jamais le secret', async () => {
     const { repo } = makeRepo();
     const a = await seedAccount(repo, 'a@x.fr');
-    const dto = toAccountDto(a, new Date('2026-09-06T00:00:00Z'));
+    const dto = toAccountDto(
+      a,
+      EMPTY_CONTACT_DETAILS,
+      new Date('2026-09-06T00:00:00Z'),
+    );
     expect(dto.age).toBe(39);
     expect(dto).not.toHaveProperty('password');
+  });
+
+  it('toAccountDto reprend les coordonnées reçues', async () => {
+    const { repo } = makeRepo();
+    const a = await seedAccount(repo, 'a@x.fr');
+    const details: ContactDetailsDto = {
+      phone: '0645217890',
+      address: null,
+      enteredContacts: [],
+      emergencyContacts: [],
+    };
+    const dto = toAccountDto(a, details, new Date('2026-09-06T00:00:00Z'));
+    expect(dto.contactDetails).toEqual(details);
+    expect(dto.age).toBe(39);
   });
 
   it('idsWithRole renvoie les comptes portant exactement ce rôle', async () => {
@@ -236,7 +256,7 @@ describe('UserRepository — diplômes', () => {
     expect((await repo.listOfficials()).map((u) => u.email)).toEqual([
       'a@x.fr',
     ]);
-    expect(toAccountDto(all[0]).diplomas).toEqual([
+    expect(toAccountDto(all[0], EMPTY_CONTACT_DETAILS).diplomas).toEqual([
       { code: 'AF2_B', obtainedAt: '2022-06-01' },
     ]);
   });

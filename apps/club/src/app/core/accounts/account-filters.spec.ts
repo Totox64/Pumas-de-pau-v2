@@ -1,4 +1,5 @@
 import type { AccountDto } from '@pumas/shared-contracts';
+import { EMPTY_CONTACT_DETAILS } from '@pumas/shared-contracts';
 import { matchesFilter, matchesSearch, sortAccounts } from './account-filters';
 
 const base: AccountDto = {
@@ -17,6 +18,7 @@ const base: AccountDto = {
   updatedAt: '',
   passwordResetRequestedAt: null,
   passwordResetLinkExpiresAt: null,
+  contactDetails: EMPTY_CONTACT_DETAILS,
   parentIds: [],
   childIds: [],
 };

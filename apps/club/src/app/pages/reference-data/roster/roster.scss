@@ -1,6 +1,9 @@
 @use '../../../shared/styles/components' as charter;
 
-// Roster view (US-002 AC2): same pattern as the other reference data screens.
+// Roster view (US-002 AC2, design screen 07): on desktop, a fixed-layout
+// table where only the player name wraps, the other values staying on one
+// line cut by "…"; in compact, one card per player.
+
 .reference-data-screen {
   display: flex;
   flex-direction: column;
@@ -12,9 +15,267 @@
   margin: 0 0 0.5rem;
 }
 
-.reference-data-screen__minor-chip {
-  margin-inline-start: 0.5rem;
-  font-size: 0.75rem;
+.roster {
+  overflow: hidden;
+}
+
+.roster__empty {
+  margin: 0;
+  padding: var(--space-4) var(--space-6);
+}
+
+// ── Desktop table ──────────────────────────────────────────────────────────
+
+// Fixed layout: the table takes the card width whatever the data; the
+// telephone column takes the rest.
+.roster__table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.roster__col-player {
+  width: 26%;
+}
+
+.roster__col-licence {
+  width: 14%;
+}
+
+.roster__col-age {
+  width: 9%;
+}
+
+.roster__col-email {
+  width: 30%;
+}
+
+.roster__table th {
+  text-align: left;
+  padding: var(--space-3);
+  background: var(--grey-50);
+  border-bottom: 1px solid var(--grey-200);
+  font-family: var(--font-label);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--grey-700);
+}
+
+.roster__table td {
+  padding: 14px var(--space-3);
+  border-bottom: 1px solid var(--grey-50);
+  vertical-align: top;
+
+  // Outside "Joueur", a value never widens its column.
+  &:not(:first-child) {
+    overflow: hidden;
+  }
+}
+
+.roster__table th:first-child,
+.roster__table td:first-child {
+  padding-left: var(--space-6);
+}
+
+.roster__table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+// The whole row opens the sheet with the mouse.
+.roster__row {
+  cursor: pointer;
+
+  &:hover td {
+    background: color-mix(in srgb, var(--grey-50) 40%, var(--white));
+  }
+}
+
+.roster__identity {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  min-height: 24px;
+}
+
+// Text button: the keyboard and screen reader entry to the sheet.
+.roster__name {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: var(--focus-ring);
+    outline-offset: 2px;
+  }
+}
+
+.roster__name:hover,
+.roster__row:hover .roster__name {
+  text-decoration: underline;
+  text-decoration-color: var(--pumas-gold);
+  text-underline-offset: 3px;
+}
+
+.roster__num {
+  font-size: 14.5px;
+  font-variant-numeric: tabular-nums;
+  line-height: 24px;
+}
+
+.roster__stack {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+// One-line value cut by "…" at its box width; its tooltip gives it in full.
+.roster__cut {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+
+  &:focus-visible {
+    outline: var(--focus-ring);
+    outline-offset: 2px;
+  }
+}
+
+// ── Contact lines (table and cards) ────────────────────────────────────────
+
+.roster__line {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 24px;
+}
+
+// In the table a line never wraps: the link shrinks, the mark stays whole.
+.roster__table .roster__line {
+  flex-wrap: nowrap;
+  min-width: 0;
+}
+
+.roster__link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+  font-size: 14.5px;
+  font-weight: 500;
+  color: var(--pumas-gold-text);
+  text-decoration: none;
+
+  &:hover {
+    color: var(--ink);
+    text-decoration: underline;
+  }
+
+  &:focus-visible {
+    outline: var(--focus-ring);
+    outline-offset: 2px;
+  }
+
+  mat-icon {
+    flex: none;
+    width: 16px;
+    height: 16px;
+    font-size: 16px;
+  }
+}
+
+.roster__phone {
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+
+.roster__badge {
+  @include charter.badge;
+  flex: none;
+  white-space: nowrap;
+}
+
+// ── Compact cards ──────────────────────────────────────────────────────────
+
+.roster__cards {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.roster__card {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 14px var(--space-4);
+
+  & + & {
+    border-top: 1px solid var(--grey-50);
+  }
+}
+
+// The card head is the button that opens the sheet (44 px target).
+.roster__card-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: 44px;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  font: inherit;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: var(--focus-ring);
+    outline-offset: 2px;
+  }
+}
+
+.roster__card-name {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.roster__chevron {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  font-size: 20px;
+  color: var(--grey-700);
+}
+
+.roster__meta {
+  padding-bottom: var(--space-1);
+  font-size: 13.5px;
+  font-variant-numeric: tabular-nums;
+  color: var(--grey-700);
+}
+
+// Each email or phone of a card sits on a 44 px target.
+.roster__line--touch {
+  flex-wrap: wrap;
+  min-height: 44px;
 }
 
 @include charter.standard-cards;

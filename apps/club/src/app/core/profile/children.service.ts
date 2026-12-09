@@ -8,6 +8,7 @@ import type {
   ChildResponse,
   GiveChildAccessRequest,
   RemoveChildAccessRequest,
+  UpdateChildRequest,
 } from '@pumas/shared-contracts';
 import { API_BASE_URL } from '../auth/api-base-url';
 
@@ -28,8 +29,8 @@ export class ChildrenService {
       .pipe(map((r) => r.child));
   }
 
-  /** `PUT /profil/enfants/:id`: corrects the child's identity. */
-  update(id: string, body: ChildIdentityRequest): Observable<ChildDto> {
+  /** `PUT /profil/enfants/:id`: corrects the child's identity and contact details. */
+  update(id: string, body: UpdateChildRequest): Observable<ChildDto> {
     return this.http
       .put<ChildResponse>(`${this.url}/${id}`, body, { withCredentials: true })
       .pipe(map((r) => r.child));

@@ -1,5 +1,6 @@
 import type { StoredPassword } from './password';
-import { UPDATED_AT, type PasswordResetState } from './users';
+import { UPDATED_AT } from './updated-at';
+import type { PasswordResetState } from './users';
 
 /** An extra `WHERE` condition and its bound values. */
 export interface SqlCondition {

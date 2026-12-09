@@ -1,10 +1,9 @@
+import type { ContactDetails } from '@pumas/shared-contracts';
 import type { StoredPassword } from '../auth/password';
 import { passwordResetCleanupStatements } from '../auth/password-reset-repository';
-import {
-  EmailAlreadyUsedError,
-  UPDATED_AT,
-  isUniqueViolation,
-} from '../auth/users';
+import { UPDATED_AT } from '../auth/updated-at';
+import { EmailAlreadyUsedError, isUniqueViolation } from '../auth/users';
+import { contactDetailsStatement } from '../contact-details/contact-details-sql';
 
 /** Editable identity of the signed-in account (full replacement, DT-032). */
 export interface ProfileIdentity {
@@ -15,17 +14,23 @@ export interface ProfileIdentity {
 }
 
 /**
- * Access to the self-service profile data: the account identity columns and
- * the password hash (D1).
+ * Access to the self-service profile data: the account identity and contact
+ * columns and the password hash (D1).
  */
 export class ProfileRepository {
   constructor(private readonly db: D1Database) {}
 
   /**
-   * Replaces the identity in a single statement.
+   * Replaces the identity and, when given, the whole contact group, in a
+   * single batch (atomic); without `contactDetails` the contact columns are
+   * left unchanged.
    * @throws EmailAlreadyUsedError when the email belongs to another account.
    */
-  async saveProfile(userId: string, identity: ProfileIdentity): Promise<void> {
+  async saveProfile(
+    userId: string,
+    identity: ProfileIdentity,
+    contactDetails?: ContactDetails,
+  ): Promise<void> {
     const statement = this.db
       .prepare(
         `UPDATE users SET email = ?, first_name = ?, last_name = ?, birth_date = ?, ${UPDATED_AT} WHERE id = ?`,
@@ -38,7 +43,14 @@ export class ProfileRepository {
         userId,
       );
     try {
-      await statement.run();
+      await this.db.batch(
+        contactDetails === undefined
+          ? [statement]
+          : [
+              statement,
+              contactDetailsStatement(this.db, userId, contactDetails),
+            ],
+      );
     } catch (err) {
       if (isUniqueViolation(err, 'users.email')) {
         throw new EmailAlreadyUsedError();

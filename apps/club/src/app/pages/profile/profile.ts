@@ -1,4 +1,4 @@
-import { Component, inject, signal, viewChild } from '@angular/core';
+import { Component, computed, inject, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   FormGroupDirective,
@@ -27,6 +27,14 @@ import { AuthService } from '../../core/auth/auth.service';
 import { apiErrorCode, isUnauthorized } from '../../core/http/api-error';
 import { SnackService } from '../../shared/snack-bar/snack.service';
 import { ProfileService } from '../../core/profile/profile.service';
+import { ContactDetailsFields } from '../../shared/contact-details/contact-details-fields';
+import {
+  contactDetailsForm,
+  enteredContactGroup,
+  parentContactsOf,
+  sameContactDetails,
+  toContactDetails,
+} from '../../shared/contact-details/contact-details-form';
 import { Page } from '../../shared/page/page';
 import { PasswordField } from '../../shared/password-field/password-field';
 import { openConfirmDialog } from '../../shared/dialog/confirm-dialog';
@@ -70,6 +78,7 @@ function normalizedEmail(email: string): string {
     MatFormFieldModule,
     MatIconModule,
     MatInputModule,
+    ContactDetailsFields,
     Page,
     PasswordChange,
     PasswordField,
@@ -105,11 +114,17 @@ export class Profile {
     required: 'Le mot de passe actuel est requis.',
   };
 
+  /** Saved contacts coming from a parent: a contact added but not saved does not move them. */
+  protected readonly parentContacts = computed(() =>
+    parentContactsOf(this.profile()?.contactDetails),
+  );
+
   protected readonly form = this.fb.group({
     firstName: ['', [Validators.required, notBlank]],
     lastName: ['', [Validators.required, notBlank]],
     birthDate: ['', [Validators.required, birthDateValidator]],
     email: ['', [Validators.required, Validators.email]],
+    contactDetails: contactDetailsForm(this.fb, null),
     currentPassword: this.fb.control(
       { value: '', disabled: true },
       Validators.required,
@@ -212,7 +227,7 @@ export class Profile {
     });
   }
 
-  /** `PUT /profil` with the form as it stands (full replacement). */
+  /** `PUT /profil` with the form as it stands (full replacement of the identity). */
   private submit(): void {
     this.saving.set(true);
     this.saveError.set(null);
@@ -240,11 +255,23 @@ export class Profile {
    */
   private show(profile: ProfileDto): void {
     this.profile.set(profile);
+    // Entered contacts: the array gets the saved length before the reset.
+    const contacts = this.form.controls.contactDetails.controls.enteredContacts;
+    contacts.clear({ emitEvent: false });
+    for (const contact of profile.contactDetails.enteredContacts) {
+      contacts.push(enteredContactGroup(this.fb, contact), {
+        emitEvent: false,
+      });
+    }
     const value = {
       firstName: profile.firstName,
       lastName: profile.lastName,
       birthDate: profile.birthDate,
       email: profile.email,
+      contactDetails: contactDetailsForm(
+        this.fb,
+        profile.contactDetails,
+      ).getRawValue(),
       currentPassword: '',
     };
     // `resetForm` also clears the directive's `submitted` flag, which would
@@ -268,14 +295,24 @@ export class Profile {
     }
   }
 
-  /** Only the self-editable fields; `currentPassword` only on an email change. */
+  /**
+   * Only the self-editable fields; `currentPassword` only on an email change.
+   * `contactDetails` only when it differs from the last loaded or saved
+   * profile: absent leaves the stored group alone (DT-070), so details a
+   * parent entered meanwhile are not overwritten by an untouched form.
+   */
   private requestBody(): UpdateProfileRequest {
     const raw = this.form.getRawValue();
+    const contactDetails = toContactDetails(raw.contactDetails);
+    const saved = this.profile()?.contactDetails;
+    const contactsChanged =
+      !saved || !sameContactDetails(contactDetails, saved);
     return {
       firstName: raw.firstName.trim(),
       lastName: raw.lastName.trim(),
       birthDate: raw.birthDate,
       email: raw.email.trim(),
+      ...(contactsChanged ? { contactDetails } : {}),
       ...(this.emailChanged() ? { currentPassword: raw.currentPassword } : {}),
     };
   }

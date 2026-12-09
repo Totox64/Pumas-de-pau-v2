@@ -8,6 +8,7 @@ import {
 } from '@pumas/shared-contracts';
 import type { AppEnv } from '../bindings';
 import { requireAuth, requireRole } from '../middleware/auth';
+import { noStore } from '../http/no-store';
 import { error } from '../http/responses';
 import { readJson } from '../http/request';
 import { CategoryRepository } from '../referentiel/categories';
@@ -276,6 +277,7 @@ export const referenceDataRoute = new Hono<AppEnv>()
     return c.body(null, 204);
   })
   // Named roster: the player accounts of the team, for its coaches only.
+  .use('/teams/:id/effectif', noStore)
   .get('/teams/:id/effectif', requireAuth, async (c) => {
     const id = c.req.param('id');
     const access = await resolveAccess(

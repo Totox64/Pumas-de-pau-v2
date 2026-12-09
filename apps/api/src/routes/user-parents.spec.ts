@@ -74,6 +74,21 @@ describe('PUT /users/:id/parents/:parentId', () => {
     expect(profile.profile.children.map((c) => c.id)).toEqual(['kid']);
   });
 
+  it('relier un parent avec numéro le met en contact effectif de l’account renvoyé', async () => {
+    const h = harness();
+    await setup(h);
+    const row = h.db.users.find((u) => u.id === 'p1');
+    if (row) row.phone = '0612345678';
+    seedLink(h.db, 'kid', 'p2');
+
+    const res = await put(h, 'kid', 'p1');
+
+    const { account } = (await res.json()) as { account: AccountDto };
+    expect(account.contactDetails.emergencyContacts).toEqual([
+      { name: 'Prénom Nom', phone: '0612345678', parentId: 'p1' },
+    ]);
+  });
+
   it('relier deux fois ne crée qu’un lien', async () => {
     const h = harness();
     await setup(h);

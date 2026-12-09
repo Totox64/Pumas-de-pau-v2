@@ -2,6 +2,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { expenseTotal, inviteAt } from '@pumas/shared-contracts';
 import type {
   AttendanceStatus,
+  ContactDetails,
   EventType,
   ExpenseLineDto,
   ExpenseTicketFormat,
@@ -11,6 +12,10 @@ import type {
 import { createApp } from '../app';
 import { createSession } from '../auth/session';
 import type { AccessUserRecord } from '../auth/users';
+import {
+  CONTACT_DETAILS_UPDATE_SQL,
+  contactDetailsArgs,
+} from '../contact-details/contact-details-sql';
 import type { Bindings } from '../bindings';
 import type { PushNotification } from '../push/transport';
 import { FakeKVNamespace, FakeR2Bucket } from './fake-bindings';
@@ -39,9 +44,11 @@ export interface SqliteHarness {
       lastName?: string;
       birthDate?: string;
       email?: string | null;
+      licenceNumber?: number;
       roles?: Role[];
       coached?: string[];
       played?: string[];
+      contactDetails?: ContactDetails;
     }): void;
     link(childId: string, parentId: string): void;
     event(e: {
@@ -190,8 +197,8 @@ export async function sqliteHarness(): Promise<SqliteHarness> {
         const email = a.email === undefined ? `${a.id}@x.fr` : a.email;
         const access = email !== null;
         db.prepare(
-          `INSERT INTO users (id, email, password_hash, password_salt, password_iterations, first_name, last_name, birth_date)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+          `INSERT INTO users (id, email, password_hash, password_salt, password_iterations, first_name, last_name, birth_date, licence_number)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         ).run(
           a.id,
           email,
@@ -201,7 +208,14 @@ export async function sqliteHarness(): Promise<SqliteHarness> {
           a.firstName ?? 'Prénom',
           a.lastName ?? 'Nom',
           a.birthDate ?? '1990-01-01',
+          a.licenceNumber ?? null,
         );
+        if (a.contactDetails) {
+          db.prepare(CONTACT_DETAILS_UPDATE_SQL).run(
+            ...contactDetailsArgs(a.contactDetails),
+            a.id,
+          );
+        }
         for (const role of a.roles ?? []) {
           db.prepare(
             'INSERT INTO user_roles (user_id, role) VALUES (?, ?)',

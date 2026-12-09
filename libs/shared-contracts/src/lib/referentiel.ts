@@ -7,10 +7,12 @@
  * - the public surface only exposes {@link PublicTeamDto}: no named
  *   individual, adult or minor;
  * - the named roster ({@link EffectifDto}) is only served to the coaches of
- *   the team; it carries `isMinor`, derived from the birth date at read time
- *   (age below `MINOR_AGE_THRESHOLD`), never the birth date itself.
+ *   the team; it carries `age` and `isMinor`, derived from the birth date at
+ *   read time (minor = age below `MINOR_AGE_THRESHOLD`), never the birth date
+ *   itself, and no address.
  */
 
+import type { EmergencyContactDto } from './contact-details';
 import type { OfficialsRequirement } from './officials';
 
 // ── Internal DTOs ───────────────────────────────────────────────────────────
@@ -34,13 +36,44 @@ export interface TeamDto {
   readonly updatedAt: string;
 }
 
-/** A player account in a team roster; the birth date is never exposed. */
+/** An effective parent of a roster player: never the address. */
+export interface RosterParentDto {
+  /** Id of the account. */
+  readonly id: string;
+  readonly firstName: string;
+  readonly lastName: string;
+  /** `null` = account without access. */
+  readonly email: string | null;
+  readonly phone: string | null;
+}
+
+/** A team played by a roster player. */
+export interface RosterTeamDto {
+  readonly id: string;
+  readonly name: string;
+}
+
+/**
+ * A player account in a team roster: the birth date and the address (of the
+ * player or of a parent) never leave the API.
+ */
 export interface RosterPlayerDto {
   /** Id of the account. */
   readonly id: string;
   readonly firstName: string;
   readonly lastName: string;
+  readonly licenceNumber: number | null;
+  /** Age at the club date of the read, derived from the birth date. */
+  readonly age: number;
   readonly isMinor: boolean;
+  /** `null` = account without access. */
+  readonly email: string | null;
+  readonly phone: string | null;
+  readonly emergencyContacts: readonly EmergencyContactDto[];
+  /** Teams played, sorted by name. */
+  readonly playedTeams: readonly RosterTeamDto[];
+  /** Effective parents (DF-021), in link order. */
+  readonly parents: readonly RosterParentDto[];
 }
 
 /** Full roster of a team (coaches of the team only). */

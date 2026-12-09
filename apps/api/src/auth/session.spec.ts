@@ -1,3 +1,4 @@
+import { EMPTY_CONTACT_DETAILS } from '@pumas/shared-contracts';
 import { FakeKVNamespace } from '../testing/fake-bindings';
 import { createSession, destroySession, getSession } from './session';
 import type { AccessUserRecord } from './users';
@@ -13,6 +14,7 @@ const USER: AccessUserRecord = {
   teamIds: [],
   playedTeamIds: [],
   diplomas: [],
+  contactDetails: EMPTY_CONTACT_DETAILS,
   sessionGeneration: 3,
   password: { hash: 'h', salt: 's', iterations: 1 },
   createdAt: '2026-01-01T00:00:00.000Z',

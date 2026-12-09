@@ -38,6 +38,14 @@ export class DialogNote {}
 export class DialogTabs {}
 
 /**
+ * Marks an addon of a {@link DialogFrame} title (« Mineur » mark): projected
+ * inside the `h2`, after the title text, so the dialog's accessible name
+ * carries it too.
+ */
+@Directive({ selector: '[appDialogTitleAddon]' })
+export class DialogTitleAddon {}
+
+/**
  * Menu item blocked by a business reason: left enabled for MatMenu, whose
  * keyboard navigation skips disabled items, so its reason line is reached,
  * and announced as `aria-disabled="true"`. Written after render because
@@ -133,6 +141,14 @@ const DIALOG_FRAME_STYLES = `
 
   .app-dialog__title.mat-mdc-dialog-title::before {
     display: none;
+  }
+
+  /* A title addon sits after the text, wrapping below it when it lacks room. */
+  .app-dialog__title.mat-mdc-dialog-title:has([appDialogTitleAddon]) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1) 10px;
   }
 
   .app-dialog__meta,
@@ -284,7 +300,9 @@ const DIALOG_FRAME_STYLES = `
             <p class="app-dialog__kicker">{{ kicker() }}</p>
           }
         </ng-content>
-        <h2 mat-dialog-title class="app-dialog__title">{{ title() }}</h2>
+        <h2 mat-dialog-title class="app-dialog__title">
+          {{ title() }} <ng-content select="[appDialogTitleAddon]" />
+        </h2>
         <ng-content select="[appDialogMeta]">
           @if (meta()) {
             <p class="app-dialog__meta">{{ meta() }}</p>

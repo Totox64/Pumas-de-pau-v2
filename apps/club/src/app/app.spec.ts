@@ -12,13 +12,14 @@ import { By } from '@angular/platform-browser';
 import { Router, TitleStrategy, provideRouter } from '@angular/router';
 import { BehaviorSubject, Subject, map, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
-import type { UserDto } from '@pumas/shared-contracts';
+import type { EventTeamDto, UserDto } from '@pumas/shared-contracts';
 import { App } from './app';
 import { appConfig } from './app.config';
 import { AuthService } from './core/auth/auth.service';
 import { PageTitleStrategy } from './core/navigation/page-title.strategy';
 import { InstallationService } from './core/pwa/installation.service';
 import type { Plateforme } from './core/pwa/plateforme';
+import { CoachedTeamsService } from './core/teams/coached-teams.service';
 
 /**
  * Fake `BreakpointObserver`: drives the compact layout (< 960 px) without
@@ -136,6 +137,8 @@ interface ShellOptions {
   routes?: Parameters<typeof provideRouter>[0];
   platform?: Plateforme;
   installed?: boolean;
+  /** The coach's only coached team (`singleTeam` of `CoachedTeamsService`). */
+  singleTeam?: EventTeamDto | null;
 }
 
 function configureShell({
@@ -145,6 +148,7 @@ function configureShell({
   routes = [],
   platform = 'autre',
   installed = false,
+  singleTeam = null,
 }: ShellOptions = {}) {
   const breakpoints = new FakeBreakpointObserver(compact);
   const auth = new FakeAuthService();
@@ -165,6 +169,10 @@ function configureShell({
       {
         provide: PageTitleStrategy,
         useValue: { pageTitle: signal(pageTitle) },
+      },
+      {
+        provide: CoachedTeamsService,
+        useValue: { singleTeam: signal(singleTeam) },
       },
     ],
   });
@@ -364,6 +372,119 @@ describe('App — format étendu (≥ 960 px) : barre haute, liens en ligne', ()
     expect(bureau?.getAttribute('aria-current')).toBe('true');
   });
 });
+
+describe.each([
+  { label: 'étendu', compact: false },
+  { label: 'compact', compact: true },
+])(
+  'App — entrée « Mes équipes » / « Mon équipe » sur l’effectif (format $label)',
+  ({ compact }) => {
+    const ONLY_TEAM: EventTeamDto = {
+      id: 't1',
+      categoryId: 'cat-1',
+      name: 'Élite 15U',
+      officialDefaults: null,
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-01-01T00:00:00.000Z',
+      editable: true,
+      coached: true,
+    };
+    const routes = [
+      { path: '', component: Stub },
+      { path: 'mes-equipes', component: Stub },
+      { path: 'evenements', component: Stub },
+      { path: 'referentiel/equipes', component: Stub },
+      { path: 'referentiel/equipes/:id/effectif', component: Stub },
+    ];
+
+    async function renderAt(
+      url: string,
+      user: UserDto = DUO,
+      singleTeam: EventTeamDto | null = null,
+    ) {
+      configureShell({ compact, user, routes, singleTeam });
+      const fixture = await render();
+      await TestBed.inject(Router).navigateByUrl(url);
+      fixture.detectChanges();
+      const link = (selector: string) =>
+        q(fixture, `[data-testid="session-nav"] ${selector}`);
+      return {
+        bureau: link('a[routerLink="/bureau-admin"]'),
+        myTeams: link('a[data-testid="nav-my-teams"]'),
+        events: link('a[data-testid="nav-events"]'),
+      };
+    }
+
+    const ACTIVE = 'app-shell__nav-link--active';
+
+    it('sur l’effectif ouvert depuis « Mes équipes », seul « Mes équipes » est actif', async () => {
+      const { bureau, myTeams } = await renderAt(
+        '/referentiel/equipes/t1/effectif?depuis=mes-equipes',
+      );
+      expect(bureau?.classList).not.toContain(ACTIVE);
+      expect(bureau?.hasAttribute('aria-current')).toBe(false);
+      expect(myTeams?.classList).toContain(ACTIVE);
+      // A page reached from "Mes équipes", not the list itself.
+      expect(myTeams?.getAttribute('aria-current')).toBe('true');
+    });
+
+    it('sur l’effectif ouvert par Bureau admin (sans « depuis »), seul « Bureau admin » est actif', async () => {
+      const { bureau, myTeams } = await renderAt(
+        '/referentiel/equipes/t1/effectif',
+      );
+      expect(bureau?.classList).toContain(ACTIVE);
+      expect(bureau?.getAttribute('aria-current')).toBe('true');
+      expect(myTeams?.classList).not.toContain(ACTIVE);
+      expect(myTeams?.hasAttribute('aria-current')).toBe(false);
+    });
+
+    it('marque « Mes équipes » aria-current="page" sur la liste elle-même', async () => {
+      const { myTeams } = await renderAt('/mes-equipes');
+      expect(myTeams?.classList).toContain(ACTIVE);
+      expect(myTeams?.getAttribute('aria-current')).toBe('page');
+    });
+
+    it('sur l’effectif de son unique équipe, seul « Mon équipe » est actif', async () => {
+      const { bureau, myTeams } = await renderAt(
+        '/referentiel/equipes/t1/effectif?depuis=mes-equipes',
+        DUO,
+        ONLY_TEAM,
+      );
+      expect(bureau?.classList).not.toContain(ACTIVE);
+      expect(bureau?.hasAttribute('aria-current')).toBe(false);
+      expect(myTeams?.classList).toContain(ACTIVE);
+      expect(myTeams?.getAttribute('aria-current')).toBe('page');
+    });
+
+    it('« Mon équipe » n’est pas aria-current="page" sur l’effectif d’une autre équipe', async () => {
+      const { myTeams } = await renderAt(
+        '/referentiel/equipes/t2/effectif?depuis=mes-equipes',
+        DUO,
+        ONLY_TEAM,
+      );
+      expect(myTeams?.classList).toContain(ACTIVE);
+      expect(myTeams?.getAttribute('aria-current')).toBe('true');
+    });
+
+    it('« depuis=mes-equipes » sur la liste des équipes laisse « Bureau admin » actif', async () => {
+      const { bureau, myTeams } = await renderAt(
+        '/referentiel/equipes?depuis=mes-equipes',
+      );
+      expect(bureau?.classList).toContain(ACTIVE);
+      expect(myTeams?.classList).not.toContain(ACTIVE);
+    });
+
+    it('« depuis=mes-equipes » sur les événements n’active pas « Mes équipes »', async () => {
+      const { events, myTeams } = await renderAt(
+        '/evenements?depuis=mes-equipes',
+        COACH,
+      );
+      expect(events?.classList).toContain(ACTIVE);
+      expect(myTeams?.classList).not.toContain(ACTIVE);
+      expect(myTeams?.hasAttribute('aria-current')).toBe(false);
+    });
+  },
+);
 
 describe('App — format compact (< 960 px) : hamburger + menu latéral', () => {
   it('rend le hamburger et un menu latéral fermé, sans navigation en ligne', async () => {
@@ -567,6 +688,52 @@ describe.each([
       );
     });
 
+    it('un coach voit « Mes équipes » entre « Événements » et « Notes de frais »', async () => {
+      configureShell({ compact, user: COACH });
+      const fixture = await render();
+      const link = q(fixture, 'a[data-testid="nav-my-teams"]');
+      expect(link?.getAttribute('href')).toBe('/mes-equipes');
+      expect(link?.textContent?.trim()).toBe('Mes équipes');
+      expect(link?.previousElementSibling).toBe(
+        q(fixture, '[data-testid="nav-events"]'),
+      );
+      expect(link?.nextElementSibling).toBe(
+        q(fixture, '[data-testid="nav-expense-reports"]'),
+      );
+    });
+
+    it('un coach d’une seule équipe voit « Mon équipe », qui mène droit à son effectif', async () => {
+      configureShell({
+        compact,
+        user: COACH,
+        singleTeam: {
+          id: 't1',
+          categoryId: 'cat-1',
+          name: 'Élite 15U',
+          officialDefaults: null,
+          createdAt: '2026-01-01T00:00:00.000Z',
+          updatedAt: '2026-01-01T00:00:00.000Z',
+          editable: true,
+          coached: true,
+        },
+      });
+      const fixture = await render();
+      const link = q(fixture, 'a[data-testid="nav-my-teams"]');
+      expect(link?.textContent?.trim()).toBe('Mon équipe');
+      expect(link?.getAttribute('href')).toBe(
+        '/referentiel/equipes/t1/effectif?depuis=mes-equipes',
+      );
+    });
+
+    it('un compte sans rôle coach ne voit pas « Mes équipes »', async () => {
+      for (const user of [ADMIN, OFFICIAL_ADMIN, NO_ROLE, null]) {
+        TestBed.resetTestingModule();
+        configureShell({ compact, user });
+        const fixture = await render();
+        expect(q(fixture, '[data-testid="nav-my-teams"]')).toBeFalsy();
+      }
+    });
+
     it('un coach voit « Notes de frais » entre « Événements » et « Officiels »', async () => {
       configureShell({
         compact,
@@ -577,7 +744,7 @@ describe.each([
       expect(link?.getAttribute('href')).toBe('/notes-de-frais');
       expect(link?.textContent?.trim()).toBe('Notes de frais');
       expect(link?.previousElementSibling).toBe(
-        q(fixture, '[data-testid="nav-events"]'),
+        q(fixture, '[data-testid="nav-my-teams"]'),
       );
       expect(link?.nextElementSibling).toBe(
         q(fixture, '[data-testid="nav-officials"]'),
@@ -703,6 +870,7 @@ describe.each([
         'Bureau admin',
         'Comptes',
         'Événements',
+        'Mes équipes',
         'Notes de frais',
         'Officiels',
         'Présences',
