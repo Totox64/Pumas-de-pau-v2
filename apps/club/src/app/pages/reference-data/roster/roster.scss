@@ -278,9 +278,4 @@
   min-height: 44px;
 }
 
-.roster__cards .roster__email {
-  min-height: 44px;
-  overflow-wrap: anywhere;
-}
-
 @include charter.standard-cards;

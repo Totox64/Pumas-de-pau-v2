@@ -33,11 +33,7 @@
           <span class="roster__meta">{{ cardMeta(row.player) }}</span>
           @for (line of row.emails; track $index) {
           <span class="roster__line roster__line--touch">
-            <a
-              class="roster__link roster__email"
-              [href]="'mailto:' + line.value"
-              ><mat-icon aria-hidden="true">mail</mat-icon>{{ line.value }}</a
-            >
+            <app-email-link [email]="line.value" />
             @if (line.fromParent) {<span class="roster__badge">Parent</span>}
           </span>
           } @for (line of row.phones; track $index) {
@@ -107,9 +103,11 @@
               <div class="roster__stack">
                 @for (line of row.emails; track $index) {
                 <span class="roster__line">
+                  <!-- A link opens its own app, not the row's sheet. -->
                   <a
-                    class="roster__link roster__email"
+                    class="roster__link"
                     [href]="'mailto:' + line.value"
+                    (click)="$event.stopPropagation()"
                     [matTooltip]="line.value"
                     [matTooltipDisabled]="!cutTexts().has(cutText)"
                     matTooltipTouchGestures="off"
@@ -132,6 +130,7 @@
                   <a
                     class="roster__link roster__phone"
                     [href]="phoneHref(line.value)"
+                    (click)="$event.stopPropagation()"
                     [matTooltip]="formatPhone(line.value)"
                     [matTooltipDisabled]="!cutTexts().has(cutText)"
                     matTooltipTouchGestures="off"

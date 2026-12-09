@@ -6,7 +6,12 @@ import { By } from '@angular/platform-browser';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { vi } from 'vitest';
 import type { DialogAction, DialogTone } from './dialog-action';
-import { DialogFrame, DialogNote, DialogTabs } from './dialog-frame';
+import {
+  DialogFrame,
+  DialogNote,
+  DialogTabs,
+  DialogTitleAddon,
+} from './dialog-frame';
 import {
   clickDialogMenuAction,
   dialogMenuItem,
@@ -80,6 +85,17 @@ class NoImportNoteHost {
   `,
 })
 class TabsHost {}
+
+@Component({
+  imports: [DialogFrame, DialogTitleAddon],
+  template: `
+    <app-dialog-frame title="Iban Duhalde">
+      <span appDialogTitleAddon data-testid="addon">Mineur</span>
+      <p class="body">Contenu</p>
+    </app-dialog-frame>
+  `,
+})
+class TitleAddonHost {}
 
 @Component({
   template: `<button type="button">Annuler</button>`,
@@ -564,5 +580,24 @@ describe('DialogFrame', () => {
       tabs.compareDocumentPosition(content) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
     expect(content.textContent).toContain('Contenu');
+  });
+
+  it('projette [appDialogTitleAddon] dans le titre, après le texte', () => {
+    TestBed.configureTestingModule({
+      imports: [TitleAddonHost],
+      providers: [
+        provideNoopAnimations(),
+        { provide: MatDialogRef, useValue: {} },
+      ],
+    });
+    const fixture = TestBed.createComponent(TitleAddonHost);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    const title = el.querySelector('h2.app-dialog__title') as HTMLElement;
+    const addon = el.querySelector('[data-testid="addon"]') as HTMLElement;
+    expect(title.contains(addon)).toBe(true);
+    expect(title.firstChild?.textContent?.trim()).toBe('Iban Duhalde');
+    expect(title.lastElementChild).toBe(addon);
+    expect(el.querySelector('mat-dialog-content')?.contains(addon)).toBe(false);
   });
 });

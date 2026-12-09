@@ -6,12 +6,15 @@ import { provideHttpClient } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { BreakpointObserver } from '@angular/cdk/layout';
+import { MatDialog } from '@angular/material/dialog';
 import { ActivatedRoute, provideRouter } from '@angular/router';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { of } from 'rxjs';
+import { vi } from 'vitest';
 import type { EffectifDto, EventTeamDto, Role } from '@pumas/shared-contracts';
 import { AuthService } from '../../../core/auth/auth.service';
 import { CoachedTeamsService } from '../../../core/teams/coached-teams.service';
+import { PlayerSheetDialog } from './player-sheet-dialog';
 import { Roster } from './roster';
 
 const ROSTER: EffectifDto = {
@@ -48,7 +51,9 @@ function setup(
 ): {
   fixture: ReturnType<typeof TestBed.createComponent<Roster>>;
   httpMock: HttpTestingController;
+  dialog: { open: ReturnType<typeof vi.fn> };
 } {
+  const dialog = { open: vi.fn() };
   TestBed.configureTestingModule({
     imports: [Roster],
     providers: [
@@ -61,6 +66,7 @@ function setup(
         provide: BreakpointObserver,
         useValue: { observe: () => of({ matches: compact, breakpoints: {} }) },
       },
+      { provide: MatDialog, useValue: dialog },
       { provide: AuthService, useValue: { roles: signal(roles) } },
       {
         provide: CoachedTeamsService,
@@ -79,7 +85,7 @@ function setup(
   });
   const fixture = TestBed.createComponent(Roster);
   const httpMock = TestBed.inject(HttpTestingController);
-  return { fixture, httpMock };
+  return { fixture, httpMock, dialog };
 }
 
 /** Minimal stand-in for `convertToParamMap` (avoids an extra router module dependency for a single use). */
@@ -442,5 +448,107 @@ describe('Roster — tableau des joueurs (DF-024)', () => {
     expect(content).not.toContain('Pyrénées');
     expect(content).not.toContain('64000');
     expect(content).not.toContain('Pau');
+  });
+});
+
+describe('Roster — ouverture de la fiche joueur', () => {
+  const IBAN = {
+    id: 'player-1',
+    firstName: 'Iban',
+    lastName: 'Duhalde',
+    licenceNumber: 2614587,
+    age: 14,
+    isMinor: true,
+    email: 'iban.duhalde@exemple.fr',
+    phone: '0712345678',
+    emergencyContacts: [],
+    playedTeams: [],
+    parents: [],
+  };
+  const LUCAS = {
+    ...IBAN,
+    id: 'player-2',
+    firstName: 'Lucas',
+    lastName: 'Bernard',
+    email: null,
+    phone: null,
+    parents: [
+      {
+        id: 'parent-1',
+        firstName: 'Claire',
+        lastName: 'Bernard',
+        email: 'claire.bernard@exemple.fr',
+        phone: '0633221100',
+      },
+    ],
+  };
+
+  function render(compact = false) {
+    const { fixture, httpMock, dialog } = setup(['coach'], {}, null, compact);
+    fixture.detectChanges();
+    httpMock
+      .expectOne('/api/teams/team-1/effectif')
+      .flush({ ...ROSTER, players: [IBAN, LUCAS] });
+    fixture.detectChanges();
+    return { el: fixture.nativeElement as HTMLElement, dialog };
+  }
+
+  /** Clicks a link without letting jsdom follow it (no navigation). */
+  function clickLink(link: HTMLAnchorElement): void {
+    link.addEventListener('click', (event) => event.preventDefault());
+    link.click();
+  }
+
+  const expectSheetOf = (
+    dialog: { open: ReturnType<typeof vi.fn> },
+    player: object,
+  ) => {
+    expect(dialog.open).toHaveBeenCalledTimes(1);
+    expect(dialog.open).toHaveBeenCalledWith(
+      PlayerSheetDialog,
+      expect.objectContaining({ data: player }),
+    );
+  };
+
+  it('un clic sur le nom ouvre la fiche du joueur, une seule fois', () => {
+    const { el, dialog } = render();
+    el.querySelector<HTMLButtonElement>(
+      'tbody tr button.roster__name',
+    )?.click();
+    expectSheetOf(dialog, IBAN);
+  });
+
+  it('un clic sur la ligne ouvre la fiche du joueur', () => {
+    const { el, dialog } = render();
+    el.querySelectorAll<HTMLElement>('tbody tr')[1]
+      .querySelectorAll('td')[2]
+      .click();
+    expectSheetOf(dialog, LUCAS);
+  });
+
+  it('un clic sur un lien email ou téléphone de la ligne n’ouvre pas la fiche', () => {
+    const { el, dialog } = render();
+    const links = [...el.querySelectorAll<HTMLAnchorElement>('tbody tr a')];
+    // Iban's own email and phone, Lucas's parent email and phone.
+    expect(links.map((a) => a.getAttribute('href'))).toEqual([
+      'mailto:iban.duhalde@exemple.fr',
+      'tel:+33712345678',
+      'mailto:claire.bernard@exemple.fr',
+      'tel:+33633221100',
+    ]);
+    for (const link of links) clickLink(link);
+    expect(dialog.open).not.toHaveBeenCalled();
+  });
+
+  it('en compact, l’en-tête de carte ouvre la fiche en plein écran', () => {
+    const { el, dialog } = render(true);
+    el.querySelectorAll<HTMLButtonElement>(
+      'button.roster__card-head',
+    )[1].click();
+    expectSheetOf(dialog, LUCAS);
+    expect(dialog.open).toHaveBeenCalledWith(
+      PlayerSheetDialog,
+      expect.objectContaining({ width: '100vw', height: '100dvh' }),
+    );
   });
 });

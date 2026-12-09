@@ -11,6 +11,7 @@ import {
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { MatCardModule } from '@angular/material/card';
+import { MatDialog } from '@angular/material/dialog';
 import { MatIcon } from '@angular/material/icon';
 import { MatTooltip } from '@angular/material/tooltip';
 import { ActivatedRoute } from '@angular/router';
@@ -25,11 +26,13 @@ import { map } from 'rxjs';
 import { AuthService } from '../../../core/auth/auth.service';
 import { ReferentielService } from '../../../core/referentiel/referentiel.service';
 import { CoachedTeamsService } from '../../../core/teams/coached-teams.service';
+import { EmailLink } from '../../../shared/contact-details/email-link';
 import { PhoneLink } from '../../../shared/contact-details/phone-link';
 import { injectCutTexts } from '../../../shared/cut-text/cut-text';
 import { type Crumb, Page } from '../../../shared/page/page';
 import { FROM_MY_TEAMS } from '../../my-teams/my-teams-link';
 import { REFERENCE_DATA_BREADCRUMB } from '../reference-data-breadcrumb';
+import { openPlayerSheet } from './player-sheet-dialog';
 import { emailLines, phoneLines, type ContactLine } from './roster-contacts';
 
 /** A roster player with the lines of their contact cells. */
@@ -58,6 +61,7 @@ const MY_TEAMS_BREADCRUMB: readonly Crumb[] = [
   selector: 'app-reference-data-roster',
   imports: [
     Page,
+    EmailLink,
     MatCardModule,
     MatIcon,
     MatTooltip,
@@ -74,6 +78,7 @@ export class Roster implements OnInit {
   private readonly auth = inject(AuthService);
   private readonly coachedTeams = inject(CoachedTeamsService);
   private readonly breakpoints = inject(BreakpointObserver);
+  private readonly dialog = inject(MatDialog);
 
   /**
    * The roster is reached from "Mes équipes" (`FROM_MY_TEAMS` query params)
@@ -158,8 +163,8 @@ export class Roster implements OnInit {
       : `N° de licence ${player.licenceNumber} · ${age}`;
   }
 
-  /** Opens the player's sheet. */
+  /** Opens the player's read-only sheet, full screen in compact. */
   protected openSheet(player: RosterPlayerDto): void {
-    void player;
+    openPlayerSheet(this.dialog, this.isCompact(), player);
   }
 }
