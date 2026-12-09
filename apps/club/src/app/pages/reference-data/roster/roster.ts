@@ -2,6 +2,7 @@ import { BreakpointObserver, Breakpoints } from '@angular/cdk/layout';
 import { NgTemplateOutlet } from '@angular/common';
 import {
   Component,
+  DOCUMENT,
   ElementRef,
   OnInit,
   computed,
@@ -79,6 +80,7 @@ export class Roster implements OnInit {
   private readonly coachedTeams = inject(CoachedTeamsService);
   private readonly breakpoints = inject(BreakpointObserver);
   private readonly dialog = inject(MatDialog);
+  private readonly document = inject(DOCUMENT);
 
   /**
    * The roster is reached from "Mes équipes" (`FROM_MY_TEAMS` query params)
@@ -86,6 +88,8 @@ export class Roster implements OnInit {
    * `bureau-admin` follows the reference data trail; a coach without
    * `bureau-admin` cannot open those pages, so they get "Mes équipes". A
    * coach of a single team gets no trail: "Mon équipe" leads here directly.
+   * No trail either while the coached teams first load, so that a single
+   * team's roster opened directly does not flash "Mes équipes".
    */
   protected readonly breadcrumb = computed<readonly Crumb[]>(() => {
     if (!this.fromMyTeams && hasRole(this.auth.roles(), 'bureau-admin')) {
@@ -94,7 +98,9 @@ export class Roster implements OnInit {
         { label: 'Équipes', link: '/referentiel/equipes' },
       ];
     }
-    return this.coachedTeams.singleTeam() ? [] : MY_TEAMS_BREADCRUMB;
+    return this.coachedTeams.firstLoading() || this.coachedTeams.singleTeam()
+      ? []
+      : MY_TEAMS_BREADCRUMB;
   });
   protected readonly roster = signal<EffectifDto | null>(null);
   protected readonly heading = computed(() => {
@@ -136,6 +142,10 @@ export class Roster implements OnInit {
   protected readonly phoneHref = phoneHref;
 
   ngOnInit(): void {
+    // Team assignments may have changed during the session, and a coach of a
+    // single team reaches this page without going through "Mes équipes".
+    this.coachedTeams.reload();
+
     const teamId = this.route.snapshot.paramMap.get('id');
     if (!teamId) {
       this.errorMessage.set('Équipe introuvable.');
@@ -161,6 +171,15 @@ export class Roster implements OnInit {
     return player.licenceNumber === null
       ? age
       : `N° de licence ${player.licenceNumber} · ${age}`;
+  }
+
+  /**
+   * Row click: opens the sheet, unless the click ends a text selection
+   * (drag to copy a value, e.g. the licence number).
+   */
+  protected openSheetFromRow(player: RosterPlayerDto): void {
+    if (this.document.getSelection()?.toString()) return;
+    this.openSheet(player);
   }
 
   /** Opens the player's read-only sheet, full screen in compact. */

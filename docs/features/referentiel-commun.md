@@ -124,7 +124,7 @@ que `core/auth/auth.service.ts`) :
 | `/referentiel` | `reference-data-home` | Accueil : résumé « Structure sportive du club : catégories et équipes. » et deux cartes cliquables (Catégories, Équipes), largeur `wide`. |
 | `/referentiel/categories` | `categories` | CRUD catégories. |
 | `/referentiel/equipes` | `teams` | CRUD équipes (rattachées à une catégorie), besoin par défaut en officiels, lien vers l'effectif sur les seules équipes que l'appelant coache (`coached` de `GET /events/teams`). |
-| `/referentiel/equipes/:id/effectif` | `roster` | Vue **lecture seule** de l'effectif d'une équipe, en tableau : Joueur (nom en bouton, marque « Mineur »), N° de licence, Âge, Adresse mail (lien `mailto:`), Téléphone (lien d'appel). Un joueur sans email ou sans téléphone propre montre, colonne par colonne, ceux de ses parents effectifs, une ligne par parent, marqués « Parent » ; sans valeur : cellule vide. Quand le tableau est étroit, chaque cellule hors nom est tronquée par « … » avec une infobulle du texte complet ; sous 960 px, le tableau devient des cartes. Cliquer un joueur (bouton du nom, ligne ou en-tête de carte) ouvre la **fiche joueur** (`player-sheet-dialog.ts`, lecture seule, cadre `DialogFrame` avec la marque « Mineur » en complément de titre `[appDialogTitleAddon]`) en quatre zones : Coordonnées (âge, adresse mail, téléphone), Contacts d'urgence (nom, marque « Parent », téléphone), Informations du club (N° de licence, équipes jouées) et Parents (nom, email, téléphone, zone absente sans parent). La fiche ne reprend jamais les données d'un parent à la place de celles du joueur : une valeur absente y est « Non renseigné ». Jamais l'adresse ni la date de naissance. Sans joueur : « Aucun joueur dans cette équipe pour le moment. » |
+| `/referentiel/equipes/:id/effectif` | `roster` | Vue **lecture seule** de l'effectif d'une équipe, en tableau : Joueur (nom en bouton, marque « Mineur »), N° de licence, Âge, Adresse mail (lien `mailto:`), Téléphone (lien d'appel). Un joueur sans email ou sans téléphone propre montre, colonne par colonne, ceux de ses parents effectifs, une ligne par parent, marqués « Parent » ; sans valeur : cellule vide. Quand le tableau est étroit, chaque cellule hors nom est tronquée par « … » avec une infobulle du texte complet ; sous 960 px, le tableau devient des cartes. Cliquer un joueur (bouton du nom, ligne ou en-tête de carte) ouvre la **fiche joueur** (un clic sur la ligne qui termine une sélection de texte par glisser, pour copier une valeur, ne l'ouvre pas) (`player-sheet-dialog.ts`, lecture seule, cadre `DialogFrame` avec la marque « Mineur » en complément de titre `[appDialogTitleAddon]`) en quatre zones : Coordonnées (âge, adresse mail, téléphone), Contacts d'urgence (nom, marque « Parent », téléphone), Informations du club (N° de licence, équipes jouées) et Parents (nom, email, téléphone, zone absente sans parent). La fiche ne reprend jamais les données d'un parent à la place de celles du joueur : une valeur absente y est « Non renseigné ». Jamais l'adresse ni la date de naissance. Sans joueur : « Aucun joueur dans cette équipe pour le moment. » Chaque ouverture recharge aussi la liste des équipes coachées, les attributions ayant pu changer en cours de session. |
 | `/mes-equipes` | `my-teams` | « Mes équipes » (`roleGuard('coach')`, entrée de navigation des coachs, barre et tiroir) : les équipes que l'appelant coache (`coached` de `GET /events/teams`), triées par nom, chacune menant à son effectif avec `?depuis=mes-equipes` ; un coach d'une seule équipe est redirigé (`replaceUrl`) vers l'effectif de cette équipe, et l'entrée de navigation devient « Mon équipe » avec ce même lien direct (tant que la liste n'est pas chargée ou en échec, l'entrée reste « Mes équipes ») ; sans équipe : « Aucune équipe » ; échec de chargement : « Impossible de charger vos équipes. » et « Réessayer ». |
 
 Les 3 écrans de gestion (catégories, équipes, hub) sont protégés par
@@ -145,10 +145,14 @@ sauf si l'on vient de « Mes équipes » (`?depuis=mes-equipes`) : le fil
 d'Ariane est alors « Mes équipes ». Un coach sans `bureau-admin`, qui n'a pas
 accès aux pages du référentiel, a toujours le fil « Mes équipes ». Dans ces
 deux cas, un coach d'une seule équipe n'a aucun fil d'Ariane, puisque « Mes
-équipes » ramènerait à cet effectif. Dans la barre, l'entrée « Bureau admin »
+équipes » ramènerait à cet effectif ; pendant le premier chargement des équipes
+coachées, le fil reste vide. Dans la barre, l'entrée « Bureau admin »
 reste active sur les pages `/referentiel/*`, sauf sur un effectif ouvert depuis
 « Mes équipes » (`?depuis=mes-equipes`), où « Mes équipes » / « Mon équipe »
-l'est à sa place.
+l'est à sa place ; `depuis` hors d'une URL d'effectif n'a aucun effet. Cette
+entrée porte `aria-current="page"` sur sa propre cible (`/mes-equipes`, ou
+l'effectif de l'équipe unique) et `aria-current="true"` ailleurs dans sa
+section.
 
 ## Comment l'utiliser
 

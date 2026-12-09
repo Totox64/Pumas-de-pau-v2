@@ -85,6 +85,23 @@ describe('CoachedTeamsService', () => {
     expect(service.singleTeam()?.id).toBe('t1');
   });
 
+  it('signale le premier chargement, pas les rechargements d’une liste déjà connue', async () => {
+    const { service, httpMock } = setup(user('u1', ['coach']));
+    expect(service.firstLoading()).toBe(true);
+    httpMock
+      .expectOne('/api/events/teams')
+      .flush({ teams: [team('t1', 'Élite 15U', true)] });
+    await settle();
+    expect(service.firstLoading()).toBe(false);
+
+    service.reload();
+    TestBed.tick();
+    expect(service.loading()).toBe(true);
+    expect(service.firstLoading()).toBe(false);
+    httpMock.expectOne('/api/events/teams').flush({ teams: [] });
+    await settle();
+  });
+
   it('ne charge rien sans rôle coach', () => {
     const { service, httpMock } = setup(user('u2', ['bureau-admin']));
     httpMock.expectNone('/api/events/teams');

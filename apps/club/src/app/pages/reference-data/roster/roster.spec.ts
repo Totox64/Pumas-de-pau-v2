@@ -43,10 +43,22 @@ const ROSTER: EffectifDto = {
   ],
 };
 
+/** Stand-in for {@link CoachedTeamsService}: a loaded list by default. */
+function coachedTeamsStub(
+  teams: readonly EventTeamDto[] | undefined,
+  loading = false,
+) {
+  return {
+    firstLoading: signal(teams === undefined && loading),
+    singleTeam: signal(teams?.length === 1 ? teams[0] : null),
+    reload: vi.fn(),
+  };
+}
+
 function setup(
   roles: readonly Role[] = ['coach'],
   query: Record<string, string> = {},
-  singleTeam: EventTeamDto | null = null,
+  coachedTeams = coachedTeamsStub([]),
   compact = false,
 ): {
   fixture: ReturnType<typeof TestBed.createComponent<Roster>>;
@@ -70,7 +82,7 @@ function setup(
       { provide: AuthService, useValue: { roles: signal(roles) } },
       {
         provide: CoachedTeamsService,
-        useValue: { singleTeam: signal(singleTeam) },
+        useValue: coachedTeams,
       },
       {
         provide: ActivatedRoute,
@@ -193,21 +205,67 @@ describe('Roster — en-tête de page', () => {
     expect(el.querySelector('nav a')?.textContent?.trim()).toBe('Mes équipes');
   });
 
-  it('sans fil d’Ariane pour un coach d’une seule équipe (« Mon équipe » mène ici)', () => {
+  const ONLY_TEAM: EventTeamDto = {
+    ...ROSTER.team,
+    editable: true,
+    coached: true,
+  };
+
+  it.each([
+    ['venu de « Mon équipe »', { depuis: 'mes-equipes' }],
+    ['sans paramètre', {}],
+  ])('sans fil d’Ariane pour un coach d’une seule équipe (%s)', (_, query) => {
     const { fixture, httpMock } = setup(
       ['coach'],
-      { depuis: 'mes-equipes' },
-      {
-        ...ROSTER.team,
-        editable: true,
-        coached: true,
-      },
+      query,
+      coachedTeamsStub([ONLY_TEAM]),
     );
     fixture.detectChanges();
     httpMock.expectOne('/api/teams/team-1/effectif').flush(ROSTER);
     fixture.detectChanges();
 
     expect(crumbHrefs(fixture.nativeElement as HTMLElement)).toEqual([]);
+  });
+
+  it('sans fil d’Ariane tant que la liste des équipes coachées se charge (pas de clignotement)', () => {
+    const { fixture, httpMock } = setup(
+      ['coach'],
+      { depuis: 'mes-equipes' },
+      coachedTeamsStub(undefined, true),
+    );
+    fixture.detectChanges();
+    httpMock.expectOne('/api/teams/team-1/effectif').flush(ROSTER);
+    fixture.detectChanges();
+
+    expect(crumbHrefs(fixture.nativeElement as HTMLElement)).toEqual([]);
+  });
+
+  it('suit « Mes équipes » si la liste des équipes coachées n’a pas pu être chargée', () => {
+    const { fixture, httpMock } = setup(
+      ['coach'],
+      { depuis: 'mes-equipes' },
+      coachedTeamsStub(undefined, false),
+    );
+    fixture.detectChanges();
+    httpMock.expectOne('/api/teams/team-1/effectif').flush(ROSTER);
+    fixture.detectChanges();
+
+    expect(crumbHrefs(fixture.nativeElement as HTMLElement)).toEqual([
+      '/mes-equipes',
+    ]);
+  });
+
+  it('recharge la liste des équipes coachées à chaque ouverture (attributions changées en cours de session)', () => {
+    const coachedTeams = coachedTeamsStub([ONLY_TEAM]);
+    const { fixture, httpMock } = setup(
+      ['coach'],
+      { depuis: 'mes-equipes' },
+      coachedTeams,
+    );
+    fixture.detectChanges();
+    httpMock.expectOne('/api/teams/team-1/effectif').flush(ROSTER);
+
+    expect(coachedTeams.reload).toHaveBeenCalledTimes(1);
   });
 
   it('sans paramètre, un coach sans rôle bureau suit « Mes équipes », sans lien vers le référentiel', () => {
@@ -290,7 +348,12 @@ describe('Roster — tableau des joueurs (DF-024)', () => {
   };
 
   function render(payload: unknown = PLAYERS, compact = false): HTMLElement {
-    const { fixture, httpMock } = setup(['coach'], {}, null, compact);
+    const { fixture, httpMock } = setup(
+      ['coach'],
+      {},
+      coachedTeamsStub([]),
+      compact,
+    );
     fixture.detectChanges();
     httpMock.expectOne('/api/teams/team-1/effectif').flush(payload as object);
     fixture.detectChanges();
@@ -484,7 +547,12 @@ describe('Roster — ouverture de la fiche joueur', () => {
   };
 
   function render(compact = false) {
-    const { fixture, httpMock, dialog } = setup(['coach'], {}, null, compact);
+    const { fixture, httpMock, dialog } = setup(
+      ['coach'],
+      {},
+      coachedTeamsStub([]),
+      compact,
+    );
     fixture.detectChanges();
     httpMock
       .expectOne('/api/teams/team-1/effectif')
@@ -524,6 +592,18 @@ describe('Roster — ouverture de la fiche joueur', () => {
       .querySelectorAll('td')[2]
       .click();
     expectSheetOf(dialog, LUCAS);
+  });
+
+  it('sélectionner une valeur de la ligne en glissant n’ouvre pas la fiche', () => {
+    const { el, dialog } = render();
+    const getSelection = vi
+      .spyOn(document, 'getSelection')
+      .mockReturnValue({ toString: () => '2614587' } as Selection);
+    el.querySelectorAll<HTMLElement>('tbody tr')[0]
+      .querySelectorAll('td')[1]
+      .click();
+    getSelection.mockRestore();
+    expect(dialog.open).not.toHaveBeenCalled();
   });
 
   it('un clic sur un lien email ou téléphone de la ligne n’ouvre pas la fiche', () => {

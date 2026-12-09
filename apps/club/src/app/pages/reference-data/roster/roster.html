@@ -67,7 +67,7 @@
           @for (row of rows(); track row.player.id) {
           <!-- Mouse shortcut to the sheet: the name button is the keyboard
             and screen reader entry, so the row gets no role. -->
-          <tr class="roster__row" (click)="openSheet(row.player)">
+          <tr class="roster__row" (click)="openSheetFromRow(row.player)">
             <td>
               <span class="roster__identity"
                 ><button

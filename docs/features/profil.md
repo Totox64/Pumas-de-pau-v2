@@ -273,7 +273,9 @@ reçu sur une route publique, il efface seulement la session locale.
   lecture, jamais stockés : les contacts saisis d'abord, puis les parents à
   lien effectif qui ont un numéro (nom du parent, `parentId` renseigné), deux
   au plus. Un parent et son enfant mineur écrivent le même groupe (dernière
-  écriture gagnante). Lecture : le membre, ses parents reliés, le bureau
+  écriture gagnante) ; `/profil` et le dialogue « Compte de mon enfant »
+  n'envoient `contactDetails` que s'il a changé, pour ne pas écraser ce que
+  l'autre a saisi entre-temps. Lecture : le membre, ses parents reliés, le bureau
   (`/comptes`, lecture seule) et les coachs de ses équipes (Effectif : email,
   licence, âge, équipes jouées, téléphone, contacts d'urgence, et nom, email et
   téléphone de ses parents effectifs, sans l'adresse ni la date de naissance) ;

@@ -50,6 +50,11 @@ export class CoachedTeamsService {
   /** A (re)load is in flight: {@link teams} may still hold the previous list. */
   readonly loading = this.resource.isLoading;
 
+  /** The first load is in flight: no list known yet (not a reload). */
+  readonly firstLoading = computed(
+    () => this.teams() === undefined && this.loading(),
+  );
+
   /** The only coached team, `null` when there are none, several or unknown. */
   readonly singleTeam = computed<EventTeamDto | null>(() => {
     const teams = this.teams();
