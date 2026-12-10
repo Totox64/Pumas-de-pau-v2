@@ -529,7 +529,9 @@ describe('Comptes (page bureau-admin)', () => {
       c['setFilter']('sans-role');
       c['search'].set('laborde');
       fixture.detectChanges();
-      await c['exportXlsx']();
+      const done = c['exportXlsx']();
+      expect(c['exporting']()).toBe(true);
+      await done;
       expect(click).toHaveBeenCalledTimes(1);
       const link = click.mock.contexts[0] as HTMLAnchorElement;
       expect(link.download).toBe(`comptes-${clubToday()}.xlsx`);

@@ -27,6 +27,13 @@ function elements(parent: Document | Element, tag: string): Element[] {
   return Array.from(parent.getElementsByTagNameNS(MAIN_NS, tag));
 }
 
+/** Spreadsheets read `_xHHHH_` in a string as the character U+HHHH. */
+function decodeOoxmlEscapes(text: string): string {
+  return text.replace(/_x([0-9A-Fa-f]{4})_/g, (_, hex: string) =>
+    String.fromCharCode(parseInt(hex, 16)),
+  );
+}
+
 function columnIndex(ref: string): number {
   const letters = /^[A-Z]+/.exec(ref)?.[0] ?? '';
   return [...letters].reduce((n, c) => n * 26 + c.charCodeAt(0) - 64, 0) - 1;
@@ -48,9 +55,11 @@ export function readXlsx(bytes: Uint8Array): ReadWorkbook {
   const sheetName =
     elements(docs['xl/workbook.xml'], 'sheet')[0]?.getAttribute('name') ?? '';
   const sharedStrings = elements(docs['xl/sharedStrings.xml'], 'si').map((si) =>
-    elements(si, 't')
-      .map((t) => t.textContent ?? '')
-      .join(''),
+    decodeOoxmlEscapes(
+      elements(si, 't')
+        .map((t) => t.textContent ?? '')
+        .join(''),
+    ),
   );
   const boldStyles = new Set(
     elements(elements(docs['xl/styles.xml'], 'cellXfs')[0], 'xf').flatMap(

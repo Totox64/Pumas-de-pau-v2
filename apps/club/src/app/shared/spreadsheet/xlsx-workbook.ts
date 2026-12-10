@@ -48,6 +48,14 @@ export function xmlText(value: string): string {
     .replace(/[&<>"']/g, (c) => XML_ESCAPES[c]);
 }
 
+/**
+ * Text of a shared string: spreadsheets read `_xHHHH_` as the character
+ * U+HHHH, so the `_` opening such a sequence is itself escaped (`_x005F_`).
+ */
+function sharedStringText(value: string): string {
+  return xmlText(value).replace(/_(?=x[0-9A-Fa-f]{4}_)/g, '_x005F_');
+}
+
 const CONTENT_TYPES =
   XML_DECLARATION +
   '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
@@ -180,7 +188,10 @@ export function xlsxWorkbook(sheet: XlsxSheet): Uint8Array {
     XML_DECLARATION +
     `<sst xmlns="${MAIN_NS}" count="${stringCount}" uniqueCount="${strings.length}">` +
     strings
-      .map((value) => `<si><t xml:space="preserve">${xmlText(value)}</t></si>`)
+      .map(
+        (value) =>
+          `<si><t xml:space="preserve">${sharedStringText(value)}</t></si>`,
+      )
       .join('') +
     '</sst>';
 

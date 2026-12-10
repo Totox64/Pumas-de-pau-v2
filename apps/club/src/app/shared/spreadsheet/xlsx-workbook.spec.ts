@@ -64,6 +64,13 @@ describe('xlsxWorkbook', () => {
     ]);
   });
 
+  it('garde tel quel un texte qui ressemble à un échappement _xHHHH_', () => {
+    const values = ['_x0041_', 'a_x00e9_b', '_x_', '__x0041__'];
+    expect(readXlsx(xlsxWorkbook({ name: 'S', rows: [values] })).rows).toEqual([
+      values,
+    ]);
+  });
+
   it('ajuste la largeur des colonnes au contenu, bornée', () => {
     const workbook = readXlsx(
       xlsxWorkbook({
