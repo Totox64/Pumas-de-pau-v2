@@ -233,8 +233,8 @@ courant**, pas l'historique du raisonnement.
 - **Décision** : porte sur le service worker de l'**espace club**
   (`apps/club`), la vitrine n'en a pas (DT-009). Appels API jamais mis en
   cache (toujours le réseau) ; **cache-first** sur les assets versionnés
-  (JS/CSS/fonts/icônes), préchargés sauf les chunks d'export du bureau (notes
-  de frais DT-068, comptes DT-070) ; invalidation à chaque déploiement par le
+  (JS/CSS/fonts/icônes), préchargés sauf les chunks d'export du bureau (DT-068, DT-070 ; leurs
+  dépendances communes restent préchargées) ; invalidation à chaque déploiement par le
   mécanisme standard (`ngsw.json` régénéré avec hashes), sans dispositif ad hoc. Pas d'usage
   hors-ligne des données au-delà de l'app shell. Une nouvelle version prête
   (ou la version en cours irrécupérable) est signalée par une snack-bar
