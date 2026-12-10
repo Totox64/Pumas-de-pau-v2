@@ -27,7 +27,8 @@ import type { AccountDto, TeamDto, UserDto } from '@pumas/shared-contracts';
 import { AuthService } from '../../core/auth/auth.service';
 import { SnackService } from '../../shared/snack-bar/snack.service';
 import { Accounts } from './accounts';
-import { accountsCsv } from './accounts-csv';
+import { readXlsx } from '../../shared/spreadsheet/testing';
+import { XLSX_MIME_TYPE } from '../../shared/spreadsheet/xlsx-workbook';
 
 const ME: UserDto = {
   id: 'me',
@@ -438,14 +439,14 @@ describe('Comptes (page bureau-admin)', () => {
     expect(el.querySelectorAll('[data-testid="account-row"]')).toHaveLength(1);
   });
 
-  describe('export CSV', () => {
+  describe('export Excel', () => {
     const realCreate = URL.createObjectURL;
     const realRevoke = URL.revokeObjectURL;
     let createObjectURL: ReturnType<typeof vi.fn>;
     let click: ReturnType<typeof vi.spyOn>;
 
     beforeEach(() => {
-      createObjectURL = vi.fn(() => 'blob:csv');
+      createObjectURL = vi.fn(() => 'blob:xlsx');
       URL.createObjectURL =
         createObjectURL as unknown as typeof URL.createObjectURL;
       URL.revokeObjectURL = vi.fn() as unknown as typeof URL.revokeObjectURL;
@@ -464,22 +465,18 @@ describe('Comptes (page bureau-admin)', () => {
     });
 
     const exportButton = (el: HTMLElement) =>
-      el.querySelector('[data-testid="export-csv"]') as HTMLButtonElement;
+      el.querySelector('[data-testid="export-xlsx"]') as HTMLButtonElement;
 
-    /** jsdom's Blob has no `text()`; the BOM is kept to compare it. */
-    const blobText = (blob: Blob) =>
-      new Promise<string>((resolve) => {
+    /** jsdom's Blob has no `arrayBuffer()`. */
+    const blobBytes = (blob: Blob) =>
+      new Promise<Uint8Array>((resolve) => {
         const reader = new FileReader();
         reader.onload = () =>
-          resolve(
-            new TextDecoder('utf-8', { ignoreBOM: true }).decode(
-              reader.result as ArrayBuffer,
-            ),
-          );
+          resolve(new Uint8Array(reader.result as ArrayBuffer));
         reader.readAsArrayBuffer(blob);
       });
 
-    it('« Exporter (CSV) » : bouton contour à droite de la recherche, inactif tant que la liste n’est pas chargée', () => {
+    it('« Exporter (Excel) » : bouton contour à droite de la recherche, inactif tant que la liste n’est pas chargée', () => {
       const { el, flushAccounts } = setup(vi.fn(), {}, { deferAccounts: true });
       const button = exportButton(el);
       expect(button.parentElement?.matches('.page__actions')).toBe(true);
@@ -490,7 +487,7 @@ describe('Comptes (page bureau-admin)', () => {
       expect(button.querySelector('mat-icon')?.textContent?.trim()).toBe(
         'download',
       );
-      expect(button.textContent).toContain('Exporter (CSV)');
+      expect(button.textContent).toContain('Exporter (Excel)');
       expect(button.disabled).toBe(true);
       flushAccounts();
       expect(exportButton(el).disabled).toBe(false);
@@ -505,19 +502,64 @@ describe('Comptes (page bureau-admin)', () => {
       expect(exportButton(el).disabled).toBe(true);
     });
 
-    it('exporte tous les comptes chargés, quels que soient le filtre et la recherche', async () => {
+    it('lance l’export au clic', () => {
       const { el, fixture } = setup();
+      const exportXlsx = vi
+        .spyOn(
+          fixture.componentInstance as unknown as {
+            exportXlsx: () => Promise<void>;
+          },
+          'exportXlsx',
+        )
+        .mockResolvedValue(undefined);
+      exportButton(el).click();
+      expect(exportXlsx).toHaveBeenCalledTimes(1);
+    });
+
+    it('est inactif pendant la fabrication du fichier', () => {
+      const { el, fixture } = setup();
+      fixture.componentInstance['exporting'].set(true);
+      fixture.detectChanges();
+      expect(exportButton(el).disabled).toBe(true);
+    });
+
+    it('exporte tous les comptes chargés, quels que soient le filtre et la recherche', async () => {
+      const { fixture } = setup();
       const c = fixture.componentInstance;
       c['setFilter']('sans-role');
       c['search'].set('laborde');
       fixture.detectChanges();
-      exportButton(el).click();
+      await c['exportXlsx']();
       expect(click).toHaveBeenCalledTimes(1);
       const link = click.mock.contexts[0] as HTMLAnchorElement;
-      expect(link.download).toBe(`comptes-${clubToday()}.csv`);
+      expect(link.download).toBe(`comptes-${clubToday()}.xlsx`);
       const blob = createObjectURL.mock.calls[0][0] as Blob;
-      expect(blob.type).toBe('text/csv;charset=utf-8');
-      expect(await blobText(blob)).toBe(accountsCsv(ACCOUNTS));
+      expect(blob.type).toBe(XLSX_MIME_TYPE);
+      const { rows } = readXlsx(await blobBytes(blob));
+      expect(rows).toHaveLength(ACCOUNTS.length + 1);
+      expect(c['exporting']()).toBe(false);
+    });
+
+    it('signale l’échec quand le module d’export ne se charge pas', async () => {
+      vi.resetModules();
+      vi.doMock('./accounts-xlsx', () => {
+        throw new Error('chunk');
+      });
+      onTestFinished(() => {
+        vi.doUnmock('./accounts-xlsx');
+        vi.resetModules();
+      });
+      const { fixture, snack } = setup();
+      const c = fixture.componentInstance;
+      await c['exportXlsx']();
+      expect(click).not.toHaveBeenCalled();
+      expect(snack.show).toHaveBeenCalledWith({
+        kind: 'error',
+        message: 'Impossible de générer l’export.',
+        closable: true,
+        duration: 4000,
+      });
+      expect(c['exporting']()).toBe(false);
     });
   });
 

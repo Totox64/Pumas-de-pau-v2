@@ -21,12 +21,12 @@
     mat-stroked-button
     type="button"
     class="accounts__export"
-    data-testid="export-csv"
-    [disabled]="!accountsLoaded()"
-    (click)="exportCsv()"
+    data-testid="export-xlsx"
+    [disabled]="!accountsLoaded() || exporting()"
+    (click)="exportXlsx()"
   >
     <mat-icon>download</mat-icon>
-    Exporter (CSV)
+    Exporter (Excel)
   </button>
 
   <div class="accounts">
