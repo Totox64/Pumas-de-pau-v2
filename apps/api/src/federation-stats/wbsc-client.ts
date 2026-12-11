@@ -6,11 +6,14 @@ import type { StatFamily } from '@pumas/shared-contracts';
  * - Calls only go to `WBSC_ORIGIN`; any other origin is refused unsent.
  * - A redirect is never followed (a 3xx is a failure), every call is bounded
  *   by `WBSC_FETCH_TIMEOUT_MS` and identifies the club.
+ * - A body is read up to `WBSC_MAX_BODY_BYTES` only; the body of an error
+ *   answer is never read.
  * - A site response body is never relayed nor logged: only the step and the
  *   HTTP status or error class are.
  */
 
 export const WBSC_FETCH_TIMEOUT_MS = 5_000;
+export const WBSC_MAX_BODY_BYTES = 2 * 1024 * 1024;
 export const WBSC_ORIGIN = 'https://ffbs.wbsc.org';
 /** Hosts a kept link may point to (never called). */
 export const WBSC_LINK_HOSTS = ['ffbs.wbsc.org', 'www.wbsc.org'] as const;
@@ -136,6 +139,7 @@ async function call(url: URL, step: string): Promise<Response> {
     throw new WbscError('unreachable', step);
   }
   if (!response.ok) {
+    discard(response.body);
     console.error(`wbsc: ${step} refusé`, response.status);
     throw new WbscError(
       response.status === 404 ? 'not-found' : 'unreachable',
@@ -145,16 +149,52 @@ async function call(url: URL, step: string): Promise<Response> {
   return response;
 }
 
+/**
+ * Releases a body that will not be read. Not awaited: cancelling one branch
+ * of a teed body only settles once every branch is cancelled.
+ */
+function discard(body: ReadableStream | ReadableStreamDefaultReader | null) {
+  void body?.cancel().catch(() => undefined);
+}
+
+function tooLarge(step: string): WbscError {
+  console.error(`wbsc: ${step} réponse trop volumineuse`);
+  return new WbscError('format', step);
+}
+
+/**
+ * Reads the body as UTF-8 text, refusing (`format`) one announced or found
+ * larger than `WBSC_MAX_BODY_BYTES`: the reading stops there.
+ */
 export async function fetchWbscText(url: URL, step: string): Promise<string> {
   const response = await call(url, step);
-  try {
-    return await response.text();
-  } catch (cause) {
-    console.error(
-      `wbsc: ${step} lecture interrompue`,
-      cause instanceof Error ? cause.name : 'erreur inconnue',
-    );
-    throw new WbscError('unreachable', step);
+  if (Number(response.headers.get('content-length')) > WBSC_MAX_BODY_BYTES) {
+    discard(response.body);
+    throw tooLarge(step);
+  }
+  if (!response.body) return '';
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let size = 0;
+  let text = '';
+  for (;;) {
+    let chunk: ReadableStreamReadResult<Uint8Array>;
+    try {
+      chunk = await reader.read();
+    } catch (cause) {
+      console.error(
+        `wbsc: ${step} lecture interrompue`,
+        cause instanceof Error ? cause.name : 'erreur inconnue',
+      );
+      throw new WbscError('unreachable', step);
+    }
+    if (chunk.done) return text + decoder.decode();
+    size += chunk.value.byteLength;
+    if (size > WBSC_MAX_BODY_BYTES) {
+      discard(reader);
+      throw tooLarge(step);
+    }
+    text += decoder.decode(chunk.value, { stream: true });
   }
 }
 

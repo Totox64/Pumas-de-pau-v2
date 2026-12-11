@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   WBSC_FETCH_TIMEOUT_MS,
+  WBSC_MAX_BODY_BYTES,
   WBSC_USER_AGENT,
   WbscError,
   careerUrl,
@@ -16,6 +17,27 @@ import {
 import { fakeWbsc, fixture } from './testing/fake-wbsc';
 
 const ref = { eventSlug: '2026-championnat-r1-baseball', wbscTeamId: '42023' };
+const CHUNK_BYTES = 256 * 1024;
+
+/** A body that never ends (256 KiB per read) and tells whether it was cancelled. */
+function endlessBody() {
+  let sent = 0;
+  let cancelled = false;
+  const stream = new ReadableStream<Uint8Array>(
+    {
+      pull(controller) {
+        sent += CHUNK_BYTES;
+        controller.enqueue(new Uint8Array(CHUNK_BYTES).fill(0x20));
+      },
+      cancel() {
+        cancelled = true;
+      },
+    },
+    // Nothing is pulled before a read.
+    { highWaterMark: 0 },
+  );
+  return { stream, bytesSent: () => sent, cancelled: () => cancelled };
+}
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -116,6 +138,79 @@ describe('appels bornés', () => {
       });
       fake.restore();
     }
+  });
+
+  it('n’ouvre pas le corps d’une réponse en erreur', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const body = endlessBody();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(body.stream, { status: 503 })),
+    );
+
+    await expect(fetchWbscText(teamPageUrl(ref), 'team')).rejects.toMatchObject(
+      { failure: 'unreachable' },
+    );
+    expect(body.cancelled()).toBe(true);
+    expect(body.bytesSent()).toBe(0);
+  });
+
+  it('refuse en « format » une réponse annoncée au-delà de 2 Mo, sans la lire', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    expect(WBSC_MAX_BODY_BYTES).toBe(2 * 1024 * 1024);
+    const body = endlessBody();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        async () =>
+          new Response(body.stream, {
+            headers: { 'content-length': String(WBSC_MAX_BODY_BYTES + 1) },
+          }),
+      ),
+    );
+
+    await expect(fetchWbscText(teamPageUrl(ref), 'team')).rejects.toMatchObject(
+      { failure: 'format' },
+    );
+    expect(body.cancelled()).toBe(true);
+    expect(body.bytesSent()).toBe(0);
+  });
+
+  it('cesse de lire en « format » un corps qui dépasse 2 Mo', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const body = endlessBody();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(body.stream)),
+    );
+
+    await expect(fetchWbscJson(teamPageUrl(ref), 'team')).rejects.toMatchObject(
+      { failure: 'format' },
+    );
+    expect(body.cancelled()).toBe(true);
+    expect(body.bytesSent()).toBeLessThanOrEqual(
+      WBSC_MAX_BODY_BYTES + 2 * CHUNK_BYTES,
+    );
+  });
+
+  it('lit en entier un corps de 2 Mo tout juste, découpé en morceaux', async () => {
+    const text = 'é'.repeat(WBSC_MAX_BODY_BYTES / 2);
+    const bytes = new TextEncoder().encode(text);
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        // Splits inside a two-byte character on purpose.
+        for (let i = 0; i < bytes.length; i += 333_333) {
+          controller.enqueue(bytes.slice(i, i + 333_333));
+        }
+        controller.close();
+      },
+    });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(stream)),
+    );
+
+    await expect(fetchWbscText(teamPageUrl(ref), 'team')).resolves.toBe(text);
   });
 
   it('lit un JSON, et refuse un JSON illisible en « format »', async () => {
