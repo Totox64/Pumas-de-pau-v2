@@ -32,6 +32,7 @@ import { InstallationService } from './core/pwa/installation.service';
 import { CoachedTeamsService } from './core/teams/coached-teams.service';
 import { FROM_MY_TEAMS } from './pages/my-teams/my-teams-link';
 import { AccountMenu } from './shared/account-menu/account-menu';
+import { NavScroller } from './shared/nav-scroller/nav-scroller';
 
 /** Maximum number of named role badges displayed inline. */
 const MAX_VISIBLE_ROLE_BADGES = 2;
@@ -43,16 +44,17 @@ const ROSTER_PATH = /^\/referentiel\/equipes\/([^/?#]+)\/effectif(?:$|[?#])/;
  * Root component: mobile-first app shell (DT-009/010, theme guide §E).
  *
  * Two layouts driven by `BreakpointObserver` (Angular CDK):
- * - **extended** (>= 960 px): black top bar, lockup, inline navigation links,
- *   account area (role badges, email, logout). No side menu in the DOM.
+ * - **extended** (>= 960 px): black top bar, lockup, navigation links that
+ *   scroll with chevrons when they do not fit (`app-nav-scroller`), account
+ *   area (role badges, first and last name). No side menu in the DOM.
  * - **compact** (< 960 px): hamburger + page title + badges in the bar; an
  *   overlaying `mat-sidenav` (`over`) carrying the links and, at the bottom,
- *   the email and logout.
- * In both layouts, the email opens an account menu ("Mon compte", access to
- * `/notifications`): `app-account-menu` (`shared/account-menu`), lazy-loaded
- * via `@defer (on idle)` in `app.html` to keep
+ *   the first and last name.
+ * In both layouts, the name opens the account menu ("Mon compte": profile,
+ * notifications, logout last): `app-account-menu` (`shared/account-menu`),
+ * lazy-loaded via `@defer (on idle)` in `app.html` to keep
  * `MatMenu`/`MatMenuTrigger`/`MatMenuItem` out of the initial bundle (DT-022);
- * the `@placeholder` shows the email as plain text while loading.
+ * the `@placeholder` shows the name as plain text while loading.
  * No business page here: the `router-outlet` hosts the screens.
  */
 @Component({
@@ -70,6 +72,7 @@ const ROSTER_PATH = /^\/referentiel\/equipes\/([^/?#]+)\/effectif(?:$|[?#])/;
     MatIconModule,
     MatIconButton,
     MatBadge,
+    NavScroller,
     // Used only inside `@defer` blocks (role badges tooltips): lazy chunk
     // with the CDK Overlay, out of the initial bundle (DT-022).
     MatTooltip,
@@ -235,9 +238,11 @@ export class App {
   /** Title of the current route (compact bar). */
   protected readonly pageTitle = this.pageTitleStrategy.pageTitle;
 
-  protected readonly email = computed(
-    () => this.auth.currentUser()?.email ?? null,
-  );
+  /** "Prénom Nom" of the account menu trigger (truncated by CSS). */
+  protected readonly displayName = computed(() => {
+    const user = this.auth.currentUser();
+    return user ? `${user.firstName} ${user.lastName}`.trim() : null;
+  });
 
   /** Labels of the roles held, display order Bureau · Admin officiels · Coach · Officiel · Joueur. */
   protected readonly roleBadges = computed(() =>

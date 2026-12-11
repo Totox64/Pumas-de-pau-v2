@@ -6,8 +6,11 @@
   [matMenuTriggerFor]="menu"
   (menuOpened)="menuOpen.set(true)"
 >
-  <span class="account-menu__email" data-testid="account-email"
-    >{{ email() }}</span
+  <span
+    class="account-menu__name"
+    data-testid="account-name"
+    [attr.title]="name()"
+    >{{ name() }}</span
   >
   <mat-icon>{{ menuOpen() ? 'expand_less' : 'expand_more' }}</mat-icon>
 </button>
@@ -37,4 +40,15 @@
     <mat-icon>notifications</mat-icon>
     <span>Notifications</span>
   </a>
+  <button
+    mat-menu-item
+    type="button"
+    data-testid="account-menu-logout"
+    [disabled]="loggingOut()"
+    [attr.aria-busy]="loggingOut() || null"
+    (click)="logoutRequested.emit()"
+  >
+    <mat-icon>logout</mat-icon>
+    <span>Déconnexion</span>
+  </button>
 </mat-menu>

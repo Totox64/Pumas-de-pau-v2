@@ -388,8 +388,9 @@ compte au plus, supprimées avec le compte).
   tooltip (survol souris, focus clavier, appui long tactile) et en
   `aria-label` — un seul rôle en compact sans bouton « Installer » affiche
   toujours son badge nommé seul.
-  Déconnexion/connexion depuis la barre en étendu, depuis le pied du menu
-  latéral en compact. Le titre de la page courante (barre compacte + onglet
+  Déconnexion via le menu « Mon compte » (« Prénom Nom ») de la barre en
+  étendu ou du pied du menu latéral en compact ; connexion par le bouton
+  « Connexion » aux mêmes emplacements. Le titre de la page courante (barre compacte + onglet
   navigateur « Titre · Pumas de Pau ») vient de
   `core/navigation/page-title.strategy.ts` (`PageTitleStrategy`), qui lit la
   propriété `title` de chaque route.
@@ -430,7 +431,7 @@ compte au plus, supprimées avec le compte).
   `/login`. Le bureau est informé de l'inscription (notification push) et
   attribue ensuite les rôles depuis `/comptes`.
 - **Se connecter / se déconnecter** : `POST /auth/login` /
-  `POST /auth/logout` (ou écrans `/login`, bouton déconnexion du shell). Un
+  `POST /auth/logout` (ou écrans `/login`, entrée « Déconnexion » du menu « Mon compte » du shell). Un
   utilisateur renvoyé vers `/login` par une garde revient, après connexion, sur
   la page demandée (ex. un `bureau-admin` à la session expirée qui clique sur
   la notification « nouveau compte » retrouve `/comptes?filtre=sans-role`).
@@ -539,4 +540,4 @@ compte au plus, supprimées avec le compte).
   rôle.
 
 ## Dernière mise à jour
-2026-12-09
+2026-12-11

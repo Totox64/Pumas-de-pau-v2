@@ -1,0 +1,71 @@
+// Horizontal scroller of the extended bar links (theme guide §E). Theme
+// tokens only (DT-031): the chevrons sit on a fade of the bar color.
+:host {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  align-items: center;
+}
+
+.nav-scroller {
+  &__viewport {
+    flex: 1;
+    min-width: 0;
+    overflow-x: auto;
+    overflow-y: hidden;
+    // A horizontal swipe ending at either end does not chain to the page
+    // (nor trigger the browser's back/forward swipe).
+    overscroll-behavior-x: contain;
+    // Native scrolling (touch, trackpad, keyboard focus) without a visible
+    // scrollbar: the chevrons signal the hidden links.
+    scrollbar-width: none;
+    // Room for the links' focus ring and gold underline, clipped otherwise
+    // by the scrolling box.
+    padding: var(--space-2);
+    margin: calc(var(--space-2) * -1);
+
+    &::-webkit-scrollbar {
+      display: none;
+    }
+  }
+
+  &__track {
+    display: flex;
+    align-items: center;
+    gap: var(--space-6);
+    width: max-content;
+  }
+
+  &__arrow {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    width: 40px;
+    padding: 0;
+    border: none;
+    color: var(--nav-item);
+    cursor: pointer;
+
+    &:hover {
+      color: var(--white);
+    }
+
+    // Over the viewport's focus-ring padding too, so no cut link shows
+    // beside the fade.
+    &--start {
+      left: calc(var(--space-2) * -1);
+      justify-content: flex-start;
+      background: linear-gradient(to right, var(--black) 55%, transparent);
+    }
+
+    &--end {
+      right: calc(var(--space-2) * -1);
+      justify-content: flex-end;
+      background: linear-gradient(to left, var(--black) 55%, transparent);
+    }
+  }
+}

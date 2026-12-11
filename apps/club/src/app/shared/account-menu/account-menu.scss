@@ -1,14 +1,14 @@
-// Bouton email + menu de compte du shell (maquette écran 01). Composant
-// différé (`@defer`, DT-022) : styles autonomes, tokens de charte globaux
-// (`_brand-tokens.scss`), pas de dépendance à `app.scss` (composant à part).
-// Le `@placeholder` d'`app.html` reprend `.app-shell__email` (app.scss)
-// pour un rendu identique avant hydratation ; les valeurs ici sont
-// dupliquées à l'identique côté bouton hydraté.
+// Shell name button (first and last name) + account menu (design screen 01).
+// Deferred component (`@defer`, DT-022): self-contained styles, global theme
+// tokens (`_brand-tokens.scss`), no dependency on `app.scss` (separate
+// component). The `@placeholder` of `app.html` uses `.app-shell__account-name`
+// (app.scss) for an identical rendering before hydration; the values here are
+// duplicated as is on the hydrated button.
 //
-// `ViewEncapsulation.None` (voir account-menu.ts) : le sélecteur `:host`
-// n'est traité (transformé, scopé) que sous encapsulation `Emulated` — en
-// `None` il serait émis tel quel, invalide hors Shadow DOM réel. On cible
-// donc directement le nom de balise du composant.
+// `ViewEncapsulation.None` (see account-menu.ts): the `:host` selector is only
+// processed (rewritten, scoped) under `Emulated` encapsulation; under `None`
+// it would be emitted as is, invalid outside a real Shadow DOM. The
+// component's tag name is therefore targeted directly.
 app-account-menu {
   display: contents;
 }
@@ -20,8 +20,8 @@ app-account-menu {
     gap: 4px;
     flex: none;
     max-width: 100%;
-    // Maquette écran 01 (barre étendue) : 6/6/6/10 px, chevron collé au
-    // bord droit hors de la zone d'ellipse.
+    // Design screen 01 (extended bar): 6/6/6/10 px, chevron against the
+    // right edge, outside the ellipsis area.
     padding: 6px 6px 6px 10px;
     border: none;
     border-radius: var(--radius-card);
@@ -49,7 +49,7 @@ app-account-menu {
       outline-offset: var(--space-1);
     }
 
-    // Pied du drawer compact : zone tactile 44 px sans agrandir le texte.
+    // Compact drawer footer: 44 px touch target without enlarging the text.
     &--drawer {
       min-height: 44px;
       padding: 0 var(--space-2);
@@ -57,7 +57,7 @@ app-account-menu {
     }
   }
 
-  &__email {
+  &__name {
     font-size: 14px;
     color: var(--nav-item);
     max-width: 220px;
@@ -66,16 +66,16 @@ app-account-menu {
     text-overflow: ellipsis;
   }
 
-  &__trigger--drawer &__email {
+  &__trigger--drawer &__name {
     font-size: 13px;
     color: var(--grey-400);
     max-width: 100%;
   }
 
-  // --- Panneau (tokens --mat-menu-*, aucun style Material par défaut) -----
-  // Atteint réellement le `<div class="mat-mdc-menu-panel">` du CDK Overlay
-  // grâce à `ViewEncapsulation.None` (account-menu.ts) : sans ça, ces règles
-  // ne s'appliquaient jamais (panneau hors de la vue de ce composant).
+  // --- Panel (--mat-menu-* tokens, no default Material style) -------------
+  // Actually reaches the CDK Overlay `<div class="mat-mdc-menu-panel">`
+  // thanks to `ViewEncapsulation.None` (account-menu.ts): without it, these
+  // rules never applied (the panel is outside this component's view).
   &__panel {
     --mat-menu-container-color: var(--black);
     --mat-menu-container-shape: 4px;
@@ -113,7 +113,7 @@ app-account-menu {
     }
   }
 
-  // Sur-titre « Mon compte » : étiquette majuscules grise (charte §H).
+  // "Mon compte" overline: grey uppercase label (theme guide §H).
   &__panel-title {
     display: block;
     padding: var(--space-2) var(--space-4) var(--space-1);

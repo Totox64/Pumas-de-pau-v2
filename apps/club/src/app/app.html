@@ -11,146 +11,165 @@
     [opened]="drawerOpened()"
     (openedChange)="setDrawerOpened($event)"
   >
-    <a routerLink="/" class="app-shell__drawer-brand" (click)="closeDrawer()">
-      <img
-        src="/theme/logo/pumas-lockup-dark.svg"
-        alt="Pumas de Pau"
-        class="app-shell__logo"
-      />
-    </a>
+    <!-- Full-height column inside Material's inner container: the footer
+         sits at the bottom of the side menu. -->
+    <div class="app-shell__drawer-body">
+      <a routerLink="/" class="app-shell__drawer-brand" (click)="closeDrawer()">
+        <img
+          src="/theme/logo/pumas-lockup-dark.svg"
+          alt="Pumas de Pau"
+          class="app-shell__logo"
+        />
+      </a>
 
-    @if (hasNavigation()) {
-    <mat-nav-list data-testid="session-nav" aria-label="Navigation principale">
-      @if (hasAnyRole()) {
-      <a
-        mat-list-item
-        routerLink="/boutique"
-        routerLinkActive="app-shell__nav-link--active"
-        ariaCurrentWhenActive="page"
-        data-testid="nav-shop"
-        (click)="closeDrawer()"
+      @if (hasNavigation()) {
+      <mat-nav-list
+        data-testid="session-nav"
+        aria-label="Navigation principale"
       >
-        Boutique
-      </a>
-      } @if (isBureauAdmin()) {
-      <a
-        mat-list-item
-        routerLink="/bureau-admin"
-        [class.app-shell__nav-link--active]="isBureauSectionActive()"
-        [attr.aria-current]="bureauAriaCurrent()"
-        (click)="closeDrawer()"
-      >
-        Bureau admin
-      </a>
-      <a
-        mat-list-item
-        routerLink="/comptes"
-        routerLinkActive="app-shell__nav-link--active"
-        ariaCurrentWhenActive="page"
-        data-testid="nav-accounts"
-        (click)="closeDrawer()"
-      >
-        Comptes
-      </a>
-      } @if (canSeeEvents()) {
-      <a
-        mat-list-item
-        routerLink="/evenements"
-        routerLinkActive="app-shell__nav-link--active"
-        ariaCurrentWhenActive="page"
-        data-testid="nav-events"
-        (click)="closeDrawer()"
-      >
-        Événements
-      </a>
-      } @if (isCoach()) {
-      <a
-        mat-list-item
-        [routerLink]="myTeamsEntry().link"
-        [queryParams]="myTeamsEntry().queryParams"
-        [class.app-shell__nav-link--active]="isMyTeamsSectionActive()"
-        [attr.aria-current]="myTeamsAriaCurrent()"
-        data-testid="nav-my-teams"
-        (click)="closeDrawer()"
-      >
-        {{ myTeamsEntry().label }}
-      </a>
-      <a
-        mat-list-item
-        routerLink="/notes-de-frais"
-        routerLinkActive="app-shell__nav-link--active"
-        ariaCurrentWhenActive="page"
-        data-testid="nav-expense-reports"
-        (click)="closeDrawer()"
-      >
-        Notes de frais
-      </a>
-      } @if (isOfficialAdmin()) {
-      <a
-        mat-list-item
-        routerLink="/officiels"
-        routerLinkActive="app-shell__nav-link--active"
-        ariaCurrentWhenActive="page"
-        data-testid="nav-officials"
-        (click)="closeDrawer()"
-      >
-        Officiels
-      </a>
-      } @if (canSeeAttendanceRates()) {
-      <a
-        mat-list-item
-        routerLink="/presences"
-        routerLinkActive="app-shell__nav-link--active"
-        ariaCurrentWhenActive="page"
-        data-testid="nav-attendance"
-        (click)="closeDrawer()"
-      >
-        Présences
-      </a>
+        @if (hasAnyRole()) {
+        <a
+          mat-list-item
+          routerLink="/boutique"
+          routerLinkActive="app-shell__nav-link--active"
+          ariaCurrentWhenActive="page"
+          data-testid="nav-shop"
+          (click)="closeDrawer()"
+        >
+          Boutique
+        </a>
+        } @if (isBureauAdmin()) {
+        <a
+          mat-list-item
+          routerLink="/bureau-admin"
+          [class.app-shell__nav-link--active]="isBureauSectionActive()"
+          [attr.aria-current]="bureauAriaCurrent()"
+          (click)="closeDrawer()"
+        >
+          Bureau admin
+        </a>
+        <a
+          mat-list-item
+          routerLink="/comptes"
+          routerLinkActive="app-shell__nav-link--active"
+          ariaCurrentWhenActive="page"
+          data-testid="nav-accounts"
+          (click)="closeDrawer()"
+        >
+          Comptes
+        </a>
+        } @if (canSeeEvents()) {
+        <a
+          mat-list-item
+          routerLink="/evenements"
+          routerLinkActive="app-shell__nav-link--active"
+          ariaCurrentWhenActive="page"
+          data-testid="nav-events"
+          (click)="closeDrawer()"
+        >
+          Événements
+        </a>
+        } @if (isCoach()) {
+        <a
+          mat-list-item
+          [routerLink]="myTeamsEntry().link"
+          [queryParams]="myTeamsEntry().queryParams"
+          [class.app-shell__nav-link--active]="isMyTeamsSectionActive()"
+          [attr.aria-current]="myTeamsAriaCurrent()"
+          data-testid="nav-my-teams"
+          (click)="closeDrawer()"
+        >
+          {{ myTeamsEntry().label }}
+        </a>
+        <a
+          mat-list-item
+          routerLink="/notes-de-frais"
+          routerLinkActive="app-shell__nav-link--active"
+          ariaCurrentWhenActive="page"
+          data-testid="nav-expense-reports"
+          (click)="closeDrawer()"
+        >
+          Notes de frais
+        </a>
+        } @if (isOfficialAdmin()) {
+        <a
+          mat-list-item
+          routerLink="/officiels"
+          routerLinkActive="app-shell__nav-link--active"
+          ariaCurrentWhenActive="page"
+          data-testid="nav-officials"
+          (click)="closeDrawer()"
+        >
+          Officiels
+        </a>
+        } @if (canSeeAttendanceRates()) {
+        <a
+          mat-list-item
+          routerLink="/presences"
+          routerLinkActive="app-shell__nav-link--active"
+          ariaCurrentWhenActive="page"
+          data-testid="nav-attendance"
+          (click)="closeDrawer()"
+        >
+          Présences
+        </a>
+        }
+      </mat-nav-list>
       }
-    </mat-nav-list>
-    }
 
-    <div class="app-shell__drawer-footer">
-      @if (auth.isAuthenticated()) {
-      <!-- Deferred account menu (DT-022): MatMenu kept out of the initial bundle. -->
-      @defer (on idle) {
-      <app-account-menu
-        variant="drawer"
-        [email]="email()"
-        (navigated)="closeDrawer()"
-      />
-      } @placeholder {
-      <span class="app-shell__email" data-testid="account-email"
-        >{{ email() }}</span
-      >
-      }
-      <button
-        type="button"
-        class="app-shell__session-button"
-        data-testid="logout"
-        [disabled]="loggingOut()"
-        [attr.aria-busy]="loggingOut() || null"
-        (click)="logout()"
-      >
-        Déconnexion
-      </button>
-      @if (logoutError(); as message) {
-      <span
-        class="app-shell__logout-error"
-        role="alert"
-        data-testid="logout-error"
-        >{{ message }}</span
-      >
-      } } @else {
-      <a
-        routerLink="/login"
-        class="app-shell__session-button"
-        (click)="closeDrawer()"
-      >
-        Connexion
-      </a>
-      }
+      <div class="app-shell__drawer-footer">
+        @if (auth.isAuthenticated()) {
+        <!-- Deferred account menu (DT-022): MatMenu kept out of the initial bundle. -->
+        @defer (on idle) {
+        <app-account-menu
+          variant="drawer"
+          [name]="displayName()"
+          [loggingOut]="loggingOut()"
+          (navigated)="closeDrawer()"
+          (logoutRequested)="logout()"
+        />
+        } @placeholder {
+        <span
+          class="app-shell__account-name"
+          data-testid="account-name"
+          [attr.title]="displayName()"
+          >{{ displayName() }}</span
+        >
+        } @error {
+        <!-- Menu chunk failed to load: logout stays reachable. -->
+        <span
+          class="app-shell__account-name"
+          data-testid="account-name"
+          [attr.title]="displayName()"
+          >{{ displayName() }}</span
+        >
+        <button
+          type="button"
+          class="app-shell__session-button"
+          data-testid="logout-fallback"
+          [disabled]="loggingOut()"
+          [attr.aria-busy]="loggingOut() || null"
+          (click)="logout()"
+        >
+          Déconnexion
+        </button>
+        } @if (logoutError(); as message) {
+        <span
+          class="app-shell__logout-error"
+          role="alert"
+          data-testid="logout-error"
+          >{{ message }}</span
+        >
+        } } @else {
+        <a
+          routerLink="/login"
+          class="app-shell__session-button"
+          (click)="closeDrawer()"
+        >
+          Connexion
+        </a>
+        }
+      </div>
     </div>
   </mat-sidenav>
   }
@@ -191,85 +210,88 @@
           data-testid="session-nav"
           aria-label="Navigation principale"
         >
-          @if (hasAnyRole()) {
-          <a
-            routerLink="/boutique"
-            routerLinkActive="app-shell__nav-link--active"
-            ariaCurrentWhenActive="page"
-            class="app-shell__nav-link"
-            data-testid="nav-shop"
-          >
-            Boutique
-          </a>
-          } @if (isBureauAdmin()) {
-          <a
-            routerLink="/bureau-admin"
-            [class.app-shell__nav-link--active]="isBureauSectionActive()"
-            [attr.aria-current]="bureauAriaCurrent()"
-            class="app-shell__nav-link"
-          >
-            Bureau admin
-          </a>
-          <a
-            routerLink="/comptes"
-            routerLinkActive="app-shell__nav-link--active"
-            ariaCurrentWhenActive="page"
-            class="app-shell__nav-link"
-            data-testid="nav-accounts"
-          >
-            Comptes
-          </a>
-          } @if (canSeeEvents()) {
-          <a
-            routerLink="/evenements"
-            routerLinkActive="app-shell__nav-link--active"
-            ariaCurrentWhenActive="page"
-            class="app-shell__nav-link"
-            data-testid="nav-events"
-          >
-            Événements
-          </a>
-          } @if (isCoach()) {
-          <a
-            [routerLink]="myTeamsEntry().link"
-            [queryParams]="myTeamsEntry().queryParams"
-            [class.app-shell__nav-link--active]="isMyTeamsSectionActive()"
-            [attr.aria-current]="myTeamsAriaCurrent()"
-            class="app-shell__nav-link"
-            data-testid="nav-my-teams"
-          >
-            {{ myTeamsEntry().label }}
-          </a>
-          <a
-            routerLink="/notes-de-frais"
-            routerLinkActive="app-shell__nav-link--active"
-            ariaCurrentWhenActive="page"
-            class="app-shell__nav-link"
-            data-testid="nav-expense-reports"
-          >
-            Notes de frais
-          </a>
-          } @if (isOfficialAdmin()) {
-          <a
-            routerLink="/officiels"
-            routerLinkActive="app-shell__nav-link--active"
-            ariaCurrentWhenActive="page"
-            class="app-shell__nav-link"
-            data-testid="nav-officials"
-          >
-            Officiels
-          </a>
-          } @if (canSeeAttendanceRates()) {
-          <a
-            routerLink="/presences"
-            routerLinkActive="app-shell__nav-link--active"
-            ariaCurrentWhenActive="page"
-            class="app-shell__nav-link"
-            data-testid="nav-attendance"
-          >
-            Présences
-          </a>
-          }
+          <!-- Links scroll with chevrons when they do not fit (theme §E). -->
+          <app-nav-scroller>
+            @if (hasAnyRole()) {
+            <a
+              routerLink="/boutique"
+              routerLinkActive="app-shell__nav-link--active"
+              ariaCurrentWhenActive="page"
+              class="app-shell__nav-link"
+              data-testid="nav-shop"
+            >
+              Boutique
+            </a>
+            } @if (isBureauAdmin()) {
+            <a
+              routerLink="/bureau-admin"
+              [class.app-shell__nav-link--active]="isBureauSectionActive()"
+              [attr.aria-current]="bureauAriaCurrent()"
+              class="app-shell__nav-link"
+            >
+              Bureau admin
+            </a>
+            <a
+              routerLink="/comptes"
+              routerLinkActive="app-shell__nav-link--active"
+              ariaCurrentWhenActive="page"
+              class="app-shell__nav-link"
+              data-testid="nav-accounts"
+            >
+              Comptes
+            </a>
+            } @if (canSeeEvents()) {
+            <a
+              routerLink="/evenements"
+              routerLinkActive="app-shell__nav-link--active"
+              ariaCurrentWhenActive="page"
+              class="app-shell__nav-link"
+              data-testid="nav-events"
+            >
+              Événements
+            </a>
+            } @if (isCoach()) {
+            <a
+              [routerLink]="myTeamsEntry().link"
+              [queryParams]="myTeamsEntry().queryParams"
+              [class.app-shell__nav-link--active]="isMyTeamsSectionActive()"
+              [attr.aria-current]="myTeamsAriaCurrent()"
+              class="app-shell__nav-link"
+              data-testid="nav-my-teams"
+            >
+              {{ myTeamsEntry().label }}
+            </a>
+            <a
+              routerLink="/notes-de-frais"
+              routerLinkActive="app-shell__nav-link--active"
+              ariaCurrentWhenActive="page"
+              class="app-shell__nav-link"
+              data-testid="nav-expense-reports"
+            >
+              Notes de frais
+            </a>
+            } @if (isOfficialAdmin()) {
+            <a
+              routerLink="/officiels"
+              routerLinkActive="app-shell__nav-link--active"
+              ariaCurrentWhenActive="page"
+              class="app-shell__nav-link"
+              data-testid="nav-officials"
+            >
+              Officiels
+            </a>
+            } @if (canSeeAttendanceRates()) {
+            <a
+              routerLink="/presences"
+              routerLinkActive="app-shell__nav-link--active"
+              ariaCurrentWhenActive="page"
+              class="app-shell__nav-link"
+              data-testid="nav-attendance"
+            >
+              Présences
+            </a>
+            }
+          </app-nav-scroller>
         </nav>
         } }
 
@@ -361,25 +383,36 @@
           @defer (on idle) {
           <app-account-menu
             variant="toolbar"
-            [email]="email()"
-            (navigated)="closeDrawer()"
+            [name]="displayName()"
+            [loggingOut]="loggingOut()"
+            (logoutRequested)="logout()"
           />
           } @placeholder {
-          <span class="app-shell__email" data-testid="account-email"
-            >{{ email() }}</span
+          <span
+            class="app-shell__account-name"
+            data-testid="account-name"
+            [attr.title]="displayName()"
+            >{{ displayName() }}</span
           >
-          }
+          } @error {
+          <!-- Menu chunk failed to load: logout stays reachable. -->
+          <span
+            class="app-shell__account-name"
+            data-testid="account-name"
+            [attr.title]="displayName()"
+            >{{ displayName() }}</span
+          >
           <button
             type="button"
             class="app-shell__session-button"
-            data-testid="logout"
+            data-testid="logout-fallback"
             [disabled]="loggingOut()"
             [attr.aria-busy]="loggingOut() || null"
             (click)="logout()"
           >
             Déconnexion
           </button>
-          @if (logoutError(); as message) {
+          } @if (logoutError(); as message) {
           <span
             class="app-shell__logout-error"
             role="alert"
