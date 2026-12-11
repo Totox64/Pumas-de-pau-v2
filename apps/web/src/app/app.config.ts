@@ -14,6 +14,7 @@ import {
 import { HELLOASSO_SANDBOX } from '@pumas/helloasso-embed';
 import { environment } from '../environments/environment';
 import { appRoutes } from './app.routes';
+import { PageMeta } from './core/navigation/page-meta';
 import { PageTitleStrategy } from './core/navigation/page-title.strategy';
 import { COMPACT_MEDIA_QUERY } from './shared/compact-query';
 import { provideBrandIcons } from './shared/brand-icons';
@@ -36,6 +37,8 @@ export const appConfig: ApplicationConfig = {
     ),
     // Browser tab title: "Title · <club name>".
     { provide: TitleStrategy, useExisting: PageTitleStrategy },
+    // Meta description and canonical URL follow the route (DT-071).
+    provideAppInitializer(() => inject(PageMeta).start()),
     // Anchors land below the sticky header.
     provideAppInitializer(() => {
       const compact =
