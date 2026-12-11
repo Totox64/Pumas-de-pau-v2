@@ -1,3 +1,5 @@
+import { By } from '@angular/platform-browser';
+import { MatTooltip } from '@angular/material/tooltip';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import type { StatFamilyTables } from '@pumas/shared-contracts';
@@ -64,16 +66,36 @@ describe('StatTable', () => {
     ).toBe('true');
     fixture.componentRef.setInput('tables', { batting: TABLES.batting });
     fixture.detectChanges();
-    expect(el.querySelectorAll('thead th').length).toBeGreaterThan(0);
+    expect(el.querySelector('thead')?.textContent).toContain('AB');
+    expect(el.querySelector('[role="tab"]')).toBeNull();
+    expect(el.querySelector('[role="tabpanel"]')).toBeNull();
+    const region = el.querySelector('[role="region"]');
+    expect(region?.getAttribute('aria-label')).toBe('Frappe');
+    expect(region?.hasAttribute('aria-labelledby')).toBe(false);
+  });
+
+  it('n’affiche pas la colonne feuille quand aucune ligne n’en a', () => {
+    const { fixture, el } = setup();
+    fixture.componentRef.setInput('rows', () => [ROWS[1]]);
+    fixture.detectChanges();
+    expect(el.querySelector('a[target="_blank"]')).toBeNull();
+    expect(el.textContent).not.toContain('Feuille');
   });
 
   it('met le libellé anglais du site en infobulle de l’abréviation', () => {
-    const { el } = setup();
+    const { fixture, el } = setup();
     const ths = Array.from(el.querySelectorAll('thead th'));
     const ab = ths.find((th) => th.textContent?.trim() === 'AB');
-    expect(ab?.getAttribute('title')).toBe('At bats');
+    expect(ab?.hasAttribute('title')).toBe(false);
+    const tip = (th: Element | undefined) =>
+      fixture.debugElement
+        .queryAll(By.directive(MatTooltip))
+        .find((d) => d.nativeElement === th)
+        ?.injector.get(MatTooltip);
+    expect(tip(ab)?.message).toBe('At bats');
+    expect(tip(ab)?.disabled).toBe(false);
     const x = ths.find((th) => th.textContent?.trim() === 'X');
-    expect(x?.hasAttribute('title')).toBe(false);
+    expect(tip(x)?.disabled).toBe(true);
   });
 
   it('repère la ligne marquée et affiche la ligne Total', () => {

@@ -58,6 +58,9 @@ export class StatTable {
     return (tabs.find((t) => t.key === chosen) ?? tabs[0])?.key as
       StatFamily | undefined;
   });
+  protected readonly familyLabel = computed(
+    () => this.tabs().find((t) => t.key === this.family())?.label ?? null,
+  );
   protected readonly table = computed(() => {
     const family = this.family();
     return family ? (this.tables()[family] ?? null) : null;

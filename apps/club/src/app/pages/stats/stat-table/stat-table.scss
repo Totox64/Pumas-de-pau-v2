@@ -24,6 +24,7 @@
   th {
     background: var(--grey-50);
     border-bottom: 1px solid var(--grey-200);
+    font-family: var(--font-label);
     font-size: 12px;
     font-weight: 700;
     letter-spacing: 0.08em;
@@ -49,7 +50,7 @@
   tbody tr:hover td {
     background: var(--grey-50);
   }
-  .stat-table__row--highlight td {
+  tbody tr.stat-table__row--highlight td {
     background: var(--pumas-gold-pale);
   }
   tfoot td {
@@ -98,4 +99,12 @@
   &:focus-visible {
     outline: var(--focus-ring);
   }
+}
+.stat-table__sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }

@@ -8,10 +8,13 @@
 @if (table(); as t) {
 <div
   class="stat-table__scroll"
-  role="tabpanel"
   tabindex="0"
-  [attr.id]="idPrefix() + '-panel-' + current"
-  [attr.aria-labelledby]="idPrefix() + '-tab-' + current"
+  [attr.role]="tabs().length > 1 ? 'tabpanel' : 'region'"
+  [attr.id]="tabs().length > 1 ? idPrefix() + '-panel-' + current : null"
+  [attr.aria-labelledby]="
+    tabs().length > 1 ? idPrefix() + '-tab-' + current : null
+  "
+  [attr.aria-label]="tabs().length > 1 ? null : familyLabel()"
 >
   <table class="stat-table">
     <thead>
@@ -29,12 +32,15 @@
           scope="col"
           [matTooltip]="column.title ?? ''"
           [matTooltipDisabled]="column.title === null"
-          [attr.title]="column.title"
         >
           {{ column.label }}
         </th>
         } @if (hasSheets()) {
-        <th scope="col">{{ sheetHeader() }}</th>
+        <th scope="col" class="stat-table__lead">
+          <span class="stat-table__sr-only"
+            >{{ sheetHeader() ?? 'Feuille de match' }}</span
+          >
+        </th>
         }
       </tr>
     </thead>
