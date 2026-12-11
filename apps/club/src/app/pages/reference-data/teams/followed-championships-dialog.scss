@@ -1,0 +1,48 @@
+// Followed championships (design screen 06): address field with its button,
+// then the list, most recent season first.
+
+.followed__add {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+
+  button {
+    flex: none;
+    height: 56px;
+  }
+}
+
+.followed__field {
+  flex: 1;
+  min-width: 0;
+}
+
+.followed__list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.followed__item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) 0;
+  border-top: 1px solid var(--grey-200);
+}
+
+.followed__main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  font-size: 15px;
+  color: var(--ink);
+}
+
+.followed__site {
+  font-size: 13px;
+  color: var(--grey-700);
+}

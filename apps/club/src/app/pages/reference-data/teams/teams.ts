@@ -9,21 +9,27 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
+import { MatBadge } from '@angular/material/badge';
 import { MatTooltip } from '@angular/material/tooltip';
 import { MatInputModule } from '@angular/material/input';
 import { MatListModule } from '@angular/material/list';
 import { MatSelectModule } from '@angular/material/select';
+import { BreakpointObserver, Breakpoints } from '@angular/cdk/layout';
+import { MatDialog } from '@angular/material/dialog';
 import { RouterLink } from '@angular/router';
+import { map } from 'rxjs';
 import {
   EMPTY_REQUIREMENT,
   REFERENTIEL_ERROR_CODES,
   type CategoryDto,
+  type FollowedChampionshipDto,
   type OfficialsRequirement,
   type TeamDto,
 } from '@pumas/shared-contracts';
 import { EventsService } from '../../../core/events/events.service';
 import { apiErrorCode } from '../../../core/http/api-error';
 import { ReferentielService } from '../../../core/referentiel/referentiel.service';
+import { openFollowedChampionships } from './followed-championships-dialog';
 import { Page } from '../../../shared/page/page';
 import { REFERENCE_DATA_BREADCRUMB } from '../reference-data-breadcrumb';
 import { OfficialsNeedFields } from '../../../shared/officials/officials-need-fields';
@@ -40,6 +46,7 @@ import { requirementSummary } from '../../../shared/officials/officials-display'
 @Component({
   selector: 'app-reference-data-teams',
   imports: [
+    MatBadge,
     MatTooltip,
     ReactiveFormsModule,
     Page,
@@ -62,6 +69,27 @@ export class Teams implements OnInit {
   private readonly referenceData = inject(ReferentielService);
   private readonly events = inject(EventsService);
   private readonly formBuilder = inject(NonNullableFormBuilder);
+  private readonly dialog = inject(MatDialog);
+  private readonly breakpoints = inject(BreakpointObserver);
+
+  /** Below 960 px (shell compact format): dialogs open full screen. */
+  private readonly isCompact = toSignal(
+    this.breakpoints
+      .observe([Breakpoints.XSmall, Breakpoints.Small])
+      .pipe(map((result) => result.matches)),
+    { initialValue: false },
+  );
+  /** Every followed championship, of every team (badge counts, dialog data). */
+  protected readonly followed = signal<FollowedChampionshipDto[]>([]);
+  protected readonly followedCount = computed<Partial<Record<string, number>>>(
+    () => {
+      const counts: Partial<Record<string, number>> = {};
+      for (const championship of this.followed()) {
+        counts[championship.teamId] = (counts[championship.teamId] ?? 0) + 1;
+      }
+      return counts;
+    },
+  );
 
   protected readonly categories = signal<CategoryDto[]>([]);
   protected readonly teams = signal<TeamDto[]>([]);
@@ -104,6 +132,11 @@ export class Teams implements OnInit {
       next: (categories) => this.categories.set(categories),
       error: () =>
         this.errorMessage.set('Impossible de charger les catégories.'),
+    });
+    // Without this list the badges stay empty: the CRUD stays usable.
+    this.referenceData.listFollowedChampionships().subscribe({
+      next: (championships) => this.followed.set(championships),
+      error: () => undefined,
     });
     // Without this list no roster link shows: the CRUD stays usable.
     this.events.listTeams().subscribe({
@@ -158,6 +191,19 @@ export class Teams implements OnInit {
         this.submitting.set(false);
         this.errorMessage.set(this.messageFor(err));
       },
+    });
+  }
+
+  protected openFollowed(team: TeamDto): void {
+    openFollowedChampionships(this.dialog, this.isCompact(), {
+      team,
+      championships: this.followed().filter((c) => c.teamId === team.id),
+    }).subscribe((updated) => {
+      if (!updated) return;
+      this.followed.update((all) => [
+        ...all.filter((c) => c.teamId !== team.id),
+        ...updated,
+      ]);
     });
   }
 

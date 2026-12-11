@@ -1,0 +1,55 @@
+<app-dialog-frame
+  kicker="Championnats suivis"
+  [title]="data.team.name"
+  (closeRequested)="close()"
+>
+  <div class="followed__add">
+    <mat-form-field appearance="outline" class="followed__field">
+      <mat-label>Adresse de la page de l'équipe</mat-label>
+      <input
+        matInput
+        type="url"
+        autocomplete="off"
+        [formControl]="url"
+        (keydown.enter)="add()"
+        [readonly]="reading()"
+      />
+      @if (errorMessage(); as message) {
+      <mat-error>{{ message }}</mat-error>
+      }
+    </mat-form-field>
+    <button
+      mat-flat-button
+      type="button"
+      (click)="add()"
+      data-testid="add"
+      [disabled]="!canAdd()"
+    >
+      @if (!reading()) {
+      <mat-icon>add</mat-icon>
+      } {{ reading() ? 'Lecture de la page…' : 'Ajouter' }}
+    </button>
+  </div>
+  <ul class="followed__list">
+    @for (championship of championships(); track championship.id) {
+    <li class="followed__item">
+      <span class="followed__main">
+        <b>{{ championship.name }}</b>
+        <span class="followed__site"
+          >{{ championship.siteTeamName }} · Saison {{ championship.season
+          }}</span
+        >
+      </span>
+      <button
+        mat-icon-button
+        type="button"
+        aria-label="Retirer"
+        matTooltip="Retirer"
+        (click)="remove(championship)"
+      >
+        <mat-icon>delete</mat-icon>
+      </button>
+    </li>
+    }
+  </ul>
+</app-dialog-frame>

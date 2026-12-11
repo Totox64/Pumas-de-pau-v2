@@ -6,7 +6,11 @@ import { provideHttpClient } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { provideRouter } from '@angular/router';
-import type { CategoryDto, TeamDto } from '@pumas/shared-contracts';
+import type {
+  CategoryDto,
+  FollowedChampionshipDto,
+  TeamDto,
+} from '@pumas/shared-contracts';
 import { Teams } from './teams';
 
 const CATEGORY: CategoryDto = {
@@ -64,9 +68,13 @@ function flushInitialLoad(
   categories: CategoryDto[] = [CATEGORY],
   teams: TeamDto[] = [TEAM],
   coachedIds: readonly string[] = [],
+  followed: FollowedChampionshipDto[] = [],
 ): void {
   httpMock.expectOne('/api/categories').flush({ categories });
   httpMock.expectOne('/api/teams').flush({ teams });
+  httpMock
+    .expectOne('/api/championnats-suivis')
+    .flush({ championships: followed });
   httpMock.expectOne('/api/events/teams').flush({
     teams: teams.map((t) => ({
       ...t,
@@ -153,6 +161,7 @@ describe('Teams (écran CRUD bureau-admin — US-002)', () => {
     fixture.detectChanges();
     httpMock.expectOne('/api/categories').flush({ categories: [CATEGORY] });
     httpMock.expectOne('/api/teams').flush({ teams: [TEAM] });
+    httpMock.expectOne('/api/championnats-suivis').flush({ championships: [] });
     httpMock
       .expectOne('/api/events/teams')
       .flush(null, { status: 500, statusText: 'Server Error' });
@@ -331,5 +340,38 @@ describe('Teams — en-tête de page', () => {
         a.textContent?.trim().startsWith('←'),
       ),
     ).toBe(false);
+  });
+
+  it('affiche le nombre de championnats suivis sur l’icône de chaque équipe', () => {
+    const { fixture, httpMock } = setup();
+    fixture.detectChanges();
+    const followed = (id: string, teamId: string): FollowedChampionshipDto => ({
+      id,
+      teamId,
+      name: id,
+      siteTeamName: 'Pumas',
+      season: '2026',
+    });
+    flushInitialLoad(
+      httpMock,
+      [CATEGORY],
+      [TEAM, TEAM_WITH_DEFAULTS],
+      [],
+      [followed('a', 'team-1'), followed('b', 'team-1')],
+    );
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    const buttons = el.querySelectorAll<HTMLButtonElement>(
+      '[aria-label="Championnats suivis"]',
+    );
+    expect(buttons).toHaveLength(2);
+    expect(buttons[0].querySelector('mat-icon')?.textContent).toContain(
+      'bar_chart',
+    );
+    expect(buttons[0].textContent).toContain('2');
+    expect(buttons[1].classList).toContain('mat-badge-hidden');
+    expect(buttons[1].textContent).not.toMatch(/\d/);
+    httpMock.verify();
   });
 });
