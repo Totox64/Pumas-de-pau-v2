@@ -15,7 +15,8 @@ liées : DT-009 (PWA de l'espace club), DT-013, DT-021, DT-022, DT-024
 (Terraform), DT-025 (CI), DT-006 (assets auto-hébergés), DT-007 (cadre et pages légales dans le code),
 DT-026, DT-030 (icônes), DT-031 (thème partagé), DT-049 (relais Meta),
 DT-050 (pages dans le cadre), DT-051 (agenda public), DT-052 (calendrier
-partagé), DT-055 et DT-056 (inscription, documents publics), DT-058 (partenaires administrés), DT-063 (intégration HelloAsso partagée) ;
+partagé), DT-055 et DT-056 (inscription, documents publics), DT-058 (partenaires administrés), DT-063 (intégration HelloAsso partagée), DT-071 (référencement sans
+pré-rendu) ;
 accueil : DF-014 ; calendrier : DF-015 ; inscription : DF-017 ;
 partenaires : DF-019.
 
@@ -49,6 +50,25 @@ partenaires : DF-019.
   du fragment (`/calendrier?equipe=…` garde « Calendrier » actif, DT-050).
 - **Titres d'onglet** : `PageTitleStrategy` compose « <Page> · <nom du club> »
   à partir du `title` de la route ; sans `title` (accueil), le nom du club seul.
+- **Référencement** (DT-071, SPA sans pré-rendu) :
+  - **Par page** : une route portant `data.description` est une page publique.
+    `PageMeta` (`core/navigation/page-meta.ts`) pose à chaque navigation le
+    `<meta name="description">` et le `<link rel="canonical">`, toujours sur
+    `https://pumasdepau.com` (`SITE_DATA.siteUrl`) quel que soit l'hôte. Sur
+    « Page introuvable », rien n'est posé.
+  - **`index.html`** : description de l'accueil, Open Graph commun (image
+    `icon-512.png`) et fiche JSON-LD `SportsClub` du club ; `share-tags.spec.ts`
+    les compare à `SITE_DATA`.
+  - **`apps/web/public/`** : `sitemap.xml` (les 6 pages publiques),
+    `robots.txt` (ligne `Sitemap`), `_redirects` (réécritures 200 de chaque
+    route, avec et sans `/` final ; c'est aussi là que se placeraient les 301
+    d'anciennes adresses, aucune pour l'instant) et `_headers`
+    (`X-Robots-Tag: noindex` sur dev, staging et `*.pages.dev`, pour que seule la
+    prod soit indexée). Le garde-fou `pages-files.spec.ts` vérifie la cohérence
+    entre routes, sitemap et réécritures.
+  - **Vrai 404** : après le build, `_deploy.yml` lance
+    `apps/web/tools/write-not-found-page.mjs`, qui copie `index.html` en
+    `404.html` ; Pages cesse alors de répondre 200 sur toute adresse inconnue.
 - **Accueil** (`pages/home/`, DF-014) : quatre zones empilées, sans slogan.
   - **Identité** (`home.html`) : bandeau noir avec le logo du club (titre `h1`,
     texte alternatif « Pumas de Pau ») et la ligne `disciplines` de `SITE_DATA`
@@ -235,8 +255,8 @@ partenaires : DF-019.
   e-mail du club] » s'affiche. Ce sont des **brouillons à valider par le bureau** avant
   publication.
 - **Page introuvable** : la route `**` affiche « Page introuvable », cite
-  l'adresse demandée et propose un retour à l'accueil. C'est un soft 404
-  (SPA : le statut HTTP reste celui du fichier servi).
+  l'adresse demandée et propose un retour à l'accueil. Une adresse inconnue
+  reçoit le statut HTTP 404 (`404.html`, voir « Référencement »).
 - **Assets de marque** : `apps/web/public/brand/` (logos FFBS et LNA) est copié
   à la racine du build et servi sous `/brand/`. Une entrée sans `logo` dans
   les données est affichée sous forme de sigle ; un fichier référencé mais
@@ -280,9 +300,12 @@ partenaires : DF-019.
 - **Ajouter une page** (règle DT-050) : (1) créer le composant de page dans
   `pages/`, mis en page avec les mixins de `_layout.scss`, avec un seul `h1`,
   sans `<main>`, en-tête ni pied de page du site ; (2) ajouter une route lazy
-  dans `app.routes.ts` avec son `title` (avant `**`) ; (3) si la page figure au
-  menu, ajouter une entrée `{ label, path }` à `DEFAULT_NAV_ENTRIES`. Rien
-  d'autre : le menu apparaît dès la deuxième entrée et le titre d'onglet suit.
+  dans `app.routes.ts` avec son `title` et sa `data.description` (avant `**`) ;
+  (3) si la page figure au
+  menu, ajouter une entrée `{ label, path }` à `DEFAULT_NAV_ENTRIES` ; (4) ajouter la
+  page à `public/sitemap.xml` et deux réécritures (avec et sans `/` final) à
+  `public/_redirects`. Le menu apparaît dès la deuxième entrée et le titre
+  d'onglet suit.
   Le test `page-frame.spec.ts` échoue si une page embarque son propre cadre ou
   si une route (imbriquée comprise) ne charge pas une page de `pages/` à la
   demande, passe par un outlet nommé ou redirige.
@@ -363,7 +386,12 @@ partenaires : DF-019.
   pas au domaine ; à revérifier dans un navigateur. Ils sont dans les données reprises par la
   migration `0016_partners.sql` et se corrigent depuis l'espace club. Un
   changement de la liste paraît sur le site sous 6 minutes environ.
-- Page introuvable en soft 404 (statut HTTP non 404).
+- **Référencement** : action du stakeholder, hors code. Search Console
+  (propriété de domaine `pumasdepau.com`, vérifiée par un TXT dans la zone DNS
+  Cloudflare de la prod), demande d'indexation de l'accueil puis soumission du
+  sitemap après livraison, et relevé du rapport « Introuvable (404) » pour
+  décider de 301 d'anciennes adresses ; liens vers le site depuis la fiche
+  Google du club, Facebook, Instagram, la LNA et la FFBS.
 - Aucune redirection des anciennes URL de l'application vers l'espace club.
 - La dérivation de l'URL club suppose le label `pumasdepau` dans le hostname.
 
@@ -372,7 +400,7 @@ partenaires : DF-019.
   `apps/web/src/app/app.{ts,html,config.ts}`
 - `apps/web/src/app/shell/` (`site-header`, `site-footer`),
   `apps/web/src/app/core/navigation/` (`nav-entries.ts`,
-  `page-title.strategy.ts`)
+  `page-title.strategy.ts`, `page-meta.ts`)
 - `apps/web/src/app/shared/` (`content/` : `content-model.ts`,
   `content-blocks.*` ; `document-links/` : `document-links.*` ; `styles/_content-section.scss` ; `site-data.ts`, `brand-icons.ts`,
   `breakpoints.ts`, `compact-query.ts`, `event-format.ts`)
@@ -392,12 +420,15 @@ partenaires : DF-019.
   `partners.ts`,
   `libs/shared-contracts/src/lib/public-events.ts`, `calendar.ts`, `social.ts`,
   `app-hosts.ts` ; `libs/helloasso-embed/`
+- `apps/web/public/` (`sitemap.xml`, `robots.txt`, `_redirects`, `_headers`),
+  `apps/web/src/index.html`, `apps/web/tools/write-not-found-page.mjs`,
+  `apps/web/src/app/{share-tags,pages-files}.spec.ts`
 - `apps/web/public/brand/`, `apps/web/src/app/self-hosted-assets.spec.ts`,
   `apps/web/src/app/third-party-embed.spec.ts`
 - `apps/club/`, `libs/theme/`, `libs/event-calendar/src/lib/` (`month-weeks.ts`,
   `day-events.ts`, `month-day-cell.ts`)
 - `infra/terraform/` (`pages.tf`, `worker.tf`, `variables.tf`),
   `scripts/tf-plan-guard.mjs`, `.github/workflows/`
-- Décisions : DT-006, DT-007, DT-009, DT-013, DT-021, DT-022, DT-024, DT-025, DT-026, DT-030, DT-031, DT-049, DT-050, DT-051, DT-052, DT-055, DT-056, DT-058, DT-063, DF-014, DF-015, DF-017, DF-019, DF-023, DF-024
+- Décisions : DT-006, DT-007, DT-009, DT-013, DT-021, DT-022, DT-024, DT-025, DT-026, DT-030, DT-031, DT-049, DT-050, DT-051, DT-052, DT-055, DT-056, DT-058, DT-063, DT-071, DF-014, DF-015, DF-017, DF-019, DF-023, DF-024
 
-Dernière mise à jour : 2026-12-05
+Dernière mise à jour : 2026-12-11
