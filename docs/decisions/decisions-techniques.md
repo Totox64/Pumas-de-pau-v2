@@ -229,14 +229,13 @@ courant**, pas l'historique du raisonnement.
   chargement (déclarations seulement), sinon le tree-shaking les retire.
 
 ### [DT-014] Stratégie de cache et mise à jour du service worker
-- 2026-08-16 · actée (révisée 2026-12-01) · liens : DT-007, DT-009, DT-022, DT-068, PO-T4, PO-T10 · arbitrage humain
+- 2026-08-16 · actée (révisée 2026-12-10) · liens : DT-007, DT-009, DT-022, DT-068, PO-T4, PO-T10 · arbitrage humain
 - **Décision** : porte sur le service worker de l'**espace club**
   (`apps/club`), la vitrine n'en a pas (DT-009). Appels API jamais mis en
   cache (toujours le réseau) ; **cache-first** sur les assets versionnés
-  (JS/CSS/fonts/icônes), préchargés sauf le chunk d'export des notes de frais
-  (DT-068) ; invalidation du service worker à chaque déploiement
-  via le mécanisme standard `@angular/service-worker` (`ngsw.json` régénéré
-  avec hashes à chaque build de prod), sans dispositif ad hoc. Pas d'usage
+  (JS/CSS/fonts/icônes), préchargés sauf les chunks d'export du bureau (DT-068, DT-070 ; leurs
+  dépendances communes restent préchargées) ; invalidation à chaque déploiement par le
+  mécanisme standard (`ngsw.json` régénéré avec hashes), sans dispositif ad hoc. Pas d'usage
   hors-ligne des données au-delà de l'app shell. Une nouvelle version prête
   (ou la version en cours irrécupérable) est signalée par une snack-bar
   « Recharger » refermable, jamais par un rechargement automatique ; la
@@ -1270,7 +1269,7 @@ courant**, pas l'historique du raisonnement.
   pour retirée) : seuls ses threads bloquent. Échec de la demande de review = job rouge, non requis.
 
 ### [DT-068] Notes de frais : tickets privés en R2, plafond de stockage, export dans le navigateur
-- 2026-11-30 · actée (révisée 2026-12-01) · liens : DF-023, DT-002, DT-004, DT-006, DT-014, DT-022, DT-030, DT-043, DT-056 · arbitrage humain
+- 2026-11-30 · actée (révisée 2026-12-10) · liens : DF-023, DT-002, DT-004, DT-006, DT-014, DT-022, DT-030, DT-043, DT-056 · arbitrage humain
 - **Décision** : tables `expense_reports`, `expense_report_lines`, `expense_report_tickets`. Tickets sous
   le préfixe `expense-tickets/` du bucket `MEDIA`, nom généré, servis seulement par
   `GET /api/expense-reports/:id/tickets/:ticketId` après contrôle du périmètre, `no-store`, URL sans
@@ -1279,8 +1278,8 @@ courant**, pas l'historique du raisonnement.
   par environnement, 1 Go dans chacun (production comprise ; absent = 0), ajout
   refusé s'il ferait dépasser. Photos réduites sur l'appareil (2 000 px, JPEG). Export fabriqué dans le
   navigateur (`jspdf`, `fflate`, polices Archivo en TTF auto-hébergées), chargé au clic ; son chunk, nommé
-  `expense-report-archive-*` (`namedChunks`), sort du préchargement du service worker et n'est mis en cache
-  qu'à sa première utilisation.
+  `expense-report-archive-*` (`namedChunks`), mis en cache à sa première utilisation (groupe `bureau-exports`) ;
+  `fflate`, partagé avec l'export des comptes (DT-070), dans un chunk commun préchargé (~9 kB).
 - **Pourquoi** : 10 ms de calcul et 10 Go en free tier, partagés par tous les environnements et les autres fichiers.
 - **Écarté** : export serveur (10 ms) ; PDF stocké au dépôt (à refaire à chaque modification) ; bucket dédié
   (infra en plus) ; occupation lue chez Cloudflare (jeton d'API) ; plafond en constante (non réglable).
@@ -1309,15 +1308,20 @@ courant**, pas l'historique du raisonnement.
 ---
 
 ### [DT-070] Coordonnées : colonnes sur `users`, contacts effectifs calculés à la lecture
-- 2026-12-02 · actée · liens : DF-024, DT-002, DT-006, DT-014, DT-032, DT-062
+- 2026-12-02 · actée (révisée 2026-12-10) · liens : DF-024, DT-002, DT-006, DT-014, DT-022, DT-032, DT-062, DT-068
 - **Décision** : huit colonnes facultatives sur `users` (migration 0023) ; formats et parseur dans le
   contrat partagé ; groupe `contactDetails` facultatif dans `PUT /profil` et `PUT /profil/enfants/:id`
   (absent = inchangé, présent = remplacement complet) ; `PUT /users/:id` ne lit ni n'écrit ces colonnes ;
   règle des contacts effectifs dans `apps/api/src/contact-details/`, parents chargés en lot par chaque
-  appelant (nombre de requêtes constant) ; export CSV fabriqué dans le navigateur.
-- **Pourquoi** : besoin fixé à deux contacts, lu avec le compte, un seul formulaire.
+  appelant (nombre de requêtes constant) ; export en classeur `.xlsx` fabriqué dans le navigateur avec
+  `fflate`, chargé au clic, chunk `accounts-xlsx-*` hors préchargement (groupe `bureau-exports`).
+- **Pourquoi** : besoin fixé à deux contacts, lu avec le compte, un seul formulaire ; un CSV ne
+  s'ouvre avec les bons accents dans aucun encodage commun à Google Sheets mobile, Excel, LibreOffice
+  et Numbers.
 - **Écarté** : tables à part (plus de requêtes pour un besoin borné) ; copie des numéros des parents
-  dans l'enfant (périmée au premier changement) ; export serveur (10 ms de calcul).
+  dans l'enfant (périmée au premier changement) ; export serveur (10 ms de calcul) ; librairie xlsx
+  (ExcelJS, SheetJS : lourdes pour une feuille) ; CSV en Windows-1252 (perd les caractères hors
+  Europe de l'Ouest).
 - **Impact** : les contacts effectifs exposent l'id du compte parent (`parentId`) aux lecteurs
   autorisés ; une PWA non rechargée n'efface rien.
 

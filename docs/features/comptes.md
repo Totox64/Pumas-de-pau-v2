@@ -11,7 +11,7 @@ réinitialisation de mot de passe** à transmettre au membre (DF-020). Il voit l
 **comptes sans accès** (enfants créés par un parent), repère les **mineurs non
 reliés** et les rattache à un parent, ou délie un parent (DF-021). Il lit le
 téléphone, l'adresse et les contacts d'urgence de chaque compte (lecture seule)
-et exporte les comptes en CSV (DF-024).
+et exporte les comptes en classeur Excel (DF-024).
 
 ## Pourquoi
 Une même personne cumule souvent plusieurs casquettes (coach **et** officiel,
@@ -325,24 +325,39 @@ Codes d'erreur (`AUTH_ERROR_CODES`) :
 | `PARENTS_LIMIT_REACHED` | 409 | Un troisième parent pour un compte. |
 | `CHILDREN_LIMIT_REACHED` | 409 | Un onzième enfant pour un parent. |
 
-## Coordonnées et export CSV (DF-024, DT-070)
+## Coordonnées et export Excel (DF-024, DT-070)
 - **Lecture** : les `contactDetails` de chaque compte arrivent avec
   `GET /users` et alimentent les zones « Coordonnées » et « Contacts
   d'urgence » du dialogue d'édition (lecture seule).
-- **Bouton « Exporter (CSV) »** (`data-testid="export-csv"`, dans les actions
-  de l'en-tête, actif une fois la liste chargée) : télécharge
-  `comptes-<date du club>.csv` fabriqué **dans le navigateur** à partir de la
-  liste chargée (`accounts-csv.ts`, `downloadFile`), tous les comptes quel que
-  soit le filtre ou la recherche. Colonnes : Prénom, Nom, Date de naissance,
-  Mineur (oui/non), Téléphone, Adresse, Code postal, Ville ; triées par nom puis
-  prénom. Le fichier est en UTF-8 avec BOM, séparateur `;` (Excel français),
-  fins de ligne `\r\n`. **Les contacts d'urgence n'y figurent pas.** Une valeur
-  que le tableur lirait comme une formule (début `=`, `+`, `-`, `@`, tabulation
-  ou retour chariot) est préfixée d'une apostrophe ; une valeur contenant `;`,
-  un guillemet ou un saut de ligne est entre guillemets. Seul le code postal
-  fait exception : il est écrit `="09000"`, qu'Excel garde en texte, avec son
-  zéro de tête. Usage :
-  les dossiers de subvention selon la commune.
+- **Bouton « Exporter (Excel) »** (`data-testid="export-xlsx"`, icône
+  `download`, dans les actions de l'en-tête) : actif une fois la liste chargée,
+  inactif pendant la fabrication du fichier. Il télécharge
+  `comptes-<date du club>.xlsx` (type
+  `application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`)
+  fabriqué **dans le navigateur** à partir de la liste chargée (`downloadFile`),
+  tous les comptes quel que soit le filtre ou la recherche.
+- **Contenu** : une feuille « Comptes », ligne d'en-tête en gras, largeur des
+  colonnes ajustée au contenu (entre 10 et 50). Colonnes : Prénom, Nom, Date de
+  naissance, Mineur (oui/non), Téléphone, Adresse, Code postal, Ville ; triées
+  par nom puis prénom. **Les contacts d'urgence n'y figurent pas.** La date de
+  naissance est une vraie date du tableur (numéro de série affiché
+  `jj/mm/aaaa`) : elle se trie et se filtre comme une date. Les autres cellules
+  sont du texte (format `@`), sans formule : une valeur qui commence par `=`
+  reste du texte, y compris après une nouvelle saisie (F2 puis Entrée), et le
+  code postal garde son zéro de tête. Le style par défaut reste « Standard »
+  pour les cellules saisies ensuite. La feuille déclare `ignoredErrors`
+  (`numberStoredAsText`) sur la plage écrite : pas de triangle vert sur les
+  codes postaux. Le XML est échappé, les caractères interdits en XML sont
+  retirés et un texte `_xHHHH_` est conservé tel quel à l'ouverture.
+- **Chargement à la demande** : `accounts-xlsx.ts` est importé dynamiquement
+  au clic ; il s'appuie sur le générateur générique
+  `shared/spreadsheet/xlsx-workbook.ts`. Le chunk `accounts-xlsx-*.js` est hors
+  préchargement du service worker (groupe lazy `bureau-exports` de
+  `ngsw-config.json`, partagé avec `expense-report-archive-*.js`) ; `fflate`
+  est dans un chunk commun préchargé. Si le module ne se charge pas (hors
+  ligne, application non rechargée après un déploiement), un snack affiche
+  « Impossible de générer l’export. ».
+- **Usage** : les dossiers de subvention selon la commune.
 
 ## Mot de passe oublié dans la page (DF-020)
 - **Filtre et étiquette** : chip « Mot de passe oublié »
@@ -532,7 +547,7 @@ par `/officiels` (détail dans [`officiels.md`](officiels.md)).
   [DT-062](../decisions/decisions-techniques.md) (comptes enfant reliés),
   [DF-024](../decisions/decisions-fonctionnelles.md) et
   [DT-070](../decisions/decisions-techniques.md) (coordonnées, contacts
-  d'urgence, export CSV).
+  d'urgence, export Excel).
 - Contrat partagé : `libs/shared-contracts/src/lib/auth.ts`,
   `libs/shared-contracts/src/lib/family.ts`,
   `libs/shared-contracts/src/lib/accounts.ts` (vocabulaire des filtres),
@@ -554,7 +569,8 @@ par `/officiels` (détail dans [`officiels.md`](officiels.md)).
   `fit-role-count.ts`, `account-edit-dialog.ts`, `account-family.ts`,
   `account-family-confirmations.ts`, `account-delete-confirmation.ts`,
   `password-reset-link-dialog.ts`, `account-contact-details.ts`,
-  `accounts-csv.ts`), `apps/club/src/app/shared/download/download-file.ts`,
+  `accounts-xlsx.ts`), `apps/club/src/app/shared/download/download-file.ts`,
+  `apps/club/src/app/shared/spreadsheet/xlsx-workbook.ts`,
   `apps/club/src/app/shared/contact-details/phone-link.ts`,
   `apps/club/src/app/shared/dialog/`
   (`dialog-frame.ts`, `dialog-action.ts`),
@@ -564,4 +580,4 @@ par `/officiels` (détail dans [`officiels.md`](officiels.md)).
   diplômes, écran `/officiels`).
 
 ## Dernière mise à jour
-2026-12-09
+2026-12-10

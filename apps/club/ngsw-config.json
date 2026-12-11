@@ -18,16 +18,17 @@
           "/manifest.webmanifest",
           "/*.css",
           "/*.js",
-          "!/expense-report-archive-*.js"
+          "!/expense-report-archive-*.js",
+          "!/accounts-xlsx-*.js"
         ]
       }
     },
     {
-      "name": "expense-report-export",
+      "name": "bureau-exports",
       "installMode": "lazy",
       "updateMode": "lazy",
       "resources": {
-        "files": ["/expense-report-archive-*.js"]
+        "files": ["/expense-report-archive-*.js", "/accounts-xlsx-*.js"]
       }
     },
     {

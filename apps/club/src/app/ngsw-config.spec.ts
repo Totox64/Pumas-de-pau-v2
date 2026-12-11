@@ -6,9 +6,10 @@ import { join } from 'node:path';
  * file extension: the service worker would answer it with `index.html` unless
  * the API is excluded from its navigation URLs (DT-068).
  *
- * The expense-report export chunk (jsPDF, fflate) only serves the bureau: it is
- * kept out of the prefetched `app` group and cached on first use instead
- * (DT-068). Its file name comes from `namedChunks` and the module file name.
+ * The export chunks of the bureau (expense reports: jsPDF, fflate; accounts:
+ * xlsx) only serve the bureau: they are kept out of the prefetched `app` group
+ * and cached on first use instead (DT-014, DT-068). Their file names come from
+ * `namedChunks` and the module file names.
  */
 
 interface AssetGroup {
@@ -26,41 +27,51 @@ const project = JSON.parse(
   readFileSync(join(__dirname, '../../project.json'), 'utf-8'),
 ) as { targets: { build: { options: { namedChunks?: boolean } } } };
 
-const EXPORT_CHUNK = '/expense-report-archive-*.js';
+const EXPORT_CHUNKS = [
+  '/expense-report-archive-*.js',
+  '/accounts-xlsx-*.js',
+] as const;
 
 function group(name: string): AssetGroup | undefined {
   return config.assetGroups.find((g) => g.name === name);
 }
 
 describe('Configuration du service worker (ngsw-config.json)', () => {
-  it('ne précharge pas le chunk d’export des notes de frais', () => {
+  it('ne précharge pas les chunks d’export du bureau', () => {
     expect(group('app')?.installMode).toBe('prefetch');
     expect(group('app')?.resources.files).toContain('/*.js');
-    expect(group('app')?.resources.files).toContain(`!${EXPORT_CHUNK}`);
+    for (const chunk of EXPORT_CHUNKS) {
+      expect(group('app')?.resources.files).toContain(`!${chunk}`);
+    }
   });
 
-  it('met le chunk d’export en cache à sa première utilisation', () => {
-    const exportGroup = group('expense-report-export');
+  it('met les chunks d’export en cache à leur première utilisation', () => {
+    const exportGroup = group('bureau-exports');
     expect(exportGroup?.installMode).toBe('lazy');
     expect(exportGroup?.updateMode).toBe('lazy');
-    expect(exportGroup?.resources.files).toEqual([EXPORT_CHUNK]);
+    expect(exportGroup?.resources.files).toEqual([...EXPORT_CHUNKS]);
   });
 
-  it('nomme le chunk d’après son module (namedChunks)', () => {
+  it('nomme les chunks d’après leur module (namedChunks)', () => {
     expect(project.targets.build.options.namedChunks).toBe(true);
-    expect(
-      existsSync(
-        join(
-          __dirname,
-          'shared/expense-reports/export/expense-report-archive.ts',
-        ),
-      ),
-    ).toBe(true);
-    const actions = readFileSync(
-      join(__dirname, 'shared/expense-reports/expense-report-actions.ts'),
-      'utf-8',
-    );
-    expect(actions).toContain("import('./export/expense-report-archive')");
+    const imports = [
+      {
+        module: 'shared/expense-reports/export/expense-report-archive.ts',
+        importer: 'shared/expense-reports/expense-report-actions.ts',
+        statement: "import('./export/expense-report-archive')",
+      },
+      {
+        module: 'pages/accounts/accounts-xlsx.ts',
+        importer: 'pages/accounts/accounts.ts',
+        statement: "import('./accounts-xlsx')",
+      },
+    ];
+    for (const { module, importer, statement } of imports) {
+      expect(existsSync(join(__dirname, module))).toBe(true);
+      expect(readFileSync(join(__dirname, importer), 'utf-8')).toContain(
+        statement,
+      );
+    }
   });
 
   it('exclut /api/** des URLs de navigation, en gardant les valeurs par défaut d’Angular', () => {

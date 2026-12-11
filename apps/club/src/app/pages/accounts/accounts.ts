@@ -71,7 +71,9 @@ import {
 } from '../../shared/cut-text/cut-text';
 import { fitRoleCount, type RoleFitWidths } from './fit-role-count';
 import { downloadFile } from '../../shared/download/download-file';
-import { accountsCsv, accountsCsvFileName } from './accounts-csv';
+
+/** How long the export failure snack stays on screen. */
+const EXPORT_ERROR_DURATION_MS = 4000;
 
 /**
  * Filter chip labels. Exhaustive: a new role in `ROLES` does not compile
@@ -93,7 +95,7 @@ const FILTER_LABELS: Record<AccountFilter, string> = {
  * a Diplômes column after Rôles. The roles of an account hold on one line,
  * in display order, the ones that do not fit summarized by a "+N" chip.
  * A "Mot de passe oublié" tag marks the accounts with a pending reset
- * request (DF-020). "Exporter (CSV)" downloads every loaded account with its
+ * request (DF-020). "Exporter (Excel)" downloads every loaded account with its
  * contact details (DF-024), whatever the filter and the search.
  */
 @Component({
@@ -133,6 +135,8 @@ export class Accounts implements OnInit {
   protected readonly loading = signal(true);
   /** The last `GET /users` succeeded: the list can be exported. */
   protected readonly accountsLoaded = signal(false);
+  /** The workbook is being built: one export at a time. */
+  protected readonly exporting = signal(false);
   protected readonly errorMessage = signal<string | null>(null);
   protected readonly search = signal('');
   protected readonly filter = signal<AccountFilter>('tous');
@@ -278,15 +282,29 @@ export class Accounts implements OnInit {
     });
   }
 
-  /** CSV built in the browser from the loaded list (DT-070). */
-  protected exportCsv(): void {
-    downloadFile(
-      this.document,
-      accountsCsvFileName(clubToday()),
-      new Blob([accountsCsv(this.accounts())], {
-        type: 'text/csv;charset=utf-8',
-      }),
-    );
+  /**
+   * Excel workbook built in the browser from the loaded list (DT-070); its
+   * module loads on click only (DT-022), while fflate, shared with the
+   * expense-report export, sits in a common prefetched chunk (DT-068). A chunk
+   * that cannot load (offline, or a PWA not reloaded after a deployment) or a
+   * workbook that cannot be built ends in an error snack.
+   */
+  protected async exportXlsx(): Promise<void> {
+    this.exporting.set(true);
+    try {
+      const { accountsXlsx } = await import('./accounts-xlsx');
+      const { fileName, blob } = accountsXlsx(this.accounts(), clubToday());
+      downloadFile(this.document, fileName, blob);
+    } catch {
+      this.snack.show({
+        kind: 'error',
+        message: 'Impossible de générer l’export.',
+        closable: true,
+        duration: EXPORT_ERROR_DURATION_MS,
+      });
+    } finally {
+      this.exporting.set(false);
+    }
   }
 
   protected isSelf(account: AccountDto): boolean {
