@@ -4,7 +4,9 @@ import {
   TeamRosterRepository,
   type TeamPlayerAccount,
 } from '../referentiel/team-roster';
+import { byName, championshipRef } from './stats-mappers';
 import {
+  careerKeyPrefix,
   gameLogsKey,
   profileKey,
   readThrough,
@@ -16,7 +18,7 @@ import {
   type FollowedChampionshipRecord,
   type MatchRecord,
 } from './stats-repository';
-import { fetchWbscText, teamPageUrl } from './wbsc-client';
+import { fetchWbscText, teamPageUrl, type TeamPageRef } from './wbsc-client';
 import {
   parseTeamPage,
   type SiteRosterRow,
@@ -133,32 +135,41 @@ export function autoMatches(ctx: MatchingContext): MatchRecord[] {
   return added;
 }
 
+/** Reads and parses a team page of the site (always the `fr` page). */
+export async function readTeamPage(ref: TeamPageRef): Promise<TeamPage> {
+  return parseTeamPage(await fetchWbscText(teamPageUrl(ref), 'page équipe'));
+}
+
 /**
  * The championship's roster as read on the site (through its D1 copy), after
  * linking the rows the automatic pass can match with the team's current
  * player accounts. `null`: the site is unreachable and there is no copy.
+ * `page`: the team page already read, kept as the copy when the key has to
+ * be read (a championship just followed), instead of a second site call.
  */
 export async function loadRoster(
   db: D1Database,
   championship: FollowedChampionshipRecord,
   now: Date,
+  page?: TeamPage,
 ): Promise<Served<TeamPage> | null> {
   const repo = new StatsRepository(db);
   const served = await readThrough(
     repo,
     rosterKey(championship.id),
     { championshipId: championship.id },
-    async () =>
-      parseTeamPage(
-        await fetchWbscText(teamPageUrl(championship), 'page équipe'),
-      ),
+    page ? async () => page : () => readTeamPage(championship),
     now,
   );
   if (!served) return null;
-  const page = served.value;
+  const roster = served.value;
   // The team page carries none of them today: skip the write until it does.
-  if (page.fedId !== null || page.eventId !== null || page.level !== null) {
-    await repo.setSiteIds(championship.id, page);
+  if (
+    roster.fedId !== null ||
+    roster.eventId !== null ||
+    roster.level !== null
+  ) {
+    await repo.setSiteIds(championship.id, roster);
   }
   const [players, matches, rejections, spellings] = await Promise.all([
     new TeamRosterRepository(db).accounts(championship.teamId),
@@ -169,7 +180,7 @@ export async function loadRoster(
   await repo.insertMatches(
     autoMatches({
       championshipId: championship.id,
-      roster: page.roster,
+      roster: roster.roster,
       players,
       matches,
       rejections,
@@ -179,12 +190,6 @@ export async function loadRoster(
   return served;
 }
 
-const byName =
-  <T>(name: (item: T) => { firstName: string; lastName: string }) =>
-  (a: T, b: T) =>
-    name(a).lastName.localeCompare(name(b).lastName, 'fr') ||
-    name(a).firstName.localeCompare(name(b).firstName, 'fr');
-
 /**
  * The coach's view of the matching for one championship: unmatched site rows
  * (roster order), current team players with no row, and every link, even of
@@ -192,7 +197,6 @@ const byName =
  */
 export async function loadMatching(
   db: D1Database,
-  teamId: string,
   championship: FollowedChampionshipRecord,
   championships: readonly FollowedChampionshipRecord[],
   now: Date,
@@ -200,7 +204,7 @@ export async function loadMatching(
   const served = await loadRoster(db, championship, now);
   if (!served) return null;
   const [players, matches] = await Promise.all([
-    new TeamRosterRepository(db).accounts(teamId),
+    new TeamRosterRepository(db).accounts(championship.teamId),
     new StatsRepository(db).matchesOf(championship.id),
   ]);
   const users = new Map(
@@ -211,11 +215,7 @@ export async function loadMatching(
   const matchedRows = new Set(matches.map((m) => m.siteRowId));
   const matchedUsers = new Set(matches.map((m) => m.userId));
   return {
-    championships: championships.map((c) => ({
-      id: c.id,
-      name: c.name,
-      season: c.season,
-    })),
+    championships: championships.map(championshipRef),
     championshipId: championship.id,
     unmatchedRows: served.value.roster
       .filter((r) => !matchedRows.has(r.siteRowId))
@@ -260,30 +260,34 @@ export async function loadMatching(
   };
 }
 
-export type LinkOutcome = 'ok' | 'row-not-found' | 'not-a-player' | 'conflict';
+export type LinkOutcome =
+  'ok' | 'unavailable' | 'row-not-found' | 'not-a-player' | 'conflict';
 
 /**
  * Coach link of a roster row to a current team player. Uniqueness of the row
  * and of the account in the championship is left to the database: a link
  * that loses to another one (already there, or concurrent) is a `conflict`.
  * In the same transaction, the link lifts a rejection of the pair and keeps
- * the row's spelling for the team's later championships.
+ * the row's spelling for the team's later championships. `unavailable`: no
+ * roster copy and the site unreachable.
  */
 export async function linkRow(
   db: D1Database,
-  teamId: string,
   championship: FollowedChampionshipRecord,
   siteRowId: string,
   userId: string,
   now: Date,
 ): Promise<LinkOutcome> {
   const served = await loadRoster(db, championship, now);
-  const row = served?.value.roster.find((r) => r.siteRowId === siteRowId);
+  if (!served) return 'unavailable';
+  const row = served.value.roster.find((r) => r.siteRowId === siteRowId);
   if (!row) return 'row-not-found';
-  const players = await new TeamRosterRepository(db).accounts(teamId);
+  const players = await new TeamRosterRepository(db).accounts(
+    championship.teamId,
+  );
   if (!players.some((p) => p.id === userId)) return 'not-a-player';
   return new StatsRepository(db).linkManually(
-    teamId,
+    championship.teamId,
     {
       championshipId: championship.id,
       siteRowId,
@@ -306,7 +310,6 @@ export async function linkRow(
  */
 export async function unlinkRow(
   db: D1Database,
-  teamId: string,
   championship: FollowedChampionshipRecord,
   siteRowId: string,
 ): Promise<boolean> {
@@ -314,12 +317,15 @@ export async function unlinkRow(
   const match = await repo.findMatch(championship.id, siteRowId);
   if (!match) return false;
   return repo.unlinkWithRejection(
-    teamId,
+    championship.teamId,
     match,
     nameKey(match.siteFirstName, match.siteLastName),
     [
       gameLogsKey(match.userId, championship.id),
       profileKey(championship.id, siteRowId),
     ],
+    match.globalPlayerId
+      ? [careerKeyPrefix(match.userId, match.globalPlayerId)]
+      : [],
   );
 }

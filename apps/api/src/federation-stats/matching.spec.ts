@@ -10,7 +10,7 @@ import {
   unlinkRow,
   type MatchingContext,
 } from './matching';
-import { gameLogsKey, profileKey, rosterKey } from './stats-reader';
+import { careerKey, gameLogsKey, profileKey, rosterKey } from './stats-reader';
 import {
   StatsRepository,
   type FollowedChampionshipRecord,
@@ -318,7 +318,6 @@ describe('rapprochement sur l’effectif du site (SQLite réel)', () => {
     await loadRoster(asD1(db), CHAMPIONSHIP, later(120));
     const matching = await loadMatching(
       asD1(db),
-      't1',
       CHAMPIONSHIP,
       [CHAMPIONSHIP],
       later(120),
@@ -340,7 +339,6 @@ describe('rapprochement sur l’effectif du site (SQLite réel)', () => {
 
     const matching = await loadMatching(
       asD1(db),
-      't1',
       CHAMPIONSHIP,
       [CHAMPIONSHIP, older],
       T0,
@@ -385,10 +383,10 @@ describe('rapprochement sur l’effectif du site (SQLite réel)', () => {
     ]);
   });
 
-  it('relier puis défaire : la ligne revient sans compte, le refus et l’écriture sont tenus à jour', async () => {
-    expect(
-      await linkRow(asD1(db), 't1', CHAMPIONSHIP, '337582', 'paul', T0),
-    ).toBe('ok');
+  it('relier puis défaire : la ligne revient sans compte, le refus, l’écriture et les copies sont tenus à jour', async () => {
+    expect(await linkRow(asD1(db), CHAMPIONSHIP, '337582', 'paul', T0)).toBe(
+      'ok',
+    );
     expect(await matchedRows()).toContainEqual(['337582', 'paul', 'manual']);
     expect(await repo.spellingsOf('t1')).toEqual([
       { nameKey: 'campagne|lucas', birthYear: 2000, userId: 'paul' },
@@ -399,8 +397,15 @@ describe('rapprochement sur l’effectif du site (SQLite réel)', () => {
     await repo.saveSnapshot(gameLogsKey('paul', 'c1'), owner, '{}', at);
     await repo.saveSnapshot(profileKey('c1', '337582'), owner, '{}', at);
     await repo.saveSnapshot(gameLogsKey('eloi', 'c1'), owner, '{}', at);
+    await repo.setGlobalPlayerId('c1', '337582', 'g_7');
+    const paul = { userId: 'paul' };
+    await repo.saveSnapshot(careerKey('paul', 'g_7', 'R1'), paul, '{}', at);
+    await repo.saveSnapshot(careerKey('paul', 'g_7', 'N2'), paul, '{}', at);
+    // `_` is no wildcard: the copy of another global id is kept.
+    await repo.saveSnapshot(careerKey('paul', 'gx7', 'R1'), paul, '{}', at);
+    await repo.saveSnapshot(careerKey('eloi', 'g_7', 'R1'), paul, '{}', at);
 
-    expect(await unlinkRow(asD1(db), 't1', CHAMPIONSHIP, '337582')).toBe(true);
+    expect(await unlinkRow(asD1(db), CHAMPIONSHIP, '337582')).toBe(true);
     expect(await matchedRows()).not.toContainEqual(
       expect.arrayContaining(['337582']),
     );
@@ -411,21 +416,24 @@ describe('rapprochement sur l’effectif du site (SQLite réel)', () => {
     expect(await repo.snapshot(gameLogsKey('paul', 'c1'))).toBeNull();
     expect(await repo.snapshot(profileKey('c1', '337582'))).toBeNull();
     expect(await repo.snapshot(gameLogsKey('eloi', 'c1'))).not.toBeNull();
+    expect(await repo.snapshot(careerKey('paul', 'g_7', 'R1'))).toBeNull();
+    expect(await repo.snapshot(careerKey('paul', 'g_7', 'N2'))).toBeNull();
+    expect(await repo.snapshot(careerKey('paul', 'gx7', 'R1'))).not.toBeNull();
+    expect(await repo.snapshot(careerKey('eloi', 'g_7', 'R1'))).not.toBeNull();
     expect(await repo.snapshot(rosterKey('c1'))).not.toBeNull();
     const matching = await loadMatching(
       asD1(db),
-      't1',
       CHAMPIONSHIP,
       [CHAMPIONSHIP],
       T0,
     );
     expect(matching?.unmatchedRows.map((r) => r.siteRowId)).toContain('337582');
     expect(matching?.unmatchedPlayers.map((p) => p.userId)).toEqual(['paul']);
-    expect(await unlinkRow(asD1(db), 't1', CHAMPIONSHIP, '337582')).toBe(false);
+    expect(await unlinkRow(asD1(db), CHAMPIONSHIP, '337582')).toBe(false);
 
-    expect(
-      await linkRow(asD1(db), 't1', CHAMPIONSHIP, '337582', 'paul', T0),
-    ).toBe('ok');
+    expect(await linkRow(asD1(db), CHAMPIONSHIP, '337582', 'paul', T0)).toBe(
+      'ok',
+    );
     expect(await repo.rejectionsOf('c1')).toEqual([]);
     expect(await repo.spellingsOf('t1')).toEqual([
       { nameKey: 'campagne|lucas', birthYear: 2000, userId: 'paul' },
@@ -435,7 +443,7 @@ describe('rapprochement sur l’effectif du site (SQLite réel)', () => {
   it('défaire un rapprochement automatique ne le repropose pas à la lecture suivante', async () => {
     await loadRoster(asD1(db), CHAMPIONSHIP, T0);
 
-    expect(await unlinkRow(asD1(db), 't1', CHAMPIONSHIP, '309671')).toBe(true);
+    expect(await unlinkRow(asD1(db), CHAMPIONSHIP, '309671')).toBe(true);
     await loadRoster(asD1(db), CHAMPIONSHIP, later(120));
 
     expect(await matchedRows()).toEqual([
@@ -450,26 +458,26 @@ describe('rapprochement sur l’effectif du site (SQLite réel)', () => {
   it('relier un compte déjà rapproché dans ce championnat rend conflict', async () => {
     await loadRoster(asD1(db), CHAMPIONSHIP, T0);
 
-    expect(
-      await linkRow(asD1(db), 't1', CHAMPIONSHIP, '337582', 'eloi', T0),
-    ).toBe('conflict');
-    expect(
-      await linkRow(asD1(db), 't1', CHAMPIONSHIP, '309671', 'paul', T0),
-    ).toBe('conflict');
+    expect(await linkRow(asD1(db), CHAMPIONSHIP, '337582', 'eloi', T0)).toBe(
+      'conflict',
+    );
+    expect(await linkRow(asD1(db), CHAMPIONSHIP, '309671', 'paul', T0)).toBe(
+      'conflict',
+    );
     expect(await matchedRows()).toHaveLength(3);
     expect(await repo.spellingsOf('t1')).toEqual([]);
   });
 
   it('refuse une ligne absente de l’effectif et un compte qui n’est pas joueur de l’équipe', async () => {
-    expect(
-      await linkRow(asD1(db), 't1', CHAMPIONSHIP, '999999', 'paul', T0),
-    ).toBe('row-not-found');
-    expect(
-      await linkRow(asD1(db), 't1', CHAMPIONSHIP, '337582', 'coach', T0),
-    ).toBe('not-a-player');
-    expect(
-      await linkRow(asD1(db), 't1', CHAMPIONSHIP, '337582', 'nobody', T0),
-    ).toBe('not-a-player');
+    expect(await linkRow(asD1(db), CHAMPIONSHIP, '999999', 'paul', T0)).toBe(
+      'row-not-found',
+    );
+    expect(await linkRow(asD1(db), CHAMPIONSHIP, '337582', 'coach', T0)).toBe(
+      'not-a-player',
+    );
+    expect(await linkRow(asD1(db), CHAMPIONSHIP, '337582', 'nobody', T0)).toBe(
+      'not-a-player',
+    );
     expect(await repo.matchesOf('c1')).toHaveLength(3);
   });
 
@@ -484,13 +492,12 @@ describe('rapprochement sur l’effectif du site (SQLite réel)', () => {
       ['376624', 'enzo', 'auto'],
     ]);
 
-    expect(
-      await linkRow(asD1(db), 't1', CHAMPIONSHIP, '309671', 'eloi-2', T0),
-    ).toBe('ok');
+    expect(await linkRow(asD1(db), CHAMPIONSHIP, '309671', 'eloi-2', T0)).toBe(
+      'ok',
+    );
     expect(await matchedRows()).toContainEqual(['309671', 'eloi-2', 'manual']);
     const matching = await loadMatching(
       asD1(db),
-      't1',
       CHAMPIONSHIP,
       [CHAMPIONSHIP],
       T0,
@@ -530,9 +537,9 @@ describe('rapprochement sur l’effectif du site (SQLite réel)', () => {
     ]);
     expect(await matchedRows()).toEqual([['310132', 'malo', 'auto']]);
 
-    expect(
-      await linkRow(asD1(db), 't1', CHAMPIONSHIP, '376624', 'enzo', T0),
-    ).toBe('ok');
+    expect(await linkRow(asD1(db), CHAMPIONSHIP, '376624', 'enzo', T0)).toBe(
+      'ok',
+    );
     expect(await matchedRows()).toEqual([
       ['310132', 'malo', 'auto'],
       ['376624', 'enzo', 'manual'],
@@ -542,17 +549,17 @@ describe('rapprochement sur l’effectif du site (SQLite réel)', () => {
     expect(await matchedRows()).toHaveLength(2);
   });
 
-  it('effectif du site injoignable sans copie : loadMatching rend null', async () => {
+  it('effectif du site injoignable sans copie : loadMatching rend null, linkRow unavailable', async () => {
     site.restore();
     site = fakeWbsc({ [TEAM_PAGE]: new Response('', { status: 503 }) });
 
     expect(
-      await loadMatching(asD1(db), 't1', CHAMPIONSHIP, [CHAMPIONSHIP], T0),
+      await loadMatching(asD1(db), CHAMPIONSHIP, [CHAMPIONSHIP], T0),
     ).toBeNull();
     expect(await loadRoster(asD1(db), CHAMPIONSHIP, T0)).toBeNull();
-    expect(
-      await linkRow(asD1(db), 't1', CHAMPIONSHIP, '337582', 'paul', T0),
-    ).toBe('row-not-found');
+    expect(await linkRow(asD1(db), CHAMPIONSHIP, '337582', 'paul', T0)).toBe(
+      'unavailable',
+    );
     expect(await repo.matchesOf('c1')).toEqual([]);
   });
 });

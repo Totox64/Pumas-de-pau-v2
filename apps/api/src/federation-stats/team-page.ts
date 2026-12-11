@@ -1,6 +1,5 @@
 import {
   STAT_FAMILIES,
-  type ChampionshipRefDto,
   type StatFamily,
   type StatFamilyTables,
   type StatTableDto,
@@ -12,6 +11,7 @@ import {
 import { UserRepository } from '../auth/users';
 import type { CallerAccess } from '../evenements/scope';
 import { loadRoster } from './matching';
+import { byName, championshipRef } from './stats-mappers';
 import { dataAsOf, eventStatsKey, readThrough } from './stats-reader';
 import {
   StatsRepository,
@@ -35,10 +35,6 @@ export interface EventStatsCopy {
   >;
   readonly teams: Readonly<Record<StatFamily, StatTableDto<SiteEventTeamRow>>>;
 }
-
-export const championshipRef = (
-  c: FollowedChampionshipRecord,
-): ChampionshipRefDto => ({ id: c.id, name: c.name, season: c.season });
 
 /**
  * Reads the six championship answers in parallel. One unexpected answer
@@ -121,14 +117,17 @@ export async function loadTeamStats(
     return { ...empty, state: 'no-championship', championshipId: null };
   }
 
-  await loadRoster(db, selected, now);
-  const served = await readThrough(
-    repo,
-    eventStatsKey(selected.id),
-    { championshipId: selected.id },
-    () => readEventStats(selected),
-    now,
-  );
+  // Independent site reads; the roster one links the rows `matchesOf` reads.
+  const [, served] = await Promise.all([
+    loadRoster(db, selected, now),
+    readThrough(
+      repo,
+      eventStatsKey(selected.id),
+      { championshipId: selected.id },
+      () => readEventStats(selected),
+      now,
+    ),
+  ]);
   if (!served) {
     return { ...empty, state: 'unavailable', championshipId: selected.id };
   }
@@ -167,11 +166,7 @@ export async function loadTeamStats(
               ]
             : [];
         })
-        .sort(
-          (a, b) =>
-            a.lastName.localeCompare(b.lastName, 'fr') ||
-            a.firstName.localeCompare(b.firstName, 'fr'),
-        ),
+        .sort(byName((p) => p)),
   );
   const teams = mapTables<SiteEventTeamRow, TeamTotalsRowDto>(
     served.value.teams,

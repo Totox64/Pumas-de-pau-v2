@@ -22,7 +22,7 @@ import {
   type FollowedChampionshipRecord,
   type MatchRecord,
 } from './stats-repository';
-import { championshipRef } from './team-page';
+import { championshipRef } from './stats-mappers';
 import {
   careerUrl,
   fetchWbscJson,
@@ -55,17 +55,15 @@ async function matchOwnTeams(
   now: Date,
 ): Promise<boolean> {
   const linkedIds = new Set(linked.map((l) => l.championship.id));
-  const latest = await Promise.all(
-    user.playedTeamIds.map(async (teamId) => (await repo.ofTeam(teamId))[0]),
-  );
-  let read = false;
-  for (const championship of latest) {
-    if (championship && !linkedIds.has(championship.id)) {
+  const read = await Promise.all(
+    user.playedTeamIds.map(async (teamId) => {
+      const [championship] = await repo.ofTeam(teamId);
+      if (!championship || linkedIds.has(championship.id)) return false;
       await loadRoster(db, championship, now);
-      read = true;
-    }
-  }
-  return read;
+      return true;
+    }),
+  );
+  return read.includes(true);
 }
 
 /**

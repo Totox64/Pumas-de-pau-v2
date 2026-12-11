@@ -123,6 +123,25 @@ describe('rapprochement du coach (/api/stats/equipes/:id/championnats/:id/rappro
     });
   });
 
+  it('relier quand l’effectif du site est indisponible : 502, aucun lien', async () => {
+    fake.restore();
+    fake = fakeWbsc({});
+    await h.loginAs('coach');
+
+    const res = await put(ROW_A, 'u1');
+
+    expect(res.status).toBe(502);
+    expect(await res.json()).toEqual({
+      error: {
+        code: 'UPSTREAM_UNAVAILABLE',
+        message: 'Le site de la fédération ne répond pas. Réessayez plus tard.',
+      },
+    });
+    expect(
+      h.db.prepare('SELECT COUNT(*) AS n FROM site_player_matches').get(),
+    ).toEqual({ n: 0 });
+  });
+
   it('relier une ligne à un joueur de l’effectif la fait passer dans les rapprochés, marque Manuel', async () => {
     await h.loginAs('coach');
 
@@ -186,6 +205,7 @@ describe('rapprochement du coach (/api/stats/equipes/:id/championnats/:id/rappro
       await put(ROW_A, ''),
       await put(ROW_A, 42),
       await put(ROW_A, undefined),
+      await put(ROW_A, 'u'.repeat(65)),
     ]) {
       expect(res.status).toBe(400);
       expect(

@@ -91,6 +91,7 @@ describe('championnats suivis (bureau-admin)', () => {
       `https://example.org/fr/events/${SLUG}/teams/42023`,
     ],
     ['page de classement', `https://ffbs.wbsc.org/fr/events/${SLUG}/standings`],
+    ['adresse de plus de 2048 caractères', `${TEAM_URL}?q=${'x'.repeat(2048)}`],
   ])('refuse %s avec INVALID_URL', async (_label, url) => {
     await h.loginAs('admin');
     const res = await follow(url);

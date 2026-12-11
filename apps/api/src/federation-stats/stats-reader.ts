@@ -17,7 +17,10 @@ export const careerKey = (
   userId: string,
   globalPlayerId: string,
   level: string,
-) => `career:${userId}:${globalPlayerId}:${level}`;
+) => `${careerKeyPrefix(userId, globalPlayerId)}${level}`;
+/** Start of the career copies of one site player, every level. */
+export const careerKeyPrefix = (userId: string, globalPlayerId: string) =>
+  `career:${userId}:${globalPlayerId}:`;
 export const gameLogsKey = (userId: string, championshipId: string) =>
   `games:${userId}:${championshipId}`;
 

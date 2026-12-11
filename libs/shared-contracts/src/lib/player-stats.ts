@@ -140,6 +140,14 @@ export interface LinkSiteRowInput {
   readonly userId: string;
 }
 
+export const LINK_USER_ID_MAX_LENGTH = 64;
+
+/** Reads the body of a coach link: `userId` from 1 to 64 characters. */
+export function parseLinkSiteRow(body: unknown): LinkSiteRowInput | null {
+  const userId = boundedString(body, 'userId', LINK_USER_ID_MAX_LENGTH);
+  return userId === null ? null : { userId };
+}
+
 export interface FollowedChampionshipDto {
   readonly id: string;
   readonly teamId: string;
@@ -150,6 +158,34 @@ export interface FollowedChampionshipDto {
 
 export interface FollowChampionshipInput {
   readonly url: string;
+}
+
+export const FOLLOW_URL_MAX_LENGTH = 2048;
+
+/**
+ * Reads the body of a followed championship: `url` from 1 to 2048
+ * characters (whether it is a team page address is checked by the API).
+ */
+export function parseFollowChampionship(
+  body: unknown,
+): FollowChampionshipInput | null {
+  const url = boundedString(body, 'url', FOLLOW_URL_MAX_LENGTH);
+  return url === null ? null : { url };
+}
+
+/** `body[field]` when it is a string of 1 to `max` characters, else `null`. */
+function boundedString(
+  body: unknown,
+  field: string,
+  max: number,
+): string | null {
+  if (typeof body !== 'object' || body === null || Array.isArray(body)) {
+    return null;
+  }
+  const value = (body as Record<string, unknown>)[field];
+  return typeof value === 'string' && value.length > 0 && value.length <= max
+    ? value
+    : null;
 }
 
 export const FOLLOWED_CHAMPIONSHIPS_MAX = 20;

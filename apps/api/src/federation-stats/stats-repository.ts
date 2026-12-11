@@ -351,14 +351,16 @@ export class StatsRepository {
    * Coach undo of `match`, in one transaction and only while that exact link
    * is in place: rejects the pair, forgets the spelling `(teamId,
    * spellingKey, birthYear ?? 0)` if it points to the account, deletes the
-   * given copies, then the link. `false` (nothing changed) when the link is
-   * gone or now points to another account.
+   * given copies (`snapshotKeys` exactly, `snapshotPrefixes` every key that
+   * starts with one), then the link. `false` (nothing changed) when the link
+   * is gone or now points to another account.
    */
   async unlinkWithRejection(
     teamId: string,
     match: MatchRecord,
     spellingKey: string,
     snapshotKeys: readonly string[],
+    snapshotPrefixes: readonly string[],
   ): Promise<boolean> {
     const pair = [match.championshipId, match.siteRowId, match.userId];
     const results = await this.db.batch([
@@ -381,6 +383,13 @@ export class StatsRepository {
             `DELETE FROM stats_snapshots WHERE key = ? AND ${PAIR_LINKED}`,
           )
           .bind(key, ...pair),
+      ),
+      ...snapshotPrefixes.map((prefix) =>
+        this.db
+          .prepare(
+            `DELETE FROM stats_snapshots WHERE key LIKE ? ESCAPE '\\' AND ${PAIR_LINKED}`,
+          )
+          .bind(`${prefix.replace(/[\\%_]/g, '\\$&')}%`, ...pair),
       ),
       this.db
         .prepare(

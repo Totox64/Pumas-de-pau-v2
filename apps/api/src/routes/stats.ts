@@ -1,7 +1,7 @@
 import { Hono, type Context } from 'hono';
 import {
   PLAYER_STATS_ERROR_CODES,
-  type LinkSiteRowInput,
+  parseLinkSiteRow,
 } from '@pumas/shared-contracts';
 import type { AppEnv } from '../bindings';
 import { UserRepository } from '../auth/users';
@@ -23,7 +23,8 @@ import {
   StatsRepository,
   type FollowedChampionshipRecord,
 } from '../federation-stats/stats-repository';
-import { championshipRef, loadTeamStats } from '../federation-stats/team-page';
+import { championshipRef } from '../federation-stats/stats-mappers';
+import { loadTeamStats } from '../federation-stats/team-page';
 
 const ERRORS = PLAYER_STATS_ERROR_CODES;
 const SITE_ROW_ID = /^\d{1,12}$/;
@@ -109,23 +110,20 @@ export const statsRoute = new Hono<AppEnv>()
     const scope = await matchingScope(c);
     if (scope instanceof Response) return scope;
     const siteRowId = c.req.param('siteRowId');
-    const body = (await readJson(c)) as Partial<LinkSiteRowInput> | null;
-    if (
-      !SITE_ROW_ID.test(siteRowId) ||
-      typeof body?.userId !== 'string' ||
-      body.userId === ''
-    ) {
+    const input = parseLinkSiteRow(await readJson(c));
+    if (!SITE_ROW_ID.test(siteRowId) || !input) {
       return error(c, 400, ERRORS.VALIDATION_ERROR, INVALID_REQUEST);
     }
     const outcome = await linkRow(
       c.env.DB,
-      scope.teamId,
       scope.championship,
       siteRowId,
-      body.userId,
+      input.userId,
       new Date(),
     );
     switch (outcome) {
+      case 'unavailable':
+        return upstreamUnavailable(c);
       case 'row-not-found':
         return error(c, 404, ERRORS.NOT_FOUND, 'Ligne introuvable.');
       case 'not-a-player':
@@ -148,9 +146,7 @@ export const statsRoute = new Hono<AppEnv>()
     if (!SITE_ROW_ID.test(siteRowId)) {
       return error(c, 400, ERRORS.VALIDATION_ERROR, INVALID_REQUEST);
     }
-    if (
-      !(await unlinkRow(c.env.DB, scope.teamId, scope.championship, siteRowId))
-    ) {
+    if (!(await unlinkRow(c.env.DB, scope.championship, siteRowId))) {
       return error(c, 404, ERRORS.NOT_FOUND, 'Rapprochement introuvable.');
     }
     return matchingAnswer(c, scope);
@@ -159,7 +155,6 @@ export const statsRoute = new Hono<AppEnv>()
 const INVALID_REQUEST = 'Requête invalide.';
 
 interface MatchingScope {
-  readonly teamId: string;
   readonly championship: FollowedChampionshipRecord;
   readonly championships: readonly FollowedChampionshipRecord[];
 }
@@ -189,23 +184,23 @@ async function matchingScope(
   if (!championship) {
     return error(c, 404, ERRORS.NOT_FOUND, 'Championnat introuvable.');
   }
-  return { teamId, championship, championships };
+  return { championship, championships };
 }
 
 async function matchingAnswer(c: MatchingContext, scope: MatchingScope) {
   const matching = await loadMatching(
     c.env.DB,
-    scope.teamId,
     scope.championship,
     scope.championships,
     new Date(),
   );
-  return matching
-    ? c.json(matching, 200)
-    : error(
-        c,
-        502,
-        ERRORS.UPSTREAM_UNAVAILABLE,
-        'Le site de la fédération ne répond pas. Réessayez plus tard.',
-      );
+  return matching ? c.json(matching, 200) : upstreamUnavailable(c);
 }
+
+const upstreamUnavailable = (c: MatchingContext) =>
+  error(
+    c,
+    502,
+    ERRORS.UPSTREAM_UNAVAILABLE,
+    'Le site de la fédération ne répond pas. Réessayez plus tard.',
+  );

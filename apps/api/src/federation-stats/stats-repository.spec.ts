@@ -251,12 +251,18 @@ describe('StatsRepository (SQLite réel, migration 0024)', () => {
         at,
       );
       await repo.saveSnapshot('roster:c1', { championshipId: 'c1' }, '{}', at);
+      await repo.saveSnapshot('career:u1:g%1:R1', { userId: 'u1' }, '{}', at);
+      await repo.saveSnapshot('career:u1:g%1:N2', { userId: 'u1' }, '{}', at);
+      await repo.saveSnapshot('career:u1:gx1:R1', { userId: 'u1' }, '{}', at);
 
       expect(
-        await repo.unlinkWithRejection('t1', match(), 'bbb|aaa', [
-          'games:u1:c1',
-          'profile:c1:r1',
-        ]),
+        await repo.unlinkWithRejection(
+          't1',
+          match(),
+          'bbb|aaa',
+          ['games:u1:c1', 'profile:c1:r1'],
+          ['career:u1:g%1:'],
+        ),
       ).toBe(true);
 
       expect(await repo.matchesOf('c1')).toEqual([]);
@@ -269,6 +275,10 @@ describe('StatsRepository (SQLite réel, migration 0024)', () => {
       expect(await repo.snapshot('games:u1:c1')).toBeNull();
       expect(await repo.snapshot('profile:c1:r1')).toBeNull();
       expect(await repo.snapshot('roster:c1')).not.toBeNull();
+      expect(await repo.snapshot('career:u1:g%1:R1')).toBeNull();
+      expect(await repo.snapshot('career:u1:g%1:N2')).toBeNull();
+      // `%` in the prefix is no wildcard.
+      expect(await repo.snapshot('career:u1:gx1:R1')).not.toBeNull();
     });
 
     it('unlinkWithRejection ne fait rien quand le lien a disparu ou pointe un autre compte', async () => {
@@ -282,16 +292,23 @@ describe('StatsRepository (SQLite réel, migration 0024)', () => {
         at,
       );
 
+      await repo.saveSnapshot('career:u1:g1:R1', { userId: 'u1' }, '{}', at);
+
       expect(
-        await repo.unlinkWithRejection('t1', match(), 'bbb|aaa', [
-          'games:u1:c1',
-        ]),
+        await repo.unlinkWithRejection(
+          't1',
+          match(),
+          'bbb|aaa',
+          ['games:u1:c1'],
+          ['career:u1:g1:'],
+        ),
       ).toBe(false);
       expect(
         await repo.unlinkWithRejection(
           't1',
           match({ siteRowId: 'zz' }),
           'bbb|aaa',
+          [],
           [],
         ),
       ).toBe(false);
@@ -300,6 +317,7 @@ describe('StatsRepository (SQLite réel, migration 0024)', () => {
       expect(await repo.rejectionsOf('c1')).toEqual([]);
       expect(await repo.spellingsOf('t1')).toHaveLength(1);
       expect(await repo.snapshot('games:u1:c1')).not.toBeNull();
+      expect(await repo.snapshot('career:u1:g1:R1')).not.toBeNull();
     });
 
     it('setGlobalPlayerId renseigne l’identifiant mondial du lien', async () => {
