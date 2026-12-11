@@ -38,6 +38,23 @@ const match = (over: Partial<MatchRecord> = {}): MatchRecord => ({
 describe('StatsRepository (SQLite réel, migration 0024)', () => {
   let db: DatabaseSync;
   let repo: StatsRepository;
+  const reject = (championshipId: string, siteRowId: string, userId: string) =>
+    db
+      .prepare(
+        'INSERT INTO match_rejections (championship_id, site_row_id, user_id) VALUES (?, ?, ?)',
+      )
+      .run(championshipId, siteRowId, userId);
+  const spell = (
+    teamId: string,
+    key: string,
+    birthYear: number,
+    userId: string,
+  ) =>
+    db
+      .prepare(
+        'INSERT INTO match_spellings (team_id, name_key, birth_year, user_id) VALUES (?, ?, ?, ?)',
+      )
+      .run(teamId, key, birthYear, userId);
 
   beforeEach(() => {
     db = migratedDatabase('0024_player_stats.sql');
@@ -72,8 +89,7 @@ describe('StatsRepository (SQLite réel, migration 0024)', () => {
         'a',
       ]);
       expect((await repo.listAll()).length).toBe(3);
-      expect(await repo.countOfTeam('t1')).toBe(3);
-      expect(await repo.countOfTeam('t2')).toBe(0);
+      expect(await repo.ofTeam('t2')).toEqual([]);
     });
 
     it('rend duplicate sur le même championnat et la même équipe du site, rethrow le reste', async () => {
@@ -89,14 +105,12 @@ describe('StatsRepository (SQLite réel, migration 0024)', () => {
       ).rejects.toThrow();
     });
 
-    it('retrouve et supprime un championnat par équipe', async () => {
+    it('supprime un championnat par équipe', async () => {
       await repo.insertChampionship(championship());
 
-      expect((await repo.findOfTeam('t1', 'c1'))?.name).toBe('R1');
-      expect(await repo.findOfTeam('t2', 'c1')).toBeNull();
       expect(await repo.deleteChampionship('t2', 'c1')).toBe(false);
       expect(await repo.deleteChampionship('t1', 'c1')).toBe(true);
-      expect(await repo.findOfTeam('t1', 'c1')).toBeNull();
+      expect(await repo.ofTeam('t1')).toEqual([]);
     });
 
     it('setSiteIds ne remplit que les colonnes encore vides', async () => {
@@ -105,7 +119,7 @@ describe('StatsRepository (SQLite réel, migration 0024)', () => {
       await repo.setSiteIds('c1', { fedId: 'F2', eventId: 'E2', level: 'R1' });
       await repo.setSiteIds('c1', { fedId: 'F3', eventId: 'E3', level: 'R3' });
 
-      const row = await repo.findOfTeam('t1', 'c1');
+      const [row] = await repo.ofTeam('t1');
       expect([row?.fedId, row?.eventId, row?.level]).toEqual([
         'F1',
         'E2',
@@ -170,14 +184,6 @@ describe('StatsRepository (SQLite réel, migration 0024)', () => {
       expect(await repo.teamIdsMatching('u2')).toEqual(new Set());
     });
 
-    it('deleteMatch rend le lien supprimé, null s’il n’existe pas', async () => {
-      await repo.insertMatches([match()]);
-
-      expect(await repo.deleteMatch('c1', 'zz')).toBeNull();
-      expect((await repo.deleteMatch('c1', 'r1'))?.userId).toBe('u1');
-      expect(await repo.matchesOf('c1')).toEqual([]);
-    });
-
     it('findMatch rend le lien d’une ligne, null sans lien', async () => {
       await repo.insertMatches([match()]);
 
@@ -187,8 +193,8 @@ describe('StatsRepository (SQLite réel, migration 0024)', () => {
     });
 
     it('linkManually relie, lève le refus du couple et retient l’écriture, en une fois', async () => {
-      await repo.addRejection('c1', 'r1', 'u1');
-      await repo.upsertSpelling('t1', 'bbb|aaa', 2014, 'u2');
+      reject('c1', 'r1', 'u1');
+      spell('t1', 'bbb|aaa', 2014, 'u2');
 
       expect(
         await repo.linkManually('t1', match({ origin: 'manual' }), 'bbb|aaa'),
@@ -203,8 +209,8 @@ describe('StatsRepository (SQLite réel, migration 0024)', () => {
 
     it('linkManually sur une ligne ou un compte déjà relié rend conflict et ne touche à rien', async () => {
       await repo.insertMatches([match({ siteRowId: 'r1', userId: 'u2' })]);
-      await repo.addRejection('c1', 'r1', 'u1');
-      await repo.addRejection('c1', 'r2', 'u2');
+      reject('c1', 'r1', 'u1');
+      reject('c1', 'r2', 'u2');
 
       expect(
         await repo.linkManually('t1', match({ origin: 'manual' }), 'k1'),
@@ -229,8 +235,8 @@ describe('StatsRepository (SQLite réel, migration 0024)', () => {
 
     it('unlinkWithRejection défait le lien, pose le refus, oublie l’écriture et les copies, en une fois', async () => {
       await repo.insertMatches([match()]);
-      await repo.upsertSpelling('t1', 'bbb|aaa', 2014, 'u1');
-      await repo.upsertSpelling('t1', 'bbb|aaa', 0, 'u1');
+      spell('t1', 'bbb|aaa', 2014, 'u1');
+      spell('t1', 'bbb|aaa', 0, 'u1');
       const at = '2026-12-11T10:00:00.000Z';
       await repo.saveSnapshot(
         'games:u1:c1',
@@ -267,7 +273,7 @@ describe('StatsRepository (SQLite réel, migration 0024)', () => {
 
     it('unlinkWithRejection ne fait rien quand le lien a disparu ou pointe un autre compte', async () => {
       await repo.insertMatches([match({ userId: 'u2' })]);
-      await repo.upsertSpelling('t1', 'bbb|aaa', 2014, 'u1');
+      spell('t1', 'bbb|aaa', 2014, 'u1');
       const at = '2026-12-11T10:00:00.000Z';
       await repo.saveSnapshot(
         'games:u1:c1',
@@ -304,28 +310,22 @@ describe('StatsRepository (SQLite réel, migration 0024)', () => {
       expect((await repo.matchesOf('c1'))[0].globalPlayerId).toBe('g9');
     });
 
-    it('refus et écritures : ajout idempotent, lecture, suppression', async () => {
-      await repo.addRejection('c1', 'r1', 'u1');
-      await repo.addRejection('c1', 'r1', 'u1');
-      await repo.upsertSpelling('t1', 'aaa bbb', 0, 'u1');
-      await repo.upsertSpelling('t1', 'aaa bbb', 0, 'u2');
-      await repo.upsertSpelling('t1', 'aaa bbb', 2014, 'u1');
+    it('rejectionsOf et spellingsOf lisent les refus du championnat et les écritures de l’équipe', async () => {
+      reject('c1', 'r2', 'u1');
+      reject('c1', 'r1', 'u2');
+      reject('old', 'r1', 'u1');
+      spell('t1', 'aaa bbb', 2014, 'u1');
+      spell('t1', 'aaa bbb', 0, 'u2');
+      spell('t2', 'aaa bbb', 0, 'u1');
 
       expect(await repo.rejectionsOf('c1')).toEqual([
-        { siteRowId: 'r1', userId: 'u1' },
+        { siteRowId: 'r1', userId: 'u2' },
+        { siteRowId: 'r2', userId: 'u1' },
       ]);
-      expect(await repo.spellingsOf('t1')).toEqual(
-        expect.arrayContaining([
-          { nameKey: 'aaa bbb', birthYear: 0, userId: 'u2' },
-          { nameKey: 'aaa bbb', birthYear: 2014, userId: 'u1' },
-        ]),
-      );
-      expect(await repo.spellingsOf('t1')).toHaveLength(2);
-
-      await repo.deleteRejection('c1', 'r1', 'u1');
-      await repo.deleteSpelling('t1', 'aaa bbb', 0, 'u2');
-      expect(await repo.rejectionsOf('c1')).toEqual([]);
-      expect(await repo.spellingsOf('t1')).toHaveLength(1);
+      expect(await repo.spellingsOf('t1')).toEqual([
+        { nameKey: 'aaa bbb', birthYear: 0, userId: 'u2' },
+        { nameKey: 'aaa bbb', birthYear: 2014, userId: 'u1' },
+      ]);
     });
   });
 

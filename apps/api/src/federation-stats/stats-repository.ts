@@ -144,29 +144,6 @@ export class StatsRepository {
     return results.map(toChampionship);
   }
 
-  async findOfTeam(
-    teamId: string,
-    id: string,
-  ): Promise<FollowedChampionshipRecord | null> {
-    const row = await this.db
-      .prepare(
-        `SELECT ${CHAMPIONSHIP_COLUMNS} FROM followed_championships WHERE team_id = ? AND id = ?`,
-      )
-      .bind(teamId, id)
-      .first<ChampionshipRow>();
-    return row ? toChampionship(row) : null;
-  }
-
-  async countOfTeam(teamId: string): Promise<number> {
-    const row = await this.db
-      .prepare(
-        'SELECT COUNT(*) AS n FROM followed_championships WHERE team_id = ?',
-      )
-      .bind(teamId)
-      .first<{ n: number }>();
-    return row?.n ?? 0;
-  }
-
   /** `'duplicate'`: the team already follows this `(event, site team)`. */
   async insertChampionship(
     r: FollowedChampionshipRecord,
@@ -312,20 +289,6 @@ export class StatsRepository {
     return results.reduce((sum, r) => sum + (r.meta.changes ?? 0), 0);
   }
 
-  /** Deletes a link and returns it; `null` when there was none. */
-  async deleteMatch(
-    championshipId: string,
-    siteRowId: string,
-  ): Promise<MatchRecord | null> {
-    const row = await this.db
-      .prepare(
-        `DELETE FROM site_player_matches WHERE championship_id = ? AND site_row_id = ? RETURNING ${MATCH_COLUMNS}`,
-      )
-      .bind(championshipId, siteRowId)
-      .first<MatchRow>();
-    return row ? toMatch(row) : null;
-  }
-
   async findMatch(
     championshipId: string,
     siteRowId: string,
@@ -469,32 +432,6 @@ export class StatsRepository {
     }));
   }
 
-  async addRejection(
-    championshipId: string,
-    siteRowId: string,
-    userId: string,
-  ): Promise<void> {
-    await this.db
-      .prepare(
-        'INSERT OR IGNORE INTO match_rejections (championship_id, site_row_id, user_id) VALUES (?, ?, ?)',
-      )
-      .bind(championshipId, siteRowId, userId)
-      .run();
-  }
-
-  async deleteRejection(
-    championshipId: string,
-    siteRowId: string,
-    userId: string,
-  ): Promise<void> {
-    await this.db
-      .prepare(
-        'DELETE FROM match_rejections WHERE championship_id = ? AND site_row_id = ? AND user_id = ?',
-      )
-      .bind(championshipId, siteRowId, userId)
-      .run();
-  }
-
   async spellingsOf(teamId: string): Promise<SpellingRecord[]> {
     const { results } = await this.db
       .prepare(
@@ -507,36 +444,6 @@ export class StatsRepository {
       birthYear: r.birth_year,
       userId: r.user_id,
     }));
-  }
-
-  /** One account per `(team, spelling, birth year)`: the last write wins. */
-  async upsertSpelling(
-    teamId: string,
-    nameKey: string,
-    birthYear: number,
-    userId: string,
-  ): Promise<void> {
-    await this.db
-      .prepare(
-        `INSERT INTO match_spellings (team_id, name_key, birth_year, user_id) VALUES (?, ?, ?, ?)
-         ON CONFLICT (team_id, name_key, birth_year) DO UPDATE SET user_id = excluded.user_id`,
-      )
-      .bind(teamId, nameKey, birthYear, userId)
-      .run();
-  }
-
-  async deleteSpelling(
-    teamId: string,
-    nameKey: string,
-    birthYear: number,
-    userId: string,
-  ): Promise<void> {
-    await this.db
-      .prepare(
-        'DELETE FROM match_spellings WHERE team_id = ? AND name_key = ? AND birth_year = ? AND user_id = ?',
-      )
-      .bind(teamId, nameKey, birthYear, userId)
-      .run();
   }
 
   // Copies of the site answers
