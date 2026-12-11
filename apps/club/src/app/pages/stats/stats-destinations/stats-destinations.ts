@@ -9,6 +9,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { MatIconModule } from '@angular/material/icon';
 import { RouterLink } from '@angular/router';
 import type { StatsDestinationDto } from '@pumas/shared-contracts';
+import { catchError, of } from 'rxjs';
 import { StatsService } from '../../../core/stats/stats.service';
 
 /**
@@ -47,11 +48,12 @@ export class StatsDestinations {
   /** `'self'`, `'child:<id>'` or `'team:<id>'`. */
   readonly active = input<string | null>(null);
 
+  /** A failed request means no destinations: the row stays hidden. */
   private readonly destinations = toSignal(
-    inject(StatsService).destinations(),
-    {
-      initialValue: [] as StatsDestinationDto[],
-    },
+    inject(StatsService)
+      .destinations()
+      .pipe(catchError(() => of([] as StatsDestinationDto[]))),
+    { initialValue: [] as StatsDestinationDto[] },
   );
 
   protected readonly items = computed(() =>

@@ -7,7 +7,8 @@ export const APP_NAME = 'Pumas de Pau';
 /**
  * Titre de page : lit la propriété `title` des routes (Angular), la publie
  * dans un signal pour le shell (barre compacte) et fixe l'onglet du
- * navigateur en « Titre · Pumas de Pau ». Branchée dans `app.config.ts` via
+ * navigateur en « Titre · Pumas de Pau ». Une page peut le surcharger via
+ * `setPageTitle`. Branchée dans `app.config.ts` via
  * `{ provide: TitleStrategy, useExisting: PageTitleStrategy }` : une seule
  * instance, partagée par le routeur et le shell.
  */
@@ -20,7 +21,14 @@ export class PageTitleStrategy extends TitleStrategy {
   readonly pageTitle = this.pageTitleSignal.asReadonly();
 
   override updateTitle(snapshot: RouterStateSnapshot): void {
-    const pageTitle = this.buildTitle(snapshot) ?? '';
+    this.setPageTitle(this.buildTitle(snapshot) ?? '');
+  }
+
+  /**
+   * Page-level override (a player's or a team's name, known once loaded).
+   * Replaced by the route title on the next navigation.
+   */
+  setPageTitle(pageTitle: string): void {
     this.pageTitleSignal.set(pageTitle);
     this.title.setTitle(pageTitle ? `${pageTitle} · ${APP_NAME}` : APP_NAME);
   }

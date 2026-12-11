@@ -50,6 +50,7 @@
   }
 }
 .player-stats__federation {
+  --mat-button-text-label-text-color: var(--pumas-gold-text);
   color: var(--pumas-gold-text);
 }
 .player-stats__federation--foot {
@@ -59,9 +60,6 @@
 @media (max-width: 959.98px) {
   .player-stats__federation--head {
     display: none;
-  }
-  .player-stats__federation {
-    color: var(--pumas-gold-text);
   }
   .player-stats__federation--foot {
     display: inline-flex;

@@ -7,8 +7,9 @@ import type {
   PlayerStatsDto,
   StatsDestinationDto,
 } from '@pumas/shared-contracts';
-import { of, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 import { AuthService } from '../../../core/auth/auth.service';
+import { PageTitleStrategy } from '../../../core/navigation/page-title.strategy';
 import { StatsService } from '../../../core/stats/stats.service';
 import { PlayerStats } from './player-stats';
 
@@ -66,6 +67,7 @@ const DESTINATIONS: StatsDestinationDto[] = [
 async function setup(
   response: ReturnType<StatsService['player']>,
   url = '/stats/joueur/u1',
+  destinations: ReturnType<StatsService['destinations']> = of(DESTINATIONS),
 ) {
   const player = vi.fn().mockReturnValue(response);
   TestBed.configureTestingModule({
@@ -76,7 +78,7 @@ async function setup(
       ]),
       {
         provide: StatsService,
-        useValue: { player, destinations: () => of(DESTINATIONS) },
+        useValue: { player, destinations: () => destinations },
       },
       { provide: AuthService, useValue: { currentUser: () => ({ id: 'u1' }) } },
     ],
@@ -226,5 +228,39 @@ describe('PlayerStats', () => {
     expect(el.querySelector('a[aria-current="page"]')?.textContent).toContain(
       'Iban Duhalde',
     );
+  });
+
+  it('publie le nom du joueur dans la barre et l’onglet', async () => {
+    await setup(of(dto()));
+    expect(TestBed.inject(PageTitleStrategy).pageTitle()).toBe('Peio Lasserre');
+  });
+
+  it('affiche « Statistiques indisponibles » quand l’appel échoue (500)', async () => {
+    const { text } = await setup(
+      throwError(() => new HttpErrorResponse({ status: 500 })),
+    );
+    expect(text()).toContain('Statistiques indisponibles');
+    expect(text()).toContain('cloud_off');
+  });
+
+  it('reste utilisable sans pastilles ni fil quand les destinations échouent', async () => {
+    const { el, text } = await setup(
+      of(dto()),
+      '/stats/joueur/u1?equipe=t1',
+      throwError(() => new HttpErrorResponse({ status: 500 })),
+    );
+    expect(el.querySelector('[role="group"]')).toBeNull();
+    expect(el.querySelector('nav')).toBeNull();
+    expect(text()).toContain('Saison 2026');
+  });
+
+  it('repasse par « Chargement… » en changeant de joueur', async () => {
+    const pending = new Subject<PlayerStatsDto>();
+    const { harness, text, player } = await setup(of(dto()));
+    player.mockReturnValue(pending);
+    await harness.navigateByUrl('/stats/joueur/c9');
+    harness.detectChanges();
+    expect(text()).toContain('Chargement…');
+    expect(text()).not.toContain('Saison 2026');
   });
 });

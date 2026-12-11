@@ -127,7 +127,7 @@ describe('contenus légaux', () => {
       "Les statistiques d'un joueur sont lues par lui-même, par ses parents reliés, et par les joueurs, les coachs et les parents des joueurs des équipes où il est rapproché. L'effectif publié sur le site, noms des joueurs sans compte compris, n'est lu que par les coachs de l'équipe, pour rapprocher les joueurs.",
     );
     expect(section('conservation')).toContain(
-      "Les copies des chiffres lus sur le site de la fédération sont conservées 30 jours au plus. Le rapprochement d'un joueur est supprimé avec son compte ou quand le club ne suit plus le championnat.",
+      "Les copies des chiffres lus sur le site de la fédération sont conservées 30 jours au plus ; celle de l'effectif d'un championnat suivi, lue par les coachs de l'équipe seuls, comprend les noms et années de naissance de personnes sans compte. Le rapprochement d'un joueur est supprimé avec son compte ou quand le club ne suit plus le championnat ; quand un coach relie une ligne à la main, l'orthographe du site (nom, prénom, année de naissance) est gardée pour l'équipe jusqu'à la suppression du compte ou de l'équipe.",
     );
   });
 

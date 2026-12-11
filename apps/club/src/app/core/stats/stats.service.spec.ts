@@ -4,12 +4,17 @@ import {
   provideHttpClientTesting,
 } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { Router, provideRouter } from '@angular/router';
 import type { MatchingDto } from '@pumas/shared-contracts';
 import { StatsService } from './stats.service';
 
 function setup() {
   TestBed.configureTestingModule({
-    providers: [provideHttpClient(), provideHttpClientTesting()],
+    providers: [
+      provideHttpClient(),
+      provideHttpClientTesting(),
+      provideRouter([{ path: '**', children: [] }]),
+    ],
   });
   return {
     service: TestBed.inject(StatsService),
@@ -30,6 +35,23 @@ describe('StatsService', () => {
     expect(req.request.withCredentials).toBe(true);
     req.flush({ destinations });
     expect(result).toEqual(destinations);
+    httpMock.verify();
+  });
+
+  it('destinations() : une seule requête partagée, y compris l’erreur, jusqu’à la navigation suivante', async () => {
+    const { service, httpMock } = setup();
+    const errors: unknown[] = [];
+    service.destinations().subscribe({ error: (e) => errors.push(e) });
+    service.destinations().subscribe({ error: (e) => errors.push(e) });
+    httpMock
+      .expectOne('/api/stats/destinations')
+      .flush({}, { status: 500, statusText: 'Server Error' });
+    service.destinations().subscribe({ error: (e) => errors.push(e) });
+    expect(errors).toHaveLength(3);
+    httpMock.verify();
+    await TestBed.inject(Router).navigateByUrl('/');
+    service.destinations().subscribe();
+    httpMock.expectOne('/api/stats/destinations').flush({ destinations: [] });
     httpMock.verify();
   });
 

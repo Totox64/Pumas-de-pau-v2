@@ -46,4 +46,21 @@ describe('PageTitleStrategy', () => {
     expect(strategy.pageTitle()).toBe('');
     expect(title.getTitle()).toBe('Pumas de Pau');
   });
+
+  it('setPageTitle remplace le titre de la barre et de l’onglet', async () => {
+    const { harness, strategy, title } = await setup();
+    await harness.navigateByUrl('/comptes');
+    strategy.setPageTitle('Peio Lasserre');
+    expect(strategy.pageTitle()).toBe('Peio Lasserre');
+    expect(title.getTitle()).toBe('Peio Lasserre · Pumas de Pau');
+  });
+
+  it('le titre posé par la page est réinitialisé à la navigation suivante', async () => {
+    const { harness, strategy, title } = await setup();
+    await harness.navigateByUrl('/comptes');
+    strategy.setPageTitle('Peio Lasserre');
+    await harness.navigateByUrl('/sans-titre');
+    expect(strategy.pageTitle()).toBe('');
+    expect(title.getTitle()).toBe('Pumas de Pau');
+  });
 });

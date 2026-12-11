@@ -51,6 +51,24 @@ describe('statsLandingGuard', () => {
     );
   });
 
+  it('laisse passer quand la requête des destinations échoue', async () => {
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    });
+    const httpMock = TestBed.inject(HttpTestingController);
+    const result = TestBed.runInInjectionContext(() =>
+      statsLandingGuard(
+        {} as ActivatedRouteSnapshot,
+        {} as RouterStateSnapshot,
+      ),
+    ) as Observable<boolean | UrlTree>;
+    const promise = firstValueFrom(result);
+    httpMock
+      .expectOne('/api/stats/destinations')
+      .flush({}, { status: 500, statusText: 'Server Error' });
+    expect(await promise).toBe(true);
+  });
+
   it('laisse passer sans destination', async () => {
     expect(await run([])).toBe(true);
   });

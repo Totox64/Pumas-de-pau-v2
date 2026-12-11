@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  effect,
   inject,
 } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -17,9 +18,11 @@ import {
   combineLatest,
   map,
   of,
+  startWith,
   switchMap,
   type Observable,
 } from 'rxjs';
+import { PageTitleStrategy } from '../../../core/navigation/page-title.strategy';
 import { dataAsOfLabel } from '../../../core/stats/stats-format';
 import { StatsService } from '../../../core/stats/stats.service';
 import { Page } from '../../../shared/page/page';
@@ -49,6 +52,7 @@ export class TeamStats {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly stats = inject(StatsService);
+  private readonly pageTitle = inject(PageTitleStrategy);
 
   private readonly params = toSignal(this.route.paramMap, {
     initialValue: this.route.snapshot.paramMap,
@@ -58,7 +62,9 @@ export class TeamStats {
   protected readonly loaded = toSignal<Loaded | null>(
     combineLatest([this.route.paramMap, this.route.queryParamMap]).pipe(
       switchMap(([params, query]) =>
-        this.load(params.get('teamId') ?? '', query.get('championnat')),
+        this.load(params.get('teamId') ?? '', query.get('championnat')).pipe(
+          startWith(null),
+        ),
       ),
     ),
     { initialValue: null },
@@ -71,6 +77,12 @@ export class TeamStats {
   protected readonly failed = computed(() => this.loaded()?.kind === 'failed');
 
   protected readonly heading = computed(() => this.dto()?.team.name ?? 'Stats');
+  /** Shows whose stats these are in the shell bar and the browser tab. */
+  private readonly publishTitle = effect(() => {
+    const team = this.dto()?.team;
+    if (team) this.pageTitle.setPageTitle(team.name);
+  });
+
   protected readonly activeDestination = computed(() => {
     const id = this.params().get('teamId');
     return id ? `team:${id}` : null;

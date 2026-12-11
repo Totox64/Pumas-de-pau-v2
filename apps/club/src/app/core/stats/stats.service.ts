@@ -8,7 +8,8 @@ import type {
   StatsDestinationDto,
   TeamStatsDto,
 } from '@pumas/shared-contracts';
-import { map, type Observable } from 'rxjs';
+import { NavigationStart, Router } from '@angular/router';
+import { ReplaySubject, filter, map, share, type Observable } from 'rxjs';
 import { API_BASE_URL } from '../auth/api-base-url';
 
 /**
@@ -21,13 +22,31 @@ import { API_BASE_URL } from '../auth/api-base-url';
 export class StatsService {
   private readonly http = inject(HttpClient);
   private readonly baseUrl = inject(API_BASE_URL);
+  private cachedDestinations: Observable<StatsDestinationDto[]> | null = null;
+
+  constructor() {
+    // One destinations request per page entry (guard, page and chips share
+    // it, error included); the next navigation asks again.
+    inject(Router)
+      .events.pipe(filter((event) => event instanceof NavigationStart))
+      .subscribe(() => (this.cachedDestinations = null));
+  }
 
   destinations(): Observable<StatsDestinationDto[]> {
-    return this.http
+    this.cachedDestinations ??= this.http
       .get<{
         destinations: StatsDestinationDto[];
       }>(`${this.baseUrl}/stats/destinations`, { withCredentials: true })
-      .pipe(map((response) => response.destinations));
+      .pipe(
+        map((response) => response.destinations),
+        share({
+          connector: () => new ReplaySubject(1),
+          resetOnError: false,
+          resetOnComplete: false,
+          resetOnRefCountZero: false,
+        }),
+      );
+    return this.cachedDestinations;
   }
 
   player(

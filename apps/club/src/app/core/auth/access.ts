@@ -30,7 +30,12 @@ export function canSeeAttendanceRates(user: Viewer): boolean {
 
 /** Coach, player, or parent of a player child. */
 export function canSeeStats(user: Viewer): boolean {
-  return canSeeAttendanceRates(user);
+  return (
+    user !== null &&
+    (hasRole(user.roles, 'coach') ||
+      hasRole(user.roles, 'joueur') ||
+      user.parentOfPlayer)
+  );
 }
 
 /**

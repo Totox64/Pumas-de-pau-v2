@@ -173,6 +173,25 @@ describe('MatchingDialog (rapprochement du coach)', () => {
     httpMock.verify();
   });
 
+  it('un 400 (compte qui n’est pas un joueur) recharge la liste', () => {
+    const { fixture, httpMock, el } = setup();
+    fixture.componentInstance['choose']('row-1', 'u-1');
+    fixture.detectChanges();
+    el.querySelector<HTMLButtonElement>('[data-testid="link-row-1"]')!.click();
+    httpMock
+      .expectOne(ROW_URL)
+      .flush(
+        { error: { code: 'BAD_REQUEST', message: 'x' } },
+        { status: 400, statusText: 'Bad Request' },
+      );
+    httpMock
+      .expectOne(`${BASE}/championnats/champ-1/rapprochements`)
+      .flush({ ...MATCHING, unmatchedRows: [], matched: [] });
+    fixture.detectChanges();
+    expect(el.textContent).not.toContain('Statistiques indisponibles');
+    httpMock.verify();
+  });
+
   it('un 502 affiche « Statistiques indisponibles »', () => {
     const { fixture, httpMock, el } = setup();
     fixture.componentInstance['choose']('row-1', 'u-1');

@@ -241,7 +241,7 @@ export const PRIVACY_POLICY: LegalDocument = {
         {
           kind: 'paragraph',
           segments: [
-            "Les copies des chiffres lus sur le site de la fédération sont conservées 30 jours au plus. Le rapprochement d'un joueur est supprimé avec son compte ou quand le club ne suit plus le championnat.",
+            "Les copies des chiffres lus sur le site de la fédération sont conservées 30 jours au plus ; celle de l'effectif d'un championnat suivi, lue par les coachs de l'équipe seuls, comprend les noms et années de naissance de personnes sans compte. Le rapprochement d'un joueur est supprimé avec son compte ou quand le club ne suit plus le championnat ; quand un coach relie une ligne à la main, l'orthographe du site (nom, prénom, année de naissance) est gardée pour l'équipe jusqu'à la suppression du compte ou de l'équipe.",
           ],
         },
       ],

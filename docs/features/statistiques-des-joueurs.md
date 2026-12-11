@@ -126,9 +126,6 @@ championnats suivis reste supprimable : ils partent avec elle.
   d'une erreur du site n'est ni relayé ni journalisé ; le HTML n'est jamais
   servi au navigateur ; un lien n'est gardé que s'il pointe en `https` vers
   `ffbs.wbsc.org` ou `www.wbsc.org`.
-- **User-Agent** : l'appli s'identifie par `PumasDePau-stats/1.0`. Le site y
-  répond (vérifié depuis un poste de travail le 2026-12-11) ; **non vérifié
-  depuis les adresses IP Cloudflare d'un Worker déployé**.
 - **Copies** (`stats_snapshots`, migration `0024`, DT-072) : chaque réponse
   normalisée est copiée en D1 avec sa date de lecture. Moins d'**1 heure** :
   servie sans appel. Au-delà : relecture à l'ouverture de la page ; succès =
@@ -157,8 +154,10 @@ championnats suivis reste supprimable : ils partent avec elle.
 - **Membre** : « Stats » dans la navigation → `/stats` (atterrissage selon la
   destination) ; liens profonds `/stats/joueur/:userId` et
   `/stats/equipe/:teamId` (retour après connexion conforme à DT-039). Le
-  sélecteur de destination bascule d'un joueur ou d'une équipe à l'autre ;
-  « Championnat » et le niveau se choisissent dans la page.
+  sélecteur de destination (« Stats affichées ») bascule d'un joueur ou d'une
+  équipe à l'autre ; « Championnat » et le niveau se choisissent dans la page.
+  Sur téléphone, la barre du haut et l'onglet du navigateur affichent le nom du
+  joueur ou de l'équipe.
 - **Bureau** (`bureau-admin`) : écran des équipes (référentiel) → icône
   « Championnats suivis » d'une équipe → coller l'adresse → « Ajouter » ;
   corbeille pour retirer.
@@ -188,9 +187,10 @@ championnats suivis reste supprimable : ils partent avec elle.
   Risque jugé faible (club affilié, données de ses seules équipes, faible
   cadence) ; prévenir la ligue ou la fédération reste à l'appréciation du
   bureau.
-- Réponse du site aux adresses IP Cloudflare d'un Worker déployé : non vérifiée
-  (voir User-Agent plus haut) ; un blocage se verrait comme « Statistiques
-  indisponibles ».
+- **User-Agent** : l'appli s'identifie par `PumasDePau-stats/1.0`. Le site y
+  répond (vérifié depuis un poste de travail le 2026-12-11) ; **non vérifié
+  depuis les adresses IP Cloudflare d'un Worker déployé** : un blocage se
+  verrait comme « Statistiques indisponibles ».
 - Les copies d'effectif gardent des noms de personnes sans compte (lus par les
   seuls coachs de l'équipe dans l'outil de rapprochement, jamais montrés aux
   membres), conservés 30 jours au plus.

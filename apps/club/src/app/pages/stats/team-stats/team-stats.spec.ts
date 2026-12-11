@@ -7,6 +7,7 @@ import type {
   TeamStatsDto,
 } from '@pumas/shared-contracts';
 import { Subject, of, throwError } from 'rxjs';
+import { PageTitleStrategy } from '../../../core/navigation/page-title.strategy';
 import { StatsService } from '../../../core/stats/stats.service';
 import { TeamStats } from './team-stats';
 
@@ -69,6 +70,7 @@ const DESTINATIONS: StatsDestinationDto[] = [
 async function setup(
   response: ReturnType<StatsService['team']>,
   url = '/stats/equipe/t1',
+  destinations: ReturnType<StatsService['destinations']> = of(DESTINATIONS),
 ) {
   const team = vi.fn().mockReturnValue(response);
   TestBed.configureTestingModule({
@@ -79,7 +81,7 @@ async function setup(
       ]),
       {
         provide: StatsService,
-        useValue: { team, destinations: () => of(DESTINATIONS) },
+        useValue: { team, destinations: () => destinations },
       },
     ],
   });
@@ -204,5 +206,40 @@ describe('TeamStats', () => {
     expect(el.querySelector('a[aria-current="page"]')?.textContent).toContain(
       'Softball',
     );
+  });
+
+  it('publie le nom de l’équipe dans la barre et l’onglet', async () => {
+    await setup(of(dto()));
+    expect(TestBed.inject(PageTitleStrategy).pageTitle()).toBe(
+      'Seniors R1 Baseball',
+    );
+  });
+
+  it('affiche « Statistiques indisponibles » quand l’appel échoue (500)', async () => {
+    const { text } = await setup(
+      throwError(() => new HttpErrorResponse({ status: 500 })),
+    );
+    expect(text()).toContain('Statistiques indisponibles');
+    expect(text()).toContain('cloud_off');
+  });
+
+  it('reste utilisable sans pastilles quand les destinations échouent', async () => {
+    const { el, text } = await setup(
+      of(dto()),
+      '/stats/equipe/t1',
+      throwError(() => new HttpErrorResponse({ status: 500 })),
+    );
+    expect(el.querySelector('[role="group"]')).toBeNull();
+    expect(text()).toContain('Joueurs');
+  });
+
+  it('repasse par « Chargement… » en changeant d’équipe', async () => {
+    const pending = new Subject<TeamStatsDto>();
+    const { harness, text, team } = await setup(of(dto()));
+    team.mockReturnValue(pending);
+    await harness.navigateByUrl('/stats/equipe/t2');
+    harness.detectChanges();
+    expect(text()).toContain('Chargement…');
+    expect(text()).not.toContain('Équipes');
   });
 });

@@ -1,17 +1,25 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import type { StatsDestinationDto } from '@pumas/shared-contracts';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { StatsService } from '../../../core/stats/stats.service';
 import { StatsDestinations } from './stats-destinations';
 
-function setup(destinations: StatsDestinationDto[], active: string | null) {
+function setup(
+  destinations: StatsDestinationDto[] | Error,
+  active: string | null,
+) {
   TestBed.configureTestingModule({
     providers: [
       provideRouter([]),
       {
         provide: StatsService,
-        useValue: { destinations: () => of(destinations) },
+        useValue: {
+          destinations: () =>
+            destinations instanceof Error
+              ? throwError(() => destinations)
+              : of(destinations),
+        },
       },
     ],
   });
@@ -22,6 +30,11 @@ function setup(destinations: StatsDestinationDto[], active: string | null) {
 }
 
 describe('StatsDestinations', () => {
+  it('n’affiche rien quand la requête des destinations échoue', () => {
+    const el = setup(new Error('500'), 'self');
+    expect(el.querySelector('[role="group"]')).toBeNull();
+  });
+
   it('n’affiche pas la rangée avec une seule destination', () => {
     const el = setup(
       [{ kind: 'self', id: 'u1', label: 'Peio Lasserre' }],

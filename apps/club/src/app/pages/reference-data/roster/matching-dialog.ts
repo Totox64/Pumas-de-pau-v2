@@ -23,8 +23,9 @@ export interface MatchingDialogData {
 /**
  * Coach tool of the Effectif page: links the federation site rows of a
  * followed championship to the players of the roster, or undoes a link. Every
- * action applies at once and the answer replaces the dialog data. A 404 or a
- * 409 means the lists moved under the coach: they are reloaded. No action
+ * action applies at once and the answer replaces the dialog data. A 400 (not a
+ * player), a 404 or a 409 means the lists moved under the coach: they are
+ * reloaded. No action
  * bar: the cross, Escape and a click outside close it.
  */
 @Component({
@@ -131,7 +132,7 @@ export class MatchingDialog {
     this.busy.set(false);
     const status = (err as { status?: number } | undefined)?.status;
     const current = this.matching();
-    if ((status === 404 || status === 409) && current) {
+    if ((status === 400 || status === 404 || status === 409) && current) {
       this.selectChampionship(current.championshipId);
       return;
     }

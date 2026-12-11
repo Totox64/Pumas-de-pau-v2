@@ -1,7 +1,6 @@
 import {
   ChangeDetectionStrategy,
   Component,
-  booleanAttribute,
   computed,
   input,
 } from '@angular/core';
@@ -21,9 +20,8 @@ export type PageWidth = 'wide' | 'narrow';
  * Shared frame of every routed page (DT-041): context line (breadcrumb or
  * kicker), the page's single h1, projected `[pageSummary]` and
  * `[pageActions]`, then the content, at one of the two charte widths.
- * In the compact layout the h1 is visually hidden (the shell bar already
- * shows the route title, DT-037) unless `showHeadingCompact` is set, for
- * pages whose title does not say what they show (a player's name).
+ * In the compact layout the h1 is visually hidden: the shell bar already
+ * shows the page title (DT-037).
  */
 @Component({
   selector: 'app-page',
@@ -35,7 +33,6 @@ export type PageWidth = 'wide' | 'narrow';
     class: 'page',
     '[class.page--wide]': "width() === 'wide'",
     '[class.page--narrow]': "width() === 'narrow'",
-    '[class.page--heading-compact]': 'showHeadingCompact()',
   },
 })
 export class Page {
@@ -44,8 +41,6 @@ export class Page {
   readonly kicker = input<string>();
   readonly breadcrumb = input<readonly Crumb[]>([]);
   readonly width = input<PageWidth>('wide');
-  /** Keeps the h1 visible in the compact layout. */
-  readonly showHeadingCompact = input(false, { transform: booleanAttribute });
 
   protected readonly hasBreadcrumb = computed(
     () => this.breadcrumb().length > 0,

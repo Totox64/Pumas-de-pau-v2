@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  effect,
   inject,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -24,10 +25,12 @@ import {
   combineLatest,
   map,
   of,
+  startWith,
   switchMap,
   type Observable,
 } from 'rxjs';
 import { AuthService } from '../../../core/auth/auth.service';
+import { PageTitleStrategy } from '../../../core/navigation/page-title.strategy';
 import { dataAsOfLabel, dayMonth } from '../../../core/stats/stats-format';
 import { StatsService } from '../../../core/stats/stats.service';
 import { Page, type Crumb } from '../../../shared/page/page';
@@ -59,10 +62,13 @@ export class PlayerStats {
   private readonly router = inject(Router);
   private readonly stats = inject(StatsService);
   private readonly auth = inject(AuthService);
+  private readonly pageTitle = inject(PageTitleStrategy);
 
-  private readonly destinations = toSignal(this.stats.destinations(), {
-    initialValue: [],
-  });
+  /** A failed request means no destinations: no chips, no breadcrumb. */
+  private readonly destinations = toSignal(
+    this.stats.destinations().pipe(catchError(() => of([]))),
+    { initialValue: [] },
+  );
   private readonly userId = toSignal(this.route.paramMap, {
     initialValue: this.route.snapshot.paramMap,
   });
@@ -74,7 +80,7 @@ export class PlayerStats {
   protected readonly loaded = toSignal<Loaded | null>(
     combineLatest([this.route.paramMap, this.route.queryParamMap]).pipe(
       switchMap(([params, query]) =>
-        this.load(params.get('userId') ?? '', query),
+        this.load(params.get('userId') ?? '', query).pipe(startWith(null)),
       ),
     ),
     { initialValue: null },
@@ -89,6 +95,13 @@ export class PlayerStats {
   protected readonly heading = computed(() => {
     const player = this.dto()?.player;
     return player ? `${player.firstName} ${player.lastName}` : 'Stats';
+  });
+
+  /** Shows whose stats these are in the shell bar and the browser tab. */
+  private readonly publishTitle = effect(() => {
+    const player = this.dto()?.player;
+    if (player)
+      this.pageTitle.setPageTitle(`${player.firstName} ${player.lastName}`);
   });
 
   protected readonly activeDestination = computed(() => {
