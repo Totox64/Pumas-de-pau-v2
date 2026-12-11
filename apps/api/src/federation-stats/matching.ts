@@ -53,12 +53,13 @@ const pairKey = (siteRowId: string, userId: string) =>
 const groupKey = (key: string, year: number) => `${key}\n${year}`;
 
 /**
- * Links to add for the roster rows not matched yet (pure). Kept spellings
- * come first, for every row in roster order (`origin: 'manual'`); then a row
- * with a known birth year is linked (`origin: 'auto'`) to the only current
- * team player with the same name key and year, when no other unmatched row
- * carries them. An account already linked in the championship, or rejected
- * for the row, is never proposed; one linked earlier in the pass neither.
+ * Links to add for the roster rows not matched yet (pure). Only current team
+ * players are proposed, never an account already linked in the championship
+ * (or earlier in the pass), nor one rejected for the row. Kept spellings come
+ * first, for every row in roster order (`origin: 'manual'`), when no other
+ * unmatched row has the same spelling; then a row with a known birth year is
+ * linked (`origin: 'auto'`) to the only player with the same name key and
+ * year, when no other unmatched row carries them.
  */
 export function autoMatches(ctx: MatchingContext): MatchRecord[] {
   const matchedRows = new Set(ctx.matches.map((m) => m.siteRowId));
@@ -88,29 +89,39 @@ export function autoMatches(ctx: MatchingContext): MatchRecord[] {
     });
   };
 
+  const currentPlayers = new Set(ctx.players.map((p) => p.id));
+  /** Unmatched rows per `(name key, birth year or 0)`, at this point. */
+  const unmatchedRowsPerGroup = () => {
+    const counts = new Map<string, number>();
+    for (const row of ctx.roster) {
+      if (matchedRows.has(row.siteRowId)) continue;
+      const group = groupKey(rowKey(row), row.birthYear ?? 0);
+      counts.set(group, (counts.get(group) ?? 0) + 1);
+    }
+    return counts;
+  };
+
+  const rowsBeforeSpellings = unmatchedRowsPerGroup();
   for (const row of ctx.roster) {
     if (matchedRows.has(row.siteRowId)) continue;
     const key = rowKey(row);
     const year = row.birthYear ?? 0;
+    if (rowsBeforeSpellings.get(groupKey(key, year)) !== 1) continue;
     const spelling = ctx.spellings.find(
-      (s) => s.nameKey === key && s.birthYear === year && free(row, s.userId),
+      (s) =>
+        s.nameKey === key &&
+        s.birthYear === year &&
+        currentPlayers.has(s.userId) &&
+        free(row, s.userId),
     );
     if (spelling) link(row, spelling.userId, 'manual');
   }
 
-  const unmatchedRowsPerGroup = new Map<string, number>();
-  for (const row of ctx.roster) {
-    if (matchedRows.has(row.siteRowId) || row.birthYear === null) continue;
-    const group = groupKey(rowKey(row), row.birthYear);
-    unmatchedRowsPerGroup.set(
-      group,
-      (unmatchedRowsPerGroup.get(group) ?? 0) + 1,
-    );
-  }
+  const rowsBeforeAuto = unmatchedRowsPerGroup();
   for (const row of ctx.roster) {
     if (matchedRows.has(row.siteRowId) || row.birthYear === null) continue;
     const key = rowKey(row);
-    if (unmatchedRowsPerGroup.get(groupKey(key, row.birthYear)) !== 1) continue;
+    if (rowsBeforeAuto.get(groupKey(key, row.birthYear)) !== 1) continue;
     const candidates = ctx.players.filter(
       (p) =>
         nameKey(p.firstName, p.lastName) === key &&
@@ -255,8 +266,8 @@ export type LinkOutcome = 'ok' | 'row-not-found' | 'not-a-player' | 'conflict';
  * Coach link of a roster row to a current team player. Uniqueness of the row
  * and of the account in the championship is left to the database: a link
  * that loses to another one (already there, or concurrent) is a `conflict`.
- * The link lifts a rejection of the pair and keeps the row's spelling for the
- * team's later championships.
+ * In the same transaction, the link lifts a rejection of the pair and keeps
+ * the row's spelling for the team's later championships.
  */
 export async function linkRow(
   db: D1Database,
@@ -271,8 +282,8 @@ export async function linkRow(
   if (!row) return 'row-not-found';
   const players = await new TeamRosterRepository(db).accounts(teamId);
   if (!players.some((p) => p.id === userId)) return 'not-a-player';
-  const repo = new StatsRepository(db);
-  const inserted = await repo.insertMatches([
+  return new StatsRepository(db).linkManually(
+    teamId,
     {
       championshipId: championship.id,
       siteRowId,
@@ -283,18 +294,15 @@ export async function linkRow(
       birthYear: row.birthYear,
       globalPlayerId: null,
     },
-  ]);
-  if (inserted === 0) return 'conflict';
-  await repo.deleteRejection(championship.id, siteRowId, userId);
-  await repo.upsertSpelling(teamId, rowKey(row), row.birthYear ?? 0, userId);
-  return 'ok';
+    rowKey(row),
+  );
 }
 
 /**
- * Coach undo of a link (automatic or manual): the pair is rejected for the
- * championship, the spelling that pointed the row to that account is
- * forgotten, and the copies read for that link are deleted. `false` when the
- * row had no link.
+ * Coach undo of a link (automatic or manual), in one transaction: the pair is
+ * rejected for the championship, the spelling that pointed the row to that
+ * account is forgotten, and the copies read for that link are deleted.
+ * `false` when the row has no link (or lost it meanwhile).
  */
 export async function unlinkRow(
   db: D1Database,
@@ -303,16 +311,15 @@ export async function unlinkRow(
   siteRowId: string,
 ): Promise<boolean> {
   const repo = new StatsRepository(db);
-  const removed = await repo.deleteMatch(championship.id, siteRowId);
-  if (!removed) return false;
-  await repo.addRejection(championship.id, siteRowId, removed.userId);
-  await repo.deleteSpelling(
+  const match = await repo.findMatch(championship.id, siteRowId);
+  if (!match) return false;
+  return repo.unlinkWithRejection(
     teamId,
-    nameKey(removed.siteFirstName, removed.siteLastName),
-    removed.birthYear ?? 0,
-    removed.userId,
+    match,
+    nameKey(match.siteFirstName, match.siteLastName),
+    [
+      gameLogsKey(match.userId, championship.id),
+      profileKey(championship.id, siteRowId),
+    ],
   );
-  await repo.deleteSnapshot(gameLogsKey(removed.userId, championship.id));
-  await repo.deleteSnapshot(profileKey(championship.id, siteRowId));
-  return true;
 }

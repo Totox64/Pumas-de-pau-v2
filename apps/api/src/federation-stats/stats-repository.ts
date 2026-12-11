@@ -82,6 +82,9 @@ const CHAMPIONSHIP_COLUMNS =
   'id, team_id, event_slug, wbsc_team_id, name, team_name, season, fed_id, event_id, level, created_at';
 const MATCH_COLUMNS =
   'championship_id, site_row_id, user_id, origin, site_first_name, site_last_name, birth_year, global_player_id';
+/** Guard binding `(championship, row, account)`: that exact link exists. */
+const PAIR_LINKED = `EXISTS (SELECT 1 FROM site_player_matches
+  WHERE championship_id = ? AND site_row_id = ? AND user_id = ?)`;
 /** Same order everywhere a team's championships are listed. */
 const CHAMPIONSHIP_ORDER = 'season DESC, created_at DESC, rowid DESC';
 
@@ -321,6 +324,108 @@ export class StatsRepository {
       .bind(championshipId, siteRowId)
       .first<MatchRow>();
     return row ? toMatch(row) : null;
+  }
+
+  async findMatch(
+    championshipId: string,
+    siteRowId: string,
+  ): Promise<MatchRecord | null> {
+    const row = await this.db
+      .prepare(
+        `SELECT ${MATCH_COLUMNS} FROM site_player_matches WHERE championship_id = ? AND site_row_id = ?`,
+      )
+      .bind(championshipId, siteRowId)
+      .first<MatchRow>();
+    return row ? toMatch(row) : null;
+  }
+
+  /**
+   * Coach link, in one transaction: inserts `match`, then, only when that
+   * exact link is in place, lifts the rejection of the pair and points the
+   * spelling `(teamId, spellingKey, birthYear ?? 0)` to the account.
+   * `'conflict'`: the row or the account is already linked.
+   */
+  async linkManually(
+    teamId: string,
+    match: MatchRecord,
+    spellingKey: string,
+  ): Promise<'ok' | 'conflict'> {
+    const pair = [match.championshipId, match.siteRowId, match.userId];
+    const [inserted] = await this.db.batch([
+      this.db
+        .prepare(
+          `INSERT OR IGNORE INTO site_player_matches (${MATCH_COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        )
+        .bind(
+          match.championshipId,
+          match.siteRowId,
+          match.userId,
+          match.origin,
+          match.siteFirstName,
+          match.siteLastName,
+          match.birthYear,
+          match.globalPlayerId,
+        ),
+      this.db
+        .prepare(
+          `DELETE FROM match_rejections
+            WHERE championship_id = ? AND site_row_id = ? AND user_id = ?
+              AND ${PAIR_LINKED}`,
+        )
+        .bind(...pair, ...pair),
+      this.db
+        .prepare(
+          `INSERT INTO match_spellings (team_id, name_key, birth_year, user_id)
+           SELECT ?, ?, ?, ? WHERE ${PAIR_LINKED}
+           ON CONFLICT (team_id, name_key, birth_year) DO UPDATE SET user_id = excluded.user_id`,
+        )
+        .bind(teamId, spellingKey, match.birthYear ?? 0, match.userId, ...pair),
+    ]);
+    return (inserted.meta.changes ?? 0) > 0 ? 'ok' : 'conflict';
+  }
+
+  /**
+   * Coach undo of `match`, in one transaction and only while that exact link
+   * is in place: rejects the pair, forgets the spelling `(teamId,
+   * spellingKey, birthYear ?? 0)` if it points to the account, deletes the
+   * given copies, then the link. `false` (nothing changed) when the link is
+   * gone or now points to another account.
+   */
+  async unlinkWithRejection(
+    teamId: string,
+    match: MatchRecord,
+    spellingKey: string,
+    snapshotKeys: readonly string[],
+  ): Promise<boolean> {
+    const pair = [match.championshipId, match.siteRowId, match.userId];
+    const results = await this.db.batch([
+      this.db
+        .prepare(
+          `INSERT OR IGNORE INTO match_rejections (championship_id, site_row_id, user_id)
+           SELECT ?, ?, ? WHERE ${PAIR_LINKED}`,
+        )
+        .bind(...pair, ...pair),
+      this.db
+        .prepare(
+          `DELETE FROM match_spellings
+            WHERE team_id = ? AND name_key = ? AND birth_year = ? AND user_id = ?
+              AND ${PAIR_LINKED}`,
+        )
+        .bind(teamId, spellingKey, match.birthYear ?? 0, match.userId, ...pair),
+      ...snapshotKeys.map((key) =>
+        this.db
+          .prepare(
+            `DELETE FROM stats_snapshots WHERE key = ? AND ${PAIR_LINKED}`,
+          )
+          .bind(key, ...pair),
+      ),
+      this.db
+        .prepare(
+          'DELETE FROM site_player_matches WHERE championship_id = ? AND site_row_id = ? AND user_id = ?',
+        )
+        .bind(...pair),
+    ]);
+    return (results[results.length - 1].meta.changes ?? 0) > 0;
   }
 
   async setGlobalPlayerId(

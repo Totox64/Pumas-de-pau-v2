@@ -178,6 +178,124 @@ describe('StatsRepository (SQLite réel, migration 0024)', () => {
       expect(await repo.matchesOf('c1')).toEqual([]);
     });
 
+    it('findMatch rend le lien d’une ligne, null sans lien', async () => {
+      await repo.insertMatches([match()]);
+
+      expect(await repo.findMatch('c1', 'r1')).toEqual(match());
+      expect(await repo.findMatch('c1', 'zz')).toBeNull();
+      expect(await repo.findMatch('old', 'r1')).toBeNull();
+    });
+
+    it('linkManually relie, lève le refus du couple et retient l’écriture, en une fois', async () => {
+      await repo.addRejection('c1', 'r1', 'u1');
+      await repo.upsertSpelling('t1', 'bbb|aaa', 2014, 'u2');
+
+      expect(
+        await repo.linkManually('t1', match({ origin: 'manual' }), 'bbb|aaa'),
+      ).toBe('ok');
+
+      expect(await repo.matchesOf('c1')).toEqual([match({ origin: 'manual' })]);
+      expect(await repo.rejectionsOf('c1')).toEqual([]);
+      expect(await repo.spellingsOf('t1')).toEqual([
+        { nameKey: 'bbb|aaa', birthYear: 2014, userId: 'u1' },
+      ]);
+    });
+
+    it('linkManually sur une ligne ou un compte déjà relié rend conflict et ne touche à rien', async () => {
+      await repo.insertMatches([match({ siteRowId: 'r1', userId: 'u2' })]);
+      await repo.addRejection('c1', 'r1', 'u1');
+      await repo.addRejection('c1', 'r2', 'u2');
+
+      expect(
+        await repo.linkManually('t1', match({ origin: 'manual' }), 'k1'),
+      ).toBe('conflict');
+      expect(
+        await repo.linkManually(
+          't1',
+          match({ siteRowId: 'r2', userId: 'u2', birthYear: null }),
+          'k2',
+        ),
+      ).toBe('conflict');
+
+      expect(await repo.matchesOf('c1')).toEqual([
+        match({ siteRowId: 'r1', userId: 'u2' }),
+      ]);
+      expect(await repo.rejectionsOf('c1')).toEqual([
+        { siteRowId: 'r1', userId: 'u1' },
+        { siteRowId: 'r2', userId: 'u2' },
+      ]);
+      expect(await repo.spellingsOf('t1')).toEqual([]);
+    });
+
+    it('unlinkWithRejection défait le lien, pose le refus, oublie l’écriture et les copies, en une fois', async () => {
+      await repo.insertMatches([match()]);
+      await repo.upsertSpelling('t1', 'bbb|aaa', 2014, 'u1');
+      await repo.upsertSpelling('t1', 'bbb|aaa', 0, 'u1');
+      const at = '2026-12-11T10:00:00.000Z';
+      await repo.saveSnapshot(
+        'games:u1:c1',
+        { championshipId: 'c1' },
+        '{}',
+        at,
+      );
+      await repo.saveSnapshot(
+        'profile:c1:r1',
+        { championshipId: 'c1' },
+        '{}',
+        at,
+      );
+      await repo.saveSnapshot('roster:c1', { championshipId: 'c1' }, '{}', at);
+
+      expect(
+        await repo.unlinkWithRejection('t1', match(), 'bbb|aaa', [
+          'games:u1:c1',
+          'profile:c1:r1',
+        ]),
+      ).toBe(true);
+
+      expect(await repo.matchesOf('c1')).toEqual([]);
+      expect(await repo.rejectionsOf('c1')).toEqual([
+        { siteRowId: 'r1', userId: 'u1' },
+      ]);
+      expect(await repo.spellingsOf('t1')).toEqual([
+        { nameKey: 'bbb|aaa', birthYear: 0, userId: 'u1' },
+      ]);
+      expect(await repo.snapshot('games:u1:c1')).toBeNull();
+      expect(await repo.snapshot('profile:c1:r1')).toBeNull();
+      expect(await repo.snapshot('roster:c1')).not.toBeNull();
+    });
+
+    it('unlinkWithRejection ne fait rien quand le lien a disparu ou pointe un autre compte', async () => {
+      await repo.insertMatches([match({ userId: 'u2' })]);
+      await repo.upsertSpelling('t1', 'bbb|aaa', 2014, 'u1');
+      const at = '2026-12-11T10:00:00.000Z';
+      await repo.saveSnapshot(
+        'games:u1:c1',
+        { championshipId: 'c1' },
+        '{}',
+        at,
+      );
+
+      expect(
+        await repo.unlinkWithRejection('t1', match(), 'bbb|aaa', [
+          'games:u1:c1',
+        ]),
+      ).toBe(false);
+      expect(
+        await repo.unlinkWithRejection(
+          't1',
+          match({ siteRowId: 'zz' }),
+          'bbb|aaa',
+          [],
+        ),
+      ).toBe(false);
+
+      expect(await repo.matchesOf('c1')).toEqual([match({ userId: 'u2' })]);
+      expect(await repo.rejectionsOf('c1')).toEqual([]);
+      expect(await repo.spellingsOf('t1')).toHaveLength(1);
+      expect(await repo.snapshot('games:u1:c1')).not.toBeNull();
+    });
+
     it('setGlobalPlayerId renseigne l’identifiant mondial du lien', async () => {
       await repo.insertMatches([match()]);
 

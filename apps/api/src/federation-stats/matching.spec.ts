@@ -143,32 +143,49 @@ describe('autoMatches — rapprochement automatique', () => {
 
   it('retrouve par l’écriture retenue un compte relié à la main dans un championnat précédent', () => {
     const unknownYear = row('400001', 'CAMPAGNE', 'Lucas', null);
+    const lucas = account('lucas', 'Luc', 'Campagne', '2000-04-04');
 
     expect(
       autoMatches(
         context({
           roster: [ELOI_ROW, unknownYear, MALO_ROW],
-          // Neither account plays in the team any more: the spelling still holds.
-          players: [MALO],
+          players: [MALO, lucas, ELOI],
           spellings: [
-            { nameKey: 'bordesarrieta|eloi', birthYear: 1996, userId: 'old-1' },
-            { nameKey: 'campagne|lucas', birthYear: 0, userId: 'old-2' },
+            { nameKey: 'bordesarrieta|eloi', birthYear: 1996, userId: 'eloi' },
+            { nameKey: 'campagne|lucas', birthYear: 0, userId: 'lucas' },
           ],
         }),
       ),
     ).toEqual([
-      linked(ELOI_ROW, 'old-1', 'manual'),
-      linked(unknownYear, 'old-2', 'manual'),
+      linked(ELOI_ROW, 'eloi', 'manual'),
+      linked(unknownYear, 'lucas', 'manual'),
       linked(MALO_ROW, 'malo'),
     ]);
   });
 
+  it('n’applique pas l’écriture retenue d’un compte qui ne joue plus dans l’équipe', () => {
+    expect(
+      autoMatches(
+        context({
+          roster: [ELOI_ROW, MALO_ROW],
+          players: [MALO],
+          spellings: [
+            { nameKey: 'bordesarrieta|eloi', birthYear: 1996, userId: 'eloi' },
+          ],
+        }),
+      ),
+    ).toEqual([linked(MALO_ROW, 'malo')]);
+  });
+
   it('écarte l’écriture retenue quand son compte est déjà pris ou refusé pour cette ligne', () => {
+    const taken = account('taken', 'Paul', 'Martin', '1990-01-01');
+    const refused = account('refused', 'Jean', 'Durand', '1991-01-01');
+
     expect(
       autoMatches(
         context({
           roster: [ELOI_ROW, ENZO_ROW],
-          players: [ELOI, ENZO],
+          players: [ELOI, ENZO, taken, refused],
           matches: [linked(LUCAS_ROW, 'taken')],
           rejections: [{ siteRowId: ENZO_ROW.siteRowId, userId: 'refused' }],
           spellings: [
@@ -184,23 +201,21 @@ describe('autoMatches — rapprochement automatique', () => {
     ).toEqual([linked(ELOI_ROW, 'eloi'), linked(ENZO_ROW, 'enzo')]);
   });
 
-  it('un compte retrouvé par son écriture n’est plus candidat dans le même passage', () => {
-    const later = row('999002', 'Bordes-Arrieta', 'Eloi', 1996);
+  it('n’applique pas l’écriture retenue à deux lignes de même écriture, ni ne rapproche par élimination', () => {
+    const twinRow = row('999002', 'Bordes-Arrieta', 'Eloi', 1996);
     const twin = account('eloi-2', 'Éloi', 'Bordes-Arrieta', '1996-11-20');
 
-    // `later` comes first: the spelling still goes to its own row, and the
-    // last namesake pair left is matched by elimination.
     expect(
       autoMatches(
         context({
-          roster: [later, ELOI_ROW],
+          roster: [twinRow, ELOI_ROW],
           players: [ELOI, twin],
           spellings: [
             { nameKey: 'bordesarrieta|eloi', birthYear: 1996, userId: 'eloi' },
           ],
         }),
       ),
-    ).toEqual([linked(later, 'eloi', 'manual'), linked(ELOI_ROW, 'eloi-2')]);
+    ).toEqual([]);
   });
 });
 
