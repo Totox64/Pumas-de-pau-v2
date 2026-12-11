@@ -1,0 +1,103 @@
+import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import type { StatFamilyTables } from '@pumas/shared-contracts';
+import { StatTable, type StatTableRow } from './stat-table';
+
+const COLUMNS = [
+  { key: 'ab', label: 'AB', title: 'At bats' },
+  { key: 'x', label: 'X', title: null },
+];
+
+const TABLES: StatFamilyTables<unknown> = {
+  batting: {
+    columns: COLUMNS,
+    rows: [],
+    totals: ['40', '2'],
+  },
+  fielding: { columns: COLUMNS, rows: [], totals: null },
+};
+
+const ROWS: StatTableRow[] = [
+  {
+    key: 'a',
+    lead: [{ text: 'Peio Lasserre', mark: 'Vous' }],
+    values: ['10', '1'],
+    highlight: true,
+    sheet: {
+      url: 'https://ffbs.wbsc.org/g/1',
+      label: 'Feuille de match du 05/04',
+    },
+  },
+  { key: 'b', lead: [{ text: 'Iban Duhalde' }], values: ['5', '0'] },
+];
+
+function setup(tables = TABLES) {
+  TestBed.configureTestingModule({ providers: [provideRouter([])] });
+  const fixture = TestBed.createComponent(StatTable);
+  fixture.componentRef.setInput('tables', tables);
+  fixture.componentRef.setInput('leadHeaders', ['Joueur']);
+  fixture.componentRef.setInput('rows', () => ROWS);
+  fixture.componentRef.setInput('idPrefix', 'st');
+  fixture.componentRef.setInput('sheetHeader', 'Feuille');
+  fixture.detectChanges();
+  return { fixture, el: fixture.nativeElement as HTMLElement };
+}
+
+describe('StatTable', () => {
+  it('n’offre un onglet que pour les familles qui ont des données', () => {
+    const { el } = setup();
+    const tabs = Array.from(el.querySelectorAll('[role="tab"]')).map((t) =>
+      t.textContent?.trim(),
+    );
+    expect(tabs).toEqual(['Frappe', 'Défense']);
+  });
+
+  it('garde la famille choisie quand elle reste présente après un changement d’entrée', () => {
+    const { fixture, el } = setup();
+    (el.querySelector('[data-testid="tab-fielding"]') as HTMLElement).click();
+    fixture.componentRef.setInput('tables', { ...TABLES });
+    fixture.detectChanges();
+    expect(
+      el
+        .querySelector('[data-testid="tab-fielding"]')
+        ?.getAttribute('aria-selected'),
+    ).toBe('true');
+    fixture.componentRef.setInput('tables', { batting: TABLES.batting });
+    fixture.detectChanges();
+    expect(el.querySelectorAll('thead th').length).toBeGreaterThan(0);
+  });
+
+  it('met le libellé anglais du site en infobulle de l’abréviation', () => {
+    const { el } = setup();
+    const ths = Array.from(el.querySelectorAll('thead th'));
+    const ab = ths.find((th) => th.textContent?.trim() === 'AB');
+    expect(ab?.getAttribute('title')).toBe('At bats');
+    const x = ths.find((th) => th.textContent?.trim() === 'X');
+    expect(x?.hasAttribute('title')).toBe(false);
+  });
+
+  it('repère la ligne marquée et affiche la ligne Total', () => {
+    const { el } = setup();
+    const rows = el.querySelectorAll('tbody tr');
+    expect(rows[0].classList.contains('stat-table__row--highlight')).toBe(true);
+    expect(rows[0].textContent).toContain('Vous');
+    expect(rows[1].classList.contains('stat-table__row--highlight')).toBe(
+      false,
+    );
+    const foot = el.querySelector('tfoot tr');
+    expect(foot?.textContent).toContain('Total');
+    expect(foot?.textContent).toContain('40');
+  });
+
+  it('ouvre la feuille de match dans un nouvel onglet avec un nom accessible', () => {
+    const { el } = setup();
+    const link = el.querySelector('tbody a[target="_blank"]');
+    expect(link?.getAttribute('href')).toBe('https://ffbs.wbsc.org/g/1');
+    expect(link?.getAttribute('rel')).toBe('noopener noreferrer');
+    expect(link?.getAttribute('aria-label')).toBe('Feuille de match du 05/04');
+    expect(link?.querySelector('mat-icon')?.textContent?.trim()).toBe(
+      'description',
+    );
+    expect(el.querySelectorAll('tbody a[target="_blank"]').length).toBe(1);
+  });
+});
