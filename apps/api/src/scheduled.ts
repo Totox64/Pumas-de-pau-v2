@@ -1,6 +1,8 @@
 import { adultBirthDateCutoff } from '@pumas/shared-contracts';
 import { runAttendancePass } from './attendance/attendance-schedule';
 import type { Bindings } from './bindings';
+import { SNAPSHOT_MAX_AGE_MS } from './federation-stats/stats-reader';
+import { StatsRepository } from './federation-stats/stats-repository';
 import { FamilyRepository } from './family/family-repository';
 import { drainOutbox } from './push/send';
 
@@ -11,7 +13,8 @@ import { drainOutbox } from './push/send';
  * horizon. Once an hour
  * (minute 0 of `scheduledTime`) it also deletes the parent links of accounts that
  * came of age with access, so they never outlive the 18th birthday by more
- * than an hour.
+ * than an hour, and purges the copies of the federation site's answers
+ * older than 30 days (DT-072).
  * Awaited, not `waitUntil`ed: the runtime waits for the returned promise.
  * Never rejects: the pass and `drainOutbox` never do, and every task is also
  * caught here, so that none prevents another (a failed pass still lets the
@@ -25,7 +28,10 @@ export async function scheduled(
   const at = new Date(controller.scheduledTime);
   const purge =
     at.getUTCMinutes() === 0
-      ? purgeIneffectiveLinks(env, at)
+      ? Promise.all([
+          purgeIneffectiveLinks(env, at),
+          purgeStatsSnapshots(env, at),
+        ])
       : Promise.resolve();
   const passThenDrain = runAttendancePass(env, { now: at })
     .catch(logFailure)
@@ -38,6 +44,16 @@ async function purgeIneffectiveLinks(env: Bindings, at: Date): Promise<void> {
   try {
     await new FamilyRepository(env.DB).purgeIneffectiveLinks(
       adultBirthDateCutoff(at),
+    );
+  } catch (err) {
+    logFailure(err);
+  }
+}
+
+async function purgeStatsSnapshots(env: Bindings, at: Date): Promise<void> {
+  try {
+    await new StatsRepository(env.DB).purgeSnapshots(
+      new Date(at.getTime() - SNAPSHOT_MAX_AGE_MS).toISOString(),
     );
   } catch (err) {
     logFailure(err);

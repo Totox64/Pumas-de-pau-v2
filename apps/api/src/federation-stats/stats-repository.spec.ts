@@ -1,0 +1,301 @@
+import type { DatabaseSync } from 'node:sqlite';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { asD1, migratedDatabase } from '../testing/sqlite-d1';
+import {
+  StatsRepository,
+  type FollowedChampionshipRecord,
+  type MatchRecord,
+} from './stats-repository';
+
+const championship = (
+  over: Partial<FollowedChampionshipRecord> = {},
+): FollowedChampionshipRecord => ({
+  id: 'c1',
+  teamId: 't1',
+  eventSlug: 'slug-1',
+  wbscTeamId: '42023',
+  name: 'R1',
+  siteTeamName: 'Pumas',
+  season: '2026',
+  fedId: null,
+  eventId: null,
+  level: null,
+  createdAt: '2026-12-11T10:00:00.000Z',
+  ...over,
+});
+const match = (over: Partial<MatchRecord> = {}): MatchRecord => ({
+  championshipId: 'c1',
+  siteRowId: 'r1',
+  userId: 'u1',
+  origin: 'auto',
+  siteFirstName: 'Aaa',
+  siteLastName: 'Bbb',
+  birthYear: 2014,
+  globalPlayerId: null,
+  ...over,
+});
+
+describe('StatsRepository (SQLite réel, migration 0024)', () => {
+  let db: DatabaseSync;
+  let repo: StatsRepository;
+
+  beforeEach(() => {
+    db = migratedDatabase('0024_player_stats.sql');
+    repo = new StatsRepository(asD1(db));
+    db.exec(`
+      INSERT INTO categories (id, name) VALUES ('cat', 'Jeunes');
+      INSERT INTO teams (id, category_id, name) VALUES ('t1', 'cat', '12U'), ('t2', 'cat', '15U');
+      INSERT INTO users (id, email, password_hash, password_salt, password_iterations, first_name, last_name, birth_date) VALUES
+        ('u1', 'u1@x.fr', 'h', 's', 100, 'Aaa', 'Bbb', '2014-01-01'),
+        ('u2', 'u2@x.fr', 'h', 's', 100, 'Ccc', 'Ddd', '2014-01-01');
+    `);
+  });
+
+  describe('championnats suivis', () => {
+    it('range par saison décroissante puis création décroissante', async () => {
+      await repo.insertChampionship(championship({ id: 'a', season: '2025' }));
+      await repo.insertChampionship(
+        championship({ id: 'b', season: '2026', eventSlug: 's-b' }),
+      );
+      await repo.insertChampionship(
+        championship({
+          id: 'c',
+          season: '2026',
+          eventSlug: 's-c',
+          createdAt: '2026-12-12T10:00:00.000Z',
+        }),
+      );
+
+      expect((await repo.ofTeam('t1')).map((c) => c.id)).toEqual([
+        'c',
+        'b',
+        'a',
+      ]);
+      expect((await repo.listAll()).length).toBe(3);
+      expect(await repo.countOfTeam('t1')).toBe(3);
+      expect(await repo.countOfTeam('t2')).toBe(0);
+    });
+
+    it('rend duplicate sur le même championnat et la même équipe du site, rethrow le reste', async () => {
+      expect(await repo.insertChampionship(championship())).toBe('ok');
+      expect(await repo.insertChampionship(championship({ id: 'other' }))).toBe(
+        'duplicate',
+      );
+      expect(
+        await repo.insertChampionship(championship({ id: 'o2', teamId: 't2' })),
+      ).toBe('ok');
+      await expect(
+        repo.insertChampionship(championship({ id: 'o3', teamId: 'nope' })),
+      ).rejects.toThrow();
+    });
+
+    it('retrouve et supprime un championnat par équipe', async () => {
+      await repo.insertChampionship(championship());
+
+      expect((await repo.findOfTeam('t1', 'c1'))?.name).toBe('R1');
+      expect(await repo.findOfTeam('t2', 'c1')).toBeNull();
+      expect(await repo.deleteChampionship('t2', 'c1')).toBe(false);
+      expect(await repo.deleteChampionship('t1', 'c1')).toBe(true);
+      expect(await repo.findOfTeam('t1', 'c1')).toBeNull();
+    });
+
+    it('setSiteIds ne remplit que les colonnes encore vides', async () => {
+      await repo.insertChampionship(championship({ fedId: 'F1' }));
+
+      await repo.setSiteIds('c1', { fedId: 'F2', eventId: 'E2', level: 'R1' });
+      await repo.setSiteIds('c1', { fedId: 'F3', eventId: 'E3', level: 'R3' });
+
+      const row = await repo.findOfTeam('t1', 'c1');
+      expect([row?.fedId, row?.eventId, row?.level]).toEqual([
+        'F1',
+        'E2',
+        'R1',
+      ]);
+    });
+  });
+
+  describe('liens joueur', () => {
+    beforeEach(async () => {
+      await repo.insertChampionship(
+        championship({ id: 'old', season: '2025' }),
+      );
+      await repo.insertChampionship(
+        championship({ id: 'c1', eventSlug: 's2', season: '2026' }),
+      );
+    });
+
+    it('insertMatches ignore les doublons et rend le nombre réellement inséré', async () => {
+      expect(
+        await repo.insertMatches([
+          match(),
+          match({ siteRowId: 'r2', userId: 'u2' }),
+        ]),
+      ).toBe(2);
+      // Same row, then same account on another row: both ignored.
+      expect(
+        await repo.insertMatches([
+          match({ userId: 'u2' }),
+          match({ siteRowId: 'r3' }),
+          match({ championshipId: 'old', siteRowId: 'r9' }),
+        ]),
+      ).toBe(1);
+      expect(await repo.insertMatches([])).toBe(0);
+      expect((await repo.matchesOf('c1')).map((m) => m.siteRowId)).toEqual([
+        'r1',
+        'r2',
+      ]);
+    });
+
+    it('matchesOfUser rend chaque lien avec son championnat, dans l’ordre de ofTeam', async () => {
+      await repo.insertMatches([
+        match({ championshipId: 'old', siteRowId: 'o1' }),
+        match({ siteRowId: 'r1' }),
+        match({ siteRowId: 'r2', userId: 'u2' }),
+      ]);
+
+      const rows = await repo.matchesOfUser('u1');
+
+      expect(rows.map((r) => [r.championship.id, r.match.siteRowId])).toEqual([
+        ['c1', 'r1'],
+        ['old', 'o1'],
+      ]);
+      expect(rows[0].championship.siteTeamName).toBe('Pumas');
+      expect(rows[0].match.origin).toBe('auto');
+    });
+
+    it('teamIdsMatching liste les équipes où le compte est lié', async () => {
+      await repo.insertMatches([match()]);
+
+      expect(await repo.teamIdsMatching('u1')).toEqual(new Set(['t1']));
+      expect(await repo.teamIdsMatching('u2')).toEqual(new Set());
+    });
+
+    it('deleteMatch rend le lien supprimé, null s’il n’existe pas', async () => {
+      await repo.insertMatches([match()]);
+
+      expect(await repo.deleteMatch('c1', 'zz')).toBeNull();
+      expect((await repo.deleteMatch('c1', 'r1'))?.userId).toBe('u1');
+      expect(await repo.matchesOf('c1')).toEqual([]);
+    });
+
+    it('setGlobalPlayerId renseigne l’identifiant mondial du lien', async () => {
+      await repo.insertMatches([match()]);
+
+      await repo.setGlobalPlayerId('c1', 'r1', 'g9');
+
+      expect((await repo.matchesOf('c1'))[0].globalPlayerId).toBe('g9');
+    });
+
+    it('refus et écritures : ajout idempotent, lecture, suppression', async () => {
+      await repo.addRejection('c1', 'r1', 'u1');
+      await repo.addRejection('c1', 'r1', 'u1');
+      await repo.upsertSpelling('t1', 'aaa bbb', 0, 'u1');
+      await repo.upsertSpelling('t1', 'aaa bbb', 0, 'u2');
+      await repo.upsertSpelling('t1', 'aaa bbb', 2014, 'u1');
+
+      expect(await repo.rejectionsOf('c1')).toEqual([
+        { siteRowId: 'r1', userId: 'u1' },
+      ]);
+      expect(await repo.spellingsOf('t1')).toEqual(
+        expect.arrayContaining([
+          { nameKey: 'aaa bbb', birthYear: 0, userId: 'u2' },
+          { nameKey: 'aaa bbb', birthYear: 2014, userId: 'u1' },
+        ]),
+      );
+      expect(await repo.spellingsOf('t1')).toHaveLength(2);
+
+      await repo.deleteRejection('c1', 'r1', 'u1');
+      await repo.deleteSpelling('t1', 'aaa bbb', 0, 'u2');
+      expect(await repo.rejectionsOf('c1')).toEqual([]);
+      expect(await repo.spellingsOf('t1')).toHaveLength(1);
+    });
+  });
+
+  describe('copies', () => {
+    it('saveSnapshot remplace la copie et efface la pause', async () => {
+      await repo.saveSnapshot(
+        'roster:c1',
+        {},
+        '{"a":1}',
+        '2026-12-11T10:00:00.000Z',
+      );
+      await repo.pauseSnapshot(
+        'roster:c1',
+        {},
+        '2026-12-11T10:05:00.000Z',
+        '2026-12-11T10:01:00.000Z',
+      );
+      await repo.saveSnapshot(
+        'roster:c1',
+        {},
+        '{"a":2}',
+        '2026-12-11T11:00:00.000Z',
+      );
+
+      expect(await repo.snapshot('roster:c1')).toEqual({
+        payload: '{"a":2}',
+        fetchedAt: '2026-12-11T11:00:00.000Z',
+        retryAfter: null,
+      });
+      expect(await repo.snapshot('absent')).toBeNull();
+    });
+
+    it('pauseSnapshot garde la copie existante, sinon pose une ligne sans contenu', async () => {
+      await repo.saveSnapshot('k1', {}, '{"a":1}', '2026-12-11T10:00:00.000Z');
+
+      await repo.pauseSnapshot(
+        'k1',
+        {},
+        '2026-12-11T11:05:00.000Z',
+        '2026-12-11T11:00:00.000Z',
+      );
+      await repo.pauseSnapshot(
+        'k2',
+        {},
+        '2026-12-11T11:05:00.000Z',
+        '2026-12-11T11:00:00.000Z',
+      );
+
+      expect(await repo.snapshot('k1')).toEqual({
+        payload: '{"a":1}',
+        fetchedAt: '2026-12-11T10:00:00.000Z',
+        retryAfter: '2026-12-11T11:05:00.000Z',
+      });
+      expect(await repo.snapshot('k2')).toEqual({
+        payload: null,
+        fetchedAt: '2026-12-11T11:00:00.000Z',
+        retryAfter: '2026-12-11T11:05:00.000Z',
+      });
+    });
+
+    it('enregistre le propriétaire de la copie, qui la suit à sa suppression', async () => {
+      await repo.insertChampionship(championship());
+      await repo.saveSnapshot('roster:c1', { championshipId: 'c1' }, '{}', 'x');
+      await repo.saveSnapshot('career:u1', { userId: 'u1' }, '{}', 'x');
+
+      await repo.deleteChampionship('t1', 'c1');
+      db.exec(`DELETE FROM users WHERE id = 'u1'`);
+
+      expect(await repo.snapshot('roster:c1')).toBeNull();
+      expect(await repo.snapshot('career:u1')).toBeNull();
+    });
+
+    it('deleteSnapshot supprime une copie', async () => {
+      await repo.saveSnapshot('k1', {}, '{}', '2026-12-11T10:00:00.000Z');
+      await repo.deleteSnapshot('k1');
+      expect(await repo.snapshot('k1')).toBeNull();
+    });
+
+    it('purgeSnapshots supprime les copies strictement plus anciennes que la limite', async () => {
+      await repo.saveSnapshot('old', {}, '{}', '2026-11-10T09:59:59.999Z');
+      await repo.saveSnapshot('edge', {}, '{}', '2026-11-10T10:00:00.000Z');
+      await repo.pauseSnapshot('nocopy', {}, 'z', '2026-11-01T00:00:00.000Z');
+
+      expect(await repo.purgeSnapshots('2026-11-10T10:00:00.000Z')).toBe(2);
+
+      expect(await repo.snapshot('old')).toBeNull();
+      expect(await repo.snapshot('nocopy')).toBeNull();
+      expect(await repo.snapshot('edge')).not.toBeNull();
+    });
+  });
+});

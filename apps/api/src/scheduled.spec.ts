@@ -6,6 +6,13 @@ import { FakeD1Database } from './testing/fake-bindings';
 import { seedAccount, seedLink, yearsAgo } from './testing/family-seed';
 import { scheduled } from './scheduled';
 
+const { purgeSnapshots } = vi.hoisted(() => ({ purgeSnapshots: vi.fn() }));
+vi.mock('./federation-stats/stats-repository', () => ({
+  StatsRepository: class {
+    purgeSnapshots = purgeSnapshots;
+  },
+}));
+
 vi.mock('./push/send', () => ({ drainOutbox: vi.fn() }));
 vi.mock('./attendance/attendance-schedule', () => ({
   runAttendancePass: vi.fn(),
@@ -27,6 +34,7 @@ describe('handler scheduled (Cron Trigger, DT-043)', () => {
   const linkedChildren = () => fake.userParents.map((r) => r.user_id);
 
   beforeEach(async () => {
+    purgeSnapshots.mockReset().mockResolvedValue(0);
     passMock.mockReset().mockResolvedValue(undefined);
     drainMock.mockReset().mockResolvedValue({
       claimed: 0,
@@ -129,6 +137,32 @@ describe('handler scheduled (Cron Trigger, DT-043)', () => {
 
   it('purge quand le vidage rejette, sans rejeter', async () => {
     drainMock.mockRejectedValue(new Error('boom'));
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+    await expect(
+      scheduled(at('2026-10-19T12:00:00Z'), env),
+    ).resolves.toBeUndefined();
+
+    expect(linkedChildren()).toEqual(['minor', 'adultNoAccess']);
+    spy.mockRestore();
+  });
+
+  it('à la minute 0, purge les copies de plus de 30 jours', async () => {
+    await scheduled(at('2026-12-11T12:00:00Z'), env);
+
+    expect(purgeSnapshots).toHaveBeenCalledExactlyOnceWith(
+      '2026-11-11T12:00:00.000Z',
+    );
+  });
+
+  it('aux autres minutes, ne purge pas les copies', async () => {
+    await scheduled(at('2026-12-11T12:07:00Z'), env);
+
+    expect(purgeSnapshots).not.toHaveBeenCalled();
+  });
+
+  it('garde la purge des liens quand la purge des copies rejette', async () => {
+    purgeSnapshots.mockRejectedValue(new Error('D1 down'));
     const spy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
 
     await expect(
