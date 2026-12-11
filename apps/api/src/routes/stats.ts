@@ -1,11 +1,17 @@
-import { Hono } from 'hono';
-import { PLAYER_STATS_ERROR_CODES } from '@pumas/shared-contracts';
+import { Hono, type Context } from 'hono';
+import {
+  PLAYER_STATS_ERROR_CODES,
+  type LinkSiteRowInput,
+} from '@pumas/shared-contracts';
 import type { AppEnv } from '../bindings';
 import { UserRepository } from '../auth/users';
 import { requireAuth } from '../middleware/auth';
 import { noStore } from '../http/no-store';
 import { error } from '../http/responses';
+import { readJson } from '../http/request';
+import { isTeamCoach } from '../evenements/scope';
 import { TeamRepository } from '../referentiel/teams';
+import { linkRow, loadMatching, unlinkRow } from '../federation-stats/matching';
 import { loadPlayerStats } from '../federation-stats/player-page';
 import {
   canSeePlayer,
@@ -13,10 +19,16 @@ import {
   loadStatsAccess,
   statsDestinations,
 } from '../federation-stats/stats-access';
-import { StatsRepository } from '../federation-stats/stats-repository';
+import {
+  StatsRepository,
+  type FollowedChampionshipRecord,
+} from '../federation-stats/stats-repository';
 import { championshipRef, loadTeamStats } from '../federation-stats/team-page';
 
 const ERRORS = PLAYER_STATS_ERROR_CODES;
+const SITE_ROW_ID = /^\d{1,12}$/;
+const MATCHING_PATH =
+  '/stats/equipes/:teamId/championnats/:championshipId/rapprochements';
 
 /**
  * Stats pages of the members (any signed-in account; what each one reads is
@@ -87,4 +99,113 @@ export const statsRoute = new Hono<AppEnv>()
     }
     const championships = await new StatsRepository(db).ofTeam(teamId);
     return c.json({ championships: championships.map(championshipRef) }, 200);
+  })
+  .get(MATCHING_PATH, requireAuth, async (c) => {
+    const scope = await matchingScope(c);
+    if (scope instanceof Response) return scope;
+    return matchingAnswer(c, scope);
+  })
+  .put(`${MATCHING_PATH}/:siteRowId`, requireAuth, async (c) => {
+    const scope = await matchingScope(c);
+    if (scope instanceof Response) return scope;
+    const siteRowId = c.req.param('siteRowId');
+    const body = (await readJson(c)) as Partial<LinkSiteRowInput> | null;
+    if (
+      !SITE_ROW_ID.test(siteRowId) ||
+      typeof body?.userId !== 'string' ||
+      body.userId === ''
+    ) {
+      return error(c, 400, ERRORS.VALIDATION_ERROR, INVALID_REQUEST);
+    }
+    const outcome = await linkRow(
+      c.env.DB,
+      scope.teamId,
+      scope.championship,
+      siteRowId,
+      body.userId,
+      new Date(),
+    );
+    switch (outcome) {
+      case 'row-not-found':
+        return error(c, 404, ERRORS.NOT_FOUND, 'Ligne introuvable.');
+      case 'not-a-player':
+        return error(
+          c,
+          400,
+          ERRORS.VALIDATION_ERROR,
+          "Ce compte n'est pas joueur de l'équipe.",
+        );
+      case 'conflict':
+        return error(c, 409, ERRORS.CONFLICT, 'Rapprochement déjà fait.');
+      case 'ok':
+        return matchingAnswer(c, scope);
+    }
+  })
+  .delete(`${MATCHING_PATH}/:siteRowId`, requireAuth, async (c) => {
+    const scope = await matchingScope(c);
+    if (scope instanceof Response) return scope;
+    const siteRowId = c.req.param('siteRowId');
+    if (!SITE_ROW_ID.test(siteRowId)) {
+      return error(c, 400, ERRORS.VALIDATION_ERROR, INVALID_REQUEST);
+    }
+    if (
+      !(await unlinkRow(c.env.DB, scope.teamId, scope.championship, siteRowId))
+    ) {
+      return error(c, 404, ERRORS.NOT_FOUND, 'Rapprochement introuvable.');
+    }
+    return matchingAnswer(c, scope);
   });
+
+const INVALID_REQUEST = 'Requête invalide.';
+
+interface MatchingScope {
+  readonly teamId: string;
+  readonly championship: FollowedChampionshipRecord;
+  readonly championships: readonly FollowedChampionshipRecord[];
+}
+
+type MatchingContext = Context<AppEnv, typeof MATCHING_PATH>;
+
+/**
+ * Coach-only scope of the matching routes: the caller must coach the team
+ * (checked before any read), and the championship must be followed by it.
+ */
+async function matchingScope(
+  c: MatchingContext,
+): Promise<MatchingScope | Response> {
+  const db = c.env.DB;
+  const access = await loadStatsAccess(db, c.get('session'));
+  const teamId = c.req.param('teamId');
+  if (
+    !isTeamCoach(access, teamId) ||
+    !(await new TeamRepository(db).findById(teamId))
+  ) {
+    return error(c, 404, ERRORS.NOT_FOUND, 'Équipe introuvable.');
+  }
+  const championships = await new StatsRepository(db).ofTeam(teamId);
+  const championship = championships.find(
+    (f) => f.id === c.req.param('championshipId'),
+  );
+  if (!championship) {
+    return error(c, 404, ERRORS.NOT_FOUND, 'Championnat introuvable.');
+  }
+  return { teamId, championship, championships };
+}
+
+async function matchingAnswer(c: MatchingContext, scope: MatchingScope) {
+  const matching = await loadMatching(
+    c.env.DB,
+    scope.teamId,
+    scope.championship,
+    scope.championships,
+    new Date(),
+  );
+  return matching
+    ? c.json(matching, 200)
+    : error(
+        c,
+        502,
+        ERRORS.UPSTREAM_UNAVAILABLE,
+        'Le site de la fédération ne répond pas. Réessayez plus tard.',
+      );
+}
