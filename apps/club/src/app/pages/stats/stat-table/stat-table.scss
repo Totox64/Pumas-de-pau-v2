@@ -1,6 +1,16 @@
 :host {
   display: block;
 }
+.stat-table__card {
+  min-width: 0;
+  overflow: hidden;
+  background: var(--white);
+  border: 1px solid var(--grey-200);
+  border-radius: var(--radius-card);
+}
+.stat-table__tabs {
+  padding: var(--space-1) 20px 0;
+}
 .stat-table__scroll {
   overflow-x: auto;
   &:focus-visible {

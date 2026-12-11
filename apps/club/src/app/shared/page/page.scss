@@ -113,7 +113,7 @@
 }
 
 @media (max-width: 959.98px) {
-  .page__title {
+  :host(:not(.page--heading-compact)) .page__title {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -122,6 +122,12 @@
     clip: rect(0 0 0 0);
     clip-path: inset(50%);
     white-space: nowrap;
+  }
+
+  :host(.page--heading-compact) .page__title {
+    font-size: 28px;
+    line-height: 34px;
+    letter-spacing: -0.02em;
   }
 
   .page__header {

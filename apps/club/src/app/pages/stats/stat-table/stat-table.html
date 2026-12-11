@@ -1,99 +1,105 @@
 @if (family(); as current) {
-<app-tab-bar
-  [tabs]="tabs()"
-  [value]="current"
-  (valueChange)="select($event)"
-  [idPrefix]="idPrefix()"
-/>
-@if (table(); as t) {
-<div
-  class="stat-table__scroll"
-  tabindex="0"
-  [attr.role]="tabs().length > 1 ? 'tabpanel' : 'region'"
-  [attr.id]="tabs().length > 1 ? idPrefix() + '-panel-' + current : null"
-  [attr.aria-labelledby]="
+<div class="stat-table__card">
+  <div class="stat-table__tabs">
+    <app-tab-bar
+      [tabs]="tabs()"
+      [value]="current"
+      (valueChange)="select($event)"
+      [idPrefix]="idPrefix()"
+      [stretch]="false"
+    />
+  </div>
+  @if (table(); as t) {
+  <div
+    class="stat-table__scroll"
+    tabindex="0"
+    [attr.role]="tabs().length > 1 ? 'tabpanel' : 'region'"
+    [attr.id]="tabs().length > 1 ? idPrefix() + '-panel-' + current : null"
+    [attr.aria-labelledby]="
     tabs().length > 1 ? idPrefix() + '-tab-' + current : null
   "
-  [attr.aria-label]="tabs().length > 1 ? null : familyLabel()"
->
-  <table class="stat-table">
-    <thead>
-      <tr>
-        @for (header of leadHeaders(); track $index) {
-        <th
-          scope="col"
-          class="stat-table__lead"
-          [class.stat-table__stick]="$first"
-        >
-          {{ header }}
-        </th>
-        } @for (column of t.columns; track column.key) {
-        <th
-          scope="col"
-          [matTooltip]="column.title ?? ''"
-          [matTooltipDisabled]="column.title === null"
-        >
-          {{ column.label }}
-        </th>
-        } @if (hasSheets()) {
-        <th scope="col" class="stat-table__lead">
-          <span class="stat-table__sr-only"
-            >{{ sheetHeader() ?? 'Feuille de match' }}</span
+    [attr.aria-label]="tabs().length > 1 ? null : familyLabel()"
+  >
+    <table class="stat-table">
+      <thead>
+        <tr>
+          @for (header of leadHeaders(); track $index) {
+          <th
+            scope="col"
+            class="stat-table__lead"
+            [class.stat-table__stick]="$first"
           >
-        </th>
-        }
-      </tr>
-    </thead>
-    <tbody>
-      @for (row of body(); track row.key) {
-      <tr [class.stat-table__row--highlight]="row.highlight">
-        @for (cell of row.lead; track $index) {
-        <td class="stat-table__lead" [class.stat-table__stick]="$first">
-          @if (cell.link; as link) {
-          <a
-            class="stat-table__link"
-            [routerLink]="link.commands"
-            [queryParams]="link.queryParams"
-            >{{ cell.text }}</a
+            {{ header }}
+          </th>
+          } @for (column of t.columns; track column.key) {
+          <th
+            scope="col"
+            [matTooltip]="column.title ?? ''"
+            [matTooltipDisabled]="column.title === null"
           >
-          } @else { {{ cell.text }} } @if (cell.mark) {
-          <span class="stat-table__mark">{{ cell.mark }}</span>
+            {{ column.label }}
+          </th>
+          } @if (hasSheets()) {
+          <th scope="col" class="stat-table__lead">
+            <span class="stat-table__sr-only"
+              >{{ sheetHeader() ?? 'Feuille de match' }}</span
+            >
+          </th>
           }
-        </td>
-        } @for (value of row.values; track $index) {
-        <td>{{ value }}</td>
-        } @if (hasSheets()) {
-        <td>
-          @if (row.sheet; as sheet) {
-          <a
-            class="stat-table__sheet"
-            [href]="sheet.url"
-            target="_blank"
-            rel="noopener noreferrer"
-            [attr.aria-label]="sheet.label"
-            ><mat-icon aria-hidden="true">description</mat-icon></a
-          >
+        </tr>
+      </thead>
+      <tbody>
+        @for (row of body(); track row.key) {
+        <tr [class.stat-table__row--highlight]="row.highlight">
+          @for (cell of row.lead; track $index) {
+          <td class="stat-table__lead" [class.stat-table__stick]="$first">
+            @if (cell.link; as link) {
+            <a
+              class="stat-table__link"
+              [routerLink]="link.commands"
+              [queryParams]="link.queryParams"
+              >{{ cell.text }}</a
+            >
+            } @else { {{ cell.text }} } @if (cell.mark) {
+            <span class="stat-table__mark">{{ cell.mark }}</span>
+            }
+          </td>
+          } @for (value of row.values; track $index) {
+          <td>{{ value }}</td>
+          } @if (hasSheets()) {
+          <td>
+            @if (row.sheet; as sheet) {
+            <a
+              class="stat-table__sheet"
+              [href]="sheet.url"
+              target="_blank"
+              rel="noopener noreferrer"
+              [attr.aria-label]="sheet.label"
+              ><mat-icon aria-hidden="true">description</mat-icon></a
+            >
+            }
+          </td>
           }
-        </td>
+        </tr>
         }
-      </tr>
+      </tbody>
+      @if (t.totals; as totals) {
+      <tfoot>
+        <tr>
+          @for (header of leadHeaders(); track $index) {
+          <td class="stat-table__lead" [class.stat-table__stick]="$first">
+            @if ($first) { Total }
+          </td>
+          } @for (value of totals; track $index) {
+          <td>{{ value }}</td>
+          } @if (hasSheets()) {
+          <td></td>
+          }
+        </tr>
+      </tfoot>
       }
-    </tbody>
-    @if (t.totals; as totals) {
-    <tfoot>
-      <tr>
-        @for (header of leadHeaders(); track $index) {
-        <td class="stat-table__lead" [class.stat-table__stick]="$first">
-          @if ($first) { Total }
-        </td>
-        } @for (value of totals; track $index) {
-        <td>{{ value }}</td>
-        } @if (hasSheets()) {
-        <td></td>
-        }
-      </tr>
-    </tfoot>
-    }
-  </table>
+    </table>
+  </div>
+  }
 </div>
-} }
+}

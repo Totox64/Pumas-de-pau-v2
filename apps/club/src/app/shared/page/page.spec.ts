@@ -11,6 +11,7 @@ import { type Crumb, Page, type PageWidth } from './page';
       [kicker]="kicker()"
       [breadcrumb]="breadcrumb()"
       [width]="width()"
+      [showHeadingCompact]="showHeadingCompact()"
     >
       @if (withSummary()) {
         <p pageSummary data-testid="summary">12 comptes</p>
@@ -27,6 +28,7 @@ class Host {
   readonly kicker = signal<string | undefined>(undefined);
   readonly breadcrumb = signal<readonly Crumb[]>([]);
   readonly width = signal<PageWidth>('wide');
+  readonly showHeadingCompact = signal(false);
   readonly withSummary = signal(true);
   readonly withActions = signal(true);
 }
@@ -48,6 +50,19 @@ describe('Page', () => {
     const titles = el.querySelectorAll('h1');
     expect(titles).toHaveLength(1);
     expect(titles[0].textContent?.trim()).toBe('Catégories');
+  });
+
+  it('masque le titre en compact par défaut, le garde visible sur demande', () => {
+    const hidden = render();
+    expect(
+      (hidden.querySelector('app-page') as HTMLElement).classList,
+    ).not.toContain('page--heading-compact');
+    TestBed.resetTestingModule();
+    const shown = render((h) => h.showHeadingCompact.set(true));
+    expect(
+      (shown.querySelector('app-page') as HTMLElement).classList,
+    ).toContain('page--heading-compact');
+    expect(shown.querySelector('h1')?.textContent?.trim()).toBe('Catégories');
   });
 
   it('affiche le sur-titre quand il n’y a pas de fil d’Ariane', () => {

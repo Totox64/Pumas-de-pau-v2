@@ -49,6 +49,9 @@
     color: var(--ink);
   }
 }
+.player-stats__federation {
+  color: var(--pumas-gold-text);
+}
 .player-stats__federation--foot {
   display: none;
   margin-block-start: var(--space-6);
@@ -56,6 +59,9 @@
 @media (max-width: 959.98px) {
   .player-stats__federation--head {
     display: none;
+  }
+  .player-stats__federation {
+    color: var(--pumas-gold-text);
   }
   .player-stats__federation--foot {
     display: inline-flex;

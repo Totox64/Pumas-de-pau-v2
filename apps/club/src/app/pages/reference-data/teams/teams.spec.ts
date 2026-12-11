@@ -370,6 +370,8 @@ describe('Teams — en-tête de page', () => {
       'bar_chart',
     );
     expect(buttons[0].textContent).toContain('2');
+    // The count is shown, not the small dot variant.
+    expect(buttons[0].querySelector('.mat-badge-small')).toBeNull();
     expect(buttons[1].classList).toContain('mat-badge-hidden');
     expect(buttons[1].textContent).not.toMatch(/\d/);
     httpMock.verify();

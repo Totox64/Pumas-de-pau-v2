@@ -1,5 +1,10 @@
 <app-stats-destinations [active]="activeDestination()" />
-<app-page [heading]="heading()" [kicker]="'Stats'" [breadcrumb]="breadcrumb()">
+<app-page
+  [heading]="heading()"
+  [kicker]="'Stats'"
+  [breadcrumb]="breadcrumb()"
+  showHeadingCompact
+>
   @if (dataAsOf(); as asOf) {
   <span pageSummary class="player-stats__stale">
     <mat-icon aria-hidden="true">schedule</mat-icon> {{ asOf }}
@@ -14,7 +19,7 @@
     rel="noopener noreferrer"
   >
     Voir sur le site de la fédération
-    <mat-icon>open_in_new</mat-icon>
+    <mat-icon iconPositionEnd>open_in_new</mat-icon>
   </a>
   } @if (loaded() === null) {
   <p class="player-stats__status" role="status">Chargement…</p>
@@ -103,7 +108,7 @@
     rel="noopener noreferrer"
   >
     Voir sur le site de la fédération
-    <mat-icon>open_in_new</mat-icon>
+    <mat-icon iconPositionEnd>open_in_new</mat-icon>
   </a>
   } }
 </app-page>

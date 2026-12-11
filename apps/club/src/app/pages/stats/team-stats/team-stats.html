@@ -1,5 +1,5 @@
 <app-stats-destinations [active]="activeDestination()" />
-<app-page [heading]="heading()" [kicker]="'Stats'">
+<app-page [heading]="heading()" [kicker]="'Stats'" showHeadingCompact>
   @if (dataAsOf(); as asOf) {
   <span pageSummary class="team-stats__stale">
     <mat-icon aria-hidden="true">schedule</mat-icon> {{ asOf }}
