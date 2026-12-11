@@ -25,6 +25,48 @@
       href="/theme/logo/icon-180.png"
     />
     <!-- Fonts are self-hosted via libs/theme (DT-006): no third-party call. -->
+    <!-- Search and link previews (DT-071): home description (PageMeta then
+         follows the route), Open Graph shared by every page and the club card,
+         all kept identical to SITE_DATA by share-tags.spec.ts. -->
+    <meta
+      name="description"
+      content="Club de baseball et softball à Pau (Bizanos) : actualités, calendrier, inscription et partenaires des Pumas de Pau."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Pumas de Pau" />
+    <meta property="og:title" content="Pumas de Pau" />
+    <meta
+      property="og:description"
+      content="Club de baseball et softball à Pau (Bizanos) : actualités, calendrier, inscription et partenaires des Pumas de Pau."
+    />
+    <meta property="og:url" content="https://pumasdepau.com/" />
+    <meta
+      property="og:image"
+      content="https://pumasdepau.com/theme/logo/icon-512.png"
+    />
+    <meta property="og:locale" content="fr_FR" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "SportsClub",
+        "name": "Pumas de Pau",
+        "url": "https://pumasdepau.com/",
+        "logo": "https://pumasdepau.com/theme/logo/icon-512.png",
+        "email": "paupumas@gmail.com",
+        "sport": ["Baseball", "Softball"],
+        "address": {
+          "@type": "PostalAddress",
+          "streetAddress": "17 Av. du Corps Franc Pommiès",
+          "postalCode": "64320",
+          "addressLocality": "Bizanos",
+          "addressCountry": "FR"
+        },
+        "sameAs": [
+          "https://www.facebook.com/paupumasbaseballsoftball",
+          "https://www.instagram.com/pumasdepau"
+        ]
+      }
+    </script>
   </head>
   <body>
     <app-root></app-root>
