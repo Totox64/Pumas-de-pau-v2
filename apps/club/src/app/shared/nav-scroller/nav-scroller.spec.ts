@@ -190,18 +190,54 @@ describe('NavScroller', () => {
     expect(viewport(fixture).scrollLeft).toBe(48);
   });
 
-  it('la molette laisse la page défiler quand les liens ne peuvent plus aller dans ce sens', async () => {
+  it.each([
+    { end: 'au début', scrollLeft: 0, deltaY: -120 },
+    { end: 'à la fin', scrollLeft: 300, deltaY: 120 },
+  ])(
+    'en bout de course ($end), la molette au-dessus des liens ne fait pas défiler la page',
+    async ({ scrollLeft, deltaY }) => {
+      const fixture = await render();
+      layout(fixture, { scrollWidth: 600, clientWidth: 300, scrollLeft });
+
+      const wheel = new WheelEvent('wheel', {
+        deltaY,
+        bubbles: true,
+        cancelable: true,
+      });
+      viewport(fixture).dispatchEvent(wheel);
+
+      expect(viewport(fixture).scrollLeft).toBe(scrollLeft);
+      expect(wheel.defaultPrevented).toBe(true);
+    },
+  );
+
+  it('Ctrl+molette (ou pincement du trackpad) laisse le zoom au navigateur', async () => {
     const fixture = await render();
     layout(fixture, { scrollWidth: 600, clientWidth: 300 });
 
     const wheel = new WheelEvent('wheel', {
-      deltaY: -120,
+      deltaY: 120,
+      ctrlKey: true,
       bubbles: true,
       cancelable: true,
     });
     viewport(fixture).dispatchEvent(wheel);
 
     expect(viewport(fixture).scrollLeft).toBe(0);
+    expect(wheel.defaultPrevented).toBe(false);
+  });
+
+  it('sans débordement, la molette laisse la page défiler', async () => {
+    const fixture = await render();
+    layout(fixture, { scrollWidth: 300, clientWidth: 300 });
+
+    const wheel = new WheelEvent('wheel', {
+      deltaY: 120,
+      bubbles: true,
+      cancelable: true,
+    });
+    viewport(fixture).dispatchEvent(wheel);
+
     expect(wheel.defaultPrevented).toBe(false);
   });
 

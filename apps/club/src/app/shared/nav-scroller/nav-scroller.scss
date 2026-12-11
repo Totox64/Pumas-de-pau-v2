@@ -14,6 +14,9 @@
     min-width: 0;
     overflow-x: auto;
     overflow-y: hidden;
+    // A horizontal swipe ending at either end does not chain to the page
+    // (nor trigger the browser's back/forward swipe).
+    overscroll-behavior-x: contain;
     // Native scrolling (touch, trackpad, keyboard focus) without a visible
     // scrollbar: the chevrons signal the hidden links.
     scrollbar-width: none;

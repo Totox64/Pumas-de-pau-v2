@@ -1351,8 +1351,9 @@ courant**, pas l'historique du raisonnement.
   complet en `title`) ouvre « Mon compte », qui porte Déconnexion en dernier ; aucun autre bouton
   Déconnexion, ni dans la barre ni au pied du menu latéral. Les liens prennent la place restante
   dans `app-nav-scroller` (`shared/nav-scroller`) : défilement natif sans barre visible, chevron
-  Material du côté des liens cachés, molette verticale convertie en défilement horizontal, lien
-  actif ramené en vue après navigation et redimensionnement. Valeurs (largeurs, fondu, pas de
+  Material du côté des liens cachés, molette verticale convertie en défilement horizontal (jamais
+  propagée à la page, même en bout de course, tant que les liens débordent), lien actif ramené en
+  vue après navigation et redimensionnement. Valeurs (largeurs, fondu, pas de
   défilement, marge) : `docs/features/theme-club.md` §E.
 - **Pourquoi** : un compte complet (8 liens, badges, e-mail, Déconnexion) chevauchait la barre vers
   1 385 px, et chaque nouvelle entrée de menu aggravait le problème.

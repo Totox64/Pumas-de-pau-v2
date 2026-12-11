@@ -16,7 +16,10 @@ import { filter } from 'rxjs';
 /** Share of the visible width scrolled by a chevron click. */
 const PAGE_RATIO = 0.8;
 
-/** Sub-pixel tolerance at both ends (fractional scroll positions). */
+/**
+ * Sub-pixel tolerance (fractional scroll positions) at both ends and to
+ * decide whether the links overflow at all.
+ */
 const EDGE_TOLERANCE_PX = 1;
 
 /** Space kept between a revealed link and the edge, clear of the chevron. */
@@ -28,6 +31,11 @@ const WHEEL_LINE_PX = 16;
 /** Active link: `routerLinkActive` / the shell set `aria-current`. */
 const ACTIVE_LINK = '[aria-current]:not([aria-current="false"])';
 
+/** Width of the links hidden by the viewport (0 when they all fit). */
+function maxScroll(element: HTMLElement): number {
+  return element.scrollWidth - element.clientWidth;
+}
+
 /**
  * Horizontal scroller for the extended bar links (theme guide §E): the links
  * keep the width left between the lockup and the account area and scroll
@@ -37,8 +45,9 @@ const ACTIVE_LINK = '[aria-current]:not([aria-current="false"])';
  *   one visible width. Mouse convenience only: out of the tab order and
  *   hidden from screen readers (every link stays reachable by keyboard, and
  *   a focused link is scrolled into view natively).
- * - A vertical mouse wheel over the links scrolls them horizontally, unless
- *   they cannot move further that way (the page then scrolls as usual).
+ * - A vertical mouse wheel over overflowing links scrolls them horizontally
+ *   and never the page, even at either end; links that fit let the page
+ *   scroll as usual, and Ctrl+wheel (zoom) is left to the browser.
  * - After each navigation, and when the links or the viewport change size,
  *   the active link is brought back into view.
  */
@@ -114,9 +123,10 @@ export class NavScroller {
   /** Recomputes which chevrons are needed from the scroll position. */
   protected update(): void {
     const element = this.viewport().nativeElement;
-    const max = element.scrollWidth - element.clientWidth;
     this.canScrollStart.set(element.scrollLeft > EDGE_TOLERANCE_PX);
-    this.canScrollEnd.set(element.scrollLeft < max - EDGE_TOLERANCE_PX);
+    this.canScrollEnd.set(
+      element.scrollLeft < maxScroll(element) - EDGE_TOLERANCE_PX,
+    );
   }
 
   protected scrollPage(direction: -1 | 1): void {
@@ -128,6 +138,8 @@ export class NavScroller {
   }
 
   protected onWheel(event: WheelEvent): void {
+    // Ctrl+wheel and trackpad pinch zoom the page: left to the browser.
+    if (event.ctrlKey) return;
     // Horizontal gestures (trackpad, tilt wheel) already scroll natively.
     if (Math.abs(event.deltaX) >= Math.abs(event.deltaY)) return;
     const delta =
@@ -135,10 +147,9 @@ export class NavScroller {
         ? event.deltaY * WHEEL_LINE_PX
         : event.deltaY;
     const element = this.viewport().nativeElement;
-    const before = element.scrollLeft;
-    element.scrollLeft = before + delta;
-    if (element.scrollLeft === before) return;
+    if (maxScroll(element) <= EDGE_TOLERANCE_PX) return;
     event.preventDefault();
+    element.scrollLeft += delta;
     this.update();
   }
 

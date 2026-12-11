@@ -232,10 +232,13 @@ navigation publique (`app.ts` / `app.html` / `app.scss`) :
   Material (`chevron_left` / `chevron_right`, zone de 40 px sur un fondu
   `--black` à 55 %, `--nav-item`, blanc au survol) ; un clic fait défiler de
   80 % de la largeur visible (défilement doux). La molette verticale au-dessus
-  des liens les fait défiler horizontalement, sauf en bout de course (la page
-  défile alors). Les chevrons sont hors tabulation et `aria-hidden` (les liens
-  restent atteignables au clavier, le focus ramène le lien en vue). Le lien
-  actif est ramené en vue (à 48 px du bord) après chaque navigation et quand
+  des liens qui débordent les fait défiler horizontalement et ne fait jamais
+  défiler la page, même en bout de course ; quand tous les liens tiennent, la
+  page défile normalement ; Ctrl+molette (zoom) reste au navigateur. Un
+  glissement horizontal en bout de course ne se propage pas non plus
+  (`overscroll-behavior-x: contain`). Les chevrons sont hors tabulation et
+  `aria-hidden` (les liens restent atteignables au clavier, le focus ramène le
+  lien en vue). Le lien actif est ramené en vue (à 48 px du bord) après chaque navigation et quand
   les liens ou la zone visible changent de taille. À droite, badges de rôle nommés (`--font-label`
   12 px capitales, or sur `--ink`), limités aux deux premiers dans l'ordre
   DT-032 (Bureau · Admin officiels · Coach · Officiel) ; au-delà,
