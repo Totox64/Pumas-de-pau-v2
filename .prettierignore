@@ -14,3 +14,7 @@ pnpm-lock.yaml
 # tables alignees a la main) ; Prettier y ajoute des lignes et re-aligne, ce qui
 # heurte les conventions de docs/. On prettifie le code, pas la doc.
 *.md
+
+# Jeux d'essai du site fédéral : copies octet pour octet des réponses (anonymisées),
+# à ne pas reformater.
+apps/api/src/federation-stats/fixtures/
