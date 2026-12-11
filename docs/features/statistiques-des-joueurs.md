@@ -122,13 +122,15 @@ championnats suivis reste supprimable : ils partent avec elle.
   parseurs (`wbsc-parsers.ts`) normalisent les valeurs (chaînes `".268"` côté
   joueur, entiers côté championnat) et extraient texte et adresses du HTML.
 - **Garde-fous des appels** : seul `ffbs.wbsc.org` est appelé, uniquement pour
-  des championnats suivis ; délai de 5 s, aucune redirection suivie ; le corps
+  des championnats suivis ; délai de 5 s, corps borné à 2 Mo, aucune redirection
+  suivie ; le corps
   d'une erreur du site n'est ni relayé ni journalisé ; le HTML n'est jamais
   servi au navigateur ; un lien n'est gardé que s'il pointe en `https` vers
   `ffbs.wbsc.org` ou `www.wbsc.org`.
 - **Copies** (`stats_snapshots`, migration `0024`, DT-072) : chaque réponse
   normalisée est copiée en D1 avec sa date de lecture. Moins d'**1 heure** :
-  servie sans appel. Au-delà : relecture à l'ouverture de la page ; succès =
+  servie sans appel. Au-delà : une seule relecture à la fois par copie, à
+  l'ouverture de la page ; succès =
   copie remplacée ; échec (panne, délai, format inattendu) = copie précédente
   servie avec sa date, et le site n'est pas rappelé pour cette donnée avant
   **5 minutes**. Un changement de format du site ne casse aucune page : il donne
@@ -172,7 +174,8 @@ championnats suivis reste supprimable : ils partent avec elle.
   - coach de l'équipe : `GET /api/stats/equipes/:teamId/championnats/:championshipId/rapprochements`,
     `PUT …/rapprochements/:siteRowId` (corps `{ userId }` ; 400 si le compte
     n'est pas joueur de l'équipe, 404 ligne introuvable, 409 déjà rapproché) et
-    `DELETE …/rapprochements/:siteRowId`
+    `DELETE …/rapprochements/:siteRowId` ; 502 si l'effectif du site est
+    injoignable sans copie
   - `bureau-admin` : `GET /api/championnats-suivis`,
     `POST /api/teams/:id/championnats` (adresse collée),
     `DELETE /api/teams/:id/championnats/:championshipId`
