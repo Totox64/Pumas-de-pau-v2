@@ -74,13 +74,13 @@ courant**, pas l'historique du raisonnement.
   précisent la frontière.
 
 ### [DT-004] Persistance : tout Cloudflare (D1, KV, R2)
-- 2026-08-09 · actée (révisée 2026-12-11) · liens : DT-002, DT-005, DT-006, DF-001, DT-034, DT-038, DT-068, DT-072
+- 2026-08-09 · actée (révisée 2026-12-11) · liens : DT-002, DT-005, DT-006, DF-001, DT-034, DT-038, DT-068, DT-073
 - **Décision** : **D1** (location hint Europe) pour comptes/rôles, référentiel
   (catégories/équipes), **événements** (matchs/entraînements), officiels
   (`user_diplomas`, `team_official_defaults`, `match_officials`,
   `event_official_responses`), abonnements push (`push_subscriptions`),
   convocations, présence, sélection, notes de frais, contenu éditable de la vitrine, championnats
-  suivis, rapprochements et copies des réponses du site de la fédération (`stats_snapshots`, DT-072) ;
+  suivis, rapprochements et copies des réponses du site de la fédération (`stats_snapshots`, DT-073) ;
   **KV** pour sessions/jetons, cache, config ; **R2** pour médias, assets lourds et fichiers privés
   (tickets des notes de frais, DT-068).
 - **Pourquoi** : la gestion d'équipe exige du relationnel multi-utilisateurs ; la
@@ -112,7 +112,7 @@ courant**, pas l'historique du raisonnement.
   au TTL de 7 jours. Un rôle retiré du contrat est écarté à la lecture d'une session (`isRole`).
 
 ### [DT-006] RGPD et localisation : tout en UE, autorisation côté serveur
-- 2026-08-09 · actée (révisée 2026-12-11) · liens : DF-001, DF-004, DF-017, DF-018, DF-025, DT-038, DT-049, DT-055, DT-057, DT-063, DT-072 · arbitrage humain
+- 2026-08-09 · actée (révisée 2026-12-11) · liens : DF-001, DF-004, DF-017, DF-018, DF-025, DT-038, DT-049, DT-055, DT-057, DT-063, DT-073 · arbitrage humain
 - **Décision** : toute donnée persistée par l'application l'est en **UE** (D1 = Europe, aucun service
   hors-UE). L'autorisation (`requireAuth`, `requireRole`, contrôle par ressource) est appliquée **côté API
   Worker** ; le front ne fait pas foi. Données de mineurs détenues par l'application **jamais servies à un
@@ -122,7 +122,7 @@ courant**, pas l'historique du raisonnement.
   depuis le CDN Meta (`referrerpolicy=no-referrer`) ; **HelloAsso (DT-055, DT-057)**, iframe sur les seules
   pages `/inscription` de la vitrine et `/boutique` de l'espace club, HelloAsso (hébergé en France)
   responsable des données saisies et payées, le Worker ne lisant que la description publique ; **site de la
-  fédération (DT-072)**, lecture seule de données publiées, seuls des identifiants du site envoyés, aucune
+  fédération (DT-073)**, lecture seule de données publiées, seuls des identifiants du site envoyés, aucune
   donnée de l'application, jamais contacté par le navigateur du membre hors lien ouvert par lui. Photos Meta
   et iframe HelloAsso : **seules ressources tierces côté visiteur**, déclarées dans la politique de
   confidentialité avec la **messagerie du club**, hors application (Gmail, hors UE, DPF et clauses types).

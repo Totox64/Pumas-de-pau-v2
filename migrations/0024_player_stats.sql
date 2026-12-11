@@ -1,5 +1,5 @@
 -- Migration 0024 — player statistics read from the federation site
--- (DF-025, DT-072).
+-- (DF-025, DT-073).
 -- Applied by wrangler/CI, never by Terraform (DT-003).
 --
 -- `followed_championships`: championships a team follows, one row per pasted

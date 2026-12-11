@@ -1,7 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { migratedDatabase } from '../testing/sqlite-d1';
 
-/** Real SQL of migration 0024 (DF-025, DT-072), foreign keys enforced. */
+/** Real SQL of migration 0024 (DF-025, DT-073), foreign keys enforced. */
 describe('migration 0024 — tables des statistiques des joueurs', () => {
   let db: DatabaseSync;
   const count = (table: string, where = '1=1') =>

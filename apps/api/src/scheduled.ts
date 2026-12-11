@@ -14,7 +14,7 @@ import { drainOutbox } from './push/send';
  * (minute 0 of `scheduledTime`) it also deletes the parent links of accounts that
  * came of age with access, so they never outlive the 18th birthday by more
  * than an hour, and purges the copies of the federation site's answers
- * older than 30 days (DT-072).
+ * older than 30 days (DT-073).
  * Awaited, not `waitUntil`ed: the runtime waits for the returned promise.
  * Never rejects: the pass and `drainOutbox` never do, and every task is also
  * caught here, so that none prevents another (a failed pass still lets the

@@ -17,7 +17,7 @@ Le nominatif reste cloisonné : seuls les comptes du club rapprochés d'une lign
 du site apparaissent, jamais un nom sans compte
 ([DF-006](../decisions/decisions-fonctionnelles.md#df-006-aucun-joueur-nominatif-en-public--le-nominatif-réservé-aux-coachs-de-léquipe)).
 Le site n'ayant pas d'API documentée, la lecture est encadrée par
-[DT-072](../decisions/decisions-techniques.md#dt-072-relais-du-site-de-la-fédération--lecture-à-la-demande-copie-en-d1)
+[DT-073](../decisions/decisions-techniques.md#dt-073-relais-du-site-de-la-fédération--lecture-à-la-demande-copie-en-d1)
 (copie en D1, [DT-004](../decisions/decisions-techniques.md)) et par
 l'exception de [DT-006](../decisions/decisions-techniques.md) : lecture seule
 de données publiées, seuls des identifiants du site sortent, le navigateur du
@@ -127,7 +127,7 @@ championnats suivis reste supprimable : ils partent avec elle.
   d'une erreur du site n'est ni relayé ni journalisé ; le HTML n'est jamais
   servi au navigateur ; un lien n'est gardé que s'il pointe en `https` vers
   `ffbs.wbsc.org` ou `www.wbsc.org`.
-- **Copies** (`stats_snapshots`, migration `0024`, DT-072) : chaque réponse
+- **Copies** (`stats_snapshots`, migration `0024`, DT-073) : chaque réponse
   normalisée est copiée en D1 avec sa date de lecture. Moins d'**1 heure** :
   servie sans appel. Au-delà : une seule relecture à la fois par copie, à
   l'ouverture de la page ; succès =
@@ -226,7 +226,7 @@ championnats suivis reste supprimable : ils partent avec elle.
   `apps/web/src/app/pages/legal/privacy-policy.content.ts`.
 - Voir aussi [`referentiel-commun.md`](referentiel-commun.md),
   [`presences.md`](presences.md), [`identite-et-droits.md`](identite-et-droits.md).
-- Décisions : DF-025, DF-006, DF-021, DT-072, DT-006, DT-004, DT-039.
+- Décisions : DF-025, DF-006, DF-021, DT-073, DT-006, DT-004, DT-039.
 
 ## Dernière mise à jour
 2026-12-11

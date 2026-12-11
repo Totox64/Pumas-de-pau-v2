@@ -465,7 +465,7 @@ pas l'historique du raisonnement.
   arbitrer (PO-T12).
 
 ### [DF-025] Statistiques des joueurs lues sur le site de la fédération
-- 2026-12-11 · actée · liens : DF-006, DF-021, DT-004, DT-006, DT-039, DT-072 · arbitrage humain
+- 2026-12-11 · actée · liens : DF-006, DF-021, DT-004, DT-006, DT-039, DT-073 · arbitrage humain
 - **Décision** : entrée « Stats » de l'espace club sur les chiffres publiés par `ffbs.wbsc.org` (baseball et
   softball). Page d'un joueur : saison, historique par saison (club = code d'équipe du site, un niveau à la
   fois, jamais additionnés), match par match des championnats suivis. Page d'une équipe, par championnat
