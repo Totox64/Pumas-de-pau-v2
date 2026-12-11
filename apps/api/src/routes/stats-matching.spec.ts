@@ -152,12 +152,10 @@ describe('rapprochement du coach (/api/stats/equipes/:id/championnats/:id/rappro
       error: { code: 'CONFLICT', message: 'Rapprochement déjà fait.' },
     });
 
-    const sameAccount = await put(ROW_B, 'u1');
-    const other = await put(ROW_B, 'u2');
-    const winnerUser = a.status === 200 ? 'u1' : 'u2';
-    expect((winnerUser === 'u1' ? sameAccount : other).status).toBe(
-      winnerUser === 'u1' ? 409 : 200,
-    );
+    const winner = a.status === 200 ? 'u1' : 'u2';
+    const loserUser = winner === 'u1' ? 'u2' : 'u1';
+    expect((await put(ROW_B, winner)).status).toBe(409);
+    expect((await put(ROW_B, loserUser)).status).toBe(200);
     const body = (await (await get()).json()) as MatchingDto;
     expect(new Set(body.matched.map((m) => m.siteRowId)).size).toBe(
       body.matched.length,
@@ -195,6 +193,31 @@ describe('rapprochement du coach (/api/stats/equipes/:id/championnats/:id/rappro
       ).toBe('VALIDATION_ERROR');
     }
     expect((await del('abc')).status).toBe(400);
+  });
+
+  it('refuse en 400 le coach (non joueur) et un ancien joueur', async () => {
+    await h.loginAs('coach');
+    await h.env.DB.prepare('DELETE FROM user_played_teams WHERE user_id = ?')
+      .bind('u2')
+      .run();
+
+    expect((await put(ROW_A, 'coach')).status).toBe(400);
+    expect((await put(ROW_A, 'u2')).status).toBe(400);
+  });
+
+  it('le coach défait le lien d’un compte qui a quitté l’équipe', async () => {
+    await h.loginAs('coach');
+    await put(ROW_A, 'u2');
+    await h.env.DB.prepare('DELETE FROM user_played_teams WHERE user_id = ?')
+      .bind('u2')
+      .run();
+
+    const res = await del(ROW_A);
+
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as MatchingDto;
+    expect(body.matched).toEqual([]);
+    expect(body.unmatchedRows.map((r) => r.siteRowId)).toContain(ROW_A);
   });
 
   it('défaire remet la ligne parmi les lignes sans compte, sans confirmation', async () => {
