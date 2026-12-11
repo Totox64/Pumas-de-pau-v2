@@ -110,6 +110,23 @@ describe('PageMeta', () => {
     expect(canonicals()).toEqual(['https://pumasdepau.com/inscription']);
   });
 
+  it('remplace la description en dur d’index.html sans la doubler, et l’ôte sur une page inconnue', async () => {
+    const homeTag = document.createElement('meta');
+    homeTag.setAttribute('name', 'description');
+    homeTag.setAttribute('content', 'Description en dur');
+    document.head.appendChild(homeTag);
+    const harness = await setup();
+    await harness.navigateByUrl('/partenaires');
+    expect(
+      document.head.querySelectorAll('meta[name="description"]'),
+    ).toHaveLength(1);
+    expect(description()).toBe(
+      'Les partenaires qui soutiennent les Pumas de Pau, club de baseball et softball.',
+    );
+    await harness.navigateByUrl('/billetterie');
+    expect(description()).toBeNull();
+  });
+
   it('l’origine vient de SITE_DATA', async () => {
     const harness = await setup('https://exemple.test');
     await harness.navigateByUrl('/partenaires');

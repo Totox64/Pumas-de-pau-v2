@@ -904,7 +904,7 @@ courant**, pas l'historique du raisonnement.
   retrait (~2 ans).
 
 ### [DT-050] Vitrine : toute page routée vit dans le cadre commun
-- 2026-10-26 · actée (révisée 2026-11-01) · liens : DT-007, DT-013, DT-031, DT-040, DT-041 · arbitrage humain
+- 2026-10-26 · actée (révisée 2026-11-01) · liens : DT-007, DT-013, DT-031, DT-040, DT-041, DT-071 · arbitrage humain
 - **Décision** : toute page de la vitrine (`apps/web`) est un composant de
   `apps/web/src/app/pages/`, chargé par une route lazy de `app.routes.ts` avec
   son `title` (sauf l'accueil : onglet au seul nom du site), rendu dans le cadre
@@ -1341,7 +1341,9 @@ courant**, pas l'historique du raisonnement.
 - **Écarté** : pré-rendu au build (révise DT-007, fige l'accueil) ; repli vers l'accueil (soft 404) ;
   Pages Function pour le 404 (invocations, code de plus) ; aperçu de partage par page (robots sans JS).
 - **Impact** : une nouvelle page de la vitrine ajoute sa description, sa ligne de sitemap et ses deux
-  réécritures ; un artefact construit sans l'étape 404.html retombe dans le soft 404.
+  réécritures ; pages publiques de premier niveau et sans paramètre, au-delà nouvelle
+  décision ; un artefact construit sans l'étape 404.html retombe dans le soft 404 ; `/404` (fichier
+  404.html servi en 200 par Pages) reste un soft 404 isolé, sans lien entrant.
 
 ---
 

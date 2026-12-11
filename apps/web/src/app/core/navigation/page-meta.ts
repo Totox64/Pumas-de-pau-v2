@@ -9,7 +9,9 @@ import { SITE_DATA } from '../../shared/site-data';
  * Keeps the meta description and the canonical URL in step with the active
  * route (DT-071): a route declaring `data.description` gets both, the canonical
  * built from its configured path on the production origin; any other route
- * (the not-found page) gets neither. Started by `app.config.ts`.
+ * (the not-found page) gets neither. Started by `app.config.ts`. Public
+ * pages are top-level static routes: a nested or parameterized public page
+ * needs its canonical built from the resolved URL instead (new decision).
  */
 @Injectable({ providedIn: 'root' })
 export class PageMeta {

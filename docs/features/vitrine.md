@@ -61,8 +61,8 @@ partenaires : DF-019.
     les compare à `SITE_DATA`.
   - **`apps/web/public/`** : `sitemap.xml` (les 6 pages publiques),
     `robots.txt` (ligne `Sitemap`), `_redirects` (réécritures 200 de chaque
-    route, avec et sans `/` final ; c'est aussi là que se placeraient les 301
-    d'anciennes adresses, aucune pour l'instant) et `_headers`
+    route, avec et sans `/` final ; les 301 d'anciennes adresses se déclarent
+    aussi là) et `_headers`
     (`X-Robots-Tag: noindex` sur dev, staging et `*.pages.dev`, pour que seule la
     prod soit indexée). Le garde-fou `pages-files.spec.ts` vérifie la cohérence
     entre routes, sitemap et réécritures.
@@ -422,6 +422,7 @@ partenaires : DF-019.
   `app-hosts.ts` ; `libs/helloasso-embed/`
 - `apps/web/public/` (`sitemap.xml`, `robots.txt`, `_redirects`, `_headers`),
   `apps/web/src/index.html`, `apps/web/tools/write-not-found-page.mjs`,
+  `apps/web/tests/write-not-found-page.spec.mjs`,
   `apps/web/src/app/{share-tags,pages-files}.spec.ts`
 - `apps/web/public/brand/`, `apps/web/src/app/self-hosted-assets.spec.ts`,
   `apps/web/src/app/third-party-embed.spec.ts`
