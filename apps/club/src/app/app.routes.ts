@@ -4,12 +4,14 @@ import {
   accessGuard,
   canSeeAttendanceRates,
   canSeeEvents,
+  canSeeStats,
 } from './core/auth/access';
 import { authGuard } from './core/auth/auth.guard';
 import { awaitingAccessGuard } from './core/auth/awaiting-access.guard';
 import { guestGuard } from './core/auth/guest.guard';
 import { landingRedirect } from './core/auth/landing-redirect';
 import { roleGuard } from './core/auth/role.guard';
+import { statsLandingGuard } from './pages/stats/stats-landing.guard';
 
 /**
  * App shell routing (independent roles, no hierarchy — DF-001 revised).
@@ -29,7 +31,8 @@ import { roleGuard } from './core/auth/role.guard';
  *   `/bureau-admin/notes-de-frais`) need
  *   `bureau-admin`, `/comptes` needs `bureau-admin`, `/evenements` needs
  *   any role or a player child (`accessGuard`), `/presences` a coach, a player
- *   or a parent of a player child, `/boutique` needs any role (a list,
+ *   or a parent of a player child, `/stats` (and its player and team pages,
+ *   `/stats/joueur/:userId`, `/stats/equipe/:teamId`) the same, `/boutique` needs any role (a list,
  *   aligned with `requireAnyRole` on the API),
  *   `/mes-equipes` (teams coached by the caller) needs `coach`,
  *   `/notes-de-frais` (expense reports of the coach's teams) needs `coach`,
@@ -136,6 +139,31 @@ export const appRoutes: Route[] = [
       import('./pages/attendance-rates/attendance-rates').then(
         (m) => m.AttendanceRates,
       ),
+  },
+  {
+    // Coaches, players and parents of a player child. `/stats` lands on the
+    // first destination; the page itself only shows the empty card.
+    path: 'stats',
+    title: 'Stats',
+    canActivate: [accessGuard(canSeeStats), statsLandingGuard],
+    loadComponent: () =>
+      import('./pages/stats/stats-empty/stats-empty').then((m) => m.StatsEmpty),
+  },
+  {
+    path: 'stats/joueur/:userId',
+    title: 'Stats',
+    canActivate: [accessGuard(canSeeStats)],
+    loadComponent: () =>
+      import('./pages/stats/player-stats/player-stats').then(
+        (m) => m.PlayerStats,
+      ),
+  },
+  {
+    path: 'stats/equipe/:teamId',
+    title: 'Stats',
+    canActivate: [accessGuard(canSeeStats)],
+    loadComponent: () =>
+      import('./pages/stats/team-stats/team-stats').then((m) => m.TeamStats),
   },
   {
     // The club's HelloAsso shop (DF-018), open to any role like the events,

@@ -7,6 +7,7 @@ import type {
   CategoryInput,
   CreateTeamInput,
   EffectifDto,
+  FollowedChampionshipDto,
   TeamDto,
   UpdateTeamInput,
 } from '@pumas/shared-contracts';
@@ -109,6 +110,42 @@ export class ReferentielService {
       {
         withCredentials: true,
       },
+    );
+  }
+
+  // ── Followed championships (stats) ───────────────────────────────────────
+
+  listFollowedChampionships(): Observable<FollowedChampionshipDto[]> {
+    return this.http
+      .get<{
+        championships: FollowedChampionshipDto[];
+      }>(`${this.baseUrl}/championnats-suivis`, { withCredentials: true })
+      .pipe(map((response) => response.championships));
+  }
+
+  /** `url`: the team page on the federation site; the API validates it. */
+  followChampionship(
+    teamId: string,
+    url: string,
+  ): Observable<FollowedChampionshipDto> {
+    return this.http
+      .post<{
+        championship: FollowedChampionshipDto;
+      }>(
+        `${this.baseUrl}/teams/${encodeURIComponent(teamId)}/championnats`,
+        { url },
+        { withCredentials: true },
+      )
+      .pipe(map((response) => response.championship));
+  }
+
+  unfollowChampionship(
+    teamId: string,
+    championshipId: string,
+  ): Observable<void> {
+    return this.http.delete<void>(
+      `${this.baseUrl}/teams/${encodeURIComponent(teamId)}/championnats/${encodeURIComponent(championshipId)}`,
+      { withCredentials: true },
     );
   }
 }

@@ -295,6 +295,50 @@ describe('appRoutes — navigation intégrée (critères US-001)', () => {
     expect(harness.routeNativeElement?.textContent).toContain('Présences');
   });
 
+  describe('/stats', () => {
+    it('déclare le titre Stats et garde ses pages de joueur et d’équipe', () => {
+      for (const path of [
+        'stats',
+        'stats/joueur/:userId',
+        'stats/equipe/:teamId',
+      ]) {
+        const route = appRoutes.find((r) => r.path === path);
+        expect(route?.title).toBe('Stats');
+        expect(route?.canActivate?.length).toBeGreaterThan(0);
+      }
+    });
+
+    it.each(['/stats/joueur/u1', '/stats/equipe/t1'])(
+      '%s refuse un bureau-admin seul',
+      async (url) => {
+        const harness = await RouterTestingHarness.create();
+        await navigateWithSession(harness, httpMock, authService, url, {
+          ...COACH,
+          id: 'u30',
+          roles: ['bureau-admin'],
+        });
+        expect(router.url).toBe('/access-denied');
+      },
+    );
+
+    it('/stats envoie un joueur vers sa page', async () => {
+      const harness = await RouterTestingHarness.create();
+      const hydration = firstValueFrom(authService.ensureHydrated());
+      httpMock
+        .expectOne('/api/auth/me')
+        .flush({ user: { ...COACH, id: 'u31', roles: ['joueur'] } });
+      await hydration;
+      const navigation = harness.navigateByUrl('/stats');
+      await vi.waitFor(() =>
+        httpMock.expectOne('/api/stats/destinations').flush({
+          destinations: [{ kind: 'self', id: 'u31', label: 'Moi' }],
+        }),
+      );
+      await navigation;
+      expect(router.url).toBe('/stats/joueur/u31');
+    });
+  });
+
   describe('/boutique (DF-018)', () => {
     it('déclare son titre d’onglet', () => {
       expect(appRoutes.find((r) => r.path === 'boutique')?.title).toBe(

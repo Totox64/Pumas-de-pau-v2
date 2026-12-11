@@ -1,5 +1,5 @@
 import type { Role } from '@pumas/shared-contracts';
-import { canSeeAttendanceRates, canSeeEvents } from './access';
+import { canSeeAttendanceRates, canSeeEvents, canSeeStats } from './access';
 
 function viewer(roles: Role[], parentOfPlayer = false) {
   return { roles, parentOfPlayer };
@@ -34,5 +34,20 @@ describe('canSeeAttendanceRates', () => {
     expect(canSeeAttendanceRates(viewer(['officiel']))).toBe(false);
     expect(canSeeAttendanceRates(viewer(['bureau-admin']))).toBe(false);
     expect(canSeeAttendanceRates(null)).toBe(false);
+  });
+});
+
+describe('canSeeStats', () => {
+  it('accepte un coach, un joueur et un parent d’un enfant joueur', () => {
+    expect(canSeeStats(viewer(['coach']))).toBe(true);
+    expect(canSeeStats(viewer(['joueur']))).toBe(true);
+    expect(canSeeStats(viewer([], true))).toBe(true);
+  });
+
+  it('refuse un bureau-admin seul, un officiel seul, un compte sans rôle et un visiteur', () => {
+    expect(canSeeStats(viewer(['bureau-admin']))).toBe(false);
+    expect(canSeeStats(viewer(['officiel']))).toBe(false);
+    expect(canSeeStats(viewer([]))).toBe(false);
+    expect(canSeeStats(null)).toBe(false);
   });
 });

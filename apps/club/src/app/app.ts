@@ -20,6 +20,7 @@ import { filter, map } from 'rxjs';
 import {
   canSeeAttendanceRates as canSeeAttendanceRatesCheck,
   canSeeEvents as canSeeEventsCheck,
+  canSeeStats as canSeeStatsCheck,
 } from './core/auth/access';
 import { AuthService } from './core/auth/auth.service';
 import {
@@ -137,6 +138,11 @@ export class App {
   /** Attendance rates screen: coach, player or parent of a player child. */
   protected readonly canSeeAttendanceRates = computed(() =>
     canSeeAttendanceRatesCheck(this.auth.currentUser()),
+  );
+
+  /** Stats screens: coach, player or parent of a player child. */
+  protected readonly canSeeStats = computed(() =>
+    canSeeStatsCheck(this.auth.currentUser()),
   );
 
   /** Shop screen: any role (DF-018). */

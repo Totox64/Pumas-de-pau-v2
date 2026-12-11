@@ -856,7 +856,7 @@ describe.each([
       expect(q(fixture, '[data-testid="nav-events"]')).toBeTruthy();
     });
 
-    it('le menu montre Présences en dernier au coach, au joueur et au parent d’un enfant joueur, deux fois', async () => {
+    it('le menu montre Présences avant Stats au coach, au joueur et au parent d’un enfant joueur, deux fois', async () => {
       const allowed: UserDto[] = [
         COACH,
         { ...BASE, id: 'u8', email: 'joueur@pumas.fr', roles: ['joueur'] },
@@ -877,13 +877,40 @@ describe.each([
               : '[data-testid="nav-events"]',
           ),
         );
-        expect(link?.nextElementSibling).toBeNull();
+        expect(link?.nextElementSibling).toBe(
+          q(fixture, '[data-testid="nav-stats"]'),
+        );
       }
       for (const user of [OFFICIAL, ADMIN, null]) {
         TestBed.resetTestingModule();
         configureShell({ compact, user });
         const fixture = await render();
         expect(q(fixture, '[data-testid="nav-attendance"]')).toBeFalsy();
+      }
+    });
+
+    it('le menu montre Stats après Présences au coach, au joueur et au parent d’un enfant joueur, deux fois', async () => {
+      const allowed: UserDto[] = [
+        COACH,
+        { ...BASE, id: 'u8', email: 'joueur@pumas.fr', roles: ['joueur'] },
+        { ...NO_ROLE, parentOfPlayer: true },
+      ];
+      for (const user of allowed) {
+        TestBed.resetTestingModule();
+        configureShell({ compact, user });
+        const fixture = await render();
+        const link = q(fixture, 'a[data-testid="nav-stats"]');
+        expect(link?.getAttribute('href')).toBe('/stats');
+        expect(link?.textContent?.trim()).toBe('Stats');
+        expect(link?.previousElementSibling).toBe(
+          q(fixture, '[data-testid="nav-attendance"]'),
+        );
+      }
+      for (const user of [OFFICIAL, ADMIN, null]) {
+        TestBed.resetTestingModule();
+        configureShell({ compact, user });
+        const fixture = await render();
+        expect(q(fixture, '[data-testid="nav-stats"]')).toBeFalsy();
       }
     });
 
@@ -939,6 +966,7 @@ describe.each([
         'Notes de frais',
         'Officiels',
         'Présences',
+        'Stats',
       ]);
       expect(labels).toEqual(
         [...labels].sort((a, b) => a.localeCompare(b, 'fr')),
