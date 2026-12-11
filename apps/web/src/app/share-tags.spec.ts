@@ -36,7 +36,9 @@ describe('Balises de partage et fiche du club (index.html)', () => {
     expect(og('site_name')).toBe(DEFAULT_SITE_DATA.clubName);
     expect(og('title')).toBe(DEFAULT_SITE_DATA.clubName);
     expect(og('description')).toBe(homeDescription);
-    expect(og('url')).toBe(`${siteUrl}/`);
+    // No og:url: index.html is served for every page, a fixed URL would
+    // collapse every share onto the home page.
+    expect(og('url')).toBeNull();
     expect(og('image')).toBe(shareImage);
     expect(og('locale')).toBe('fr_FR');
   });
