@@ -1,0 +1,99 @@
+@use '../../../shared/styles/components' as charter;
+
+// Coach matching (design screen 05): three zones set apart by a rule.
+
+.matching__zone {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+
+  & + & {
+    margin-top: var(--space-2);
+    padding-top: 22px;
+    border-top: 1px solid var(--grey-200);
+  }
+}
+
+.matching__title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.matching__count {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--grey-700);
+}
+
+.matching__championship {
+  width: 100%;
+}
+
+.matching__list,
+.matching__chips {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.matching__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.matching__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.matching__site {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 160px;
+  font-size: 15px;
+  color: var(--ink);
+}
+
+.matching__year {
+  font-size: 13px;
+  color: var(--grey-700);
+}
+
+.matching__player {
+  width: 220px;
+}
+
+.matching__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.matching__chip {
+  padding: 4px 10px;
+  font-size: 14px;
+  background: var(--grey-50);
+  border: 1px solid var(--grey-200);
+  border-radius: var(--radius-card);
+}
+
+.matching__tag {
+  @include charter.badge;
+  white-space: nowrap;
+}
+
+.matching__unavailable {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  color: var(--grey-700);
+}

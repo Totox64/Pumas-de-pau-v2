@@ -1,4 +1,14 @@
 <app-page width="wide" [heading]="heading()" [breadcrumb]="breadcrumb()">
+  @if (canMatch() && roster()) {
+  <button
+    pageActions
+    mat-stroked-button
+    type="button"
+    (click)="openMatchingDialog()"
+  >
+    <mat-icon>link</mat-icon>Rapprochement
+  </button>
+  }
   <div class="reference-data-screen">
     @if (loading()) {
     <p>Chargement…</p>

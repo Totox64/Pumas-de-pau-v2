@@ -738,6 +738,9 @@ describe('appRoutes — navigation intégrée (critères US-001)', () => {
         players: [],
       });
       httpMock.expectOne('/api/events/teams').flush({ teams: [] });
+      httpMock
+        .expectOne('/api/stats/equipes/team-1/championnats')
+        .flush({ championships: [] });
     });
 
     it('(h2) un bureau-admin sans rôle coach n’atteint pas /referentiel/equipes/:id/effectif (rôles indépendants)', async () => {

@@ -14,6 +14,7 @@ import { vi } from 'vitest';
 import type { EffectifDto, EventTeamDto, Role } from '@pumas/shared-contracts';
 import { AuthService } from '../../../core/auth/auth.service';
 import { CoachedTeamsService } from '../../../core/teams/coached-teams.service';
+import { MatchingDialog } from './matching-dialog';
 import { PlayerSheetDialog } from './player-sheet-dialog';
 import { Roster } from './roster';
 
@@ -126,6 +127,9 @@ describe('Roster (vue lecture seule d’une équipe — US-002 CA2)', () => {
       fixture.nativeElement.querySelectorAll('input, textarea').length,
     ).toBe(0);
 
+    httpMock
+      .match('/api/stats/equipes/team-1/championnats')
+      .forEach((req) => req.flush({ championships: [] }));
     httpMock.verify();
   });
 
@@ -144,6 +148,9 @@ describe('Roster (vue lecture seule d’une équipe — US-002 CA2)', () => {
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
     expect(text).toContain('Équipe introuvable.');
 
+    httpMock
+      .match('/api/stats/equipes/team-1/championnats')
+      .forEach((req) => req.flush({ championships: [] }));
     httpMock.verify();
   });
 
@@ -159,6 +166,9 @@ describe('Roster (vue lecture seule d’une équipe — US-002 CA2)', () => {
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
     expect(text).toContain('Aucun joueur dans cette équipe pour le moment.');
 
+    httpMock
+      .match('/api/stats/equipes/team-1/championnats')
+      .forEach((req) => req.flush({ championships: [] }));
     httpMock.verify();
   });
 });
@@ -630,5 +640,49 @@ describe('Roster — ouverture de la fiche joueur', () => {
       PlayerSheetDialog,
       expect.objectContaining({ width: '100vw', height: '100dvh' }),
     );
+  });
+});
+
+describe('Roster — action Rapprochement', () => {
+  function render(
+    respond: (req: import('@angular/common/http/testing').TestRequest) => void,
+  ) {
+    const { fixture, httpMock, dialog } = setup();
+    fixture.detectChanges();
+    httpMock.expectOne('/api/teams/team-1/effectif').flush(ROSTER);
+    respond(httpMock.expectOne('/api/stats/equipes/team-1/championnats'));
+    fixture.detectChanges();
+    return { el: fixture.nativeElement as HTMLElement, dialog };
+  }
+
+  it('n’affiche Rapprochement que si l’équipe a un championnat suivi', () => {
+    const none = render((req) => req.flush({ championships: [] }));
+    expect(none.el.textContent).not.toContain('Rapprochement');
+  });
+
+  it('affiche Rapprochement et ouvre la modale avec l’équipe', () => {
+    const { el, dialog } = render((req) =>
+      req.flush({
+        championships: [{ id: 'c1', name: 'R1', season: '2026' }],
+      }),
+    );
+    const button = [...el.querySelectorAll('button')].find((b) =>
+      b.textContent?.includes('Rapprochement'),
+    );
+    expect(button?.querySelector('mat-icon')?.textContent).toBe('link');
+    button?.click();
+    expect(dialog.open).toHaveBeenCalledWith(
+      MatchingDialog,
+      expect.objectContaining({
+        data: { teamId: 'team-1', teamName: 'Équipe 1' },
+      }),
+    );
+  });
+
+  it('masque Rapprochement si la liste des championnats est refusée (404)', () => {
+    const { el } = render((req) =>
+      req.flush({}, { status: 404, statusText: 'Not Found' }),
+    );
+    expect(el.textContent).not.toContain('Rapprochement');
   });
 });

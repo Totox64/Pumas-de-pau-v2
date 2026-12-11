@@ -1,0 +1,145 @@
+import { Component, computed, inject, signal } from '@angular/core';
+import { MatButton } from '@angular/material/button';
+import {
+  MAT_DIALOG_DATA,
+  MatDialogRef,
+  type MatDialog,
+} from '@angular/material/dialog';
+import { MatIcon } from '@angular/material/icon';
+import { MatOption } from '@angular/material/core';
+import { MatFormField, MatLabel } from '@angular/material/form-field';
+import { MatSelect } from '@angular/material/select';
+import type { MatchingDto } from '@pumas/shared-contracts';
+import type { Observable } from 'rxjs';
+import { apiErrorCode } from '../../../core/http/api-error';
+import { StatsService } from '../../../core/stats/stats.service';
+import { frameDialogConfig } from '../../../shared/dialog/dialog-config';
+import { DialogFrame } from '../../../shared/dialog/dialog-frame';
+
+export interface MatchingDialogData {
+  readonly teamId: string;
+  readonly teamName: string;
+}
+
+/**
+ * Coach tool of the Effectif page: links the federation site rows of a
+ * followed championship to the players of the roster, or undoes a link. Every
+ * action applies at once and the answer replaces the dialog data. A 404 or a
+ * 409 means the lists moved under the coach: they are reloaded. No action
+ * bar: the cross, Escape and a click outside close it.
+ */
+@Component({
+  selector: 'app-matching-dialog',
+  imports: [
+    DialogFrame,
+    MatButton,
+    MatFormField,
+    MatIcon,
+    MatLabel,
+    MatOption,
+    MatSelect,
+  ],
+  templateUrl: './matching-dialog.html',
+  styleUrl: './matching-dialog.scss',
+})
+export class MatchingDialog {
+  protected readonly data = inject<MatchingDialogData>(MAT_DIALOG_DATA);
+  private readonly ref = inject<MatDialogRef<MatchingDialog>>(MatDialogRef);
+  private readonly stats = inject(StatsService);
+
+  protected readonly matching = signal<MatchingDto | null>(null);
+  protected readonly loading = signal(true);
+  protected readonly unavailable = signal(false);
+  /** Player chosen for each unmatched row, by site row id. */
+  protected readonly chosen = signal<Readonly<Record<string, string>>>({});
+  protected readonly showSelect = computed(
+    () => (this.matching()?.championships.length ?? 0) > 1,
+  );
+
+  constructor() {
+    this.stats.teamChampionships(this.data.teamId).subscribe({
+      next: (championships) => {
+        if (championships.length === 0) {
+          this.loading.set(false);
+          return;
+        }
+        this.selectChampionship(championships[0].id);
+      },
+      error: () => this.failed(),
+    });
+  }
+
+  protected selectChampionship(championshipId: string): void {
+    this.run(this.stats.matching(this.data.teamId, championshipId));
+  }
+
+  protected choose(siteRowId: string, userId: string): void {
+    this.chosen.update((chosen) => ({ ...chosen, [siteRowId]: userId }));
+  }
+
+  protected link(siteRowId: string): void {
+    const matching = this.matching();
+    const userId = this.chosen()[siteRowId];
+    if (!matching || !userId) return;
+    this.run(
+      this.stats.link(
+        this.data.teamId,
+        matching.championshipId,
+        siteRowId,
+        userId,
+      ),
+    );
+  }
+
+  protected unlink(siteRowId: string): void {
+    const matching = this.matching();
+    if (!matching) return;
+    this.run(
+      this.stats.unlink(this.data.teamId, matching.championshipId, siteRowId),
+    );
+  }
+
+  protected close(): void {
+    this.ref.close();
+  }
+
+  private run(request: Observable<MatchingDto>): void {
+    request.subscribe({
+      next: (matching) => {
+        this.unavailable.set(false);
+        this.chosen.set({});
+        this.matching.set(matching);
+        this.loading.set(false);
+      },
+      error: (err: unknown) => this.failure(err),
+    });
+  }
+
+  private failure(err: unknown): void {
+    const status = (err as { status?: number } | undefined)?.status;
+    const current = this.matching();
+    if ((status === 404 || status === 409) && current) {
+      this.selectChampionship(current.championshipId);
+      return;
+    }
+    this.failed(apiErrorCode(err));
+  }
+
+  private failed(_code?: string): void {
+    this.loading.set(false);
+    this.unavailable.set(true);
+  }
+}
+
+/** Opens the {@link MatchingDialog} of a team, full screen in compact. */
+export function openMatching(
+  dialog: MatDialog,
+  compact: boolean,
+  data: MatchingDialogData,
+): void {
+  dialog.open<MatchingDialog, MatchingDialogData>(MatchingDialog, {
+    ...frameDialogConfig(compact, '760px'),
+    data,
+    autoFocus: 'dialog',
+  });
+}
