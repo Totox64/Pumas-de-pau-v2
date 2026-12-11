@@ -348,6 +348,22 @@ describe('parseCareer', () => {
     );
   });
 
+  it('ne garde que le texte des valeurs et du code d’équipe', () => {
+    const career = json('career-baseball.json') as Record<string, unknown>;
+    const row = (career['batting'] as Record<string, unknown>[])[0];
+    const batting = family(
+      parseCareer({
+        ...career,
+        batting: [{ ...row, teamcode: '<b>PAU</b>', avg: '<span>.268</span>' }],
+      }),
+      'batting',
+    );
+    expect(batting.rows[0].club).toBe('PAU');
+    expect(
+      batting.rows[0].values[batting.columns.findIndex((c) => c.key === 'avg')],
+    ).toBe('.268');
+  });
+
   it('n’expose pas de famille sans ligne', () => {
     const career = parseCareer(json('career-baseball-no-pitching.json'));
     expect(Object.keys(career)).toEqual(['batting', 'fielding']);
@@ -508,6 +524,22 @@ describe('eventValue', () => {
     expect(eventValue('era', ' 7.70 ')).toBe('7.70');
     expect(eventValue('pitch_whip', '3.00')).toBe('3.00');
     expect(eventValue('inconnue', 12)).toBe('12');
+  });
+
+  it('ne garde que le texte des valeurs du championnat', () => {
+    expect(eventValue('era', '<span>7.70</span>')).toBe('7.70');
+    const players = json('event-players-pitching-baseball.json') as Record<
+      string,
+      unknown
+    >;
+    const row = (players['data'] as Record<string, unknown>[])[0];
+    const table = parseEventPlayers({
+      ...players,
+      data: [{ ...row, era: '<b>7.70</b>' }],
+    });
+    expect(
+      table.rows[0].values[table.columns.findIndex((c) => c.key === 'era')],
+    ).toBe('7.70');
   });
 
   it('rend une chaîne vide pour une valeur absente', () => {

@@ -27,13 +27,12 @@ function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-/** Integer id (number or digit string) as a string, or a non-empty trimmed string. */
+/** Integer id as a string, or the non-empty text of a string. */
 function idString(value: unknown): string | null {
   if (typeof value === 'number' && Number.isInteger(value)) {
     return String(value);
   }
-  if (typeof value === 'string' && value.trim() !== '') return value.trim();
-  return null;
+  return typeof value === 'string' ? htmlText(value) || null : null;
 }
 
 // ---------------------------------------------------------------- HTML text
@@ -216,9 +215,8 @@ function readLevels(elementRS: unknown): StatLevelDto[] {
   return categories.flatMap((category) => {
     const key = isObject(category) ? idString(category['value']) : null;
     const label = isObject(category) ? category['text'] : undefined;
-    return key && typeof label === 'string' && label.trim() !== ''
-      ? [{ key, label: label.trim() }]
-      : [];
+    const text = typeof label === 'string' ? htmlText(label) : '';
+    return key && text ? [{ key, label: text }] : [];
   });
 }
 
@@ -274,7 +272,7 @@ function scaled(raw: number, format: ScaleFormat): string {
 }
 
 export function eventValue(columnKey: string, raw: unknown): string {
-  if (typeof raw === 'string') return raw.trim();
+  if (typeof raw === 'string') return htmlText(raw);
   if (typeof raw !== 'number' || !Number.isFinite(raw)) return '';
   return Object.hasOwn(EVENT_COLUMN_FORMATS, columnKey)
     ? scaled(raw, EVENT_COLUMN_FORMATS[columnKey])
@@ -288,7 +286,7 @@ interface SiteColumn extends StatColumnDto {
 
 /** Player endpoint: strings kept, numbers to display strings. */
 function playerValue(column: SiteColumn, raw: unknown): string {
-  if (typeof raw === 'string') return raw.trim();
+  if (typeof raw === 'string') return htmlText(raw);
   if (typeof raw !== 'number' || !Number.isFinite(raw)) return '';
   if (column.thousandths && Number.isInteger(raw)) {
     return scaled(raw, THOUSANDTHS);
@@ -379,7 +377,7 @@ export function parseCareer(json: unknown): StatFamilyTables<SeasonRowDto> {
       const club = row['teamcode'];
       return {
         season,
-        club: typeof club === 'string' ? club.trim() : '',
+        club: typeof club === 'string' ? htmlText(club) : '',
         values,
       };
     },
