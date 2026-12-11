@@ -1,6 +1,6 @@
 <app-dialog-frame
-  title="Rapprochement"
-  [meta]="data.teamName"
+  kicker="Rapprochement"
+  [title]="data.teamName"
   (closeRequested)="close()"
 >
   @if (loading()) {
@@ -57,7 +57,7 @@
           mat-stroked-button
           type="button"
           [attr.data-testid]="'link-' + row.siteRowId"
-          [disabled]="!chosen()[row.siteRowId]"
+          [disabled]="busy() || !chosen()[row.siteRowId]"
           (click)="link(row.siteRowId)"
         >
           <mat-icon>link</mat-icon>Relier
@@ -101,6 +101,7 @@
           mat-button
           type="button"
           [attr.data-testid]="'unlink-' + row.siteRowId"
+          [disabled]="busy()"
           (click)="unlink(row.siteRowId)"
         >
           <mat-icon>link_off</mat-icon>Défaire

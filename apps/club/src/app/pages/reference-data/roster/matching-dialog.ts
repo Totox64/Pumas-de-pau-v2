@@ -11,7 +11,6 @@ import { MatFormField, MatLabel } from '@angular/material/form-field';
 import { MatSelect } from '@angular/material/select';
 import type { MatchingDto } from '@pumas/shared-contracts';
 import type { Observable } from 'rxjs';
-import { apiErrorCode } from '../../../core/http/api-error';
 import { StatsService } from '../../../core/stats/stats.service';
 import { frameDialogConfig } from '../../../shared/dialog/dialog-config';
 import { DialogFrame } from '../../../shared/dialog/dialog-frame';
@@ -50,6 +49,8 @@ export class MatchingDialog {
   protected readonly matching = signal<MatchingDto | null>(null);
   protected readonly loading = signal(true);
   protected readonly unavailable = signal(false);
+  /** True while a request is in flight: actions are disabled. */
+  protected readonly busy = signal(false);
   /** Player chosen for each unmatched row, by site row id. */
   protected readonly chosen = signal<Readonly<Record<string, string>>>({});
   protected readonly showSelect = computed(
@@ -104,10 +105,21 @@ export class MatchingDialog {
   }
 
   private run(request: Observable<MatchingDto>): void {
+    this.busy.set(true);
     request.subscribe({
       next: (matching) => {
+        this.busy.set(false);
         this.unavailable.set(false);
-        this.chosen.set({});
+        // Keep the choices that are still valid on the other rows.
+        const rows = new Set(matching.unmatchedRows.map((r) => r.siteRowId));
+        const players = new Set(matching.unmatchedPlayers.map((p) => p.userId));
+        this.chosen.update((chosen) =>
+          Object.fromEntries(
+            Object.entries(chosen).filter(
+              ([rowId, userId]) => rows.has(rowId) && players.has(userId),
+            ),
+          ),
+        );
         this.matching.set(matching);
         this.loading.set(false);
       },
@@ -116,16 +128,17 @@ export class MatchingDialog {
   }
 
   private failure(err: unknown): void {
+    this.busy.set(false);
     const status = (err as { status?: number } | undefined)?.status;
     const current = this.matching();
     if ((status === 404 || status === 409) && current) {
       this.selectChampionship(current.championshipId);
       return;
     }
-    this.failed(apiErrorCode(err));
+    this.failed();
   }
 
-  private failed(_code?: string): void {
+  private failed(): void {
     this.loading.set(false);
     this.unavailable.set(true);
   }

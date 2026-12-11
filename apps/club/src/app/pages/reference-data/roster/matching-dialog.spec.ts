@@ -77,8 +77,10 @@ describe('MatchingDialog (rapprochement du coach)', () => {
   it('affiche le titre, l’équipe, les trois zones avec leurs effectifs, sans sélecteur de championnat', () => {
     const { el } = setup();
     const text = el.textContent ?? '';
-    expect(text).toContain('Rapprochement');
-    expect(text).toContain('Seniors R1');
+    expect(el.querySelector('.app-dialog__kicker')?.textContent).toContain(
+      'Rapprochement',
+    );
+    expect(el.querySelector('h2')?.textContent).toContain('Seniors R1');
     expect(text).toContain('Lignes du site sans compte');
     expect(text).toContain(
       'Joueurs de l’effectif sans ligne'.replace('’', "'"),
@@ -200,5 +202,20 @@ describe('MatchingDialog (rapprochement du coach)', () => {
     httpMock
       .expectOne(`${BASE}/championnats/champ-2/rapprochements`)
       .flush({ ...MATCHING, championshipId: 'champ-2' });
+  });
+
+  it('garde le choix des autres lignes après une action', () => {
+    const { fixture, httpMock, el } = setup();
+    fixture.componentInstance['choose']('row-1', 'u-1');
+    fixture.componentInstance['choose']('row-2', 'u-2');
+    fixture.detectChanges();
+    el.querySelector<HTMLButtonElement>('[data-testid="link-row-1"]')!.click();
+    httpMock.expectOne(ROW_URL).flush({
+      ...MATCHING,
+      unmatchedRows: [MATCHING.unmatchedRows[1]],
+      unmatchedPlayers: [MATCHING.unmatchedPlayers[1]],
+    });
+    fixture.detectChanges();
+    expect(fixture.componentInstance['chosen']()).toEqual({ 'row-2': 'u-2' });
   });
 });
