@@ -95,6 +95,47 @@ describe('xlsxWorkbook', () => {
     expect(sharedStrings).toContain('uniqueCount="2"');
   });
 
+  it('écrit une date comme une date, affichée jj/mm/aaaa', () => {
+    const workbook = readXlsx(
+      xlsxWorkbook({
+        name: 'S',
+        rows: [['Date de naissance'], [{ date: '2011-04-18' }], ['']],
+      }),
+    );
+    expect(workbook.rows).toEqual([
+      ['Date de naissance'],
+      [{ date: '2011-04-18' }],
+      [''],
+    ]);
+    expect(workbook.files['xl/worksheets/sheet1.xml']).toContain(
+      '<v>40651</v>',
+    );
+  });
+
+  it.each(['', '18/04/2011', '2011-02-30', '2011-4-18'])(
+    'refuse une date invalide (%j) plutôt que d’écrire un fichier corrompu',
+    (date) => {
+      expect(() => xlsxWorkbook({ name: 'S', rows: [[{ date }]] })).toThrow(
+        `invalid date: ${date}`,
+      );
+    },
+  );
+
+  it('met les textes au format texte (@), le style par défaut restant standard', () => {
+    // readXlsx refuses a string cell whose style is not the text format.
+    expect(readXlsx(xlsxWorkbook(SHEET)).files['xl/styles.xml']).toMatch(
+      /<cellXfs count="\d+"><xf numFmtId="0" /,
+    );
+  });
+
+  it('masque l’alerte « nombre stocké en texte » sur la plage écrite', () => {
+    expect(
+      readXlsx(xlsxWorkbook(SHEET)).files['xl/worksheets/sheet1.xml'],
+    ).toContain(
+      '</sheetData><ignoredErrors><ignoredError sqref="A1:B3" numberStoredAsText="1"/></ignoredErrors></worksheet>',
+    );
+  });
+
   it('nomme les colonnes au-delà de Z', () => {
     const row = Array.from({ length: 28 }, (_, i) => `v${i}`);
     const sheet = readXlsx(xlsxWorkbook({ name: 'S', rows: [row] })).files[
@@ -114,9 +155,9 @@ describe('xmlText', () => {
   });
 
   it('retire les caractères interdits en XML 1.0, surrogates isolés compris', () => {
-    expect(xmlText('a\u0000b\u0008c\u000Bd\u001Fe￾f\uD800g\uDC00h')).toBe(
-      'abcdefgh',
-    );
+    expect(
+      xmlText('a\u0000b\u0008c\u000Bd\u001Fe\uFFFEf\uFFFFg\uD800h\uDC00i'),
+    ).toBe('abcdefghi');
   });
 
   it('garde tabulation, retours à la ligne et paires de surrogates', () => {

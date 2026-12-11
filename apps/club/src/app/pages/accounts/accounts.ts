@@ -284,8 +284,10 @@ export class Accounts implements OnInit {
 
   /**
    * Excel workbook built in the browser from the loaded list (DT-070); its
-   * module and fflate load on click only (DT-022). A chunk that cannot load
-   * (offline, or a PWA not reloaded after a deployment) ends in an error snack.
+   * module loads on click only (DT-022), while fflate, shared with the
+   * expense-report export, sits in a common prefetched chunk (DT-068). A chunk
+   * that cannot load (offline, or a PWA not reloaded after a deployment) or a
+   * workbook that cannot be built ends in an error snack.
    */
   protected async exportXlsx(): Promise<void> {
     this.exporting.set(true);

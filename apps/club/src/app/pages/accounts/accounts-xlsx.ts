@@ -3,10 +3,10 @@ import {
   formatPhone,
   type AccountDto,
 } from '@pumas/shared-contracts';
-import { formatIsoDate } from '../../shared/officials/officials-display';
 import {
   XLSX_MIME_TYPE,
   xlsxWorkbook,
+  type XlsxCell,
 } from '../../shared/spreadsheet/xlsx-workbook';
 
 const SHEET_NAME = 'Comptes';
@@ -23,9 +23,10 @@ const HEADER = [
 
 /**
  * Accounts export of the bureau (DF-024): an Excel workbook sorted by last
- * name then first name, with identity, minor flag and contact details, every
- * cell a text (the postal code keeps its leading zero); never the emergency
- * contacts. Loaded on click only (DT-070): import it dynamically.
+ * name then first name, with identity, minor flag and contact details; the
+ * birth date a date, every other cell a text (the postal code keeps its
+ * leading zero); never the emergency contacts. Loaded on click only (DT-070):
+ * import it dynamically.
  */
 export function accountsXlsx(
   accounts: readonly AccountDto[],
@@ -45,12 +46,12 @@ export function accountsXlsx(
   };
 }
 
-function accountCells(account: AccountDto): readonly string[] {
+function accountCells(account: AccountDto): readonly XlsxCell[] {
   const { phone, address } = account.contactDetails;
   return [
     account.firstName,
     account.lastName,
-    formatIsoDate(account.birthDate),
+    { date: account.birthDate },
     account.age < MINOR_AGE_THRESHOLD ? 'oui' : 'non',
     phone === null ? '' : formatPhone(phone),
     address?.street ?? '',

@@ -339,12 +339,18 @@ Codes d'erreur (`AUTH_ERROR_CODES`) :
 - **Contenu** : une feuille « Comptes », ligne d'en-tête en gras, largeur des
   colonnes ajustée au contenu (entre 10 et 50). Colonnes : Prénom, Nom, Date de
   naissance, Mineur (oui/non), Téléphone, Adresse, Code postal, Ville ; triées
-  par nom puis prénom. **Les contacts d'urgence n'y figurent pas.** Toutes les
-  cellules sont des chaînes partagées, sans formule : une valeur qui commence
-  par `=` reste du texte et le code postal garde son zéro de tête. Le XML est
-  échappé et les caractères interdits en XML sont retirés.
-- **Chargement à la demande** : `accounts-xlsx.ts` (avec `fflate`) est importé
-  dynamiquement au clic ; il s'appuie sur le générateur générique
+  par nom puis prénom. **Les contacts d'urgence n'y figurent pas.** La date de
+  naissance est une vraie date du tableur (numéro de série affiché
+  `jj/mm/aaaa`) : elle se trie et se filtre comme une date. Les autres cellules
+  sont du texte (format `@`), sans formule : une valeur qui commence par `=`
+  reste du texte, y compris après une nouvelle saisie (F2 puis Entrée), et le
+  code postal garde son zéro de tête. Le style par défaut reste « Standard »
+  pour les cellules saisies ensuite. La feuille déclare `ignoredErrors`
+  (`numberStoredAsText`) sur la plage écrite : pas de triangle vert sur les
+  codes postaux. Le XML est échappé, les caractères interdits en XML sont
+  retirés et un texte `_xHHHH_` est conservé tel quel à l'ouverture.
+- **Chargement à la demande** : `accounts-xlsx.ts` est importé dynamiquement
+  au clic ; il s'appuie sur le générateur générique
   `shared/spreadsheet/xlsx-workbook.ts`. Le chunk `accounts-xlsx-*.js` est hors
   préchargement du service worker (groupe lazy `bureau-exports` de
   `ngsw-config.json`, partagé avec `expense-report-archive-*.js`) ; `fflate`

@@ -3,10 +3,18 @@ import { strToU8, zipSync } from 'fflate';
 export const XLSX_MIME_TYPE =
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
-/** One sheet of strings; its first row is the header, written in bold. */
+/** A calendar date, ISO `YYYY-MM-DD`, shown `dd/mm/yyyy`. */
+export interface XlsxDate {
+  readonly date: string;
+}
+
+/** A text, or a date that the spreadsheet can sort and filter. */
+export type XlsxCell = string | XlsxDate;
+
+/** One sheet; its first row is the header, its texts written in bold. */
 export interface XlsxSheet {
   readonly name: string;
-  readonly rows: readonly (readonly string[])[];
+  readonly rows: readonly (readonly XlsxCell[])[];
 }
 
 const XML_DECLARATION =
@@ -22,8 +30,14 @@ const MIN_COLUMN_WIDTH = 10;
 const MAX_COLUMN_WIDTH = 50;
 /** Room for the cell padding and the bold header around the longest text. */
 const COLUMN_PADDING = 2;
-/** Cell style index of the header: bold font (see `STYLES`). */
+/** Cell style indexes (see `STYLES`). */
 const HEADER_STYLE = 1;
+const TEXT_STYLE = 2;
+const DATE_STYLE = 3;
+const DATE_FORMAT = 'dd/mm/yyyy';
+const MS_PER_DAY = 86_400_000;
+/** Spreadsheet serial number of 1970-01-01 (day 0 is 1899-12-30). */
+const UNIX_EPOCH_SERIAL = 25_569;
 
 /**
  * Characters XML 1.0 forbids (controls other than tab and line breaks,
@@ -31,7 +45,7 @@ const HEADER_STYLE = 1;
  */
 const FORBIDDEN_XML_CHARS =
   // eslint-disable-next-line no-control-regex
-  /[\u0000-\u0008\u000B\u000C\u000E-\u001F￾￿]|[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g;
+  /[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]|[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g;
 
 const XML_ESCAPES: Record<string, string> = {
   '&': '&amp;',
@@ -81,10 +95,16 @@ const WORKBOOK_RELATIONSHIPS =
   `<Relationship Id="rId3" Type="${RELATIONSHIPS_NS}/sharedStrings" Target="sharedStrings.xml"/>` +
   '</Relationships>';
 
-/** Fonts: 0 regular, 1 bold. Cell styles: 0 default, 1 bold header. */
+/**
+ * Number format 164: the date. Fonts: 0 regular, 1 bold. Cell styles: 0
+ * default (General, for the cells typed later), 1 bold header text, 2 text, 3
+ * date. A text keeps the text format `@` (49), so a cell edited again is not
+ * read back as a formula or a number.
+ */
 const STYLES =
   XML_DECLARATION +
   `<styleSheet xmlns="${MAIN_NS}">` +
+  `<numFmts count="1"><numFmt numFmtId="164" formatCode="${DATE_FORMAT}"/></numFmts>` +
   '<fonts count="2">' +
   '<font><sz val="11"/><name val="Calibri"/><family val="2"/></font>' +
   '<font><b/><sz val="11"/><name val="Calibri"/><family val="2"/></font>' +
@@ -92,9 +112,11 @@ const STYLES =
   '<fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills>' +
   '<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>' +
   '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
-  '<cellXfs count="2">' +
+  '<cellXfs count="4">' +
   '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>' +
-  '<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/>' +
+  '<xf numFmtId="49" fontId="1" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1"/>' +
+  '<xf numFmtId="49" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>' +
+  '<xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>' +
   '</cellXfs>' +
   '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>' +
   '</styleSheet>';
@@ -117,13 +139,30 @@ function workbookXml(sheetName: string): string {
   );
 }
 
+/**
+ * Spreadsheet serial number of an ISO date: days since 1899-12-30. Throws on
+ * a date that is not a real `YYYY-MM-DD`, which would corrupt the workbook.
+ */
+function dateSerial({ date }: XlsxDate): number {
+  const ms = /^\d{4}-\d{2}-\d{2}$/.test(date) ? Date.parse(date) : NaN;
+  if (Number.isNaN(ms) || new Date(ms).toISOString().slice(0, 10) !== date) {
+    throw new Error(`invalid date: ${date}`);
+  }
+  return ms / MS_PER_DAY + UNIX_EPOCH_SERIAL;
+}
+
+/** Number of characters a cell shows. */
+function displayLength(value: XlsxCell): number {
+  return typeof value === 'string' ? [...value].length : DATE_FORMAT.length;
+}
+
 /** Width of each column: its longest text, bounded. */
 function columnWidths(rows: XlsxSheet['rows']): number[] {
   const widths: number[] = [];
   for (const row of rows) {
     row.forEach((value, i) => {
       const width = Math.min(
-        Math.max([...value].length + COLUMN_PADDING, MIN_COLUMN_WIDTH),
+        Math.max(displayLength(value) + COLUMN_PADDING, MIN_COLUMN_WIDTH),
         MAX_COLUMN_WIDTH,
       );
       widths[i] = Math.max(widths[i] ?? MIN_COLUMN_WIDTH, width);
@@ -133,8 +172,9 @@ function columnWidths(rows: XlsxSheet['rows']): number[] {
 }
 
 /**
- * Minimal `.xlsx` workbook of one sheet, every value a shared string (no
- * formula cell, so no value can run), an empty value left as a blank cell.
+ * Minimal `.xlsx` workbook of one sheet: every text a shared string in the
+ * text format (no formula cell, so no value can run), every date a serial
+ * number shown `dd/mm/yyyy`, an empty text left as a blank cell.
  */
 export function xlsxWorkbook(sheet: XlsxSheet): Uint8Array {
   const strings: string[] = [];
@@ -152,13 +192,17 @@ export function xlsxWorkbook(sheet: XlsxSheet): Uint8Array {
 
   const rowsXml = sheet.rows
     .map((row, r) => {
-      const style = r === 0 ? ` s="${HEADER_STYLE}"` : '';
+      const textStyle = r === 0 ? HEADER_STYLE : TEXT_STYLE;
       const cells = row
-        .map((value, c) =>
-          value === ''
+        .map((value, c) => {
+          const ref = `${columnName(c)}${r + 1}`;
+          if (typeof value !== 'string') {
+            return `<c r="${ref}" s="${DATE_STYLE}"><v>${dateSerial(value)}</v></c>`;
+          }
+          return value === ''
             ? ''
-            : `<c r="${columnName(c)}${r + 1}"${style} t="s"><v>${sharedString(value)}</v></c>`,
-        )
+            : `<c r="${ref}" s="${textStyle}" t="s"><v>${sharedString(value)}</v></c>`;
+        })
         .join('');
       return `<row r="${r + 1}">${cells}</row>`;
     })
@@ -177,11 +221,21 @@ export function xlsxWorkbook(sheet: XlsxSheet): Uint8Array {
           .join('') +
         '</cols>';
 
+  // A postal code in the text format would otherwise carry Excel's
+  // "number stored as text" warning.
+  const ignoredErrorsXml =
+    widths.length === 0
+      ? ''
+      : '<ignoredErrors>' +
+        `<ignoredError sqref="A1:${columnName(widths.length - 1)}${sheet.rows.length}" numberStoredAsText="1"/>` +
+        '</ignoredErrors>';
+
   const sheetXml =
     XML_DECLARATION +
     `<worksheet xmlns="${MAIN_NS}">` +
     colsXml +
     `<sheetData>${rowsXml}</sheetData>` +
+    ignoredErrorsXml +
     '</worksheet>';
 
   const sharedStringsXml =

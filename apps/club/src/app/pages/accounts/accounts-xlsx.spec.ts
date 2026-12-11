@@ -141,12 +141,21 @@ describe('accountsXlsx', () => {
     expect(workbook.boldRows).toEqual([0]);
     expect(workbook.rows).toEqual([
       HEADER,
-      ['Noé', 'Castets', '18/04/2011', 'oui', '', '', '', ''],
-      ['Iban', 'Duhalde', '09/07/2011', 'oui', '07 12 34 56 78', '', '', ''],
+      ['Noé', 'Castets', { date: '2011-04-18' }, 'oui', '', '', '', ''],
+      [
+        'Iban',
+        'Duhalde',
+        { date: '2011-07-09' },
+        'oui',
+        '07 12 34 56 78',
+        '',
+        '',
+        '',
+      ],
       [
         'Ane',
         'Etcheverry',
-        '14/05/2015',
+        { date: '2015-05-14' },
         'oui',
         '',
         '12 rue des Cordeliers',
@@ -156,7 +165,7 @@ describe('accountsXlsx', () => {
       [
         'Léo',
         'Etcheverry',
-        '03/02/2010',
+        { date: '2010-02-03' },
         'oui',
         '06 45 21 78 90',
         '12 rue des Cordeliers',
@@ -166,7 +175,7 @@ describe('accountsXlsx', () => {
       [
         'Peio',
         'Lasserre',
-        '21/09/1992',
+        { date: '1992-09-21' },
         'non',
         '06 98 76 54 32',
         '4 chemin de Bordeneuve, bât. B',
@@ -188,8 +197,33 @@ describe('accountsXlsx', () => {
       account({ lastName: 'A', birthDate: '2008-12-03', age: 17 }),
       account({ lastName: 'B', birthDate: '2008-12-02', age: 18 }),
     ]);
-    expect(rows[1]).toEqual(['', 'A', '03/12/2008', 'oui', '', '', '', '']);
-    expect(rows[2]).toEqual(['', 'B', '02/12/2008', 'non', '', '', '', '']);
+    expect(rows[1]).toEqual([
+      '',
+      'A',
+      { date: '2008-12-03' },
+      'oui',
+      '',
+      '',
+      '',
+      '',
+    ]);
+    expect(rows[2]).toEqual([
+      '',
+      'B',
+      { date: '2008-12-02' },
+      'non',
+      '',
+      '',
+      '',
+      '',
+    ]);
+  });
+
+  it('écrit la date de naissance comme une date, triable et filtrable', async () => {
+    const { files } = await read([account({ birthDate: '1992-09-21' })]);
+    expect(files['xl/worksheets/sheet1.xml']).toContain(
+      '<c r="C2" s="3"><v>33868</v></c>',
+    );
   });
 
   it('garde le code postal en texte avec son zéro de tête', async () => {
@@ -202,7 +236,7 @@ describe('accountsXlsx', () => {
     expect(workbook.rows[1]).toEqual([
       '',
       'Ariège',
-      '01/01/2000',
+      { date: '2000-01-01' },
       'non',
       '',
       '1 rue',
@@ -229,7 +263,7 @@ describe('accountsXlsx', () => {
     expect(rows[1]).toEqual([
       '=HYPERLINK("x")',
       '@Nom',
-      '01/01/2000',
+      { date: '2000-01-01' },
       'non',
       '+447700900123',
       '-1; "rue"',

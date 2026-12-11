@@ -1,12 +1,16 @@
 import { strFromU8, unzipSync } from 'fflate';
+import type { XlsxCell } from './xlsx-workbook';
 
 /** What the tests read back from a `.xlsx` built by `xlsxWorkbook`. */
 export interface ReadWorkbook {
   /** Every zip entry, decoded as UTF-8, in archive order. */
   readonly files: Record<string, string>;
   readonly sheetName: string;
-  /** Cell texts, shared strings resolved; a missing cell reads `''`. */
-  readonly rows: string[][];
+  /**
+   * Cell values: texts with shared strings resolved, dates as `{ date }`; a
+   * missing cell reads `''`.
+   */
+  readonly rows: XlsxCell[][];
   /** Indexes of the rows whose cells all use a bold font. */
   readonly boldRows: number[];
   /** Width of each column, in column order. */
@@ -14,6 +18,12 @@ export interface ReadWorkbook {
 }
 
 const MAIN_NS = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+/** Built-in number format `@`: a cell edited again stays a text. */
+const TEXT_FORMAT_ID = '49';
+const DATE_FORMAT_CODE = 'dd/mm/yyyy';
+const MS_PER_DAY = 86_400_000;
+/** Spreadsheet serial number of 1970-01-01 (day 0 is 1899-12-30). */
+const UNIX_EPOCH_SERIAL = 25_569;
 
 function parse(name: string, xml: string): Document {
   const doc = new DOMParser().parseFromString(xml, 'application/xml');
@@ -61,31 +71,51 @@ export function readXlsx(bytes: Uint8Array): ReadWorkbook {
         .join(''),
     ),
   );
-  const boldStyles = new Set(
-    elements(elements(docs['xl/styles.xml'], 'cellXfs')[0], 'xf').flatMap(
-      (xf, i) => {
-        const font = elements(docs['xl/styles.xml'], 'font')[
-          Number(xf.getAttribute('fontId') ?? 0)
-        ];
-        return font && elements(font, 'b').length > 0 ? [i] : [];
-      },
-    ),
+  const styles = docs['xl/styles.xml'];
+  const cellFormats = elements(elements(styles, 'cellXfs')[0], 'xf');
+  const formatCodes = new Map(
+    elements(styles, 'numFmt').map((f) => [
+      f.getAttribute('numFmtId'),
+      f.getAttribute('formatCode'),
+    ]),
   );
+  const boldStyles = new Set(
+    cellFormats.flatMap((xf, i) => {
+      const font = elements(styles, 'font')[
+        Number(xf.getAttribute('fontId') ?? 0)
+      ];
+      return font && elements(font, 'b').length > 0 ? [i] : [];
+    }),
+  );
+  const cellFormat = (cell: Element): Element | undefined =>
+    cellFormats[Number(cell.getAttribute('s') ?? 0)];
+  const isText = (cell: Element): boolean =>
+    cellFormat(cell)?.getAttribute('numFmtId') === TEXT_FORMAT_ID;
+  const isDate = (cell: Element): boolean =>
+    formatCodes.get(cellFormat(cell)?.getAttribute('numFmtId') ?? null) ===
+    DATE_FORMAT_CODE;
 
   const sheet = docs['xl/worksheets/sheet1.xml'];
-  const rows: string[][] = [];
+  const rows: XlsxCell[][] = [];
   const boldRows: number[] = [];
   for (const row of elements(sheet, 'row')) {
     const index = Number(row.getAttribute('r')) - 1;
     const cells = elements(row, 'c');
-    const values: string[] = rows[index] ?? [];
+    const values: XlsxCell[] = rows[index] ?? [];
     for (const cell of cells) {
-      if (cell.getAttribute('t') !== 's') {
-        throw new Error(`cell ${cell.getAttribute('r')} is not a string`);
+      const ref = cell.getAttribute('r') ?? '';
+      const value = Number(elements(cell, 'v')[0]?.textContent ?? '');
+      if (cell.getAttribute('t') === 's' && isText(cell)) {
+        values[columnIndex(ref)] = sharedStrings[value];
+      } else if (!cell.hasAttribute('t') && isDate(cell)) {
+        values[columnIndex(ref)] = {
+          date: new Date((value - UNIX_EPOCH_SERIAL) * MS_PER_DAY)
+            .toISOString()
+            .slice(0, 10),
+        };
+      } else {
+        throw new Error(`cell ${ref} is neither a text nor a date`);
       }
-      const value = elements(cell, 'v')[0]?.textContent ?? '';
-      values[columnIndex(cell.getAttribute('r') ?? '')] =
-        sharedStrings[Number(value)];
     }
     rows[index] = values;
     if (
