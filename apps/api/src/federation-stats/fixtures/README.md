@@ -6,7 +6,7 @@ l'appli, sans aucun contournement) : toutes les requêtes ont répondu `200`.
 Une requête par ressource, une seconde de pause entre deux requêtes.
 Les fichiers sont ensuite **anonymisés** (voir plus bas) ; rien d'autre n'est
 modifié : HTML et JSON sont octet pour octet ceux du site (fins de ligne CRLF
-d'origine comprises, JSON compact échappé à la PHP : `\/`, `é`). Le
+d'origine comprises, JSON compact échappé à la PHP : `\/`, `\u00e9`). Le
 dossier est exclu de Prettier (`.prettierignore`) pour le rester.
 
 ## Origine des fichiers
@@ -60,6 +60,10 @@ frappent, lancent et défendent : les trois familles ont des lignes, sauf dans
   d'origine n'apparaît dans ce dossier (recherche insensible à la casse et
   aux accents, sur le texte brut et décodé des fichiers). Les correspondances
   ne sont pas conservées dans le dépôt.
+- Limite : les lignes gardent leur ordre, leurs numéros de maillot, postes,
+  statistiques et les vrais numéros d'équipes et de matchs ; en comparant avec
+  le site en ligne, un nom fictif peut être rattaché à la vraie personne. Les
+  jeux d'essai sont pseudonymisés, pas anonymes au sens strict.
 - Rien n'est retiré des pages HTML (scripts, menus et pied de page compris).
 
 ## Où lire `fedId`, `eventId` et le niveau
@@ -73,7 +77,7 @@ ligne de joueur, élément `div.recap-player-module` :
 - `data-year` : saison (`2026`) ;
 - `data-back` : adresse de la page d'équipe ;
 - `data-filters` : JSON encodé en entités HTML (`&quot;`), avec des
-  `é` à l'intérieur une fois décodé. Clés de premier niveau
+  `\u00e9` à l'intérieur une fois décodé. Clés de premier niveau
   `elementRS`, `fedId` (`14`), `eventId` (numéro du championnat),
   `categoryId` (niveau du championnat), `roundId` (`"all"`), `gameId`
   (`"all"`). `elementRS` contient `events` (`text`, `value` = numéro,
@@ -129,7 +133,9 @@ l'effectif. Trois lignes de l'effectif baseball n'ont aucune stat du
 championnat (`314672`, `371789`, `354405`).
 
 `standings.html` n'a pas de tableau `Roster` : `parseTeamPage` doit échouer
-(`format`).
+(`format`). Le mot « Roster » y figure pourtant six fois comme texte de lien
+(`<a …/teams/42017">Roster</a>`) : le parseur s'ancre sur `<h3>Roster</h3>`
+suivi du tableau, jamais sur le mot seul.
 
 ### Pages joueur
 
