@@ -1,5 +1,6 @@
 // App shell (DT-009/010, theme guide §E). Extended layout (>= 960 px): black
-// top bar, inline links. Compact layout: hamburger + overlaying side menu.
+// top bar, inline links scrolling with chevrons when they do not fit
+// (`shared/nav-scroller`). Compact layout: hamburger + overlaying side menu.
 // No hard-coded color: theme tokens for color (DT-031, §H). Material
 // components (toolbar, sidenav, list) are styled by overriding their
 // `--mat-*` tokens.
@@ -102,12 +103,13 @@ $bar-height-compact: 56px;
     width: auto;
   }
 
+  // Takes the width left by the lockup and the account area; the links
+  // scroll inside (`app-nav-scroller`) instead of overflowing under it.
   &__nav {
     display: flex;
     flex: 1;
     min-width: 0;
     align-items: center;
-    gap: var(--space-6);
   }
 
   &__nav-link {
@@ -197,12 +199,13 @@ $bar-height-compact: 56px;
     }
   }
 
-  // Rendering of the account menu `@placeholder` (`app-account-menu`, deferred
-  // by `@defer`, DT-022) before hydration: identical to the button once
-  // loaded (styles duplicated in `shared/account-menu/account-menu.scss`,
-  // a component with its own view encapsulation), so that no visual jump
-  // occurs when switching from placeholder to component.
-  &__email {
+  // "Prénom Nom": rendering of the account menu `@placeholder` and `@error`
+  // (`app-account-menu`, deferred by `@defer`, DT-022) before hydration:
+  // identical to the button once loaded (styles duplicated in
+  // `shared/account-menu/account-menu.scss`, a component with its own view
+  // encapsulation), so that no visual jump occurs when switching from
+  // placeholder to component.
+  &__account-name {
     font-size: 14px;
     color: var(--nav-item);
     max-width: 220px;
@@ -229,7 +232,8 @@ $bar-height-compact: 56px;
       color: var(--ink);
     }
 
-    // Logout in progress (aria-busy): no hover effect.
+    // Logout in progress (aria-busy, fallback button of the account menu's
+    // `@error` block): no hover effect.
     &:disabled {
       background: transparent;
       color: var(--nav-item);
@@ -285,7 +289,7 @@ $bar-height-compact: 56px;
     }
   }
 
-  // The email button + the "Mon compte" panel (mockup screen 01) live in
+  // The name button + the "Mon compte" panel (mockup screen 01) live in
   // `shared/account-menu/` (`app-account-menu`, lazy-loaded via `@defer` in
   // `app.html`, DT-022): their styles are self-contained there
   // (`account-menu.scss`), not here.
@@ -303,8 +307,14 @@ $bar-height-compact: 56px;
     --mat-list-list-item-label-text-weight: 500;
     width: 280px;
     background: var(--black);
+  }
+
+  // Material wraps the drawer content in its own scrolling container: the
+  // column lives one level down so that the footer reaches the bottom.
+  &__drawer-body {
     display: flex;
     flex-direction: column;
+    min-height: 100%;
   }
 
   &__drawer-brand {
@@ -332,7 +342,7 @@ $bar-height-compact: 56px;
     padding: var(--space-4);
     border-top: 1px solid var(--grey-700);
 
-    .app-shell__email {
+    .app-shell__account-name {
       font-size: 13px;
       color: var(--grey-400);
       max-width: 100%;

@@ -225,14 +225,31 @@ navigation publique (`app.ts` / `app.html` / `app.scss`) :
 - **Étendu (≥ 960 px)** : plaque `--black`, lockup SVG à gauche (52 px de
   haut, lisible dans la barre de 62 px), liens de
   navigation en ligne 14 px `--nav-item`, lien actif blanc souligné
-  `2px solid --pumas-gold` ; à droite, badges de rôle nommés (`--font-label`
+  `2px solid --pumas-gold`, projetés dans `app-nav-scroller`
+  (`shared/nav-scroller/`, [DT-072](../decisions/decisions-techniques.md)) :
+  ils occupent la place restante et défilent horizontalement en natif, sans
+  barre visible. Sur chaque côté qui cache des liens apparaît un chevron
+  Material (`chevron_left` / `chevron_right`, zone de 40 px sur un fondu
+  `--black` à 55 %, `--nav-item`, blanc au survol) ; un clic fait défiler de
+  80 % de la largeur visible (défilement doux). La molette verticale au-dessus
+  des liens les fait défiler horizontalement, sauf en bout de course (la page
+  défile alors). Les chevrons sont hors tabulation et `aria-hidden` (les liens
+  restent atteignables au clavier, le focus ramène le lien en vue). Le lien
+  actif est ramené en vue (à 48 px du bord) après chaque navigation et quand
+  les liens ou la zone visible changent de taille. À droite, badges de rôle nommés (`--font-label`
   12 px capitales, or sur `--ink`), limités aux deux premiers dans l'ordre
   DT-032 (Bureau · Admin officiels · Coach · Officiel) ; au-delà,
   une puce « +N » de même style pilule or suit, détail des rôles restants
   (« Coach · Officiel ») en tooltip `MatTooltip` (focus clavier
   inclus ; chargé par `@defer (on idle)`, la puce s'affiche avant, déjà
-  libellée) et en `aria-label` ; puis email tronqué, bouton
-  « Déconnexion »/« Connexion » en contour clair `--nav-item`.
+  libellée) et en `aria-label` ; puis le déclencheur du menu « Mon compte »
+  affichant « Prénom Nom », tronqué par une ellipse à 220 px (nom complet en
+  `title`). Le menu liste « Mon profil », « Notifications » puis
+  « Déconnexion » (icône `logout`) en dernier ; pendant la déconnexion,
+  l'entrée est désactivée (`aria-busy`) et un échec affiche son message
+  (`role="alert"`) à droite du nom. Si le menu différé ne se charge pas, le nom
+  s'affiche en texte suivi d'un bouton « Déconnexion » en contour clair. Anonyme :
+  bouton « Connexion » en contour clair `--nav-item`.
 - **Compact (56 px)** : hamburger, titre de la page courante en
   `--font-label` 17 px capitales or ; **rôles** — un seul rôle : badge nommé
   inchangé ; **plusieurs rôles** : repliés en une vignette Material chiffrée
@@ -242,8 +259,10 @@ navigation publique (`app.ts` / `app.html` / `app.scss`) :
   tactile ; même chargement différé) et en `aria-label` ;
   aucun rôle : rien. Menu latéral superposé (`mat-sidenav` mode `over`, fond
   `--black`, 280 px) avec lockup en tête, liens `--nav-item` à angles droits
-  (actif : blanc + filet or vertical de 3 px), pied avec email et déconnexion
-  (ou bouton « Connexion » seul si anonyme).
+  (actif : blanc + filet or vertical de 3 px), pied en bas du menu latéral
+  avec le seul déclencheur « Prénom Nom » du menu « Mon compte » (même menu,
+  « Déconnexion » en dernière entrée ; message d'échec sous le déclencheur),
+  ou bouton « Connexion » seul si anonyme.
 - Le conteneur défilant réserve la gouttière de l'ascenseur
   (`scrollbar-gutter: stable`) : barre et contenu ne se décalent pas entre une
   page courte et une page longue.
@@ -410,7 +429,7 @@ par `<app-page>` (§E « En-tête de page »).
 - Décisions : [`DT-031`](../decisions/decisions-techniques.md) (thème / mapping
   Material), `DT-006` (auto-hébergement des polices), `DT-009` (mobile-first),
   `DT-010` (Angular Material), `DT-030` (police d'icônes), `DT-022` (budget de
-  bundle), `DT-060` (snack-bar).
+  bundle), `DT-060` (snack-bar), `DT-072` (barre étendue du shell).
 - Code : `libs/theme/src/**`, `apps/club/src/styles.scss`,
   `apps/club/src/app/shared/styles/_components.scss` (mixins chips, cartes,
   lien d'action, barre et pastille de filtres), `apps/club/src/app/shared/officials/_diploma-rows.scss`
@@ -420,4 +439,4 @@ par `<app-page>` (§E « En-tête de page »).
   `libs/theme/assets/theme/fonts/**`, `apps/club/src/app/app.ts`, `app.html`,
   `app.scss` (shell de navigation).
 
-**Dernière mise à jour** : 2026-12-09.
+**Dernière mise à jour** : 2026-12-11.

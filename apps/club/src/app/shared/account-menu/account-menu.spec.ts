@@ -10,14 +10,18 @@ import { AccountMenu, type AccountMenuVariant } from './account-menu';
   imports: [AccountMenu],
   template: `<app-account-menu
     [variant]="variant()"
-    [email]="email()"
+    [name]="name()"
+    [loggingOut]="loggingOut()"
     (navigated)="navigated.set(true)"
+    (logoutRequested)="logoutRequests.update((count) => count + 1)"
   />`,
 })
 class Host {
   readonly variant = signal<AccountMenuVariant>('toolbar');
-  readonly email = signal<string | null>('coach@pumas.fr');
+  readonly name = signal<string | null>('Camille Martin');
+  readonly loggingOut = signal(false);
   readonly navigated = signal(false);
+  readonly logoutRequests = signal(0);
 }
 
 function render(): ComponentFixture<Host> {
@@ -38,7 +42,7 @@ function q<T extends Element = HTMLElement>(
 }
 
 describe('AccountMenu', () => {
-  it('variante toolbar (défaut) : déclencheur testid account-menu-trigger, email et chevron expand_more', () => {
+  it('variante toolbar (défaut) : déclencheur testid account-menu-trigger, prénom nom et chevron expand_more', () => {
     const fixture = render();
     const trigger = q<HTMLButtonElement>(
       fixture,
@@ -47,9 +51,9 @@ describe('AccountMenu', () => {
     expect(trigger).toBeTruthy();
     expect(
       trigger
-        ?.querySelector('[data-testid="account-email"]')
+        ?.querySelector('[data-testid="account-name"]')
         ?.textContent?.trim(),
-    ).toBe('coach@pumas.fr');
+    ).toBe('Camille Martin');
     expect(trigger?.querySelector('mat-icon')?.textContent?.trim()).toBe(
       'expand_more',
     );
@@ -111,6 +115,13 @@ describe('AccountMenu', () => {
     expect(fixture.componentInstance.navigated()).toBe(true);
   });
 
+  it('le nom complet reste lisible au survol quand il est tronqué (title)', () => {
+    const fixture = render();
+    expect(
+      q(fixture, '[data-testid="account-name"]')?.getAttribute('title'),
+    ).toBe('Camille Martin');
+  });
+
   it('propose « Mon profil » (vers /profil) avant « Notifications » et émet navigated() au clic', () => {
     const fixture = render();
     const router = TestBed.inject(Router);
@@ -123,11 +134,12 @@ describe('AccountMenu', () => {
     fixture.detectChanges();
 
     const items = Array.from(
-      document.querySelectorAll<HTMLAnchorElement>('a[mat-menu-item]'),
+      document.querySelectorAll<HTMLElement>('[mat-menu-item]'),
     );
     expect(items.map((i) => i.dataset['testid'])).toEqual([
       'account-menu-profile',
       'account-menu-notifications',
+      'account-menu-logout',
     ]);
     const profile = items[0];
     expect(profile.getAttribute('routerLink')).toBe('/profil');
@@ -136,5 +148,45 @@ describe('AccountMenu', () => {
     profile.click();
     fixture.detectChanges();
     expect(fixture.componentInstance.navigated()).toBe(true);
+  });
+
+  it('« Déconnexion » en dernier : un bouton qui demande la déconnexion, sans navigation', () => {
+    const fixture = render();
+    q<HTMLButtonElement>(
+      fixture,
+      '[data-testid="account-menu-trigger"]',
+    )?.click();
+    fixture.detectChanges();
+
+    const logout = document.querySelector<HTMLButtonElement>(
+      '[data-testid="account-menu-logout"]',
+    );
+    expect(logout?.tagName).toBe('BUTTON');
+    expect(logout?.textContent).toContain('Déconnexion');
+    expect(logout?.querySelector('mat-icon')?.textContent?.trim()).toBe(
+      'logout',
+    );
+
+    logout?.click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.logoutRequests()).toBe(1);
+    expect(fixture.componentInstance.navigated()).toBe(false);
+  });
+
+  it('déconnexion en cours : l’entrée est désactivée et occupée (aria-busy)', () => {
+    const fixture = render();
+    fixture.componentInstance.loggingOut.set(true);
+    fixture.detectChanges();
+    q<HTMLButtonElement>(
+      fixture,
+      '[data-testid="account-menu-trigger"]',
+    )?.click();
+    fixture.detectChanges();
+
+    const logout = document.querySelector<HTMLButtonElement>(
+      '[data-testid="account-menu-logout"]',
+    );
+    expect(logout?.disabled).toBe(true);
+    expect(logout?.getAttribute('aria-busy')).toBe('true');
   });
 });

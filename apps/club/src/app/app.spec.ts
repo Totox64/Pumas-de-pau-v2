@@ -83,12 +83,16 @@ const BASE: Omit<UserDto, 'id' | 'email' | 'roles'> = {
 };
 const COACH: UserDto = {
   ...BASE,
+  firstName: 'Camille',
+  lastName: 'Martin',
   id: 'u1',
   email: 'coach@pumas.fr',
   roles: ['coach'],
 };
 const ADMIN: UserDto = {
   ...BASE,
+  firstName: 'Dominique',
+  lastName: 'Durand',
   id: 'u2',
   email: 'admin@pumas.fr',
   roles: ['bureau-admin'],
@@ -215,6 +219,22 @@ async function renderWithPlaceholder(): Promise<ComponentFixture<App>> {
   return fixture;
 }
 
+/**
+ * Variant of `render()` where the deferred account menu chunk fails to load
+ * (`@error` state of the `@defer` blocks).
+ */
+async function renderWithDeferError(): Promise<ComponentFixture<App>> {
+  await TestBed.compileComponents();
+  const fixture = TestBed.createComponent(App);
+  await fixture.whenStable();
+  fixture.detectChanges();
+  for (const block of await fixture.getDeferBlocks()) {
+    await block.render(DeferBlockState.Error);
+  }
+  fixture.detectChanges();
+  return fixture;
+}
+
 function q<T extends Element = HTMLElement>(
   fixture: ComponentFixture<App>,
   selector: string,
@@ -226,6 +246,25 @@ function texts(fixture: ComponentFixture<App>, selector: string): string[] {
   return Array.from(
     (fixture.nativeElement as HTMLElement).querySelectorAll(selector),
   ).map((el) => (el.textContent ?? '').trim());
+}
+
+/**
+ * Opens the account menu (bar or drawer footer trigger) and returns its
+ * "Déconnexion" entry, rendered in the CDK overlay.
+ */
+async function openLogoutEntry(
+  fixture: ComponentFixture<App>,
+): Promise<HTMLButtonElement | null> {
+  q<HTMLButtonElement>(
+    fixture,
+    '[data-testid^="account-menu-trigger"]',
+  )?.click();
+  fixture.detectChanges();
+  await fixture.whenStable();
+  fixture.detectChanges();
+  return document.querySelector<HTMLButtonElement>(
+    '[data-testid="account-menu-logout"]',
+  );
 }
 
 const MENU_BUTTON =
@@ -271,6 +310,15 @@ describe('App — format étendu (≥ 960 px) : barre haute, liens en ligne', ()
     expect(logo).toBeTruthy();
     expect(logo?.getAttribute('src')).toBe('/theme/logo/pumas-lockup-dark.svg');
     expect(logo?.getAttribute('alt')).toBe('Pumas de Pau');
+  });
+
+  it('place les liens dans la zone défilante à chevrons, entre le lockup et la zone compte', async () => {
+    configureShell({ compact: false, user: MULTI });
+    const fixture = await render();
+    const nav = q(fixture, 'mat-toolbar nav[data-testid="session-nav"]');
+    const scrolledLinks = nav?.querySelectorAll('app-nav-scroller a') ?? [];
+    expect(scrolledLinks.length).toBeGreaterThan(1);
+    expect(scrolledLinks.length).toBe(nav?.querySelectorAll('a').length);
   });
 
   it('rend la navigation en ligne, sans menu latéral ni hamburger', async () => {
@@ -573,16 +621,22 @@ describe('App — format compact (< 960 px) : hamburger + menu latéral', () => 
     expect(fixture.componentInstance['drawerOpened']()).toBe(false);
   });
 
-  it('place l’email dans le pied du menu, pas dans la barre', async () => {
+  it('place « Prénom Nom » dans le pied du menu, pas dans la barre', async () => {
     configureShell({ compact: true, user: COACH });
     const fixture = await render();
-    expect(q(fixture, 'mat-toolbar [data-testid="account-email"]')).toBeFalsy();
+    expect(q(fixture, 'mat-toolbar [data-testid="account-name"]')).toBeFalsy();
     expect(
       q(
         fixture,
-        'mat-sidenav [data-testid="account-email"]',
+        'mat-sidenav [data-testid="account-name"]',
       )?.textContent?.trim(),
-    ).toBe('coach@pumas.fr');
+    ).toBe('Camille Martin');
+  });
+
+  it('les liens du menu latéral ne passent pas par la zone défilante', async () => {
+    configureShell({ compact: true, user: MULTI });
+    const fixture = await render();
+    expect(q(fixture, 'app-nav-scroller')).toBeFalsy();
   });
 
   it('retire le menu et le remet à fermé quand le format passe à étendu', async () => {
@@ -619,11 +673,22 @@ describe.each([
       );
     });
 
-    it('propose Déconnexion et aucune Connexion une fois connecté', async () => {
+    it('propose Déconnexion en dernier dans le menu Mon compte, et aucune Connexion, une fois connecté', async () => {
       configureShell({ compact, user: COACH });
       const fixture = await render();
       expect(q(fixture, 'a[routerLink="/login"]')).toBeFalsy();
-      expect(q(fixture, 'button[data-testid="logout"]')).toBeTruthy();
+      const entry = await openLogoutEntry(fixture);
+      expect(entry).toBeTruthy();
+      const entries = document.querySelectorAll('[mat-menu-item]');
+      expect(entries[entries.length - 1]).toBe(entry);
+    });
+
+    it('aucun bouton Déconnexion hors du menu Mon compte (barre et pied du menu latéral)', async () => {
+      configureShell({ compact, user: COACH });
+      const fixture = await render();
+      expect((fixture.nativeElement as HTMLElement).textContent).not.toContain(
+        'Déconnexion',
+      );
     });
 
     it('n’affiche pas « Bureau admin » pour un visiteur', async () => {
@@ -909,7 +974,7 @@ describe.each([
         .spyOn(router, 'navigateByUrl')
         .mockResolvedValue(true);
 
-      q<HTMLButtonElement>(fixture, 'button[data-testid="logout"]')?.click();
+      (await openLogoutEntry(fixture))?.click();
       fixture.detectChanges();
 
       expect(auth.logout).toHaveBeenCalled();
@@ -917,29 +982,28 @@ describe.each([
       expect(fixture.componentInstance['drawerOpened']()).toBe(false);
     });
 
-    it('déconnexion en cours : bouton occupé (disabled + aria-busy), un second clic ne relance rien', async () => {
+    it('déconnexion en cours : entrée occupée (disabled + aria-busy), un second clic ne relance rien', async () => {
       const { auth } = configureShell({ compact, user: COACH });
       const inProgress = new Subject<void>();
       auth.logout.mockReturnValue(inProgress);
       const fixture = await render();
       vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
-      const button = () =>
-        q<HTMLButtonElement>(fixture, 'button[data-testid="logout"]');
 
-      button()?.click();
+      (await openLogoutEntry(fixture))?.click();
       fixture.detectChanges();
 
-      expect(button()?.disabled).toBe(true);
-      expect(button()?.getAttribute('aria-busy')).toBe('true');
-      // Even if the click went through (re-rendered button), the method is guarded.
+      const entry = await openLogoutEntry(fixture);
+      expect(entry?.disabled).toBe(true);
+      expect(entry?.getAttribute('aria-busy')).toBe('true');
+      // Even if the click went through, the method is guarded.
       fixture.componentInstance['logout']();
       expect(auth.logout).toHaveBeenCalledTimes(1);
 
       inProgress.next();
       inProgress.complete();
       fixture.detectChanges();
-      expect(button()?.disabled).toBe(false);
-      expect(button()?.getAttribute('aria-busy')).toBeNull();
+      expect(entry?.disabled).toBe(false);
+      expect(entry?.getAttribute('aria-busy')).toBeNull();
     });
 
     it('déconnexion en échec : message d’erreur, bouton de nouveau actif, pas de navigation', async () => {
@@ -950,22 +1014,22 @@ describe.each([
         .spyOn(TestBed.inject(Router), 'navigateByUrl')
         .mockResolvedValue(true);
 
-      q<HTMLButtonElement>(fixture, 'button[data-testid="logout"]')?.click();
+      (await openLogoutEntry(fixture))?.click();
       fixture.detectChanges();
 
+      // In the account area (bar) or the drawer footer, not in the menu.
       const error = q(fixture, '[data-testid="logout-error"]');
       expect(error?.getAttribute('role')).toBe('alert');
       expect(error?.textContent?.trim()).toBe(
         "La déconnexion n'a pas abouti. Vérifiez votre connexion et réessayez.",
       );
-      expect(
-        q<HTMLButtonElement>(fixture, 'button[data-testid="logout"]')?.disabled,
-      ).toBe(false);
       expect(navigateSpy).not.toHaveBeenCalled();
+      const entry = await openLogoutEntry(fixture);
+      expect(entry?.disabled).toBe(false);
 
       // Successful retry: the message disappears.
       auth.logout.mockReturnValue(of(undefined));
-      q<HTMLButtonElement>(fixture, 'button[data-testid="logout"]')?.click();
+      entry?.click();
       fixture.detectChanges();
       expect(q(fixture, '[data-testid="logout-error"]')).toBeFalsy();
     });
@@ -1115,21 +1179,24 @@ describe('App — zone compte (badges de rôle, email)', () => {
     expect(summary?.getAttribute('tabindex')).toBe('0');
   });
 
-  it('affiche l’email dans la barre au format étendu', async () => {
+  it('affiche « Prénom Nom » dans la barre au format étendu, pas l’email', async () => {
     configureShell({ compact: false, user: ADMIN });
     const fixture = await render();
     expect(
       q(
         fixture,
-        'mat-toolbar [data-testid="account-email"]',
+        'mat-toolbar [data-testid="account-name"]',
       )?.textContent?.trim(),
-    ).toBe('admin@pumas.fr');
+    ).toBe('Dominique Durand');
+    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain(
+      'admin@pumas.fr',
+    );
   });
 
-  it('n’affiche ni email ni badge pour un visiteur, mais le bouton Connexion dans la barre', async () => {
+  it('n’affiche ni nom ni badge pour un visiteur, mais le bouton Connexion dans la barre', async () => {
     configureShell({ compact: false });
     const fixture = await render();
-    expect(q(fixture, '[data-testid="account-email"]')).toBeFalsy();
+    expect(q(fixture, '[data-testid="account-name"]')).toBeFalsy();
     expect(q(fixture, '[data-testid="role-badges"]')).toBeFalsy();
     expect(q(fixture, 'mat-toolbar a[routerLink="/login"]')).toBeTruthy();
   });
@@ -1213,8 +1280,8 @@ describe('App — bouton « Installer » (PWA, DT-037)', () => {
   });
 });
 
-describe('App — menu de compte sur l’email (accès Notifications)', () => {
-  it('en format étendu connecté, le bouton compte affiche l’email et un chevron, et ouvre le menu vers Notifications', async () => {
+describe('App — menu de compte sur le nom (accès Notifications)', () => {
+  it('en format étendu connecté, le bouton compte affiche « Prénom Nom » et un chevron, et ouvre le menu vers Notifications', async () => {
     configureShell({ compact: false, user: COACH });
     const fixture = await render();
 
@@ -1225,9 +1292,9 @@ describe('App — menu de compte sur l’email (accès Notifications)', () => {
     expect(trigger).toBeTruthy();
     expect(
       trigger
-        ?.querySelector('[data-testid="account-email"]')
+        ?.querySelector('[data-testid="account-name"]')
         ?.textContent?.trim(),
-    ).toBe('coach@pumas.fr');
+    ).toBe('Camille Martin');
     expect(trigger?.querySelector('mat-icon')?.textContent?.trim()).toBe(
       'expand_more',
     );
@@ -1320,14 +1387,56 @@ describe('App — menu de compte sur l’email (accès Notifications)', () => {
     expect(icon()).toBe('expand_more');
   });
 
-  it('à l’état @placeholder (avant hydratation), affiche l’email en texte simple, sans déclencheur', async () => {
+  it('à l’état @placeholder (avant hydratation), affiche « Prénom Nom » en texte simple, sans déclencheur', async () => {
     configureShell({ compact: false, user: COACH });
     const fixture = await renderWithPlaceholder();
 
-    const placeholder = q(fixture, 'mat-toolbar [data-testid="account-email"]');
+    const placeholder = q(fixture, 'mat-toolbar [data-testid="account-name"]');
     expect(placeholder?.tagName).toBe('SPAN');
-    expect(placeholder?.textContent?.trim()).toBe('coach@pumas.fr');
+    expect(placeholder?.textContent?.trim()).toBe('Camille Martin');
+    expect(placeholder?.getAttribute('title')).toBe('Camille Martin');
     expect(placeholder?.querySelector('mat-icon')).toBeFalsy();
     expect(q(fixture, '[data-testid="account-menu-trigger"]')).toBeFalsy();
   });
 });
+
+describe.each([
+  { label: 'étendu', compact: false },
+  { label: 'compact', compact: true },
+])(
+  'App — menu de compte introuvable (@error du chargement différé, format $label)',
+  ({ compact }) => {
+    it('affiche le nom et un bouton Déconnexion simple qui déconnecte', async () => {
+      const { auth } = configureShell({ compact, user: COACH });
+      const fixture = await renderWithDeferError();
+      vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+
+      expect(
+        q(fixture, '[data-testid="account-name"]')?.textContent?.trim(),
+      ).toBe('Camille Martin');
+      const button = q<HTMLButtonElement>(
+        fixture,
+        'button[data-testid="logout-fallback"]',
+      );
+      expect(button?.textContent?.trim()).toBe('Déconnexion');
+
+      button?.click();
+      fixture.detectChanges();
+      expect(auth.logout).toHaveBeenCalledTimes(1);
+    });
+
+    it('le bouton de repli est occupé pendant la déconnexion', async () => {
+      const { auth } = configureShell({ compact, user: COACH });
+      auth.logout.mockReturnValue(new Subject<void>());
+      const fixture = await renderWithDeferError();
+      const button = () =>
+        q<HTMLButtonElement>(fixture, 'button[data-testid="logout-fallback"]');
+
+      button()?.click();
+      fixture.detectChanges();
+
+      expect(button()?.disabled).toBe(true);
+      expect(button()?.getAttribute('aria-busy')).toBe('true');
+    });
+  },
+);

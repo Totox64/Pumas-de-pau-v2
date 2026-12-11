@@ -52,7 +52,7 @@ conditionne les choix de chargement différé décrits ci-dessous.
    les notifications de l'appareil (§ Activation à la connexion) : permission
    navigateur puis abonnement `PushSubscription` (ngsw), enregistré côté
    serveur et rattaché au compte connecté. Le compte peut aussi les régler à
-   la main : menu « Mon compte » (email du shell) → « Notifications » → page
+   la main : menu « Mon compte » (nom du compte dans le shell) → « Notifications » → page
    `/notifications`.
 2. Connexion et page partagent une même activation unique (§ Front).
 3. Un émetteur métier résout les `userId` concernés puis appelle
@@ -248,8 +248,8 @@ timeout`, exporté par `auth.service.ts`) : au-delà, `POST /auth/logout` part
 quand même, et le désabonnement se poursuit en arrière-plan (borné par ses
 propres délais de 3 s). L'état local n'est effacé qu'**après** la réponse du
 serveur (jamais avant, jamais en cas d'échec — voir
-[`identite-et-droits.md`](identite-et-droits.md)), donc le bouton
-« Déconnexion » du shell (barre étendue et tiroir) est **occupé** le temps de
+[`identite-et-droits.md`](identite-et-droits.md)), donc l'entrée
+« Déconnexion » du menu « Mon compte » (barre étendue et tiroir) est **occupée** le temps de
 l'appel (`disabled` + `aria-busy`, garde contre un second clic) ; un échec
 affiche une alerte (`role="alert"`) « La déconnexion n'a pas abouti. Vérifiez
 votre connexion et réessayez. », effacée au nouvel essai réussi, sans
@@ -318,11 +318,12 @@ annonçaient le message deux fois.
 
 ### Menu de compte (`apps/club/src/app/shared/account-menu/`)
 `AccountMenu` (composant partagé, deux variantes `toolbar`/`drawer` selon le
-format du shell) remplace l'affichage brut de l'email par un bouton ouvrant
-un menu Material « Mon compte » → « Notifications » (`routerLink`).
+format du shell) remplace l'affichage brut du compte par un bouton « Prénom Nom »
+ouvrant un menu Material « Mon compte » : « Mon profil », « Notifications »
+(`routerLink`) puis « Déconnexion » (événement `logoutRequested`).
 Référencé uniquement à l'intérieur d'un bloc `@defer (on idle)` dans
 `app.html`/`app.ts`, pour garder `MatMenu`/`MatMenuTrigger`/`MatMenuItem`
-hors du bundle initial (DT-022) ; le `@placeholder` affiche l'email en texte
+hors du bundle initial (DT-022) ; le `@placeholder` affiche le nom en texte
 simple le temps du chargement du chunk différé.
 
 ### API : quatre routes (`apps/api/src/routes/push.ts`)
@@ -780,7 +781,7 @@ DT-003, au même titre que `SESSION_SECRET`).
   depuis `/login` ; accepter la fenêtre native proposée une fois par
   appareil, ou « Activer » dans le message de repli. Un appareil déjà autorisé
   est réabonné sans message au compte qui se connecte.
-- **Activer à la main** : menu de compte (email du shell) → « Notifications »
+- **Activer à la main** : menu « Mon compte » (nom du compte dans le shell) → « Notifications »
   → « Activer les notifications » → accepter la demande du navigateur.
 - **Tester** : sur `/notifications` en état « Activées sur cet appareil » →
   « M'envoyer une notification de test ».
@@ -979,7 +980,7 @@ DT-003, au même titre que `SESSION_SECRET`).
   `apps/club/src/app/pages/notifications/` (`notifications.ts`, `.html`,
   `.scss`), `apps/club/src/app/shared/account-menu/` (`account-menu.ts`,
   `.html`, `.scss`), `apps/club/src/app/app.html`/`app.ts`/`app.scss` (menu
-  différé, bouton « Déconnexion » occupé `loggingOut`/`logoutError`),
+  différé, entrée « Déconnexion » occupée `loggingOut`/`logoutError`),
   `apps/club/src/app/app.routes.ts` (route `/notifications`),
   `apps/club/src/app/pages/installation/installation.ts` (présélection
   `?os=`).
@@ -988,4 +989,4 @@ DT-003, au même titre que `SESSION_SECRET`).
   `ios-not-installed` et le guide de déblocage).
 
 ## Dernière mise à jour
-2026-12-01
+2026-12-11

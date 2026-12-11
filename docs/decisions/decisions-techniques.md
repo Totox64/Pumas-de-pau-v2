@@ -1345,6 +1345,25 @@ courant**, pas l'historique du raisonnement.
   décision ; un artefact construit sans l'étape 404.html retombe dans le soft 404 ; `/404` (fichier
   404.html servi en 200 par Pages) reste un soft 404 isolé, sans lien entrant.
 
+### [DT-072] Barre étendue du shell : liens défilants, zone compte condensée
+- 2026-12-11 · actée · liens : DT-009, DT-010, DT-022, DT-030, DT-031, DT-041 · arbitrage humain
+- **Décision** : seuil compact fixe à 960 px conservé. Zone compte : « Prénom Nom » tronqué (nom
+  complet en `title`) ouvre « Mon compte », qui porte Déconnexion en dernier ; aucun autre bouton
+  Déconnexion, ni dans la barre ni au pied du menu latéral. Les liens prennent la place restante
+  dans `app-nav-scroller` (`shared/nav-scroller`) : défilement natif sans barre visible, chevron
+  Material du côté des liens cachés, molette verticale convertie en défilement horizontal, lien
+  actif ramené en vue après navigation et redimensionnement. Valeurs (largeurs, fondu, pas de
+  défilement, marge) : `docs/features/theme-club.md` §E.
+- **Pourquoi** : un compte complet (8 liens, badges, e-mail, Déconnexion) chevauchait la barre vers
+  1 385 px, et chaque nouvelle entrée de menu aggravait le problème.
+- **Écarté** : bascule mesurée vers le hamburger (compte complet compact sous ~1 600 px, oscillation,
+  `h1` et snack-bar à rebrancher) ; seuil relevé (ne couvre pas tous les comptes) ; menu « Plus »
+  (motif nouveau, plus complexe).
+- **Impact** : chevrons hors tabulation et `aria-hidden` (liens atteignables au clavier, focus ramené
+  nativement) ; Déconnexion attend le chargement du menu différé (`@defer (on idle)`), et un bouton
+  simple la remplace si ce chargement échoue (`@error`) ; échec de déconnexion signalé dans la zone
+  compte.
+
 ---
 
 ## Points ouverts / différés
