@@ -1371,12 +1371,12 @@ courant**, pas l'historique du raisonnement.
 ### [DT-073] Relais du site de la fédération : lecture à la demande, copie en D1
 - 2026-12-11 · actée · liens : DF-006, DF-025, DT-004, DT-006, DT-011, DT-027 · arbitrage humain
 - **Décision** : module `apps/api/src/federation-stats/` ; appels vers le seul `ffbs.wbsc.org` (pages HTML
-  d'équipe et de joueur, points d'accès JSON internes et publics : voir `wbsc-client.ts`), bornés à 5 s,
-  sans suivre de redirection, User-Agent au nom du club ; liens gardés seulement en `https` vers
+  d'équipe et de joueur, points d'accès JSON internes et publics : voir `wbsc-client.ts`), bornés à 5 s
+  et 2 Mo, sans suivre de redirection, User-Agent au nom du club ; liens gardés seulement en `https` vers
   `ffbs.wbsc.org` ou `www.wbsc.org`. Le HTML du site n'est jamais relayé (texte et adresses extraits), le
   corps d'une erreur ni relayé, ni journalisé. Chaque réponse normalisée est copiée dans `stats_snapshots`
-  (migration 0024) : copie de moins d'une heure servie sans appel ; sinon relecture à l'ouverture d'une
-  page, un échec sert la copie précédente avec sa date et suspend les appels 5 min ; au-delà de 30 jours,
+  (migration 0024) : copie de moins d'une heure servie sans appel ; sinon une seule relecture à la fois à
+  l'ouverture d'une page, un échec sert la copie précédente avec sa date et suspend les appels 5 min ; au-delà de 30 jours,
   copie jamais servie, effacée dans le créneau horaire du Cron. Une copie des stats d'un championnat ne
   garde que les lignes de notre équipe et les totaux des équipes. Rapprochements, refus et écritures
   retenues sont enregistrés ; l'identifiant global d'un joueur, lu sur la page de sa ligne, est retenu et
