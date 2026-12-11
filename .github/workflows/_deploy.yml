@@ -232,6 +232,11 @@ jobs:
       - name: Build web (production)
         run: pnpm exec nx build web --configuration=production
 
+      # 404.html turns off the SPA fallback of Pages: unknown addresses get a
+      # real 404 (DT-071).
+      - name: Write 404.html (web)
+        run: node apps/web/tools/write-not-found-page.mjs dist/apps/web/browser
+
       - name: wrangler pages deploy (pumas-web-${{ inputs.env }})
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
