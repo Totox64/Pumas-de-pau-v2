@@ -175,11 +175,67 @@ describe('readThrough — copies D1 des réponses du site fédéral', () => {
     expect(logged).not.toContain('secret-id');
   });
 
-  it('laisse passer une erreur qui ne vient pas du site', async () => {
+  it('laisse passer une erreur qui ne vient pas du site, sans poser de pause', async () => {
     await expect(
       readThrough(repo, 'roster:c1', OWNER, failing(new TypeError('bug')), T0),
     ).rejects.toThrow(TypeError);
     expect(await repo.snapshot('roster:c1')).toBeNull();
+
+    await readThrough(repo, 'roster:c1', OWNER, load({ n: 1 }), T0);
+    await expect(
+      readThrough(
+        repo,
+        'roster:c1',
+        OWNER,
+        failing(new TypeError('bug')),
+        at(61),
+      ),
+    ).rejects.toThrow(TypeError);
+    expect(await repo.snapshot('roster:c1')).toEqual({
+      payload: '{"n":1}',
+      fetchedAt: T0.toISOString(),
+      retryAfter: null,
+    });
+  });
+
+  it('deux lectures simultanées d’une copie expirée n’appellent le site qu’une fois', async () => {
+    await readThrough(repo, 'roster:c1', OWNER, load({ n: 1 }), T0);
+    const reload = load({ n: 2 });
+
+    const served = await Promise.all([
+      readThrough(repo, 'roster:c1', OWNER, reload, at(61)),
+      readThrough(repo, 'roster:c1', OWNER, reload, at(61)),
+    ]);
+
+    expect(reload).toHaveBeenCalledTimes(1);
+    expect(served).toEqual(
+      expect.arrayContaining([
+        { value: { n: 2 }, fetchedAt: at(61).toISOString(), stale: false },
+        { value: { n: 1 }, fetchedAt: T0.toISOString(), stale: true },
+      ]),
+    );
+    expect(await repo.snapshot('roster:c1')).toEqual({
+      payload: '{"n":2}',
+      fetchedAt: at(61).toISOString(),
+      retryAfter: null,
+    });
+  });
+
+  it('deux premières lectures simultanées n’appellent le site qu’une fois', async () => {
+    const first = load({ n: 1 });
+
+    const served = await Promise.all([
+      readThrough(repo, 'roster:c1', OWNER, first, T0),
+      readThrough(repo, 'roster:c1', OWNER, first, T0),
+    ]);
+
+    expect(first).toHaveBeenCalledTimes(1);
+    expect(served).toEqual(
+      expect.arrayContaining([
+        { value: { n: 1 }, fetchedAt: T0.toISOString(), stale: false },
+        null,
+      ]),
+    );
   });
 
   it('dataAsOf retient la plus ancienne copie périmée', () => {

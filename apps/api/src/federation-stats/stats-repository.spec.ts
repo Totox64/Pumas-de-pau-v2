@@ -330,6 +330,43 @@ describe('StatsRepository (SQLite réel, migration 0024)', () => {
   });
 
   describe('copies', () => {
+    it('claimSnapshot ne réserve la clé que si la ligne n’a pas bougé depuis sa lecture', async () => {
+      const t = '2026-12-11T10:00:00.000Z';
+      const pause = '2026-12-11T10:05:00.000Z';
+
+      expect(await repo.claimSnapshot('roster:c1', {}, null, pause, t)).toBe(
+        true,
+      );
+      expect(await repo.snapshot('roster:c1')).toEqual({
+        payload: null,
+        fetchedAt: t,
+        retryAfter: pause,
+      });
+      expect(await repo.claimSnapshot('roster:c1', {}, null, pause, t)).toBe(
+        false,
+      );
+
+      await repo.saveSnapshot('roster:c1', {}, '{"a":1}', t);
+      const seen = await repo.snapshot('roster:c1');
+      expect(await repo.claimSnapshot('roster:c1', {}, seen, pause, t)).toBe(
+        true,
+      );
+      expect(await repo.claimSnapshot('roster:c1', {}, seen, pause, t)).toBe(
+        false,
+      );
+      expect(await repo.snapshot('roster:c1')).toEqual({
+        payload: '{"a":1}',
+        fetchedAt: t,
+        retryAfter: pause,
+      });
+
+      await repo.releaseSnapshot('roster:c1');
+      expect((await repo.snapshot('roster:c1'))?.retryAfter).toBeNull();
+      await repo.claimSnapshot('games:u1:c1', {}, null, pause, t);
+      await repo.releaseSnapshot('games:u1:c1');
+      expect(await repo.snapshot('games:u1:c1')).toBeNull();
+    });
+
     it('saveSnapshot remplace la copie et efface la pause', async () => {
       await repo.saveSnapshot(
         'roster:c1',

@@ -493,6 +493,56 @@ export class StatsRepository {
   }
 
   /**
+   * Claims the key for one site read: sets the pause `retryAfter` (keeping
+   * payload and date; with no row, a `payload NULL` row dated `now`) in one
+   * statement, only while the row is still as `seen` (`null`: no row). `false`
+   * when another reader changed it first: that reader does the site read.
+   */
+  async claimSnapshot(
+    key: string,
+    owner: SnapshotOwner,
+    seen: SnapshotRecord | null,
+    retryAfter: string,
+    now: string,
+  ): Promise<boolean> {
+    const result = await this.db
+      .prepare(
+        `INSERT INTO stats_snapshots (key, championship_id, user_id, payload, fetched_at, retry_after)
+         VALUES (?, ?, ?, NULL, ?, ?)
+         ON CONFLICT (key) DO UPDATE SET retry_after = excluded.retry_after
+         WHERE ? IS NOT NULL
+           AND stats_snapshots.fetched_at IS ?
+           AND stats_snapshots.retry_after IS ?`,
+      )
+      .bind(
+        key,
+        owner.championshipId ?? null,
+        owner.userId ?? null,
+        now,
+        retryAfter,
+        seen ? 1 : null,
+        seen?.fetchedAt ?? null,
+        seen?.retryAfter ?? null,
+      )
+      .run();
+    return result.meta.changes > 0;
+  }
+
+  /** Lifts a claim whose read failed for a reason other than the site. */
+  async releaseSnapshot(key: string): Promise<void> {
+    await this.db.batch([
+      this.db
+        .prepare(
+          'DELETE FROM stats_snapshots WHERE key = ? AND payload IS NULL',
+        )
+        .bind(key),
+      this.db
+        .prepare('UPDATE stats_snapshots SET retry_after = NULL WHERE key = ?')
+        .bind(key),
+    ]);
+  }
+
+  /**
    * Pauses new calls for the key until `retryAfter`. An existing copy keeps
    * its payload and date; with none, a `payload NULL` row dated `now` records
    * the failure.

@@ -34,7 +34,9 @@ export interface Served<T> {
  * previous copy (marked `stale`, with its own date) or `null` without one,
  * and pauses new calls for the key for 5 minutes. A copy older than 30 days
  * is deleted and never served. Errors that do not come from the site are
- * rethrown.
+ * rethrown. Single flight: the reader about to call the site first claims
+ * the key with the pause, so concurrent readers serve the previous copy (or
+ * `null`) instead of calling the site too; success lifts the pause.
  */
 export async function readThrough<T>(
   repo: StatsRepository,
@@ -69,20 +71,26 @@ export async function readThrough<T>(
   if (snap?.retryAfter && now.getTime() < Date.parse(snap.retryAfter)) {
     return copy(true);
   }
+  const retryAfter = new Date(
+    now.getTime() + SNAPSHOT_RETRY_PAUSE_MS,
+  ).toISOString();
+  if (
+    !(await repo.claimSnapshot(key, owner, snap, retryAfter, now.toISOString()))
+  ) {
+    return copy(true);
+  }
   try {
     const value = await load();
     const fetchedAt = now.toISOString();
     await repo.saveSnapshot(key, owner, JSON.stringify(value), fetchedAt);
     return { value, fetchedAt, stale: false };
   } catch (err) {
-    if (!(err instanceof WbscError)) throw err;
+    if (!(err instanceof WbscError)) {
+      await repo.releaseSnapshot(key);
+      throw err;
+    }
     console.error('stats: lecture échouée', key.split(':')[0], err.failure);
-    await repo.pauseSnapshot(
-      key,
-      owner,
-      new Date(now.getTime() + SNAPSHOT_RETRY_PAUSE_MS).toISOString(),
-      now.toISOString(),
-    );
+    await repo.pauseSnapshot(key, owner, retryAfter, now.toISOString());
     return copy(true);
   }
 }
