@@ -1,0 +1,109 @@
+<app-stats-destinations [active]="activeDestination()" />
+<app-page [heading]="heading()" [kicker]="'Stats'" [breadcrumb]="breadcrumb()">
+  @if (dataAsOf(); as asOf) {
+  <span pageSummary class="player-stats__stale">
+    <mat-icon aria-hidden="true">schedule</mat-icon> {{ asOf }}
+  </span>
+  } @if (dto()?.federationUrl; as url) {
+  <a
+    pageActions
+    mat-button
+    class="player-stats__federation player-stats__federation--head"
+    [href]="url"
+    target="_blank"
+    rel="noopener noreferrer"
+  >
+    Voir sur le site de la fédération
+    <mat-icon>open_in_new</mat-icon>
+  </a>
+  } @if (loaded() === null) {
+  <p class="player-stats__status" role="status">Chargement…</p>
+  } @else if (failed() || dto()?.state === 'unavailable') {
+  <div class="player-stats__card player-stats__card--down">
+    <mat-icon aria-hidden="true">cloud_off</mat-icon>
+    <strong>Statistiques indisponibles</strong>
+  </div>
+  } @else if (dto(); as d) { @if (d.state === 'no-stats') {
+  <div class="player-stats__card"><strong>Aucune statistique</strong></div>
+  } @else {
+  <div class="player-stats__blocks">
+    @if (hasCurrentSeason()) {
+    <section class="player-stats__block">
+      <div class="player-stats__head">
+        <h2 class="player-stats__h">Saison {{ d.season }}</h2>
+        @if (showLevelSelect()) {
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>Niveau</mat-label>
+          <mat-select
+            [value]="d.level"
+            (selectionChange)="changeLevel($event.value)"
+          >
+            @for (level of d.levels; track level.key) {
+            <mat-option [value]="level.key">{{ level.label }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+        }
+      </div>
+      <app-stat-table
+        [tables]="d.currentSeason"
+        [leadHeaders]="['Saison', 'Club']"
+        [rows]="seasonRows"
+        idPrefix="player-season"
+      />
+    </section>
+    } @if (hasCareer()) {
+    <section class="player-stats__block">
+      <div class="player-stats__head">
+        <h2 class="player-stats__h">Historique</h2>
+      </div>
+      <app-stat-table
+        [tables]="d.career"
+        [leadHeaders]="['Saison', 'Club']"
+        [rows]="careerRows"
+        idPrefix="player-career"
+      />
+    </section>
+    } @if (hasGames()) {
+    <section class="player-stats__block">
+      <div class="player-stats__head">
+        <h2 class="player-stats__h">Match par match</h2>
+        @if (showChampionshipSelect()) {
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>Championnat</mat-label>
+          <mat-select
+            [value]="d.championshipId"
+            (selectionChange)="changeChampionship($event.value)"
+          >
+            @for (c of d.championships; track c.id) {
+            <mat-option [value]="c.id">{{ c.name }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+        } @else if (championshipName(); as name) {
+        <p class="player-stats__championship">{{ name }}</p>
+        }
+      </div>
+      <app-stat-table
+        [tables]="d.games"
+        [leadHeaders]="['Date', 'Rencontre']"
+        [rows]="gameRows"
+        idPrefix="player-games"
+        sheetHeader="Feuille de match"
+      />
+    </section>
+    }
+  </div>
+  } @if (d.federationUrl; as url) {
+  <a
+    mat-button
+    class="player-stats__federation player-stats__federation--foot"
+    [href]="url"
+    target="_blank"
+    rel="noopener noreferrer"
+  >
+    Voir sur le site de la fédération
+    <mat-icon>open_in_new</mat-icon>
+  </a>
+  } }
+</app-page>

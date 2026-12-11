@@ -1,9 +1,214 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+} from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { HttpErrorResponse } from '@angular/common/http';
+import { MatButtonModule } from '@angular/material/button';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatIconModule } from '@angular/material/icon';
+import { MatSelectModule } from '@angular/material/select';
+import { ActivatedRoute, Router } from '@angular/router';
+import type {
+  GameRowDto,
+  PlayerStatsDto,
+  SeasonRowDto,
+  StatFamily,
+  StatFamilyTables,
+} from '@pumas/shared-contracts';
+import {
+  EMPTY,
+  catchError,
+  combineLatest,
+  map,
+  of,
+  switchMap,
+  type Observable,
+} from 'rxjs';
+import { AuthService } from '../../../core/auth/auth.service';
+import { dataAsOfLabel, dayMonth } from '../../../core/stats/stats-format';
+import { StatsService } from '../../../core/stats/stats.service';
+import { Page, type Crumb } from '../../../shared/page/page';
+import { StatTable, type StatTableRow } from '../stat-table/stat-table';
+import { StatsDestinations } from '../stats-destinations/stats-destinations';
 
-/** Stub until the player stats page lands. */
+type Loaded =
+  | { readonly kind: 'ok'; readonly dto: PlayerStatsDto }
+  | { readonly kind: 'failed' };
+
+/** `/stats/joueur/:userId`: one account's season, history and match by match. */
 @Component({
   selector: 'app-player-stats',
-  template: '',
+  imports: [
+    Page,
+    StatTable,
+    StatsDestinations,
+    MatButtonModule,
+    MatFormFieldModule,
+    MatIconModule,
+    MatSelectModule,
+  ],
+  templateUrl: './player-stats.html',
+  styleUrl: './player-stats.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class PlayerStats {}
+export class PlayerStats {
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly stats = inject(StatsService);
+  private readonly auth = inject(AuthService);
+
+  private readonly destinations = toSignal(this.stats.destinations(), {
+    initialValue: [],
+  });
+  private readonly userId = toSignal(this.route.paramMap, {
+    initialValue: this.route.snapshot.paramMap,
+  });
+  private readonly query = toSignal(this.route.queryParamMap, {
+    initialValue: this.route.snapshot.queryParamMap,
+  });
+
+  /** `null` while loading. */
+  protected readonly loaded = toSignal<Loaded | null>(
+    combineLatest([this.route.paramMap, this.route.queryParamMap]).pipe(
+      switchMap(([params, query]) =>
+        this.load(params.get('userId') ?? '', query),
+      ),
+    ),
+    { initialValue: null },
+  );
+
+  protected readonly dto = computed(() => {
+    const loaded = this.loaded();
+    return loaded?.kind === 'ok' ? loaded.dto : null;
+  });
+  protected readonly failed = computed(() => this.loaded()?.kind === 'failed');
+
+  protected readonly heading = computed(() => {
+    const player = this.dto()?.player;
+    return player ? `${player.firstName} ${player.lastName}` : 'Stats';
+  });
+
+  protected readonly activeDestination = computed(() => {
+    const id = this.userId().get('userId');
+    if (id !== null && id === this.auth.currentUser()?.id) return 'self';
+    const child = this.destinations().find(
+      (d) => d.kind === 'child' && d.id === id,
+    );
+    return child ? `child:${child.id}` : null;
+  });
+
+  protected readonly breadcrumb = computed<readonly Crumb[]>(() => {
+    const origin = this.query().get('equipe');
+    const team = this.destinations().find(
+      (d) => d.kind === 'team' && d.id === origin,
+    );
+    return team
+      ? [
+          { label: 'Stats', link: '/stats' },
+          { label: team.label, link: `/stats/equipe/${team.id}` },
+        ]
+      : [];
+  });
+
+  protected readonly dataAsOf = computed(() => {
+    const iso = this.dto()?.dataAsOf;
+    return iso ? dataAsOfLabel(iso) : null;
+  });
+
+  protected readonly hasCurrentSeason = computed(() =>
+    hasFamilies(this.dto()?.currentSeason),
+  );
+  protected readonly hasCareer = computed(() =>
+    hasFamilies(this.dto()?.career),
+  );
+  protected readonly hasGames = computed(
+    () => hasFamilies(this.dto()?.games) || this.showChampionshipSelect(),
+  );
+  protected readonly showLevelSelect = computed(
+    () => (this.dto()?.levels.length ?? 0) > 1,
+  );
+  protected readonly showChampionshipSelect = computed(
+    () => (this.dto()?.championships.length ?? 0) > 1,
+  );
+  protected readonly championshipName = computed(() => {
+    const dto = this.dto();
+    return (
+      dto?.championships.find((c) => c.id === dto.championshipId)?.name ??
+      dto?.championships[0]?.name ??
+      null
+    );
+  });
+
+  protected readonly seasonRows = (family: StatFamily) =>
+    seasonRows(this.dto()?.currentSeason, family);
+  protected readonly careerRows = (family: StatFamily) =>
+    seasonRows(this.dto()?.career, family);
+  protected readonly gameRows = (family: StatFamily): StatTableRow[] =>
+    (this.dto()?.games[family]?.rows ?? []).map((row: GameRowDto, i) => ({
+      key: `${row.date}-${row.matchup}-${i}`,
+      lead: [{ text: dayMonth(row.date) }, { text: row.matchup }],
+      values: row.values,
+      sheet: row.gameSheetUrl
+        ? {
+            url: row.gameSheetUrl,
+            label: `Feuille de match du ${dayMonth(row.date)}`,
+          }
+        : null,
+    }));
+
+  protected changeLevel(level: string): void {
+    this.updateQuery({ niveau: level });
+  }
+
+  protected changeChampionship(championship: string): void {
+    this.updateQuery({ championnat: championship });
+  }
+
+  private updateQuery(params: Record<string, string>): void {
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: params,
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
+  }
+
+  private load(
+    userId: string,
+    query: { get(name: string): string | null },
+  ): Observable<Loaded> {
+    return this.stats
+      .player(userId, {
+        championship: query.get('championnat') ?? undefined,
+        level: query.get('niveau') ?? undefined,
+      })
+      .pipe(
+        map((dto): Loaded => ({ kind: 'ok', dto })),
+        catchError((error: unknown) => {
+          if (error instanceof HttpErrorResponse && error.status === 404) {
+            void this.router.navigate(['/access-denied']);
+            return EMPTY;
+          }
+          return of<Loaded>({ kind: 'failed' });
+        }),
+      );
+  }
+}
+
+function hasFamilies(tables: StatFamilyTables<unknown> | undefined): boolean {
+  return !!tables && Object.keys(tables).length > 0;
+}
+
+function seasonRows(
+  tables: StatFamilyTables<SeasonRowDto> | undefined,
+  family: StatFamily,
+): StatTableRow[] {
+  return (tables?.[family]?.rows ?? []).map((row, i) => ({
+    key: `${row.season}-${row.club}-${i}`,
+    lead: [{ text: row.season }, { text: row.club }],
+    values: row.values,
+  }));
+}

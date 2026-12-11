@@ -336,6 +336,8 @@ describe('appRoutes — navigation intégrée (critères US-001)', () => {
       );
       await navigation;
       expect(router.url).toBe('/stats/joueur/u31');
+      // The player page now loads on arrival; its requests are out of scope.
+      httpMock.match((req) => req.url.startsWith('/api/stats'));
     });
   });
 
