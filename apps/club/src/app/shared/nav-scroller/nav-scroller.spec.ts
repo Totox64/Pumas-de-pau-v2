@@ -138,6 +138,19 @@ describe('NavScroller', () => {
     }
   });
 
+  it('un clic sur un chevron ne lui donne pas le focus (il peut disparaître en butée)', async () => {
+    const fixture = await render();
+    layout(fixture, { scrollWidth: 600, clientWidth: 300, scrollLeft: 100 });
+    for (const selector of [START, END]) {
+      const mousedown = new MouseEvent('mousedown', {
+        bubbles: true,
+        cancelable: true,
+      });
+      q(fixture, selector)?.dispatchEvent(mousedown);
+      expect(mousedown.defaultPrevented).toBe(true);
+    }
+  });
+
   it('un clic sur un chevron fait défiler d’environ une largeur visible, dans son sens', async () => {
     const fixture = await render();
     layout(fixture, { scrollWidth: 900, clientWidth: 300, scrollLeft: 300 });
@@ -327,6 +340,45 @@ describe('NavScroller', () => {
 
     // 100 - 20 = 80 px hidden on the left, plus the 48 px margin.
     expect(element.scrollLeft).toBe(250 - 128);
+  });
+
+  it('ramène hors du chevron un lien qui prend le focus (tabulation) et met à jour les chevrons', async () => {
+    const fixture = await render();
+    layout(fixture, { scrollWidth: 600, clientWidth: 300 });
+    const element = viewport(fixture);
+    element.getBoundingClientRect = () => rect(100, 400);
+    const link = q<HTMLAnchorElement>(fixture, '[data-testid="link-a"]');
+    if (!link) throw new Error('link-a not rendered');
+    // Fully inside the viewport, so the browser does not scroll it, but
+    // under the right chevron.
+    link.getBoundingClientRect = () => rect(330, 390);
+
+    link.focus();
+    fixture.detectChanges();
+
+    // The link must end 48 px before the edge: 390 - (400 - 48) = 38.
+    expect(element.scrollLeft).toBe(38);
+    expect(q(fixture, START)).toBeTruthy();
+  });
+
+  it('ne fait pas défiler un lien qui prend le focus au clic souris (il bougerait sous le pointeur)', async () => {
+    const fixture = await render();
+    layout(fixture, { scrollWidth: 600, clientWidth: 300 });
+    const element = viewport(fixture);
+    element.getBoundingClientRect = () => rect(100, 400);
+    const link = q<HTMLAnchorElement>(fixture, '[data-testid="link-a"]');
+    if (!link) throw new Error('link-a not rendered');
+    link.getBoundingClientRect = () => rect(330, 390);
+    // A mouse focus does not match `:focus-visible` in browsers.
+    const matches = link.matches.bind(link);
+    vi.spyOn(link, 'matches').mockImplementation(
+      (selector) => selector !== ':focus-visible' && matches(selector),
+    );
+
+    link.focus();
+    fixture.detectChanges();
+
+    expect(element.scrollLeft).toBe(0);
   });
 
   describe('quand la taille des liens ou de la zone visible change', () => {

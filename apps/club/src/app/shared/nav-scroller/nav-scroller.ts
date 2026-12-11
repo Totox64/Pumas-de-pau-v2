@@ -42,9 +42,12 @@ function maxScroll(element: HTMLElement): number {
  * when they do not fit, instead of overflowing under the account area.
  *
  * - A chevron shows on each side that hides links; a click scrolls by about
- *   one visible width. Mouse convenience only: out of the tab order and
- *   hidden from screen readers (every link stays reachable by keyboard, and
- *   a focused link is scrolled into view natively).
+ *   one visible width. Mouse convenience only: out of the tab order, never
+ *   focused by a click (it may vanish at either end) and hidden from screen
+ *   readers: every link stays reachable by keyboard.
+ * - A link focused by keyboard is brought clear of the chevrons: browsers
+ *   only scroll it when it is out of view, not when a chevron covers it. Not
+ *   on a mouse focus: the link would move under the pointer mid-click.
  * - A vertical mouse wheel over overflowing links scrolls them horizontally
  *   and never the page, even at either end; links that fit let the page
  *   scroll as usual, and Ctrl+wheel (zoom) is left to the browser.
@@ -54,7 +57,10 @@ function maxScroll(element: HTMLElement): number {
 @Component({
   selector: 'app-nav-scroller',
   imports: [MatIconModule],
-  host: { '(wheel)': 'onWheel($event)' },
+  host: {
+    '(wheel)': 'onWheel($event)',
+    '(focusin)': 'onFocusIn($event)',
+  },
   template: `
     @if (canScrollStart()) {
       <button
@@ -63,6 +69,7 @@ function maxScroll(element: HTMLElement): number {
         data-testid="nav-scroller-start"
         tabindex="-1"
         aria-hidden="true"
+        (mousedown)="$event.preventDefault()"
         (click)="scrollPage(-1)"
       >
         <mat-icon>chevron_left</mat-icon>
@@ -83,6 +90,7 @@ function maxScroll(element: HTMLElement): number {
         data-testid="nav-scroller-end"
         tabindex="-1"
         aria-hidden="true"
+        (mousedown)="$event.preventDefault()"
         (click)="scrollPage(1)"
       >
         <mat-icon>chevron_right</mat-icon>
@@ -153,6 +161,15 @@ export class NavScroller {
     this.update();
   }
 
+  protected onFocusIn(event: FocusEvent): void {
+    const element = this.viewport().nativeElement;
+    const target = event.target;
+    if (!(target instanceof HTMLElement) || !element.contains(target)) return;
+    if (!target.matches(':focus-visible')) return;
+    this.scrollIntoView(element, target);
+    this.update();
+  }
+
   /** Scrolls the active link (if any) into view, then updates the chevrons. */
   private revealActive(): void {
     const element = this.viewport().nativeElement;
@@ -161,9 +178,9 @@ export class NavScroller {
     this.update();
   }
 
-  private scrollIntoView(element: HTMLElement, active: HTMLElement): void {
+  private scrollIntoView(element: HTMLElement, target: HTMLElement): void {
     const view = element.getBoundingClientRect();
-    const link = active.getBoundingClientRect();
+    const link = target.getBoundingClientRect();
     // The link must sit clear of the chevrons, not only inside the viewport.
     const hiddenAtStart = view.left + REVEAL_MARGIN_PX - link.left;
     const hiddenAtEnd = link.right - (view.right - REVEAL_MARGIN_PX);

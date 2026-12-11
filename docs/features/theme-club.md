@@ -236,10 +236,12 @@ navigation publique (`app.ts` / `app.html` / `app.scss`) :
   défiler la page, même en bout de course ; quand tous les liens tiennent, la
   page défile normalement ; Ctrl+molette (zoom) reste au navigateur. Un
   glissement horizontal en bout de course ne se propage pas non plus
-  (`overscroll-behavior-x: contain`). Les chevrons sont hors tabulation et
-  `aria-hidden` (les liens restent atteignables au clavier, le focus ramène le
-  lien en vue). Le lien actif est ramené en vue (à 48 px du bord) après chaque navigation et quand
-  les liens ou la zone visible changent de taille. À droite, badges de rôle nommés (`--font-label`
+  (`overscroll-behavior-x: contain`). Les chevrons sont hors tabulation,
+  ne prennent pas le focus au clic et sont `aria-hidden` (les liens restent
+  atteignables au clavier). Sont ramenés à 48 px du bord, hors des chevrons :
+  le lien qui prend le focus au clavier (pas au clic souris : il bougerait
+  sous le pointeur), et le lien actif après chaque navigation et quand les
+  liens ou la zone visible changent de taille. À droite, badges de rôle nommés (`--font-label`
   12 px capitales, or sur `--ink`), limités aux deux premiers dans l'ordre
   DT-032 (Bureau · Admin officiels · Coach · Officiel) ; au-delà,
   une puce « +N » de même style pilule or suit, détail des rôles restants

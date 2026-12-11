@@ -1360,10 +1360,10 @@ courant**, pas l'historique du raisonnement.
 - **Écarté** : bascule mesurée vers le hamburger (compte complet compact sous ~1 600 px, oscillation,
   `h1` et snack-bar à rebrancher) ; seuil relevé (ne couvre pas tous les comptes) ; menu « Plus »
   (motif nouveau, plus complexe).
-- **Impact** : chevrons hors tabulation et `aria-hidden` (liens atteignables au clavier, focus ramené
-  nativement) ; Déconnexion attend le chargement du menu différé (`@defer (on idle)`), et un bouton
-  simple la remplace si ce chargement échoue (`@error`) ; échec de déconnexion signalé dans la zone
-  compte.
+- **Impact** : chevrons hors tabulation, sans focus au clic et `aria-hidden` (liens atteignables au
+  clavier, lien focalisé au clavier ramené hors des chevrons) ; Déconnexion attend le chargement du
+  menu différé (`@defer (on idle)`), et un bouton simple la remplace si ce chargement échoue
+  (`@error`) ; échec de déconnexion signalé dans la zone compte.
 
 ---
 
