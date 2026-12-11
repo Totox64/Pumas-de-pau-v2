@@ -1,0 +1,15 @@
+# Cloudflare Pages headers of the showcase (DT-071): hosts other than
+# production stay out of search engines. Same artifact on every environment,
+# hence rules by host. Hostnames kept in step with infra/terraform/*.tfvars by
+# src/app/pages-files.spec.ts.
+https://:project.pages.dev/*
+  X-Robots-Tag: noindex
+
+https://:version.:project.pages.dev/*
+  X-Robots-Tag: noindex
+
+https://dev.pumasdepau.totoshomelab.com/*
+  X-Robots-Tag: noindex
+
+https://staging.pumasdepau.totoshomelab.com/*
+  X-Robots-Tag: noindex
