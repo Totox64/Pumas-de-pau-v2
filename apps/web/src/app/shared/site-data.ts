@@ -9,6 +9,8 @@ export interface LogoLink {
 
 export interface SiteData {
   readonly clubName: string;
+  /** Public origin of the showcase, without trailing slash (canonical URLs). */
+  readonly siteUrl: string;
   /** Identity line shown under the club name. */
   readonly disciplines?: string;
   /** Undefined means unknown: the "Voir sur la carte" link is hidden. */
@@ -24,6 +26,7 @@ export interface SiteData {
 // Club contact values provided by the stakeholder; never invent one.
 export const DEFAULT_SITE_DATA: SiteData = {
   clubName: 'Pumas de Pau',
+  siteUrl: 'https://pumasdepau.com',
   disciplines: 'Club de baseball et softball · Pumas de Pau',
   address: '17 Av. du Corps Franc Pommiès, 64320 Bizanos',
   mapUrl: 'https://maps.app.goo.gl/12z4pRJTXuaKeHjb8',

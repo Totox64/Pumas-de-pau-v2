@@ -82,6 +82,27 @@
     "lint": {
       "executor": "@nx/eslint:lint"
     },
+    "test": {
+      "inputs": [
+        "default",
+        "^production",
+        {
+          "fileset": "{projectRoot}/tsconfig.spec.json",
+          "dependencies": true
+        },
+        {
+          "externalDependencies": ["vitest"]
+        },
+        {
+          "env": "CI"
+        },
+        {
+          "dependentTasksOutputFiles": "**/*.js",
+          "transitive": true
+        },
+        "{workspaceRoot}/infra/terraform/*.tfvars"
+      ]
+    },
     "serve-static": {
       "continuous": true,
       "executor": "@nx/web:file-server",

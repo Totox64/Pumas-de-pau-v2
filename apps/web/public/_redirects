@@ -1,0 +1,19 @@
+# Cloudflare Pages rules of the showcase (DT-071). First match wins.
+
+# Permanent redirects: old address -> new page, one rule per line, e.g.
+# "/old-page /calendrier 301". Taken from the Search Console "Not found (404)"
+# report; an old address without an equivalent stays a 404.
+
+# Public pages served by the app (200 rewrite to the SPA). Any other address
+# gets 404.html with a 404 status. Kept in step with app.routes.ts by
+# src/app/pages-files.spec.ts.
+/calendrier / 200
+/calendrier/ / 200
+/inscription / 200
+/inscription/ / 200
+/partenaires / 200
+/partenaires/ / 200
+/mentions-legales / 200
+/mentions-legales/ / 200
+/confidentialite / 200
+/confidentialite/ / 200

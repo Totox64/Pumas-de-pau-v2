@@ -130,14 +130,15 @@ courant**, pas l'historique du raisonnement.
   canal, jamais un précédent ; les publications du club relèvent de sa politique de publication.
 
 ### [DT-007] Vitrine : SPA pure, contenu servi au runtime
-- 2026-08-09 · actée (révisée 2026-11-12) · liens : DF-001, DF-017, DF-019, DT-009, DT-014, DT-058 · arbitrage humain
+- 2026-08-09 · actée (révisée 2026-11-12) · liens : DF-001, DF-017, DF-019, DT-009, DT-014, DT-058, DT-071 · arbitrage humain
 - **Décision** : **SPA Angular pure, ni SSR ni prerender/SSG**. Le **contenu
   éditorial** de la vitrine est servi au runtime par l'API Worker depuis D1
   (publication instantanée, aucun rebuild à l'édition) ; les **données du
   cadre** (coordonnées, réseaux, fédérations), les **pages légales**, le
   **texte de la page Inscription** (DF-017) et **les titres des groupes et
   les textes de la page Partenaires** (DF-019) vivent dans le code tant qu'aucune
-  spec de contenu éditable ne les reprend. **SEO plus faible assumé**.
+  spec de contenu éditable ne les reprend. **SEO plus faible assumé**, compensé
+  sans pré-rendu par DT-071.
 - **Pourquoi** : le stakeholder privilégie la simplicité et la publication
   instantanée sur le SEO.
 - **Écarté** : prerender/SSG au build (recommandation initiale, meilleur SEO à
@@ -903,7 +904,7 @@ courant**, pas l'historique du raisonnement.
   retrait (~2 ans).
 
 ### [DT-050] Vitrine : toute page routée vit dans le cadre commun
-- 2026-10-26 · actée (révisée 2026-11-01) · liens : DT-007, DT-013, DT-031, DT-040, DT-041 · arbitrage humain
+- 2026-10-26 · actée (révisée 2026-11-01) · liens : DT-007, DT-013, DT-031, DT-040, DT-041, DT-071 · arbitrage humain
 - **Décision** : toute page de la vitrine (`apps/web`) est un composant de
   `apps/web/src/app/pages/`, chargé par une route lazy de `app.routes.ts` avec
   son `title` (sauf l'accueil : onglet au seul nom du site), rendu dans le cadre
@@ -1324,6 +1325,25 @@ courant**, pas l'historique du raisonnement.
   Europe de l'Ouest).
 - **Impact** : les contacts effectifs exposent l'id du compte parent (`parentId`) aux lecteurs
   autorisés ; une PWA non rechargée n'efface rien.
+
+### [DT-071] Vitrine : référencement sans pré-rendu
+- 2026-12-11 · actée · liens : DT-003, DT-007, DT-008, DT-050 · arbitrage humain
+- **Décision** : une route de la vitrine portant `data.description` est une page publique : `PageMeta`
+  pose sa description et sa canonique, toujours sur `https://pumasdepau.com` ; elle figure dans
+  `public/sitemap.xml` et a deux réécritures 200 (avec et sans `/` final) dans `public/_redirects`,
+  garde-fou `pages-files.spec.ts`. `index.html` porte la description de l'accueil, l'Open Graph commun
+  et la fiche JSON-LD du club, testés contre `SITE_DATA`. Un `404.html` copié d'`index.html` après le
+  build (`apps/web/tools/write-not-found-page.mjs`, `_deploy.yml`) coupe le repli SPA de Pages : adresse
+  inconnue = 404. Les 301 d'anciennes adresses vivent dans le même `_redirects`. `public/_headers` pose
+  `X-Robots-Tag: noindex` par hôte sur dev, staging et `*.pages.dev`.
+- **Pourquoi** : le soft 404, l'absence de sitemap et de description freinaient le retour du club
+  dans Google après la mise en production.
+- **Écarté** : pré-rendu au build (révise DT-007, fige l'accueil) ; repli vers l'accueil (soft 404) ;
+  Pages Function pour le 404 (invocations, code de plus) ; aperçu de partage par page (robots sans JS).
+- **Impact** : une nouvelle page de la vitrine ajoute sa description, sa ligne de sitemap et ses deux
+  réécritures ; pages publiques de premier niveau et sans paramètre, au-delà nouvelle
+  décision ; un artefact construit sans l'étape 404.html retombe dans le soft 404 ; `/404` (fichier
+  404.html servi en 200 par Pages) reste un soft 404 isolé, sans lien entrant.
 
 ---
 
