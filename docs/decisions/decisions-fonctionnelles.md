@@ -412,7 +412,7 @@ pas l'historique du raisonnement.
 - 2026-11-21 · actée (révisée 2026-12-12) · liens : DF-006, DF-008, DF-013, DF-016, DF-021, DT-064, DT-065 · arbitrage humain
 - **Décision** : les joueurs d'une équipe sont invités à chaque entraînement et à chaque match, par
   défaut N jours avant, à la même heure (1 à 365, 7 par défaut), ou tout de suite par une case, sauf
-  pour une série d'entraînements ; une relance unique part à mi-intervalle, aucune sous 24 h. Le
+  pour une série d'entraînements (création répétée ou modification groupée : le serveur refuse 0) ; une relance unique part à mi-intervalle, aucune sous 24 h. Le
   joueur, ou ses parents s'il n'a pas d'accès (DF-021), répond présent ou absent jusqu'au début, et
   peut changer d'avis, aussi d'un geste depuis la convocation ou la relance quand le destinataire ne
   répond que pour un invité (DT-065). Le coach saisit ou efface l'état de n'importe quel invité,

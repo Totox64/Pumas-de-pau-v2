@@ -248,7 +248,7 @@ serveur à la lecture (`apps/api/src/officials/overview.ts`), jamais stocké ;
 un match déverrouillé ne compte plus.
 
 Codes d'erreur ajoutés à `EVENT_ERROR_CODES` : `MATCH_LOCKED`,
-`MATCH_STARTED`, `NOT_ELIGIBLE`, `NOT_A_MATCH`, `OFFICIALS_NOT_VALIDATED` (voir
+`MATCH_STARTED`, `NOT_ELIGIBLE`, `NOT_A_MATCH`, `NO_OFFICIALS_REQUIRED`, `OFFICIALS_NOT_VALIDATED` (voir
 [`evenements.md`](evenements.md) pour les codes déjà existants).
 `PUT /events/:id` refuse tout changement de type, et `DELETE` toute suppression,
 sur un match verrouillé (`409 MATCH_LOCKED`) ; `PUT /events/:id` rejette un champ
@@ -325,7 +325,7 @@ Verrouiller/Déverrouiller avec sélection des retenus par poste
 (`officiel-admin`). L'onglet garde aussi le besoin et ses compteurs. Les erreurs
 serveur de l'onglet sont mappées par code (`MATCH_LOCKED`, `VALIDATION_ERROR`,
 `OFFICIALS_NOT_VALIDATED`, `NOT_A_MATCH`, `EVENT_NOT_FOUND` → fermeture +
-rechargement de la fenêtre).
+rechargement de la fenêtre ; `NO_OFFICIALS_REQUIRED` recharge l'onglet).
 
 **Bloc « Mon officiat »** (`event-detail-replies.ts`, `event-replies.ts`,
 `shared/reply/reply-block.ts`), en dernier des réponses de Détail (après « Ma

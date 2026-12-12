@@ -83,13 +83,15 @@ deux. Au plus 50 évènements par étape (`ATTENDANCE_PASS_BATCH`) ; une passe
 oisive coûte trois instructions.
 - **Lancement** : l'évènement est lancé à `invite_at` = début − N jours (N de 1 à
   365, 7 par défaut, ou 0 = tout de suite par la case « Envoyer les convocations
-  maintenant » ; même heure). Si l'instant est déjà passé à la création, ou si N
+  maintenant », contrat 0 à 365 côté serveur ; même heure). Si l'instant est déjà passé à la création, ou si N
   vaut 0, il est lancé à la première passe qui suit. **La passe lance tout
   évènement non lancé, non figé et à venir dont l'échéance est atteinte ou dont
   le délai est nul, quelle que soit sa date de début** : le balayage reste sur
   deux index partiels (échéance `invite_at` ; délai nul par `starts_at`), donc
   petit quel que soit le nombre d'évènements à venir (DT-064). Le contrat reste
-  `inviteLeadDays` de 0 à 365 côté serveur.
+  `inviteLeadDays` de 0 à 365 côté serveur pour un évènement seul, de 1 à 365
+  pour une série (`POST /events/series`, `PUT /events/:id/suivantes`), où 0 est
+  refusé en `400 VALIDATION_ERROR`.
   Tant que l'invitation n'est pas lancée, N se modifie et l'échéance suit un
   changement de date ; une fois lancée, elle le reste. Un évènement commencé sans
   lancement n'est **jamais** lancé (pas de notification, liste figée d'emblée,

@@ -27,3 +27,13 @@ d'une autre table : un `ALTER TABLE … DROP COLUMN` suffit, la clé étrangère
 déclarée sur la colonne (`REFERENCES`) part avec elle et aucune cascade ne se
 déclenche (modèle : `0020_drop_user_category.sql`, avec son test sur base
 peuplée).
+
+**Élargir le `CHECK` d'une colonne d'une table référencée : échange de colonne**
+(modèle : `0024`). Quand la colonne n'est nommée que par son propre `CHECK`,
+n'est pas indexée et ne figure ni dans une vue, ni dans un trigger, ni dans une
+clé étrangère de niveau table, on évite la reconstruction de la table : `ALTER
+TABLE … ADD COLUMN` d'une colonne au nouveau `CHECK`, copie des valeurs, `DROP
+COLUMN` de l'ancienne, puis `RENAME COLUMN`. Un test sur base peuplée est
+obligatoire. Attention : l'index partiel `idx_events_launch_now` nomme
+`invite_lead_days` dans son prédicat ; un futur échange de cette colonne doit
+d'abord supprimer cet index, puis le recréer.
