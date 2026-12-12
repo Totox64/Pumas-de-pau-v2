@@ -1745,3 +1745,155 @@ describe('Events — présences', () => {
     expect(el.querySelector('[data-icon]')).toBeNull();
   });
 });
+
+describe('Events — « À traiter »', () => {
+  const UPCOMING = '/api/events?from=2026-09-21&to=2027-09-21';
+  const answers = (status: 'present' | null) => ({
+    tab: false,
+    hasStatuses: false,
+    answers: [{ userId: 'me', childFirstName: null, status, canAnswer: true }],
+  });
+  const answered = item(
+    { id: 'a' },
+    { editable: false, attendance: answers('present') },
+  );
+  const toAnswerLater = item(
+    { id: 't2', startsAt: '2026-09-28T18:00', endsAt: '2026-09-28T19:30' },
+    { editable: false, attendance: answers(null) },
+  );
+  const toAnswer = item(
+    { id: 't1', startsAt: '2026-09-24T18:00', endsAt: '2026-09-24T19:30' },
+    { editable: false, attendance: answers(null) },
+  );
+  const toValidate = item(
+    {
+      id: 'p',
+      teamId: 't2',
+      type: 'match',
+      startsAt: '2026-09-26T13:00',
+      endsAt: '2026-09-26T15:00',
+    },
+    { editable: false, officials: { ...SUMMARY, validated: false } },
+  );
+  const todoRows = (el: HTMLElement) =>
+    el.querySelectorAll('[data-testid="todo"] [data-testid="row"]');
+  const dayRows = (el: HTMLElement) =>
+    el.querySelectorAll('[data-testid="day"] [data-testid="row"]');
+
+  function player() {
+    const ctx = setup({ roles: ['joueur'], storedView: 'liste' });
+    ctx.http
+      .expectOne(UPCOMING)
+      .flush({ events: [answered, toAnswer, toAnswerLater] });
+    ctx.fixture.detectChanges();
+    return ctx;
+  }
+
+  it('À venir : un évènement à répondre quitte son jour pour le bloc, trié par date', () => {
+    const { c, el } = player();
+    expect(c['toDo']().map((i: EventListItemDto) => i.event.id)).toEqual([
+      't1',
+      't2',
+    ]);
+    expect(c['listed']().map((i: EventListItemDto) => i.event.id)).toEqual([
+      'a',
+    ]);
+    expect(todoRows(el)).toHaveLength(2);
+    expect(
+      Array.from(todoRows(el)).map((r) =>
+        r.querySelector('[data-testid="todo-date"]')?.textContent?.trim(),
+      ),
+    ).toEqual(['Jeu. 24 sept.', 'Lun. 28 sept.']);
+    expect(dayRows(el)).toHaveLength(1);
+    expect(el.querySelectorAll('[data-testid="day"]')).toHaveLength(1);
+  });
+
+  it('officiel-admin : les matchs à valider remontent ; pas pour un coach', () => {
+    const admin = setup({ roles: ['officiel-admin'], storedView: 'liste' });
+    admin.http.expectOne(UPCOMING).flush({ events: [answered, toValidate] });
+    admin.fixture.detectChanges();
+    expect(admin.c['toDo']().map((i: EventListItemDto) => i.event.id)).toEqual([
+      'p',
+    ]);
+    expect(todoRows(admin.el)).toHaveLength(1);
+    expect(dayRows(admin.el)).toHaveLength(1);
+    TestBed.resetTestingModule();
+
+    const coach = setup({ roles: ['coach'], storedView: 'liste' });
+    coach.http.expectOne(UPCOMING).flush({ events: [answered, toValidate] });
+    coach.fixture.detectChanges();
+    expect(coach.c['toDo']()).toEqual([]);
+    expect(coach.el.querySelector('[data-testid="todo"]')).toBeNull();
+    expect(dayRows(coach.el)).toHaveLength(2);
+  });
+
+  it('Passé et vue Mois : pas de bloc', () => {
+    const { c, el, http, fixture } = player();
+    c['setPeriod']('past');
+    fixture.detectChanges();
+    http.expectOne('/api/events?from=2025-09-21&to=2026-09-20').flush({
+      events: [
+        item(
+          {
+            id: 'old',
+            startsAt: '2026-09-01T18:00',
+            endsAt: '2026-09-01T19:30',
+          },
+          { editable: false, attendance: answers(null) },
+        ),
+      ],
+    });
+    fixture.detectChanges();
+    expect(c['toDo']()).toEqual([]);
+    expect(el.querySelector('[data-testid="todo"]')).toBeNull();
+    expect(dayRows(el)).toHaveLength(1);
+
+    c['setView']('mois');
+    fixture.detectChanges();
+    http
+      .expectOne('/api/events?from=2026-09-01&to=2026-09-30')
+      .flush({ events: [answered, toAnswer] });
+    fixture.detectChanges();
+    expect(c['toDo']()).toEqual([]);
+    expect(el.querySelector('[data-testid="todo"]')).toBeNull();
+  });
+
+  it('les filtres s’appliquent au bloc', () => {
+    const { c, el, fixture } = player();
+    c['setFilterTeam']('t2');
+    fixture.detectChanges();
+    expect(c['toDo']()).toEqual([]);
+    expect(el.querySelector('[data-testid="todo"]')).toBeNull();
+    expect(el.querySelector('[data-testid="row"]')).toBeNull();
+  });
+
+  it('filtre « À répondre » : bloc seul, sans message de liste vide', () => {
+    const { c, el, fixture } = player();
+    c['setFilterStatus']('to-answer');
+    fixture.detectChanges();
+    expect(todoRows(el)).toHaveLength(2);
+    expect(el.querySelector('[data-testid="day"]')).toBeNull();
+    expect(el.querySelector('[data-testid="empty"]')).toBeNull();
+  });
+
+  it('une fois répondu, l’évènement reprend sa place à la mise à jour de la liste', () => {
+    const { c, el, http, fixture, dialogOpen } = player();
+    dialogOpen.mockReturnValueOnce({
+      afterClosed: () => of({ kind: 'changed' }),
+    });
+    c['openConsult'](toAnswer);
+    http
+      .expectOne('/api/events/t1')
+      .flush({ ...toAnswer, attendance: answers('present') });
+    fixture.detectChanges();
+    expect(c['toDo']().map((i: EventListItemDto) => i.event.id)).toEqual([
+      't2',
+    ]);
+    expect(todoRows(el)).toHaveLength(1);
+    expect(dayRows(el)).toHaveLength(2);
+    expect(c['listed']().map((i: EventListItemDto) => i.event.id)).toEqual([
+      'a',
+      't1',
+    ]);
+  });
+});

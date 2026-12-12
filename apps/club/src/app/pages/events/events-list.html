@@ -1,10 +1,24 @@
-@if (groups().length === 0) {
+@if (groups().length === 0 && toDo().length === 0) {
 <p class="list__empty" data-testid="empty">
   Aucun événement sur cette période.
 </p>
 } @else {
 <div class="list">
-  @for (g of groups(); track g.date) {
+  @if (toDo().length > 0) {
+  <section class="list__day" data-testid="todo" aria-label="À traiter">
+    <header class="list__day-head">
+      <span class="list__today">À traiter</span>
+      <span class="list__count" data-testid="todo-count"
+        >{{ toDo().length }}</span
+      >
+      <span class="list__rule"></span>
+    </header>
+    <ng-container
+      [ngTemplateOutlet]="eventItems"
+      [ngTemplateOutletContext]="{ $implicit: toDo(), dated: true }"
+    />
+  </section>
+  } @for (g of groups(); track g.date) {
   <section class="list__day" data-testid="day">
     <header class="list__day-head">
       @if (isToday(g.date)) { <span class="list__today">Aujourd'hui</span> }
@@ -13,23 +27,38 @@
       >
       <span class="list__rule"></span>
     </header>
-    @if (compact()) {
-    <ul class="list__cards">
-      @for (i of g.events; track i.event.id) {
-      <li
-        class="list__card"
-        data-testid="card"
-        [attr.data-type]="i.event.type"
-        [attr.data-status]="statusOf(i)"
-        [attr.data-staffing]="i.officials?.staffing ?? null"
-        [class.list__card--match]="i.event.type === 'match'"
-        (click)="select.emit(i)"
-        (keydown.enter)="select.emit(i)"
-        tabindex="0"
-        role="button"
-      >
-        <div class="list__card-head">
-          <span class="list__time"
+    <ng-container
+      [ngTemplateOutlet]="eventItems"
+      [ngTemplateOutletContext]="{ $implicit: g.events, dated: false }"
+    />
+  </section>
+  }
+</div>
+}
+
+<!-- Rows (desktop) or cards (compact) of a day or of the "À traiter" block;
+     `dated` adds the short date before the time. -->
+<ng-template #eventItems let-items let-dated="dated">
+  @if (compact()) {
+  <ul class="list__cards">
+    @for (i of items; track i.event.id) {
+    <li
+      class="list__card"
+      data-testid="card"
+      [attr.data-type]="i.event.type"
+      [attr.data-status]="statusOf(i)"
+      [attr.data-staffing]="i.officials?.staffing ?? null"
+      [class.list__card--match]="i.event.type === 'match'"
+      (click)="select.emit(i)"
+      (keydown.enter)="select.emit(i)"
+      tabindex="0"
+      role="button"
+    >
+      <div class="list__card-head">
+        <span class="list__when"
+          >@if (dated) {<span class="list__when-date" data-testid="todo-date"
+            >{{ formatDayShort(dayOf(i.event)) }}</span
+          >}<span class="list__time"
             >{{ timeOf(i.event.startsAt) }} → {{ timeOf(i.event.endsAt) }}@if
             (iconOf(i); as icon) {
             <mat-icon class="list__state" [attr.data-icon]="icon"
@@ -45,85 +74,8 @@
               >visibility_off</mat-icon
             >
             }</span
-          >
-          <span class="list__statuses" data-testid="statuses">
-            @let q = qualifiers(i); @if (statusOf(i) && i.officials; as o) {
-            <app-official-status
-              data-testid="status"
-              [officials]="o"
-              [qualifier]="q.official"
-            />
-            }
-            <app-attendance-status
-              data-testid="attendance-status"
-              [summary]="i.attendance"
-              [qualifier]="q.attendance"
-            />
-            @if (!hasStatus(i)) {
-            <span
-              class="list__badge"
-              [class.list__badge--match]="i.event.type === 'match'"
-              >{{ typeLabelShort(i.event.type) }}</span
-            >
-            }
-          </span>
-        </div>
-        <div class="list__label">{{ label(i.event) }}</div>
-        @if (details(i.event)) {
-        <div class="list__details">{{ details(i.event) }}</div>
-        } @if (officialsLine(i)) {
-        <div class="list__officials">Officiels : {{ officialsLine(i) }}</div>
-        }
-      </li>
-      }
-    </ul>
-    } @else {
-    <ul class="list__rows">
-      @for (i of g.events; track i.event.id) {
-      <li
-        class="list__row"
-        data-testid="row"
-        [attr.data-type]="i.event.type"
-        [attr.data-status]="statusOf(i)"
-        [attr.data-staffing]="i.officials?.staffing ?? null"
-        [class.list__row--match]="i.event.type === 'match'"
-        (click)="select.emit(i)"
-        (keydown.enter)="select.emit(i)"
-        tabindex="0"
-        role="button"
-        [attr.aria-label]="'Consulter ' + label(i.event)"
-      >
-        <span class="list__time"
-          >{{ timeOf(i.event.startsAt) }}<span class="list__time-end">
-            → {{ timeOf(i.event.endsAt) }}</span
           ></span
         >
-        <span class="list__main"
-          ><span class="list__title"
-            >@if (iconOf(i); as icon) {
-            <mat-icon class="list__state" [attr.data-icon]="icon"
-              >{{ icon }}</mat-icon
-            >
-            }<span class="list__label">{{ label(i.event) }}</span>@if
-            (i.event.isPrivate) {
-            <mat-icon
-              class="list__private"
-              data-testid="private"
-              aria-label="Privé"
-              aria-hidden="false"
-              role="img"
-              >visibility_off</mat-icon
-            >
-            }</span
-          >@if (details(i.event)) {
-          <span class="list__details">{{ details(i.event) }}</span> }@if
-          (officialsLine(i)) {
-          <span class="list__officials"
-            >Officiels : {{ officialsLine(i) }}</span
-          >
-          }</span
-        >
-        <span class="list__team">{{ teamName()(i.event.teamId) }}</span>
         <span class="list__statuses" data-testid="statuses">
           @let q = qualifiers(i); @if (statusOf(i) && i.officials; as o) {
           <app-official-status
@@ -141,15 +93,92 @@
           <span
             class="list__badge"
             [class.list__badge--match]="i.event.type === 'match'"
-            >{{ typeLabel(i.event.type) }}</span
+            >{{ typeLabelShort(i.event.type) }}</span
           >
           }
         </span>
-      </li>
+      </div>
+      <div class="list__label">{{ label(i.event) }}</div>
+      @if (details(i.event)) {
+      <div class="list__details">{{ details(i.event) }}</div>
+      } @if (officialsLine(i)) {
+      <div class="list__officials">Officiels : {{ officialsLine(i) }}</div>
       }
-    </ul>
+    </li>
     }
-  </section>
+  </ul>
+  } @else {
+  <ul class="list__rows">
+    @for (i of items; track i.event.id) {
+    <li
+      class="list__row"
+      data-testid="row"
+      [attr.data-type]="i.event.type"
+      [attr.data-status]="statusOf(i)"
+      [attr.data-staffing]="i.officials?.staffing ?? null"
+      [class.list__row--match]="i.event.type === 'match'"
+      (click)="select.emit(i)"
+      (keydown.enter)="select.emit(i)"
+      tabindex="0"
+      role="button"
+      [attr.aria-label]="'Consulter ' + label(i.event)"
+    >
+      <span class="list__when"
+        >@if (dated) {<span class="list__when-date" data-testid="todo-date"
+          >{{ formatDayShort(dayOf(i.event)) }}</span
+        >}<span class="list__time"
+          >{{ timeOf(i.event.startsAt) }}<span class="list__time-end">
+            → {{ timeOf(i.event.endsAt) }}</span
+          ></span
+        ></span
+      >
+      <span class="list__main"
+        ><span class="list__title"
+          >@if (iconOf(i); as icon) {
+          <mat-icon class="list__state" [attr.data-icon]="icon"
+            >{{ icon }}</mat-icon
+          >
+          }<span class="list__label">{{ label(i.event) }}</span>@if
+          (i.event.isPrivate) {
+          <mat-icon
+            class="list__private"
+            data-testid="private"
+            aria-label="Privé"
+            aria-hidden="false"
+            role="img"
+            >visibility_off</mat-icon
+          >
+          }</span
+        >@if (details(i.event)) {
+        <span class="list__details">{{ details(i.event) }}</span> }@if
+        (officialsLine(i)) {
+        <span class="list__officials">Officiels : {{ officialsLine(i) }}</span>
+        }</span
+      >
+      <span class="list__team">{{ teamName()(i.event.teamId) }}</span>
+      <span class="list__statuses" data-testid="statuses">
+        @let q = qualifiers(i); @if (statusOf(i) && i.officials; as o) {
+        <app-official-status
+          data-testid="status"
+          [officials]="o"
+          [qualifier]="q.official"
+        />
+        }
+        <app-attendance-status
+          data-testid="attendance-status"
+          [summary]="i.attendance"
+          [qualifier]="q.attendance"
+        />
+        @if (!hasStatus(i)) {
+        <span
+          class="list__badge"
+          [class.list__badge--match]="i.event.type === 'match'"
+          >{{ typeLabel(i.event.type) }}</span
+        >
+        }
+      </span>
+    </li>
+    }
+  </ul>
   }
-</div>
-}
+</ng-template>

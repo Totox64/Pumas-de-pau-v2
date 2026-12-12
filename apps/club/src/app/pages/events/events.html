@@ -225,7 +225,8 @@
     </div>
     @if (showList()) {
     <app-events-list
-      [events]="visible()"
+      [events]="listed()"
+      [toDo]="toDo()"
       [today]="today"
       [teamName]="teamName"
       [compact]="isCompact()"
