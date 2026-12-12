@@ -2189,6 +2189,37 @@ describe('POST /events/series', () => {
     expect(h.db.events).toHaveLength(0);
   });
 
+  it('refuse une série convoquée tout de suite sans rien écrire', async () => {
+    const h = harness();
+    const cli = await loginAs(h, 'c@x.fr', ['coach'], ['t1']);
+    const res = await post(cli, { ...SERIES, inviteLeadDays: 0 });
+    expect(res.status).toBe(400);
+    const { error } = await body<{ error: { code: string; message: string } }>(
+      res,
+    );
+    expect(error.code).toBe('VALIDATION_ERROR');
+    expect(error.message).toBe('Une série se convoque de 1 à 365 jours avant.');
+    expect(h.db.events).toHaveLength(0);
+  });
+
+  it('crée une série convoquée 1 jour avant', async () => {
+    const h = harness();
+    const cli = await loginAs(h, 'c@x.fr', ['coach'], ['t1']);
+    const res = await post(cli, { ...SERIES, inviteLeadDays: 1 });
+    expect(res.status).toBe(201);
+    expect(h.db.events.every((e) => e.invite_lead_days === 1)).toBe(true);
+  });
+
+  it('POST /events accepte toujours une convocation tout de suite', async () => {
+    const h = harness();
+    const cli = await loginAs(h, 'c@x.fr', ['coach'], ['t1']);
+    const res = await cli(
+      '/api/events',
+      json('POST', { ...INPUT, inviteLeadDays: 0 }),
+    );
+    expect(res.status).toBe(201);
+  });
+
   it('accepte une fin exactement au plafond', async () => {
     const h = harness();
     const cli = await loginAs(h, 'c@x.fr', ['coach'], ['t1']);
@@ -2339,6 +2370,22 @@ describe('/events/:id/suivantes', () => {
       json('PUT', { ...CHANGES, ...override }),
     );
     expect(res.status).toBe(400);
+    expect(h.db.events.every((e) => e.location === null)).toBe(true);
+  });
+
+  it('PUT refuse une convocation tout de suite et ne change rien', async () => {
+    const h = harness();
+    const { coach, sessions } = await series(h);
+    const res = await coach(
+      `/api/events/${sessions[1].id}/suivantes`,
+      json('PUT', { ...CHANGES, inviteLeadDays: 0 }),
+    );
+    expect(res.status).toBe(400);
+    const { error } = await body<{ error: { code: string; message: string } }>(
+      res,
+    );
+    expect(error.code).toBe('VALIDATION_ERROR');
+    expect(error.message).toBe('Une série se convoque de 1 à 365 jours avant.');
     expect(h.db.events.every((e) => e.location === null)).toBe(true);
   });
 

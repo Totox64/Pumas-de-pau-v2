@@ -6,6 +6,9 @@ export type AttendanceStatus = (typeof ATTENDANCE_STATUSES)[number];
 export const INVITEES_MODES = ['team', 'selection'] as const;
 export type InviteesMode = (typeof INVITEES_MODES)[number];
 export const INVITE_LEAD_DAYS = { min: 0, max: 365, default: 7 } as const;
+
+/** Smallest lead time of a series (or of its grouped edit): `0` is for a single event. */
+export const SERIES_LEAD_DAYS_MIN = 1;
 export const REMINDER_MIN_INTERVAL_MINUTES = 24 * 60;
 export type ResponsesChoice = 'keep' | 'reset';
 export const MAX_INVITEES = 200;
@@ -29,6 +32,12 @@ export function validLeadDays(value: unknown): number | null {
     value <= INVITE_LEAD_DAYS.max
     ? value
     : null;
+}
+
+/** Like `validLeadDays`, but « at once » (`0`) is refused: a series is invited 1 to 365 days ahead. */
+export function validSeriesLeadDays(value: unknown): number | null {
+  const days = validLeadDays(value);
+  return days !== null && days >= SERIES_LEAD_DAYS_MIN ? days : null;
 }
 
 /** Same wall-clock time `leadDays` days before `startsAt`. */
