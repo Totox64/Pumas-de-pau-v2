@@ -30,7 +30,7 @@ describe('migration 0025 — SQL réel sur une base peuplée', () => {
         );
 
   beforeEach(() => {
-    db = migratedDatabase('0023_user_contact_details.sql');
+    db = migratedDatabase('0024_player_stats.sql');
     db.exec(`
       INSERT INTO categories (id, name) VALUES ('c1', 'Jeunes');
       INSERT INTO teams (id, category_id, name) VALUES ('t1', 'c1', '12U');
@@ -161,7 +161,7 @@ describe('migration 0025 — séances de série à 0 jour au-delà de 30 jours',
       .run(id, startsAt, startsAt, seriesId, startsAt, launchedAt);
 
   beforeEach(() => {
-    db = migratedDatabase('0023_user_contact_details.sql');
+    db = migratedDatabase('0024_player_stats.sql');
     db.exec(`
       INSERT INTO categories (id, name) VALUES ('c1', 'Jeunes');
       INSERT INTO teams (id, category_id, name) VALUES ('t1', 'c1', '12U');
