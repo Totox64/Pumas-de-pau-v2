@@ -5,6 +5,7 @@ import { seedAccount, seedLink, yearsAgo } from '../testing/family-seed';
 import { UserRepository } from '../auth/users';
 import { hashPassword } from '../auth/password';
 import { EventRepository } from '../evenements/events';
+import { OfficialResponseRepository } from '../evenements/official-responses';
 import type { MatchOfficialsSeed } from '../evenements/events';
 import { notifyOfficialsAdminsOfPendingMatch } from '../evenements/pending-match-notification';
 import { notifyEligibleOfficialsOfOpenMatch } from '../evenements/match-open-notification';
@@ -1879,6 +1880,56 @@ describe('volet à valider — verrou et réponse refusés', () => {
         )
       ).status,
     ).toBe(404);
+  });
+});
+
+describe('besoin validé vide — verrou refusé, déverrouillage permis', () => {
+  const EMPTY_LOCK = { retained: { arbitre: [], scoreur: [] } };
+  const createEmptyMatch = (h: ReturnType<typeof harness>) =>
+    h.events.create(
+      {
+        ...INPUT,
+        type: 'match',
+        startsAt: '2027-01-10T15:00',
+        endsAt: '2027-01-10T17:00',
+      },
+      validated(EMPTY_REQUIREMENT),
+      TEAM_INVITATION,
+    );
+
+  it('PUT …/verrou → 409 NO_OFFICIALS_REQUIRED, match toujours déverrouillé', async () => {
+    const h = harness();
+    const m = await createEmptyMatch(h);
+    const oa = await loginAs(h, 'oa@x.fr', ['officiel-admin']);
+    const lock = await oa(
+      `/api/events/${m.id}/officiels/verrou`,
+      json('PUT', EMPTY_LOCK),
+    );
+    expect(lock.status).toBe(409);
+    expect((await body<{ error: { code: string } }>(lock)).error.code).toBe(
+      'NO_OFFICIALS_REQUIRED',
+    );
+    const detail = await body<{ officials: { locked: boolean } }>(
+      await oa(`/api/events/${m.id}/officiels`),
+    );
+    expect(detail.officials.locked).toBe(false);
+  });
+
+  it('DELETE …/verrou reste permis sur un match déjà verrouillé au besoin vide', async () => {
+    const h = harness();
+    const m = await createEmptyMatch(h);
+    const oa = await loginAs(h, 'oa@x.fr', ['officiel-admin']);
+    await new OfficialResponseRepository(h.db as never).lock(m.id, {
+      arbitre: [],
+      scoreur: [],
+    });
+    const unlock = await oa(`/api/events/${m.id}/officiels/verrou`, {
+      method: 'DELETE',
+    });
+    expect(unlock.status).toBe(200);
+    expect(
+      (await body<{ officials: { locked: boolean } }>(unlock)).officials.locked,
+    ).toBe(false);
   });
 });
 

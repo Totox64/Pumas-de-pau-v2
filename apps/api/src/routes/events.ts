@@ -15,6 +15,7 @@ import {
   parseRequirement,
   parseResponse,
   reminderAt,
+  requiresOfficials,
   seriesOccurrences,
   seriesUntilMax,
   validLocalDate,
@@ -1336,6 +1337,13 @@ export const eventsRoute = new Hono<AppEnv>()
         409,
         EVENT_ERROR_CODES.OFFICIALS_NOT_VALIDATED,
         'Validez le besoin en officiels avant de verrouiller.',
+      );
+    if (!requiresOfficials(event.officials))
+      return error(
+        c,
+        409,
+        EVENT_ERROR_CODES.NO_OFFICIALS_REQUIRED,
+        'Aucun officiel requis : rien à verrouiller.',
       );
     const input = parseLockRequest(await readJson(c));
     if (!input)
