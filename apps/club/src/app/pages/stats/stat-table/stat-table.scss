@@ -45,7 +45,11 @@
   td:first-child {
     padding-left: var(--space-4);
   }
+  // Lead columns shrink to their content (nowrap); the spare width of the
+  // table goes to the stat columns, so a lead column keeps its width
+  // whatever the number of stat columns of the tab.
   .stat-table__lead {
+    width: 1%;
     text-align: left;
   }
   td.stat-table__lead {
