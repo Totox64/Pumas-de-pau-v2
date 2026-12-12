@@ -442,6 +442,7 @@ describe('Events — vue par défaut et chargement', () => {
     TestBed.resetTestingModule();
 
     const none = setup({ roles: ['officiel'], teams: [] });
+    expect(none.el.textContent).toContain('Aucun événement à afficher');
     expect(none.el.textContent).not.toContain('apparaîtront ici');
     TestBed.resetTestingModule();
 
@@ -1859,12 +1860,30 @@ describe('Events — « À traiter »', () => {
   });
 
   it('les filtres s’appliquent au bloc', () => {
-    const { c, el, fixture } = player();
-    c['setFilterTeam']('t2');
+    const otherTeam = item(
+      {
+        id: 'u',
+        teamId: 't2',
+        startsAt: '2026-09-27T10:00',
+        endsAt: '2026-09-27T12:00',
+      },
+      { editable: false, attendance: answers(null) },
+    );
+    const { c, el, http, fixture } = setup({
+      roles: ['joueur'],
+      storedView: 'liste',
+    });
+    http.expectOne(UPCOMING).flush({ events: [answered, toAnswer, otherTeam] });
     fixture.detectChanges();
-    expect(c['toDo']()).toEqual([]);
-    expect(el.querySelector('[data-testid="todo"]')).toBeNull();
-    expect(el.querySelector('[data-testid="row"]')).toBeNull();
+    expect(todoRows(el)).toHaveLength(2);
+
+    c['setFilterTeam']('t1');
+    fixture.detectChanges();
+    expect(c['toDo']().map((i: EventListItemDto) => i.event.id)).toEqual([
+      't1',
+    ]);
+    expect(todoRows(el)).toHaveLength(1);
+    expect(dayRows(el)).toHaveLength(1);
   });
 
   it('filtre « À répondre » : bloc seul, sans message de liste vide', () => {

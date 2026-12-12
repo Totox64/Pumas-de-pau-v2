@@ -538,6 +538,27 @@ describe('EventConsultationDialog — onglets', () => {
     }
   });
 
+  it('besoin validé vide déjà verrouillé : pas d’onglet Officiels pour un coach', () => {
+    const { el } = setup(
+      {
+        item: {
+          ...LOCKED_MATCH,
+          editable: true,
+          officials: {
+            ...LOCKED_SUMMARY,
+            validated: true,
+            requirement: EMPTY_REQUIREMENT,
+            staffing: 'none',
+          },
+          attendance: TO_ANSWER,
+        },
+      },
+      null,
+      ['coach'],
+    );
+    expect(tabKeys(el)).not.toContain('officiels');
+  });
+
   it('besoin vide encore à valider : l’onglet Officiels reste', () => {
     const { el } = setup(
       {

@@ -1408,6 +1408,7 @@ describe('EventDialog — présences', () => {
     const { c, fixture, http, el } = setup({ initialDate: '2026-09-02' });
     inviteNow(el)?.click();
     fixture.detectChanges();
+    expect(inviteNow(el)?.checked).toBe(true);
     el.querySelector<HTMLInputElement>(
       '[data-testid="repeat-fields"] input[type="checkbox"]',
     )?.click();
@@ -1843,12 +1844,14 @@ describe('EventDialog — présences', () => {
         hasStatuses: true,
       });
       fixture.detectChanges();
+      expect(leadDays(el)).toBeNull();
       el.querySelectorAll<HTMLInputElement>(
         '[data-testid="scope"] input[type="radio"]',
       )[1].click();
       fixture.detectChanges();
       // Launched, yet the following sessions still offer delay and invitees.
       expect(leadDays(el)).not.toBeNull();
+      expect(leadDays(el)?.disabled).toBe(false);
       expect(modeToggle(el)).not.toBeNull();
       // The opened session is launched: no send date to announce.
       expect(hint(el)).toBeUndefined();

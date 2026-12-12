@@ -533,7 +533,7 @@ describe('EventOfficialsTab — besoin vide et actions de la barre', () => {
   });
 
   it('admin, besoin vide déjà verrouillé : « Déverrouiller » reste l’action principale', () => {
-    const { c } = setup(
+    const { el, c } = setup(
       {
         ...EMPTY_ADMIN_DETAIL,
         locked: true,
@@ -543,6 +543,15 @@ describe('EventOfficialsTab — besoin vide et actions de la barre', () => {
       { ...EMPTY_SUMMARY, locked: true },
     );
     expect(c.primaryAction()?.testId).toBe('unlock');
+    expect(
+      el.querySelector('[data-testid="officials"] h3')?.textContent?.trim(),
+    ).toBe('Besoin en officiels');
+    expect(
+      el.querySelector('[data-testid="none-required"]')?.textContent?.trim(),
+    ).toBe('Aucun officiel requis');
+    expect(el.querySelector('table')).toBeNull();
+    expect(el.querySelector('[data-testid="admin"]')).toBeNull();
+    expect(el.querySelector('[data-testid="locked-at"]')).not.toBeNull();
   });
 
   it('besoin à valider : « Valider le besoin » en principal, sans Annuler, aucun bouton dans le contenu', () => {

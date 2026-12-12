@@ -488,10 +488,9 @@ describe('POST /events', () => {
         invitation: { leadDays: number; inviteAt: string };
       };
     }>(res);
+    expect(event.startsAt).toBe('2026-09-23T18:00');
     expect(event.invitation.leadDays).toBe(365);
-    expect(event.invitation.inviteAt).toBe(
-      plannedInvitation(event.startsAt, 365).inviteAt,
-    );
+    expect(event.invitation.inviteAt).toBe('2025-09-23T18:00');
   });
 
   it('un délai de 366 jours est refusé', async () => {

@@ -4,7 +4,6 @@ import {
   REQUIREMENT_LEVEL_CODES,
   REQUIREMENT_MAX_LEVEL,
   computeStaffing,
-  requiresOfficials,
   diplomaByCode,
   eligiblePosts,
   heldLevel,
@@ -15,6 +14,7 @@ import {
   parseLockRequest,
   parseRequirement,
   parseResponse,
+  requiresOfficials,
   sameRequirement,
 } from './officials';
 
