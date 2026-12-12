@@ -7,7 +7,7 @@
   @if (toDo().length > 0) {
   <section class="list__day" data-testid="todo" aria-label="À traiter">
     <header class="list__day-head">
-      <span class="list__today">À traiter</span>
+      <span class="list__kicker">À traiter</span>
       <span class="list__count" data-testid="todo-count"
         >{{ toDo().length }}</span
       >
@@ -21,7 +21,7 @@
   } @for (g of groups(); track g.date) {
   <section class="list__day" data-testid="day">
     <header class="list__day-head">
-      @if (isToday(g.date)) { <span class="list__today">Aujourd'hui</span> }
+      @if (isToday(g.date)) { <span class="list__kicker">Aujourd'hui</span> }
       <span class="list__date"
         >{{ compact() ? formatDayShort(g.date) : formatDayLong(g.date) }}</span
       >

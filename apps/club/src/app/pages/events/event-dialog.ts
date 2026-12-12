@@ -44,6 +44,7 @@ import {
   seriesDates,
   seriesUntilMax,
   typeLabel,
+  SERIES_LEAD_DAYS_MIN,
   validLeadDays,
   validLocalDate,
   validLocalDateTime,
@@ -167,7 +168,10 @@ function meetingBeforeStart(
 }
 
 /** The stepper goes from 1 day; `0` ("at once") only comes from the box. */
-const LEAD_DAYS_STEPPER = { min: 1, max: INVITE_LEAD_DAYS.max } as const;
+const LEAD_DAYS_STEPPER = {
+  min: SERIES_LEAD_DAYS_MIN,
+  max: INVITE_LEAD_DAYS.max,
+} as const;
 
 function leadDaysValidator(
   control: AbstractControl<number>,

@@ -510,7 +510,7 @@ describe('briques de la passe', () => {
 
     const plan = h.db
       .prepare(`EXPLAIN QUERY PLAN ${claim}`)
-      .all('x', 'a', 'b', 'c', 1)
+      .all('x', 1)
       .map((r) => String(r['detail']))
       .join('\n');
 

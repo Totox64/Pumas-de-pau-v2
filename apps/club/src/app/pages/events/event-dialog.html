@@ -279,7 +279,8 @@
             class="dlg__error"
             data-testid="lead-days-error"
             role="alert"
-            >Entre 1 et 365 jours.</span
+            >Entre {{ leadDaysStepper.min }} et {{ leadDaysStepper.max }}
+            jours.</span
           >
           } @if (inviteHintText(); as text) {
           <span class="dlg__hint dlg__hint--flush" data-testid="invite-hint"

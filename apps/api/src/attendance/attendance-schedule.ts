@@ -68,17 +68,17 @@ WHERE id IN (SELECT value FROM json_each(?)) AND invitees_frozen_at IS NULL`;
  * pass only reads due events whatever the lead time.
  */
 const CLAIM_LAUNCHES = `
-UPDATE events SET launched_at = ?
+UPDATE events SET launched_at = ?1
 WHERE id IN (
   SELECT id FROM (
     SELECT id, starts_at FROM events
     WHERE launched_at IS NULL AND invitees_frozen_at IS NULL
-      AND invite_at <= ? AND starts_at > ?
+      AND invite_at <= ?1 AND starts_at > ?1
     UNION ALL
     SELECT id, starts_at FROM events
     WHERE launched_at IS NULL AND invitees_frozen_at IS NULL
-      AND invite_lead_days = 0 AND starts_at > ?)
-  ORDER BY starts_at, id LIMIT ?)
+      AND invite_lead_days = 0 AND starts_at > ?1)
+  ORDER BY starts_at, id LIMIT ?2)
 RETURNING id, team_id, type, starts_at`;
 
 const CLAIM_REMINDERS = `
@@ -157,7 +157,7 @@ export async function claimLaunches(
 ): Promise<DueEvent[]> {
   const { results } = await db
     .prepare(CLAIM_LAUNCHES)
-    .bind(nowLocal, nowLocal, nowLocal, nowLocal, limit)
+    .bind(nowLocal, limit)
     .all<DueEventRow>();
   const launched = toDueEvents(results);
   // The claim is committed: a lost reminder must not cost the convocations.
