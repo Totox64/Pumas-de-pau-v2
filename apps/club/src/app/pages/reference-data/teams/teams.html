@@ -113,7 +113,7 @@
         } @else {
         <mat-list>
           @for (team of teams(); track team.id) {
-          <mat-list-item>
+          <mat-list-item class="reference-data-screen__team">
             <span matListItemTitle>{{ team.name }}</span>
             <span matListItemLine
               >{{ categoryNameById()[team.categoryId] }}</span

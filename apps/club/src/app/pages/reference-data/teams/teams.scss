@@ -17,6 +17,12 @@
   margin: 0 0 0.5rem;
 }
 
+// Material list items clip their overflow: the count badge sticks out above
+// its button and would be cut off.
+.reference-data-screen__team {
+  overflow: visible;
+}
+
 // Count badge as in the mockup: black pill, gold figure.
 .reference-data-screen__followed {
   --mat-badge-background-color: var(--black);
