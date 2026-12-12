@@ -134,9 +134,11 @@ championnats suivis reste supprimable : ils partent avec elle.
   n'apparaissent pas : le tableau peut compter moins de lignes que celui du
   site et sa somme différer du total de l'équipe.
 - **États** : « Aucun championnat suivi » (équipe sans championnat), « Aucune
-  statistique » (compte `joueur` sans rapprochement ; ses équipes restent
-  accessibles), « Données du JJ/MM à HH:MM » (copie périmée, site injoignable),
-  « Statistiques indisponibles » (site injoignable et aucune copie).
+  statistique » (compte `joueur` sans rapprochement, ses équipes restant
+  accessibles ; ou niveau affiché sans aucune ligne), « Données du JJ/MM à
+  HH:MM » (copie périmée, site injoignable), « Statistiques indisponibles »
+  (site injoignable et aucune copie). Sur un niveau vide ou indisponible, le
+  sélecteur « Niveau » reste visible pour en choisir un autre.
 
 ### Lecture du site, copies et pannes
 - **Points d'accès** (`wbsc-client.ts`) : pages HTML d'équipe (effectif, nom du
@@ -168,10 +170,11 @@ championnats suivis reste supprimable : ils partent avec elle.
   page de sa ligne à la première ouverture de sa page, puis relu **au plus tous
   les 30 jours** une fois l'identifiant retenu.
 - **Purge** : une copie de plus de **30 jours** n'est jamais servie et est
-  effacée dans le créneau horaire du Cron (`scheduled.ts`). Les copies d'un
-  compte (carrière, match par match) sont rattachées au compte et non à
-  l'équipe : elles **survivent à la suppression d'une équipe**, jusqu'à cette
-  purge. Les copies d'un championnat partent avec lui.
+  effacée dans le créneau horaire du Cron (`scheduled.ts`). La copie de la
+  carrière d'un compte est rattachée au compte et non à l'équipe : elle
+  **survit à la suppression d'une équipe**, jusqu'à cette purge. Les copies
+  d'un championnat (stats de l'équipe, profil et match par match de ses
+  joueurs) partent avec lui.
 - Toutes les réponses de l'API des stats sont `no-store` ; aucune copie dans le
   cache du navigateur ni du service worker. Jamais de lecture planifiée ni en
   masse : le site n'est sollicité que par l'ouverture d'une page.

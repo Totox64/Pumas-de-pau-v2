@@ -261,6 +261,28 @@ describe('MatchingDialog (rapprochement du coach)', () => {
     httpMock.verify();
   });
 
+  it('un 404 au rechargement affiche « Statistiques indisponibles », sans relancer de requête', () => {
+    const { fixture, httpMock, el } = setup();
+    fixture.componentInstance['choose']('row-1', 'u-1');
+    fixture.detectChanges();
+    el.querySelector<HTMLButtonElement>('[data-testid="link-row-1"]')!.click();
+    httpMock
+      .expectOne(ROW_URL)
+      .flush(
+        { error: { code: 'NOT_FOUND', message: 'x' } },
+        { status: 404, statusText: 'Not Found' },
+      );
+    httpMock
+      .expectOne(`${BASE}/championnats/champ-1/rapprochements`)
+      .flush(
+        { error: { code: 'NOT_FOUND', message: 'x' } },
+        { status: 404, statusText: 'Not Found' },
+      );
+    fixture.detectChanges();
+    httpMock.verify();
+    expect(el.textContent).toContain('Statistiques indisponibles');
+  });
+
   it('un 502 affiche « Statistiques indisponibles »', () => {
     const { fixture, httpMock, el } = setup();
     fixture.componentInstance['choose']('row-1', 'u-1');

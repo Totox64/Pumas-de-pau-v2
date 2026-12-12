@@ -276,8 +276,11 @@ export class StatsRepository {
 
   /**
    * Inserts links, silently skipping those whose row or account is already
-   * linked in the championship (a concurrent pass won). Returns how many rows
-   * were really inserted.
+   * linked in the championship (a concurrent pass won) and those whose pair
+   * is rejected at insert time (undone since the rejections were read).
+   * Reserved to the automatic pass: an explicit link goes through
+   * `linkManually`, which lifts the rejection. Returns how many rows were
+   * really inserted.
    */
   async insertMatches(rows: readonly MatchRecord[]): Promise<number> {
     if (rows.length === 0) return 0;
@@ -285,7 +288,10 @@ export class StatsRepository {
       rows.map((r) =>
         this.db
           .prepare(
-            `INSERT OR IGNORE INTO site_player_matches (${MATCH_COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+            `INSERT OR IGNORE INTO site_player_matches (${MATCH_COLUMNS})
+             SELECT ?, ?, ?, ?, ?, ?, ?, ?
+              WHERE NOT EXISTS (SELECT 1 FROM match_rejections
+                                 WHERE championship_id = ? AND site_row_id = ? AND user_id = ?)`,
           )
           .bind(
             r.championshipId,
@@ -296,6 +302,9 @@ export class StatsRepository {
             r.siteLastName,
             r.birthYear,
             r.globalPlayerId,
+            r.championshipId,
+            r.siteRowId,
+            r.userId,
           ),
       ),
     );

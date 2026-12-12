@@ -26,7 +26,7 @@ import {
 } from '@pumas/shared-contracts';
 import { map } from 'rxjs';
 import { AuthService } from '../../../core/auth/auth.service';
-import { ReferentielService } from '../../../core/referentiel/referentiel.service';
+import { ReferenceDataService } from '../../../core/reference-data/reference-data.service';
 import { CoachedTeamsService } from '../../../core/teams/coached-teams.service';
 import { StatsService } from '../../../core/stats/stats.service';
 import { EmailLink } from '../../../shared/contact-details/email-link';
@@ -78,7 +78,7 @@ const MY_TEAMS_BREADCRUMB: readonly Crumb[] = [
 })
 export class Roster implements OnInit {
   private readonly route = inject(ActivatedRoute);
-  private readonly referenceData = inject(ReferentielService);
+  private readonly referenceData = inject(ReferenceDataService);
 
   private readonly auth = inject(AuthService);
   private readonly coachedTeams = inject(CoachedTeamsService);
@@ -166,7 +166,7 @@ export class Roster implements OnInit {
     });
 
     this.loading.set(true);
-    this.referenceData.getEffectif(teamId).subscribe({
+    this.referenceData.getRoster(teamId).subscribe({
       next: (roster) => {
         this.roster.set(roster);
         this.loading.set(false);

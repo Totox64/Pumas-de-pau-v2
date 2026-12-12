@@ -238,6 +238,49 @@ describe('PlayerStats', () => {
     expect(group?.closest('.page__summary')).not.toBeNull();
   });
 
+  it('garde Niveau quand le niveau affiché n’a aucune ligne, avec « Aucune statistique »', async () => {
+    const { el, text } = await setup(
+      of(
+        dto({
+          levels: [
+            { key: 'a', label: 'Ligue Régionale' },
+            { key: 'b', label: 'Élite' },
+          ],
+          level: 'b',
+          season: null,
+          currentSeason: {},
+          career: {},
+          games: {},
+        }),
+      ),
+    );
+    expect(el.querySelector('h2')).toBeNull();
+    expect(el.querySelector('mat-select')).not.toBeNull();
+    expect(text()).toContain('Niveau');
+    expect(text()).toContain('Aucune statistique');
+  });
+
+  it('garde Niveau sur « Statistiques indisponibles » quand le site donne plusieurs niveaux', async () => {
+    const { el, text } = await setup(
+      of(
+        dto({
+          state: 'unavailable',
+          levels: [
+            { key: 'a', label: 'Ligue Régionale' },
+            { key: 'b', label: 'Élite' },
+          ],
+          level: 'b',
+          season: null,
+          currentSeason: {},
+          career: {},
+          games: {},
+        }),
+      ),
+    );
+    expect(text()).toContain('Statistiques indisponibles');
+    expect(el.querySelector('mat-select')).not.toBeNull();
+  });
+
   it('n’affiche Niveau que si le site en donne plusieurs, et recharge au changement', async () => {
     const one = await setup(of(dto({ levels: [{ key: 'a', label: 'A' }] })));
     expect(one.text()).not.toContain('Niveau');
@@ -281,9 +324,9 @@ describe('PlayerStats', () => {
           championshipId: 'c2',
         }),
       ),
-      '/stats/joueur/c9?equipe=t1&championnat=c2',
+      '/stats/joueur/u1?equipe=t1&championnat=c2',
     );
-    expect(player).toHaveBeenCalledWith('c9', {
+    expect(player).toHaveBeenCalledWith('u1', {
       championship: 'c2',
       level: undefined,
     });
@@ -293,9 +336,11 @@ describe('PlayerStats', () => {
       .querySelector<HTMLElement>('tbody tr')!
       .click();
     harness.detectChanges();
+    // No navigation (same season): the wait only lets mat-select render its label.
     await harness.fixture.whenStable();
     harness.detectChanges();
 
+    expect(player).toHaveBeenCalledTimes(1);
     expect(el.textContent).toContain('Match par match');
     expect(el.querySelector('mat-select')?.textContent).toContain('Coupe');
     const crumbs = el.querySelector('nav')?.textContent?.replace(/\s+/g, ' ');

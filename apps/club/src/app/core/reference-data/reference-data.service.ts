@@ -28,7 +28,7 @@ import { API_BASE_URL } from '../auth/api-base-url';
  * screen components handle the DTOs directly, never the envelope.
  */
 @Injectable({ providedIn: 'root' })
-export class ReferentielService {
+export class ReferenceDataService {
   private readonly http = inject(HttpClient);
   private readonly baseUrl = inject(API_BASE_URL);
 
@@ -104,7 +104,7 @@ export class ReferentielService {
    * Roster of a team: the accounts holding the `joueur` role in it. Served to
    * the team's coaches only; the front screen is behind `roleGuard('coach')`.
    */
-  getEffectif(teamId: string): Observable<EffectifDto> {
+  getRoster(teamId: string): Observable<EffectifDto> {
     return this.http.get<EffectifDto>(
       `${this.baseUrl}/teams/${encodeURIComponent(teamId)}/effectif`,
       {

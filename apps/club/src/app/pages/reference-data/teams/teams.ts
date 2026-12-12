@@ -28,7 +28,7 @@ import {
 } from '@pumas/shared-contracts';
 import { EventsService } from '../../../core/events/events.service';
 import { apiErrorCode } from '../../../core/http/api-error';
-import { ReferentielService } from '../../../core/referentiel/referentiel.service';
+import { ReferenceDataService } from '../../../core/reference-data/reference-data.service';
 import { openFollowedChampionships } from './followed-championships-dialog';
 import { Page } from '../../../shared/page/page';
 import { REFERENCE_DATA_BREADCRUMB } from '../reference-data-breadcrumb';
@@ -66,7 +66,7 @@ import { requirementSummary } from '../../../shared/officials/officials-display'
 export class Teams implements OnInit {
   protected readonly breadcrumb = REFERENCE_DATA_BREADCRUMB;
 
-  private readonly referenceData = inject(ReferentielService);
+  private readonly referenceData = inject(ReferenceDataService);
   private readonly events = inject(EventsService);
   private readonly formBuilder = inject(NonNullableFormBuilder);
   private readonly dialog = inject(MatDialog);

@@ -160,6 +160,20 @@ describe('StatsRepository (SQLite réel, migration 0024)', () => {
       ]);
     });
 
+    it('insertMatches saute un couple refusé entre-temps (défait pendant le passage automatique)', async () => {
+      reject('c1', 'r1', 'u1');
+
+      expect(
+        await repo.insertMatches([
+          match(),
+          match({ siteRowId: 'r2', userId: 'u2' }),
+        ]),
+      ).toBe(1);
+      expect((await repo.matchesOf('c1')).map((m) => m.siteRowId)).toEqual([
+        'r2',
+      ]);
+    });
+
     it('matchesOfUser rend chaque lien avec son championnat, dans l’ordre de ofTeam', async () => {
       await repo.insertMatches([
         match({ championshipId: 'old', siteRowId: 'o1' }),

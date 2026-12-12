@@ -27,9 +27,10 @@ export interface MatchingDialogData {
  * Matching tool of the coach (Effectif page) and of the board (followed
  * championships of the Équipes screen): links the federation site rows of a
  * followed championship to the players of the roster, or undoes a link. Every
- * action applies at once and the answer replaces the dialog data. A 400 (not a
- * player), a 404 or a 409 means the lists moved meanwhile: they are reloaded.
- * No action bar: the cross, Escape and a click outside close it. Closing
+ * action applies at once and the answer replaces the dialog data. A link or
+ * an undo answered 400 (not a player), 404 or 409 means the lists moved
+ * meanwhile: they are reloaded once; a failed read shows the error. No action
+ * bar: the cross, Escape and a click outside close it. Closing
  * after a change reads the « Stats » menu entry again.
  */
 @Component({
@@ -99,7 +100,7 @@ export class MatchingDialog {
     const userId = this.chosen()[siteRowId];
     if (!matching || !userId) return;
     this.changed = true;
-    this.run(
+    this.write(
       this.stats.link(
         this.data.teamId,
         matching.championshipId,
@@ -113,7 +114,7 @@ export class MatchingDialog {
     const matching = this.matching();
     if (!matching) return;
     this.changed = true;
-    this.run(
+    this.write(
       this.stats.unlink(this.data.teamId, matching.championshipId, siteRowId),
     );
   }
@@ -122,7 +123,24 @@ export class MatchingDialog {
     this.ref.close();
   }
 
-  private run(request: Observable<MatchingDto>): void {
+  /** A write whose stale-list answer (400, 404, 409) reloads the lists. */
+  private write(request: Observable<MatchingDto>): void {
+    this.run(request, (err) => {
+      const status = (err as { status?: number } | undefined)?.status;
+      const current = this.matching();
+      if ((status === 400 || status === 404 || status === 409) && current) {
+        this.busy.set(false);
+        this.selectChampionship(current.championshipId);
+        return;
+      }
+      this.failed();
+    });
+  }
+
+  private run(
+    request: Observable<MatchingDto>,
+    onError: (err: unknown) => void = () => this.failed(),
+  ): void {
     this.busy.set(true);
     request.subscribe({
       next: (matching) => {
@@ -141,22 +159,12 @@ export class MatchingDialog {
         this.matching.set(matching);
         this.loading.set(false);
       },
-      error: (err: unknown) => this.failure(err),
+      error: onError,
     });
   }
 
-  private failure(err: unknown): void {
-    this.busy.set(false);
-    const status = (err as { status?: number } | undefined)?.status;
-    const current = this.matching();
-    if ((status === 400 || status === 404 || status === 409) && current) {
-      this.selectChampionship(current.championshipId);
-      return;
-    }
-    this.failed();
-  }
-
   private failed(): void {
+    this.busy.set(false);
     this.loading.set(false);
     this.unavailable.set(true);
   }

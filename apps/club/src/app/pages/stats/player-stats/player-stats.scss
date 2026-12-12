@@ -14,6 +14,9 @@
   gap: var(--space-4);
   margin-block-end: var(--space-3);
 }
+.player-stats__head--end {
+  justify-content: flex-end;
+}
 .player-stats__h {
   margin: 0;
   font-size: 18px;

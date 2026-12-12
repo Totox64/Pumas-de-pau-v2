@@ -10,7 +10,7 @@ import type {
   RosterPlayerDto,
   TeamDto,
 } from '@pumas/shared-contracts';
-import { ReferentielService } from './referentiel.service';
+import { ReferenceDataService } from './reference-data.service';
 
 const CATEGORY: CategoryDto = {
   id: 'cat-1',
@@ -43,19 +43,19 @@ const PLAYER: RosterPlayerDto = {
 };
 
 function setup(): {
-  service: ReferentielService;
+  service: ReferenceDataService;
   httpMock: HttpTestingController;
 } {
   TestBed.configureTestingModule({
     providers: [provideHttpClient(), provideHttpClientTesting()],
   });
   return {
-    service: TestBed.inject(ReferentielService),
+    service: TestBed.inject(ReferenceDataService),
     httpMock: TestBed.inject(HttpTestingController),
   };
 }
 
-describe('ReferentielService (US002-FRONT — consommation du contrat US002-BACK)', () => {
+describe('ReferenceDataService (US002-FRONT — consommation du contrat US002-BACK)', () => {
   describe('catégories', () => {
     it('listCategories() : GET /categories, déballe { categories }', () => {
       const { service, httpMock } = setup();
@@ -190,12 +190,12 @@ describe('ReferentielService (US002-FRONT — consommation du contrat US002-BACK
       httpMock.verify();
     });
 
-    it('getEffectif() : GET /teams/:id/effectif, renvoie { team, players } tel quel', () => {
+    it('getRoster() : GET /teams/:id/effectif, renvoie { team, players } tel quel', () => {
       const { service, httpMock } = setup();
 
       const effectif: EffectifDto = { team: TEAM, players: [PLAYER] };
       let result: EffectifDto | undefined;
-      service.getEffectif('team-1').subscribe((e) => (result = e));
+      service.getRoster('team-1').subscribe((e) => (result = e));
 
       const req = httpMock.expectOne('/api/teams/team-1/effectif');
       expect(req.request.method).toBe('GET');
@@ -205,10 +205,10 @@ describe('ReferentielService (US002-FRONT — consommation du contrat US002-BACK
       httpMock.verify();
     });
 
-    it("getEffectif() encode l'identifiant d'équipe", () => {
+    it("getRoster() encode l'identifiant d'équipe", () => {
       const { service, httpMock } = setup();
 
-      service.getEffectif('a/b').subscribe();
+      service.getRoster('a/b').subscribe();
 
       httpMock.expectOne('/api/teams/a%2Fb/effectif').flush({
         team: TEAM,

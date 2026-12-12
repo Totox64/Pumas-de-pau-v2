@@ -7,6 +7,7 @@ import {
   linkedSignal,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
+import { NgTemplateOutlet } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -45,11 +46,13 @@ type Loaded =
 /**
  * `/stats/joueur/:userId`: one account's season and history; a history row
  * of a season with a followed championship opens its match by match, closed
- * on arrival (a championship named by the URL is only preselected).
+ * on arrival (a championship named by the URL is only preselected). The level
+ * select stays reachable when the shown level has no row or is unavailable.
  */
 @Component({
   selector: 'app-player-stats',
   imports: [
+    NgTemplateOutlet,
     Page,
     StatTable,
     StatsDestinations,

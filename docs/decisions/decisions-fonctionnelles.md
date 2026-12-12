@@ -109,16 +109,14 @@ pas l'historique du raisonnement.
 
 ### [DF-006] Aucun joueur nominatif en public — le nominatif réservé aux coachs de l'équipe (et au bureau pour le rapprochement)
 - 2026-09-04 · actée (révisée 2026-12-12) · liens : DF-001, DF-004, DF-022, DF-023, DF-025, DT-006, US-002, US-010
-- **Décision** : aucune donnée nominative de joueur (mineur **ou majeur**) en
-  public ; l'effectif nominatif d'une équipe n'est servi, **côté API**, qu'après
-  le contrôle « coach de l'équipe ». Reste permise une forme publique
-  **non-nominative** : structure d'équipe + effectifs agrégés, sans individu
-  nommé. Hors public, les noms des invités d'un évènement (DF-022) sont lus par les coachs de l'équipe,
-  les autres invités et les parents d'un invité ; les stats nominatives des joueurs rapprochés d'une
-  équipe (DF-025), par ses joueurs, ses coachs et les parents de ses joueurs ; le bureau non coach n'en
-  lit aucun. Le `bureau-admin` lit les noms de l'effectif et des lignes du site dans le seul outil de
-  rapprochement (DF-025). Le coach d'une équipe lit les noms des parents reliés à ses joueurs pour
-  désigner la personne à rembourser d'une note de frais (DF-023).
+- **Décision** : aucune donnée nominative de joueur (mineur **ou majeur**) en public ; l'effectif nominatif
+  d'une équipe n'est servi, **côté API**, qu'après le contrôle « coach de l'équipe » (ou `bureau-admin`, avec
+  les noms des lignes du site, dans le seul outil de rapprochement, DF-025). Reste permise une forme publique
+  **non-nominative** : structure d'équipe + effectifs agrégés, sans individu nommé. Hors public, les noms des
+  invités d'un évènement (DF-022) sont lus par les coachs de l'équipe, les autres invités et les parents d'un
+  invité ; les stats nominatives des joueurs rapprochés d'une équipe (DF-025), par ses joueurs, ses coachs et
+  les parents de ses joueurs ; le bureau non coach n'en lit aucun. Le coach d'une équipe lit les noms des
+  parents reliés à ses joueurs pour désigner la personne à rembourser d'une note de frais (DF-023).
 - **Pourquoi** : trancher le point E5 du gate archi d'US-002 (cloisonnement RGPD
   du référentiel) ; aucun nom en public évite base légale et consentement.
 - **Écarté** : exposer le nominatif des majeurs (base légale, consentement,
@@ -468,18 +466,17 @@ pas l'historique du raisonnement.
 ### [DF-025] Statistiques des joueurs lues sur le site de la fédération
 - 2026-12-11 · actée (révisée 2026-12-12) · liens : DF-006, DF-021, DT-004, DT-006, DT-039, DT-073 · arbitrage humain
 - **Décision** : entrée « Stats » de l'espace club sur les chiffres publiés par `ffbs.wbsc.org` (baseball et
-  softball), montrée si une page peut en avoir : soi ou un enfant rapproché ou joueur d'une équipe qui suit
-  un championnat, une de ses équipes qui en suit un. Page d'un joueur : saison, historique par saison (club
-  = code d'équipe du site, un niveau à la fois, jamais additionnés) dont la ligne ouvre le match par match
-  d'un championnat suivi. Page d'une équipe, par championnat suivi : ses joueurs rapprochés et les totaux de
-  chaque équipe. Lecture : page d'une équipe par ses joueurs, ses coachs et les parents effectifs d'un
-  joueur ; page d'un joueur par lui-même, ses parents effectifs et qui voit une équipe dont un championnat
-  suivi le rapproche ; bureau non coach et public : rien. Seuls les comptes rapprochés apparaissent. Le
-  `bureau-admin` colle l'adresse de la page d'équipe du site (20 championnats suivis au plus par équipe).
-  Rapprochement automatique : nom, prénom et année de naissance identiques, joueur actuel de l'équipe,
-  candidat unique de chaque côté ; enregistré, il survit au départ du joueur. Le coach (effectif) ou le
-  `bureau-admin` (championnats suivis) relie ou défait ; un lien manuel retient l'écriture du site pour
-  les championnats suivants de l'équipe ; un couple défait n'est plus proposé.
+  softball), montrée si une page peut en avoir : soi ou un enfant rapproché ou joueur d'une équipe qui suit un
+  championnat, une de ses équipes qui en suit un. Page d'un joueur : saison, historique par saison (club =
+  code d'équipe du site, un niveau à la fois, jamais additionnés) dont la ligne ouvre le match par match d'un
+  championnat suivi. Page d'une équipe, par championnat suivi : ses joueurs rapprochés et les totaux de chaque
+  équipe. Lecture : page d'une équipe par ses joueurs, ses coachs et les parents effectifs d'un joueur ; page
+  d'un joueur par lui-même, ses parents effectifs et qui voit une équipe dont un championnat suivi le
+  rapproche ; bureau non coach et public : rien. Le `bureau-admin` colle l'adresse de la page d'équipe du site
+  (20 championnats suivis au plus par équipe). Rapprochement automatique : nom, prénom et année de naissance
+  identiques, joueur actuel de l'équipe, candidat unique de chaque côté ; enregistré, il survit au départ du
+  joueur. Le coach (effectif) ou le `bureau-admin` (championnats suivis) relie ou défait ; un lien manuel
+  retient l'écriture du site pour les championnats suivants de l'équipe ; un couple défait n'est plus proposé.
 - **Pourquoi** : stats déjà saisies par les scoreurs, sans aller sur le site ; le bureau supplée un coach.
 - **Écarté** : import planifié en base (≈ 70 colonnes, plus de données conservées) ; simple lien vers le
   site (stats hors de l'appli) ; rapprochement réservé au coach.

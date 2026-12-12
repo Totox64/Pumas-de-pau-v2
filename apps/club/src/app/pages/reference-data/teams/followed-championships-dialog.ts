@@ -13,6 +13,7 @@ import { MatIcon } from '@angular/material/icon';
 import { MatInput } from '@angular/material/input';
 import { MatTooltip } from '@angular/material/tooltip';
 import {
+  FOLLOWED_CHAMPIONSHIPS_MAX,
   PLAYER_STATS_ERROR_CODES,
   type FollowedChampionshipDto,
   type TeamDto,
@@ -20,7 +21,7 @@ import {
 import { filter, map } from 'rxjs';
 import { apiErrorCode } from '../../../core/http/api-error';
 import { StatsEntryService } from '../../../core/stats/stats-entry.service';
-import { ReferentielService } from '../../../core/referentiel/referentiel.service';
+import { ReferenceDataService } from '../../../core/reference-data/reference-data.service';
 import { openConfirmDialog } from '../../../shared/dialog/confirm-dialog';
 import { frameDialogConfig } from '../../../shared/dialog/dialog-config';
 import { DialogFrame } from '../../../shared/dialog/dialog-frame';
@@ -67,7 +68,7 @@ export class FollowedChampionshipsDialog {
     inject<FollowedChampionshipsDialogData>(MAT_DIALOG_DATA);
   private readonly ref =
     inject<MatDialogRef<FollowedChampionshipsDialog>>(MatDialogRef);
-  private readonly referenceData = inject(ReferentielService);
+  private readonly referenceData = inject(ReferenceDataService);
   private readonly dialog = inject(MatDialog);
   private readonly statsEntry = inject(StatsEntryService);
   /** Below 960 px (shell compact format): the matching opens full screen. */
@@ -162,7 +163,7 @@ export class FollowedChampionshipsDialog {
       case PLAYER_STATS_ERROR_CODES.ALREADY_FOLLOWED:
         return 'Ce championnat est déjà suivi par cette équipe.';
       case PLAYER_STATS_ERROR_CODES.LIMIT_REACHED:
-        return '20 championnats suivis au plus par équipe.';
+        return `${FOLLOWED_CHAMPIONSHIPS_MAX} championnats suivis au plus par équipe.`;
       default:
         return 'Le site de la fédération ne répond pas. Réessayez plus tard.';
     }
