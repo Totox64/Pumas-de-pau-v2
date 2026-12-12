@@ -224,15 +224,17 @@ export class PlayerStats {
     if (first) this.changeChampionship(first.id);
   }
 
+  /** Another level shows other seasons: the match by match closes. */
   protected changeLevel(level: string): void {
-    this.updateQuery({ niveau: level });
+    this.gamesOpen.set(false);
+    this.updateQuery({ niveau: level, championnat: null });
   }
 
   protected changeChampionship(championship: string): void {
     this.updateQuery({ championnat: championship });
   }
 
-  private updateQuery(params: Record<string, string>): void {
+  private updateQuery(params: Record<string, string | null>): void {
     void this.router.navigate([], {
       relativeTo: this.route,
       queryParams: params,

@@ -120,11 +120,12 @@ championnats suivis reste supprimable : ils partent avec elle.
   cette saison (`?championnat=`). Le sélecteur « Championnat » du bloc ne
   propose que les championnats de la saison ouverte. Arrivé avec
   `?championnat=` dans l'adresse (lien depuis la page d'équipe), le bloc est
-  ouvert d'emblée. Changer de joueur referme le bloc. Saison et historique se
-  lisent pour **un niveau à la fois** (le plus récent par défaut, les autres au
-  choix) : deux niveaux ne sont jamais additionnés. Un lien « Voir sur le site de la fédération » ouvre la fiche
-  carrière dans un nouvel onglet. Les colonnes sont celles du site, sous leurs
-  abréviations (AB, R, H, AVG, ERA, IP…).
+  ouvert d'emblée. Changer de joueur ou de niveau referme le bloc. Saison et
+  historique se lisent pour **un niveau à la fois** (le plus récent par
+  défaut, les autres au choix) : deux niveaux ne sont jamais additionnés. Un
+  lien « Voir sur le site de la fédération » ouvre la fiche carrière dans un
+  nouvel onglet. Les colonnes sont celles du site, sous leurs abréviations
+  (AB, R, H, AVG, ERA, IP…).
 - **Page d'une équipe**, pour un championnat suivi (le plus récent par défaut) :
   **Joueurs** (une ligne par compte rapproché ayant des stats, par famille ; la
   ligne de celui qui regarde ou de son enfant est repérable ; une ligne ouvre la

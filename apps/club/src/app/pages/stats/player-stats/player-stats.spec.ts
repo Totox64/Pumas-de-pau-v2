@@ -170,6 +170,38 @@ describe('PlayerStats', () => {
     expect(el.querySelectorAll('table').length).toBe(2);
   });
 
+  it('referme le match par match au changement de niveau et oublie le championnat', async () => {
+    const { el, harness, player } = await setup(
+      of(
+        dto({
+          levels: [
+            { key: 'a', label: 'Ligue Régionale' },
+            { key: 'b', label: 'Élite' },
+          ],
+          level: 'a',
+        }),
+      ),
+      '/stats/joueur/u1?championnat=c1',
+    );
+    expect(el.textContent).toContain('Match par match');
+
+    el.querySelector<HTMLElement>('mat-select')!.click();
+    harness.detectChanges();
+    Array.from(document.querySelectorAll<HTMLElement>('mat-option'))
+      .find((o) => o.textContent?.includes('Élite'))!
+      .click();
+    harness.detectChanges();
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+
+    expect(el.textContent).not.toContain('Match par match');
+    expect(TestBed.inject(Router).url).toBe('/stats/joueur/u1?niveau=b');
+    expect(player).toHaveBeenLastCalledWith('u1', {
+      championship: undefined,
+      level: 'b',
+    });
+  });
+
   it('ouvre la ligne d’une autre saison sur son championnat suivi', async () => {
     const { el, harness, player } = await setup(
       of(
