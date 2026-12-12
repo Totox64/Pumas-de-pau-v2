@@ -171,7 +171,7 @@ export class PlayerStats {
   protected readonly showLevelSelect = computed(
     () => (this.dto()?.levels.length ?? 0) > 1,
   );
-  /** None of the three blocks has rows at the level shown. */
+  /** None of the three blocks is displayed for the current level. */
   protected readonly showNoStats = computed(
     () => !this.hasCurrentSeason() && !this.hasCareer() && !this.hasGames(),
   );

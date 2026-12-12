@@ -122,9 +122,9 @@ describe('rapprochement du coach ou du bureau (/api/stats/equipes/:id/championna
 
     expect((await get(path('inconnue'))).status).toBe(404);
     expect((await get(path('t2', 'c1'))).status).toBe(404);
-    expect(
-      (await put(ROW_B, 'other', path('t2', 'c1', `/${ROW_B}`))).status,
-    ).toBe(404);
+    expect((await put(ROW_B, 'u2', path('t2', 'c1', `/${ROW_B}`))).status).toBe(
+      404,
+    );
     expect((await del(ROW_A, path('t2', 'c1', `/${ROW_A}`))).status).toBe(404);
     expect(fake.calls).toHaveLength(0);
     await expectNoWrite();
