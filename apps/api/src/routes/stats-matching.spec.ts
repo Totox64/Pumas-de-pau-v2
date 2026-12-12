@@ -11,7 +11,7 @@ import type { MatchingDto } from '@pumas/shared-contracts';
 const ROW_A = '314672';
 const ROW_B = '337582';
 
-describe('rapprochement du coach (/api/stats/equipes/:id/championnats/:id/rapprochements)', () => {
+describe('rapprochement du coach ou du bureau (/api/stats/equipes/:id/championnats/:id/rapprochements)', () => {
   let h: SqliteHarness;
   let fake: ReturnType<typeof fakeWbsc>;
 
@@ -78,8 +78,33 @@ describe('rapprochement du coach (/api/stats/equipes/:id/championnats/:id/rappro
     expect(body.matched).toEqual([]);
   });
 
-  it('un bureau-admin non coach, un joueur ou le coach d’une autre équipe reçoivent 404', async () => {
-    for (const id of ['admin', 'u1', 'coach2']) {
+  it('un bureau-admin non coach lit, relie et défait les rapprochements de toute équipe', async () => {
+    await h.loginAs('admin');
+
+    const read = await get();
+    expect(read.status).toBe(200);
+    expect(((await read.json()) as MatchingDto).championshipId).toBe('c1');
+
+    const linked = await put(ROW_A, 'u1');
+    expect(linked.status).toBe(200);
+    expect(((await linked.json()) as MatchingDto).matched).toEqual([
+      expect.objectContaining({ siteRowId: ROW_A, userId: 'u1' }),
+    ]);
+
+    const unlinked = await del(ROW_A);
+    expect(unlinked.status).toBe(200);
+    expect(((await unlinked.json()) as MatchingDto).matched).toEqual([]);
+  });
+
+  it('un bureau-admin reçoit 404 pour une équipe inconnue, comme pour un championnat d’une autre équipe', async () => {
+    await h.loginAs('admin');
+
+    expect((await get(path('inconnue'))).status).toBe(404);
+    expect((await get(path('t2', 'c1'))).status).toBe(404);
+  });
+
+  it('un joueur ou le coach d’une autre équipe reçoivent 404', async () => {
+    for (const id of ['u1', 'coach2']) {
       await h.loginAs(id);
       for (const res of [
         await get(),

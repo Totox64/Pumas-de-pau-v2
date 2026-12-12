@@ -1,6 +1,7 @@
 import { Hono, type Context } from 'hono';
 import {
   PLAYER_STATS_ERROR_CODES,
+  hasRole,
   parseLinkSiteRow,
 } from '@pumas/shared-contracts';
 import type { AppEnv } from '../bindings';
@@ -162,19 +163,20 @@ interface MatchingScope {
 type MatchingContext = Context<AppEnv, typeof MATCHING_PATH>;
 
 /**
- * Coach-only scope of the matching routes: the caller must coach the team
- * (checked before any read), and the championship must be followed by it.
+ * Scope of the matching routes: the caller must coach the team or be
+ * `bureau-admin` (checked before any read), and the championship must be
+ * followed by the team.
  */
 async function matchingScope(
   c: MatchingContext,
 ): Promise<MatchingScope | Response> {
   const db = c.env.DB;
-  const access = await loadStatsAccess(db, c.get('session'));
+  const session = c.get('session');
   const teamId = c.req.param('teamId');
-  if (
-    !isTeamCoach(access, teamId) ||
-    !(await new TeamRepository(db).findById(teamId))
-  ) {
+  const allowed =
+    hasRole(session.roles, 'bureau-admin') ||
+    isTeamCoach(await loadStatsAccess(db, session), teamId);
+  if (!allowed || !(await new TeamRepository(db).findById(teamId))) {
     return error(c, 404, ERRORS.NOT_FOUND, 'Équipe introuvable.');
   }
   const championships = await new StatsRepository(db).ofTeam(teamId);

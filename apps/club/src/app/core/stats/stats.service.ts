@@ -14,7 +14,7 @@ import { API_BASE_URL } from '../auth/api-base-url';
 
 /**
  * Consumes the **player statistics** contract (`@pumas/shared-contracts`
- * `player-stats.ts`): the pages members read and the coach matching. Session
+ * `player-stats.ts`): the pages members read and the matching (coach, board). Session
  * cookie only (`withCredentials: true`); access is decided by the API. Unwraps
  * the response envelopes (`{ destinations }`, `{ championships }`).
  */

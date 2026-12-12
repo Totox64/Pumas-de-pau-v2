@@ -191,7 +191,7 @@ export async function loadRoster(
 }
 
 /**
- * The coach's view of the matching for one championship: unmatched site rows
+ * The matching view (coach, board) of one championship: unmatched site rows
  * (roster order), current team players with no row, and every link, even of
  * accounts that left the team. `null` when the roster is unavailable.
  */

@@ -207,6 +207,34 @@ describe('stats-access — qui voit quoi', () => {
     expect(dest).toEqual([{ kind: 'team', id: 't1', label: 'Seniors' }]);
   });
 
+  it('ne liste que les équipes qui suivent un championnat, et soi ou un enfant seulement rapproché ou d’une équipe qui en suit un', async () => {
+    db.exec(
+      "INSERT INTO teams (id, category_id, name) VALUES ('t3', 'cat', 'Minimes')",
+    );
+    const adult = yearsAgo(25);
+    user('newbie', 'Nao', 'Neuf', adult, ['joueur'], { played: ['t3'] });
+    user('coach3', 'Coach', 'Trois', adult, ['coach'], {
+      coached: ['t1', 't3'],
+    });
+    user('kid', 'Kim', 'Petit', yearsAgo(9), ['joueur'], { played: ['t3'] });
+    user('dad', 'Dan', 'Petit', adult, []);
+    db.prepare(
+      'INSERT INTO user_parents (user_id, parent_id, created_at) VALUES (?, ?, ?)',
+    ).run('kid', 'dad', new Date().toISOString());
+
+    const destinationsOf = async (id: string) =>
+      statsDestinations(d1, sessionOf(id), await accessOf(id));
+
+    expect(await destinationsOf('newbie')).toEqual([]);
+    expect(await destinationsOf('dad')).toEqual([]);
+    expect(await destinationsOf('coach3')).toEqual([
+      { kind: 'team', id: 't1', label: 'Seniors' },
+    ]);
+    expect(await destinationsOf('leaver')).toEqual([
+      { kind: 'self', id: 'leaver', label: 'Leo Parti' },
+    ]);
+  });
+
   it('visibleTeamIds réunit équipes jouées, coachées et celles des enfants', async () => {
     const access: CallerAccess = await accessOf('parent');
 

@@ -4,6 +4,7 @@ import {
   computed,
   effect,
   inject,
+  linkedSignal,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -41,7 +42,11 @@ type Loaded =
   | { readonly kind: 'ok'; readonly dto: PlayerStatsDto }
   | { readonly kind: 'failed' };
 
-/** `/stats/joueur/:userId`: one account's season, history and match by match. */
+/**
+ * `/stats/joueur/:userId`: one account's season and history; a history row
+ * of a season with a followed championship opens its match by match (open
+ * on arrival when the URL names a championship).
+ */
 @Component({
   selector: 'app-player-stats',
   imports: [
@@ -137,28 +142,62 @@ export class PlayerStats {
   protected readonly hasCareer = computed(() =>
     hasFamilies(this.dto()?.career),
   );
-  protected readonly hasGames = computed(
-    () => hasFamilies(this.dto()?.games) || this.showChampionshipSelect(),
+  /** Match by match shown; reset when another account is shown. */
+  private readonly gamesOpen = linkedSignal({
+    source: () => this.userId().get('userId'),
+    computation: () => this.route.snapshot.queryParamMap.has('championnat'),
+  });
+  /** The championship the match by match is read from. */
+  private readonly championship = computed(() => {
+    const dto = this.dto();
+    return (
+      dto?.championships.find((c) => c.id === dto.championshipId) ??
+      dto?.championships[0] ??
+      null
+    );
+  });
+  /** The championships of the open season: the select's options. */
+  protected readonly seasonChampionships = computed(() => {
+    const season = this.championship()?.season;
+    return (this.dto()?.championships ?? []).filter((c) => c.season === season);
+  });
+  protected readonly hasGames = computed(() => this.gamesOpen());
+  protected readonly hasGameRows = computed(() =>
+    hasFamilies(this.dto()?.games),
   );
   protected readonly showLevelSelect = computed(
     () => (this.dto()?.levels.length ?? 0) > 1,
   );
   protected readonly showChampionshipSelect = computed(
-    () => (this.dto()?.championships.length ?? 0) > 1,
+    () => this.seasonChampionships().length > 1,
   );
-  protected readonly championshipName = computed(() => {
-    const dto = this.dto();
-    return (
-      dto?.championships.find((c) => c.id === dto.championshipId)?.name ??
-      dto?.championships[0]?.name ??
-      null
-    );
-  });
+  protected readonly championshipName = computed(
+    () => this.championship()?.name ?? null,
+  );
 
   protected readonly seasonRows = (family: StatFamily) =>
     seasonRows(this.dto()?.currentSeason, family);
-  protected readonly careerRows = (family: StatFamily) =>
-    seasonRows(this.dto()?.career, family);
+  /** Season of each history row, by row key (every family). */
+  private readonly careerSeasons = computed(() => {
+    const seasons = new Map<string, string>();
+    for (const table of Object.values(this.dto()?.career ?? {})) {
+      table.rows.forEach((row, i) =>
+        seasons.set(seasonRow(row, i).key, row.season),
+      );
+    }
+    return seasons;
+  });
+  /** A row of a season with a followed championship toggles its games. */
+  protected readonly careerRows = (family: StatFamily): StatTableRow[] => {
+    const followed = new Set(
+      (this.dto()?.championships ?? []).map((c) => c.season),
+    );
+    const open = this.gamesOpen() ? this.championship()?.season : undefined;
+    return (this.dto()?.career[family]?.rows ?? []).map((row, i) => ({
+      ...seasonRow(row, i),
+      expanded: followed.has(row.season) ? row.season === open : undefined,
+    }));
+  };
   protected readonly gameRows = (family: StatFamily): StatTableRow[] =>
     (this.dto()?.games[family]?.rows ?? []).map((row: GameRowDto, i) => ({
       key: `${row.date}-${row.matchup}-${i}`,
@@ -171,6 +210,19 @@ export class PlayerStats {
           }
         : null,
     }));
+
+  /** Toggles the match by match of a history row's season. */
+  protected toggleSeason(row: StatTableRow): void {
+    if (row.expanded) {
+      this.gamesOpen.set(false);
+      return;
+    }
+    this.gamesOpen.set(true);
+    const season = this.careerSeasons().get(row.key);
+    if (this.championship()?.season === season) return;
+    const first = this.dto()?.championships.find((c) => c.season === season);
+    if (first) this.changeChampionship(first.id);
+  }
 
   protected changeLevel(level: string): void {
     this.updateQuery({ niveau: level });
@@ -219,9 +271,13 @@ function seasonRows(
   tables: StatFamilyTables<SeasonRowDto> | undefined,
   family: StatFamily,
 ): StatTableRow[] {
-  return (tables?.[family]?.rows ?? []).map((row, i) => ({
+  return (tables?.[family]?.rows ?? []).map(seasonRow);
+}
+
+function seasonRow(row: SeasonRowDto, i: number): StatTableRow {
+  return {
     key: `${row.season}-${row.club}-${i}`,
     lead: [{ text: row.season }, { text: row.club }],
     values: row.values,
-  }));
+  };
 }

@@ -8,7 +8,16 @@ import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import type { MatchingDto } from '@pumas/shared-contracts';
 import { vi } from 'vitest';
+import { Subject } from 'rxjs';
+import { StatsEntryService } from '../../../core/stats/stats-entry.service';
 import { MatchingDialog } from './matching-dialog';
+
+let closed: Subject<void>;
+let statsEntry: { reload: ReturnType<typeof vi.fn> };
+beforeEach(() => {
+  closed = new Subject<void>();
+  statsEntry = { reload: vi.fn() };
+});
 
 const BASE = '/api/stats/equipes/team-1';
 const CHAMP = { id: 'champ-1', name: 'Championnat R1', season: '2026' };
@@ -57,7 +66,11 @@ function setup() {
         provide: MAT_DIALOG_DATA,
         useValue: { teamId: 'team-1', teamName: 'Seniors R1' },
       },
-      { provide: MatDialogRef, useValue: { close: vi.fn() } },
+      {
+        provide: MatDialogRef,
+        useValue: { close: vi.fn(), afterClosed: () => closed },
+      },
+      { provide: StatsEntryService, useValue: statsEntry },
     ],
   });
   const fixture = TestBed.createComponent(MatchingDialog);
@@ -71,9 +84,65 @@ function setup() {
   return { fixture, httpMock, el: fixture.nativeElement as HTMLElement };
 }
 
+function setupOn(championshipId: string) {
+  TestBed.configureTestingModule({
+    providers: [
+      provideHttpClient(),
+      provideHttpClientTesting(),
+      provideNoopAnimations(),
+      {
+        provide: MAT_DIALOG_DATA,
+        useValue: { teamId: 'team-1', teamName: 'Seniors R1', championshipId },
+      },
+      {
+        provide: MatDialogRef,
+        useValue: { close: vi.fn(), afterClosed: () => closed },
+      },
+      { provide: StatsEntryService, useValue: statsEntry },
+    ],
+  });
+  const fixture = TestBed.createComponent(MatchingDialog);
+  const httpMock = TestBed.inject(HttpTestingController);
+  fixture.detectChanges();
+  return { fixture, httpMock, el: fixture.nativeElement as HTMLElement };
+}
+
 const ROW_URL = `${BASE}/championnats/champ-1/rapprochements/row-1`;
 
 describe('MatchingDialog (rapprochement du coach)', () => {
+  it('relit l’entrée « Stats » du menu à la fermeture après un lien ou un défait, pas sans action', () => {
+    setup();
+    closed.next();
+    expect(statsEntry.reload).not.toHaveBeenCalled();
+    TestBed.resetTestingModule();
+    closed = new Subject<void>();
+
+    const { el, fixture, httpMock } = setup();
+    el.querySelector<HTMLButtonElement>(
+      '[data-testid="unlink-row-3"]',
+    )!.click();
+    const req = httpMock.expectOne(
+      `${BASE}/championnats/champ-1/rapprochements/row-3`,
+    );
+    req.flush({ ...MATCHING, matched: [] });
+    fixture.detectChanges();
+    closed.next();
+
+    expect(statsEntry.reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('ouvert sur un championnat (bureau), lit ses rapprochements sans demander la liste des championnats', () => {
+    const { fixture, httpMock, el } = setupOn('champ-1');
+    httpMock.expectNone(`${BASE}/championnats`);
+    httpMock
+      .expectOne(`${BASE}/championnats/champ-1/rapprochements`)
+      .flush(MATCHING);
+    fixture.detectChanges();
+
+    expect(el.textContent).toContain('Mikel Etcheberry');
+    httpMock.verify();
+  });
+
   it('affiche le titre, l’équipe, les trois zones avec leurs effectifs, sans sélecteur de championnat', () => {
     const { el } = setup();
     const text = el.textContent ?? '';

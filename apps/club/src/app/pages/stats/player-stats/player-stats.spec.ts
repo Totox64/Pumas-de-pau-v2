@@ -33,7 +33,10 @@ function dto(over: Partial<PlayerStatsDto> = {}): PlayerStatsDto {
     career: {
       batting: {
         columns: COLUMNS,
-        rows: [{ season: '2025', club: 'PAU', values: ['30'] }],
+        rows: [
+          { season: '2026', club: 'PAU', values: ['40'] },
+          { season: '2025', club: 'PAU', values: ['30'] },
+        ],
         totals: ['70'],
       },
     },
@@ -92,13 +95,22 @@ async function setup(
 }
 
 describe('PlayerStats', () => {
-  it('affiche Saison, Historique avec Total et Match par match', async () => {
-    const { el, text } = await setup(of(dto()));
+  it('affiche Saison et Historique avec Total ; Match par match au clic de la ligne de la saison', async () => {
+    const { el, text, harness } = await setup(of(dto()));
     expect(el.querySelector('h1')?.textContent).toContain('Peio Lasserre');
-    const headings = Array.from(el.querySelectorAll('h2')).map((h) =>
-      h.textContent?.trim(),
-    );
-    expect(headings).toEqual(['Saison 2026', 'Historique', 'Match par match']);
+    const headings = () =>
+      Array.from(el.querySelectorAll('h2')).map((h) => h.textContent?.trim());
+    expect(headings()).toEqual(['Saison 2026', 'Historique']);
+    expect(el.querySelectorAll('table').length).toBe(2);
+
+    el.querySelector<HTMLElement>('tbody tr.stat-table__row--toggle')!.click();
+    harness.detectChanges();
+
+    expect(headings()).toEqual([
+      'Saison 2026',
+      'Historique',
+      'Match par match',
+    ]);
     const tables = Array.from(el.querySelectorAll('table'));
     expect(tables.length).toBe(3);
     const heads = tables.map((t) =>
@@ -121,6 +133,73 @@ describe('PlayerStats', () => {
     expect(link?.getAttribute('target')).toBe('_blank');
     expect(link?.getAttribute('rel')).toBe('noopener noreferrer');
     expect(link?.getAttribute('href')).toBe('https://ffbs.wbsc.org/fr/p/1');
+  });
+
+  it('seules les lignes d’une saison avec un championnat suivi s’ouvrent ; recliquer referme', async () => {
+    const { el, harness, player } = await setup(of(dto()));
+    const career = el.querySelectorAll('table')[1];
+    const rows = career.querySelectorAll<HTMLElement>('tbody tr');
+    const toggle = rows[0].querySelector<HTMLButtonElement>('button');
+    expect(toggle?.textContent).toContain('2026');
+    expect(toggle?.getAttribute('aria-expanded')).toBe('false');
+    expect(rows[1].querySelector('button')).toBeNull();
+    expect(rows[1].classList).not.toContain('stat-table__row--toggle');
+
+    toggle!.click();
+    harness.detectChanges();
+    expect(toggle?.getAttribute('aria-expanded')).toBe('true');
+    expect(rows[0].classList).toContain('stat-table__row--selected');
+    expect(el.querySelectorAll('table').length).toBe(3);
+    expect(player).toHaveBeenCalledTimes(1);
+
+    rows[0].click();
+    harness.detectChanges();
+    expect(toggle?.getAttribute('aria-expanded')).toBe('false');
+    expect(el.querySelectorAll('table').length).toBe(2);
+  });
+
+  it('ouvre un championnat encore sans match : Match par match affiche « Aucun match »', async () => {
+    const { el, harness, text } = await setup(of(dto({ games: {} })));
+    el.querySelectorAll('table')[1]
+      .querySelector<HTMLElement>('tbody tr')!
+      .click();
+    harness.detectChanges();
+
+    expect(text()).toContain('Match par match');
+    expect(text()).toContain('Aucun match');
+    expect(el.querySelectorAll('table').length).toBe(2);
+  });
+
+  it('ouvre la ligne d’une autre saison sur son championnat suivi', async () => {
+    const { el, harness, player } = await setup(
+      of(
+        dto({
+          championships: [
+            { id: 'c1', name: 'Championnat R1', season: '2026' },
+            { id: 'c0', name: 'Championnat R2', season: '2025' },
+          ],
+        }),
+      ),
+    );
+    const rows = el
+      .querySelectorAll('table')[1]
+      .querySelectorAll<HTMLElement>('tbody tr');
+
+    rows[1].click();
+    harness.detectChanges();
+    await harness.fixture.whenStable();
+
+    expect(TestBed.inject(Router).url).toBe('/stats/joueur/u1?championnat=c0');
+    expect(player).toHaveBeenLastCalledWith('u1', {
+      championship: 'c0',
+      level: undefined,
+    });
+  });
+
+  it('place les pastilles de destination sous le nom du joueur', async () => {
+    const { el } = await setup(of(dto()));
+    const group = el.querySelector('[role="group"]');
+    expect(group?.closest('.page__summary')).not.toBeNull();
   });
 
   it('n’affiche Niveau que si le site en donne plusieurs, et recharge au changement', async () => {
@@ -155,7 +234,7 @@ describe('PlayerStats', () => {
     });
   });
 
-  it('présélectionne le championnat d’origine et affiche le fil Stats › équipe', async () => {
+  it('présélectionne le championnat d’origine, ouvre ses matchs et affiche le fil Stats › équipe', async () => {
     const { el, player } = await setup(
       of(
         dto({
@@ -173,6 +252,7 @@ describe('PlayerStats', () => {
       level: undefined,
     });
     expect(el.querySelector('mat-select')?.textContent).toContain('Coupe');
+    expect(el.textContent).toContain('Match par match');
     const crumbs = el.querySelector('nav')?.textContent?.replace(/\s+/g, ' ');
     expect(crumbs).toContain('Stats');
     expect(crumbs).toContain('Seniors R1 Baseball');

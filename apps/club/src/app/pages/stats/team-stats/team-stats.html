@@ -1,10 +1,13 @@
-<app-stats-destinations [active]="activeDestination()" />
 <app-page [heading]="heading()" [kicker]="'Stats'">
-  @if (dataAsOf(); as asOf) {
-  <span pageSummary class="team-stats__stale">
-    <mat-icon aria-hidden="true">schedule</mat-icon> {{ asOf }}
-  </span>
-  } @if (showChampionshipSelect()) {
+  <div pageSummary>
+    <app-stats-destinations [active]="activeDestination()" />
+    @if (dataAsOf(); as asOf) {
+    <span class="team-stats__stale">
+      <mat-icon aria-hidden="true">schedule</mat-icon> {{ asOf }}
+    </span>
+    }
+  </div>
+  @if (showChampionshipSelect()) {
   <mat-form-field
     pageActions
     class="team-stats__select"

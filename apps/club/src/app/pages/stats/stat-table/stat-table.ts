@@ -3,6 +3,7 @@ import {
   Component,
   computed,
   input,
+  output,
   signal,
 } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
@@ -27,12 +28,15 @@ export interface StatTableRow {
   readonly values: readonly string[];
   readonly highlight?: boolean;
   readonly sheet?: { readonly url: string; readonly label: string } | null;
+  /** Set on a row that toggles a detail: whether the detail is shown. */
+  readonly expanded?: boolean;
 }
 
 /**
  * One table per stat family (tabs Frappe / Lancer / Défense): sticky first
  * lead column, columns labelled by the site's abbreviation with its English
- * label as tooltip, highlighted rows, totals row, optional match-sheet link.
+ * label as tooltip, highlighted rows, totals row, optional match-sheet link,
+ * rows toggling a detail (their first cell is the keyboard button).
  */
 @Component({
   selector: 'app-stat-table',
@@ -48,6 +52,8 @@ export class StatTable {
     input.required<(family: StatFamily) => readonly StatTableRow[]>();
   readonly idPrefix = input.required<string>();
   readonly sheetHeader = input<string>();
+  /** A toggling row (one with `expanded`), clicked anywhere. */
+  readonly rowToggle = output<StatTableRow>();
 
   private readonly chosen = signal<string | null>(null);
 
@@ -75,5 +81,9 @@ export class StatTable {
 
   protected select(key: string): void {
     this.chosen.set(key);
+  }
+
+  protected toggle(row: StatTableRow): void {
+    if (row.expanded !== undefined) this.rowToggle.emit(row);
   }
 }

@@ -43,6 +43,15 @@
       <button
         mat-icon-button
         type="button"
+        aria-label="Rapprochement"
+        matTooltip="Rapprochement"
+        (click)="openMatchingDialog(championship)"
+      >
+        <mat-icon>link</mat-icon>
+      </button>
+      <button
+        mat-icon-button
+        type="button"
         aria-label="Retirer"
         matTooltip="Retirer"
         (click)="remove(championship)"

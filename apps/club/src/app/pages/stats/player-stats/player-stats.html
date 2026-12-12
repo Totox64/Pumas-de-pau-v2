@@ -1,10 +1,13 @@
-<app-stats-destinations [active]="activeDestination()" />
 <app-page [heading]="heading()" [kicker]="'Stats'" [breadcrumb]="breadcrumb()">
-  @if (dataAsOf(); as asOf) {
-  <span pageSummary class="player-stats__stale">
-    <mat-icon aria-hidden="true">schedule</mat-icon> {{ asOf }}
-  </span>
-  } @if (dto()?.federationUrl; as url) {
+  <div pageSummary>
+    <app-stats-destinations [active]="activeDestination()" />
+    @if (dataAsOf(); as asOf) {
+    <span class="player-stats__stale">
+      <mat-icon aria-hidden="true">schedule</mat-icon> {{ asOf }}
+    </span>
+    }
+  </div>
+  @if (dto()?.federationUrl; as url) {
   <a
     pageActions
     mat-button
@@ -62,6 +65,7 @@
         [leadHeaders]="['Saison', 'Club']"
         [rows]="careerRows"
         idPrefix="player-career"
+        (rowToggle)="toggleSeason($event)"
       />
     </section>
     } @if (hasGames()) {
@@ -75,7 +79,7 @@
             [value]="d.championshipId"
             (selectionChange)="changeChampionship($event.value)"
           >
-            @for (c of d.championships; track c.id) {
+            @for (c of seasonChampionships(); track c.id) {
             <mat-option [value]="c.id">{{ c.name }}</mat-option>
             }
           </mat-select>
@@ -84,6 +88,7 @@
         <p class="player-stats__championship">{{ name }}</p>
         }
       </div>
+      @if (hasGameRows()) {
       <app-stat-table
         [tables]="d.games"
         [leadHeaders]="['Date', 'Rencontre']"
@@ -91,6 +96,9 @@
         idPrefix="player-games"
         sheetHeader="Feuille de match"
       />
+      } @else {
+      <div class="player-stats__card"><strong>Aucun match</strong></div>
+      }
     </section>
     }
   </div>

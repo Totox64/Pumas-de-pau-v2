@@ -195,6 +195,12 @@ describe('TeamStats', () => {
     expect(TestBed.inject(Router).url).toBe('/access-denied');
   });
 
+  it('place les pastilles de destination sous le nom de l’équipe', async () => {
+    const { el } = await setup(of(dto()));
+    const group = el.querySelector('[role="group"]');
+    expect(group?.closest('.page__summary')).not.toBeNull();
+  });
+
   it('marque l’équipe active et recharge en passant à une autre équipe', async () => {
     const { el, team, harness } = await setup(of(dto()));
     expect(el.querySelector('a[aria-current="page"]')?.textContent).toContain(

@@ -56,14 +56,17 @@ championnats suivis reste supprimable : ils partent avec elle.
   qu'il n'y a qu'un candidat de chaque côté. Un compte n'a qu'une ligne par
   championnat, une ligne qu'un compte.
 - **Enregistré** : un rapprochement survit au départ du joueur de l'équipe ou à
-  la perte du rôle. Il disparaît quand le coach le défait, quand le championnat
-  n'est plus suivi ou quand le compte est supprimé.
-- **À la main**, par le **coach de l'équipe seul** (jamais le bureau :
-  l'effectif nominatif n'est lu que par les coachs, DF-006) : depuis l'effectif
-  (« Mes équipes » → bouton « Rapprochement »), un dialogue par championnat
-  suivi liste les lignes du site sans compte et les joueurs de l'effectif sans
-  ligne ; le coach **relie** ou **défait** un rapprochement. Un couple ligne-compte
-  défait n'est plus proposé automatiquement.
+  la perte du rôle. Il disparaît quand le coach ou le bureau le défait, quand le
+  championnat n'est plus suivi ou quand le compte est supprimé.
+- **À la main**, par le **coach de l'équipe** ou le **`bureau-admin`**, sur
+  toute équipe pour ce dernier (l'effectif publié sur le site n'est lu que pour
+  rapprocher, DF-006) : le coach part de l'effectif (« Mes équipes » → bouton
+  « Rapprochement »), le bureau du dialogue « Championnats suivis » d'une équipe
+  (bouton icône « Rapprochement » par championnat, qui ouvre le même dialogue
+  directement sur ce championnat). Le dialogue liste les lignes du site sans
+  compte et les joueurs de l'effectif sans ligne ; on **relie** ou **défait**
+  un rapprochement. Le bureau non coach ne lit toujours aucune page de stats.
+  Un couple ligne-compte défait n'est plus proposé automatiquement.
 - **Écriture retenue** : un lien manuel retient l'écriture du site (nom, prénom,
   année de naissance). Dans un championnat suivi plus tard par la même équipe,
   la même écriture retrouve le même compte, sans nouveau geste. Une écriture
@@ -83,23 +86,43 @@ championnats suivis reste supprimable : ils partent avec elle.
   sur la vitrine ni sur un endpoint public. Un compte hors périmètre et une page
   inexistante reçoivent le même 404. Le contrôle d'accès précède tout appel
   sortant.
-- **Entrée « Stats »** de la navigation, pour tout compte qui a au moins une
-  destination : ses propres stats (rôle `joueur`), celles de chacun de ses
-  enfants reliés qui sont `joueur`, la page de chaque équipe qu'il joue, coache
-  ou que joue un de ses enfants. `/stats` s'ouvre sur ses propres stats, sinon
-  sur le premier enfant joueur, sinon sur la première équipe, et on passe d'une
-  destination à l'autre sans quitter la page.
+- **Entrée « Stats »** de la navigation, visible seulement si
+  `GET /api/stats/destinations` renvoie au moins une destination (service
+  `StatsEntryService`, chargé une fois par compte coach, joueur ou parent d'un
+  enfant joueur, relu à la fermeture des dialogues « Championnats suivis » et
+  « Rapprochement » après un changement ; masquée pendant le chargement et en
+  cas d'échec). L'API ne
+  renvoie que : « soi » (rôle `joueur`) et chaque enfant joueur reliés, s'ils
+  sont rapprochés d'une ligne (n'importe quel championnat) ou jouent dans une
+  équipe qui suit au moins un championnat ; les équipes (jouées, coachées ou
+  jouées par un enfant) qui suivent au moins un championnat. `/stats` s'ouvre
+  sur ses propres stats, sinon sur le premier enfant joueur, sinon sur la
+  première équipe, et on passe d'une destination à l'autre sans quitter la
+  page. Les routes `/stats` restent protégées par le seul contrôle de rôle
+  (redirection) : une équipe sans championnat suivi garde sa page accessible
+  par URL. Les pastilles de destination (« Moi », enfants, équipes) se placent
+  sous le nom, dans le résumé de l'en-tête de page, sur la page joueur comme
+  sur la page équipe.
 
 ### Contenu des pages
 - **Page d'un joueur** : (1) **Saison** : totaux de la saison la plus récente
   jouée, par famille ; (2) **Historique** : une ligne par saison depuis que le
   site le suit, avec une ligne de totaux ; la colonne « Club » est le **code
   d'équipe fourni par le site** (ex. `PAU`) et peut désigner un autre club ;
-  (3) **Match par match** : une ligne par match du championnat suivi choisi
-  (celui d'où l'on vient, sinon le plus récent), avec un lien vers la feuille de
-  match. Saison et historique se lisent pour **un niveau à la fois** (le plus
-  récent par défaut, les autres au choix) : deux niveaux ne sont jamais
-  additionnés. Un lien « Voir sur le site de la fédération » ouvre la fiche
+  (3) **Match par match** : bloc **fermé par défaut**, une ligne par match du
+  championnat suivi choisi, avec un lien vers la feuille de match (« Aucun
+  match » quand le championnat n'en a pas encore). Il s'ouvre
+  au clic (ou au clavier : la saison de la première cellule est un bouton
+  `aria-expanded`) sur une ligne de l'Historique dont la saison a un
+  championnat suivi ; les autres lignes ne sont pas cliquables ; recliquer la
+  ligne ouverte referme le bloc. Si la saison cliquée n'est pas celle du
+  championnat affiché, la page recharge sur le premier championnat suivi de
+  cette saison (`?championnat=`). Le sélecteur « Championnat » du bloc ne
+  propose que les championnats de la saison ouverte. Arrivé avec
+  `?championnat=` dans l'adresse (lien depuis la page d'équipe), le bloc est
+  ouvert d'emblée. Changer de joueur referme le bloc. Saison et historique se
+  lisent pour **un niveau à la fois** (le plus récent par défaut, les autres au
+  choix) : deux niveaux ne sont jamais additionnés. Un lien « Voir sur le site de la fédération » ouvre la fiche
   carrière dans un nouvel onglet. Les colonnes sont celles du site, sous leurs
   abréviations (AB, R, H, AVG, ERA, IP…).
 - **Page d'une équipe**, pour un championnat suivi (le plus récent par défaut) :
@@ -162,7 +185,8 @@ championnats suivis reste supprimable : ils partent avec elle.
   joueur ou de l'équipe.
 - **Bureau** (`bureau-admin`) : écran des équipes (référentiel) → icône
   « Championnats suivis » d'une équipe → coller l'adresse → « Ajouter » ;
-  corbeille pour retirer.
+  corbeille pour retirer ; icône « Rapprochement » (link) d'un championnat →
+  relier ou défaire des rapprochements.
 - **Coach** : « Mes équipes » → effectif → « Rapprochement » → relier une ligne
   du site à un joueur de l'effectif, ou défaire un rapprochement.
 - **API** (toutes derrière `requireAuth` sauf indication, `no-store`) :
@@ -171,7 +195,8 @@ championnats suivis reste supprimable : ils partent avec elle.
     `niveau`)
   - `GET /api/stats/equipes/:teamId` (paramètre facultatif `championnat`) et
     `GET /api/stats/equipes/:teamId/championnats`
-  - coach de l'équipe : `GET /api/stats/equipes/:teamId/championnats/:championshipId/rapprochements`,
+  - coach de l'équipe ou `bureau-admin` (404 sinon, contrôle avant toute
+    lecture) : `GET /api/stats/equipes/:teamId/championnats/:championshipId/rapprochements`,
     `PUT …/rapprochements/:siteRowId` (corps `{ userId }` ; 400 si le compte
     n'est pas joueur de l'équipe, 404 ligne introuvable, 409 déjà rapproché) et
     `DELETE …/rapprochements/:siteRowId` ; 502 si l'effectif du site est
@@ -195,13 +220,14 @@ championnats suivis reste supprimable : ils partent avec elle.
   depuis les adresses IP Cloudflare d'un Worker déployé** : un blocage se
   verrait comme « Statistiques indisponibles ».
 - Les copies d'effectif gardent des noms de personnes sans compte (lus par les
-  seuls coachs de l'équipe dans l'outil de rapprochement, jamais montrés aux
-  membres), conservés 30 jours au plus.
+  coachs de l'équipe et le bureau, dans le seul outil de rapprochement, jamais
+  montrés aux membres), conservés 30 jours au plus.
 - Jeux d'essai : réponses réelles du site (baseball et softball) capturées le
   2026-12-11 puis anonymisées, dans `apps/api/src/federation-stats/fixtures/`
   (voir son `README.md`) ; dossier exclu de Prettier.
 - Politique de confidentialité de la vitrine mise à jour (nouvelle source,
-  copie de 30 jours au plus).
+  copie de 30 jours au plus ; l'effectif publié sur le site est lu par les
+  coachs de l'équipe et le bureau, pour rapprocher).
 
 ## Références
 - Migration : `migrations/0024_player_stats.sql` (`followed_championships`,
@@ -217,7 +243,7 @@ championnats suivis reste supprimable : ils partent avec elle.
 - Front : `apps/club/src/app/pages/stats/` (`stats-landing.guard`,
   `stats-destinations`, `stats-empty`, `player-stats`, `team-stats`,
   `stat-table`), `apps/club/src/app/core/stats/` (`stats.service.ts`,
-  `stats-format.ts`),
+  `stats-entry.service.ts`, `stats-format.ts`),
   `apps/club/src/app/pages/reference-data/roster/matching-dialog.*`,
   `apps/club/src/app/pages/reference-data/teams/followed-championships-dialog.*`,
   `apps/club/src/app/app.routes.ts`, `apps/club/src/app/core/auth/access.ts`
@@ -229,4 +255,4 @@ championnats suivis reste supprimable : ils partent avec elle.
 - Décisions : DF-025, DF-006, DF-021, DT-073, DT-006, DT-004, DT-039.
 
 ## Dernière mise à jour
-2026-12-11
+2026-12-12

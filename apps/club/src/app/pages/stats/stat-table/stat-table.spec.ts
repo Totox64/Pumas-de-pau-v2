@@ -122,4 +122,40 @@ describe('StatTable', () => {
     );
     expect(el.querySelectorAll('tbody a[target="_blank"]').length).toBe(1);
   });
+
+  it('une ligne dépliable porte un bouton aria-expanded et émet sa clé au clic, n’importe où sur la ligne', () => {
+    TestBed.configureTestingModule({ providers: [provideRouter([])] });
+    const fixture = TestBed.createComponent(StatTable);
+    fixture.componentRef.setInput('tables', TABLES);
+    fixture.componentRef.setInput('leadHeaders', ['Saison', 'Club']);
+    fixture.componentRef.setInput('rows', () => [
+      {
+        key: '2026',
+        lead: [{ text: '2026' }, { text: 'PAU' }],
+        values: ['1', '2'],
+        expanded: true,
+      },
+      { key: '2025', lead: [{ text: '2025' }, { text: 'PAU' }], values: [] },
+    ]);
+    fixture.componentRef.setInput('idPrefix', 'st');
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    const toggled: string[] = [];
+    fixture.componentInstance.rowToggle.subscribe((row) =>
+      toggled.push(row.key),
+    );
+    const rows = el.querySelectorAll<HTMLElement>('tbody tr');
+
+    const button = rows[0].querySelector<HTMLButtonElement>('button')!;
+    expect(button.textContent?.trim()).toBe('2026');
+    expect(button.getAttribute('aria-expanded')).toBe('true');
+    expect(rows[0].classList).toContain('stat-table__row--selected');
+    expect(rows[1].querySelector('button')).toBeNull();
+
+    button.click();
+    rows[0].querySelectorAll('td')[2].click();
+    rows[1].click();
+
+    expect(toggled).toEqual(['2026', '2026']);
+  });
 });

@@ -1,3 +1,4 @@
+import { BreakpointObserver, Breakpoints } from '@angular/cdk/layout';
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -16,12 +17,14 @@ import {
   type FollowedChampionshipDto,
   type TeamDto,
 } from '@pumas/shared-contracts';
-import { filter } from 'rxjs';
+import { filter, map } from 'rxjs';
 import { apiErrorCode } from '../../../core/http/api-error';
+import { StatsEntryService } from '../../../core/stats/stats-entry.service';
 import { ReferentielService } from '../../../core/referentiel/referentiel.service';
 import { openConfirmDialog } from '../../../shared/dialog/confirm-dialog';
 import { frameDialogConfig } from '../../../shared/dialog/dialog-config';
 import { DialogFrame } from '../../../shared/dialog/dialog-frame';
+import { openMatching } from '../roster/matching-dialog';
 
 export interface FollowedChampionshipsDialogData {
   readonly team: TeamDto;
@@ -37,9 +40,10 @@ function bySeasonDesc(
 
 /**
  * Bureau dialog of the Équipes screen: follows a championship of the team by
- * the address of its team page on the federation site, and removes followed
- * ones (after a confirmation). Closing, by whichever way, returns the updated
- * list so the screen's count badge follows.
+ * the address of its team page on the federation site, opens the matching of
+ * a followed one, and removes followed ones (after a confirmation). Closing,
+ * by whichever way, returns the updated list so the screen's count badge
+ * follows.
  */
 @Component({
   selector: 'app-followed-championships-dialog',
@@ -65,10 +69,17 @@ export class FollowedChampionshipsDialog {
     inject<MatDialogRef<FollowedChampionshipsDialog>>(MatDialogRef);
   private readonly referenceData = inject(ReferentielService);
   private readonly dialog = inject(MatDialog);
-
-  protected readonly championships = signal(
-    bySeasonDesc(this.data.championships),
+  private readonly statsEntry = inject(StatsEntryService);
+  /** Below 960 px (shell compact format): the matching opens full screen. */
+  private readonly isCompact = toSignal(
+    inject(BreakpointObserver)
+      .observe([Breakpoints.XSmall, Breakpoints.Small])
+      .pipe(map((result) => result.matches)),
+    { initialValue: false },
   );
+
+  private readonly initial = bySeasonDesc(this.data.championships);
+  protected readonly championships = signal(this.initial);
   protected readonly reading = signal(false);
   protected readonly errorMessage = signal<string | null>(null);
   protected readonly url = new FormControl('', { nonNullable: true });
@@ -110,6 +121,14 @@ export class FollowedChampionshipsDialog {
       });
   }
 
+  protected openMatchingDialog(championship: FollowedChampionshipDto): void {
+    openMatching(this.dialog, this.isCompact(), {
+      teamId: this.data.team.id,
+      teamName: this.data.team.name,
+      championshipId: championship.id,
+    });
+  }
+
   protected remove(championship: FollowedChampionshipDto): void {
     openConfirmDialog(this.dialog, {
       tone: 'danger',
@@ -130,6 +149,9 @@ export class FollowedChampionshipsDialog {
   }
 
   protected close(): void {
+    // A followed championship added or removed may change the « Stats » menu
+    // entry of an account that is also coach or player of the team.
+    if (this.championships() !== this.initial) this.statsEntry.reload();
     this.ref.close(this.championships());
   }
 

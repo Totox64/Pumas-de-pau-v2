@@ -55,27 +55,48 @@ export async function canSeePlayer(
   return [...matching].some((teamId) => visible.has(teamId));
 }
 
-/** Pages the caller can open: themself, their player children, their teams. */
+/**
+ * Pages the caller can open and that may hold stats: themself and their
+ * player children when linked to a site row or playing in a team that follows
+ * a championship, and their teams that follow one. Empty: no « Stats » entry.
+ */
 export async function statsDestinations(
   db: D1Database,
   session: SessionData,
   access: CallerAccess,
 ): Promise<StatsDestinationDto[]> {
+  const repository = new StatsRepository(db);
+  const self = hasRole(session.roles, 'joueur') ? [session.userId] : [];
+  const players = [...self, ...access.children.map((c) => c.id)];
+  const [following, matched] = await Promise.all([
+    repository.teamIdsFollowing([...visibleTeamIds(access)]),
+    repository.userIdsMatched(players),
+  ]);
+  const hasStats = (userId: string, playedTeamIds: ReadonlySet<string>) =>
+    matched.has(userId) || [...playedTeamIds].some((t) => following.has(t));
+  const showSelf =
+    self.length > 0 && hasStats(session.userId, access.playedTeamIds);
+  const children = access.children.filter((c) =>
+    hasStats(c.id, c.playedTeamIds),
+  );
   const [users, teamNames] = await Promise.all([
-    new UserRepository(db).findByIds(access.children.map((c) => c.id)),
-    new TeamRepository(db).namesByIds([...visibleTeamIds(access)]),
+    new UserRepository(db).findByIds([
+      ...(showSelf ? [session.userId] : []),
+      ...children.map((c) => c.id),
+    ]),
+    new TeamRepository(db).namesByIds([...following]),
   ]);
   const usersById = new Map(users.map((u) => [u.id, u]));
   const destinations: StatsDestinationDto[] = [];
-  if (hasRole(session.roles, 'joueur')) {
-    const self = (await new UserRepository(db).findByIds([session.userId]))[0];
+  if (showSelf) {
+    const record = usersById.get(session.userId);
     destinations.push({
       kind: 'self',
       id: session.userId,
-      label: self ? `${self.firstName} ${self.lastName}` : '',
+      label: record ? `${record.firstName} ${record.lastName}` : '',
     });
   }
-  for (const child of access.children) {
+  for (const child of children) {
     const record = usersById.get(child.id);
     if (!record) continue;
     destinations.push({

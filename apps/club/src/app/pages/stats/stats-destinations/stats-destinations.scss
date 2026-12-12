@@ -3,9 +3,8 @@
 }
 .destinations {
   overflow-x: auto;
-  margin: 0 calc(-1 * var(--space-4));
+  margin: var(--space-3) calc(-1 * var(--space-4)) 0;
   padding: 0 var(--space-4);
-  margin-block-end: var(--space-6);
 }
 .destinations__row {
   display: flex;
@@ -49,7 +48,7 @@
 @media (min-width: 768px) {
   .destinations {
     overflow: visible;
-    margin: 0 0 40px;
+    margin: var(--space-3) 0 0;
     padding: 0;
   }
   .destinations__row {

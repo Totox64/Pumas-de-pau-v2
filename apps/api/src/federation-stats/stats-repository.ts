@@ -144,6 +144,19 @@ export class StatsRepository {
     return results.map(toChampionship);
   }
 
+  /** Among `teamIds`, the teams that follow at least one championship. */
+  async teamIdsFollowing(teamIds: readonly string[]): Promise<Set<string>> {
+    if (teamIds.length === 0) return new Set();
+    const { results } = await this.db
+      .prepare(
+        `SELECT DISTINCT team_id FROM followed_championships
+          WHERE team_id IN (SELECT value FROM json_each(?))`,
+      )
+      .bind(JSON.stringify(teamIds))
+      .all<{ team_id: string }>();
+    return new Set(results.map((r) => r.team_id));
+  }
+
   /** `'duplicate'`: the team already follows this `(event, site team)`. */
   async insertChampionship(
     r: FollowedChampionshipRecord,
@@ -411,6 +424,19 @@ export class StatsRepository {
       )
       .bind(globalPlayerId, championshipId, siteRowId)
       .run();
+  }
+
+  /** Among `userIds`, the accounts linked to at least one site row. */
+  async userIdsMatched(userIds: readonly string[]): Promise<Set<string>> {
+    if (userIds.length === 0) return new Set();
+    const { results } = await this.db
+      .prepare(
+        `SELECT DISTINCT user_id FROM site_player_matches
+          WHERE user_id IN (SELECT value FROM json_each(?))`,
+      )
+      .bind(JSON.stringify(userIds))
+      .all<{ user_id: string }>();
+    return new Set(results.map((r) => r.user_id));
   }
 
   /** Teams for which the account is linked to a site row. */

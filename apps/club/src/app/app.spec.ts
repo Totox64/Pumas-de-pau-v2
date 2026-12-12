@@ -20,6 +20,8 @@ import { PageTitleStrategy } from './core/navigation/page-title.strategy';
 import { InstallationService } from './core/pwa/installation.service';
 import type { Plateforme } from './core/pwa/plateforme';
 import { CoachedTeamsService } from './core/teams/coached-teams.service';
+import { StatsEntryService } from './core/stats/stats-entry.service';
+import { canSeeStats } from './core/auth/access';
 
 /**
  * Fake `BreakpointObserver`: drives the compact layout (< 960 px) without
@@ -143,6 +145,8 @@ interface ShellOptions {
   installed?: boolean;
   /** The coach's only coached team (`singleTeam` of `CoachedTeamsService`). */
   singleTeam?: EventTeamDto | null;
+  /** The account has a stats destination (`StatsEntryService`). */
+  hasStats?: boolean;
 }
 
 function configureShell({
@@ -153,6 +157,7 @@ function configureShell({
   platform = 'autre',
   installed = false,
   singleTeam = null,
+  hasStats = true,
 }: ShellOptions = {}) {
   const breakpoints = new FakeBreakpointObserver(compact);
   const auth = new FakeAuthService();
@@ -177,6 +182,14 @@ function configureShell({
       {
         provide: CoachedTeamsService,
         useValue: { singleTeam: signal(singleTeam) },
+      },
+      {
+        provide: StatsEntryService,
+        useValue: {
+          available: computed(
+            () => hasStats && canSeeStats(auth.currentUser()),
+          ),
+        },
       },
     ],
   });
@@ -909,6 +922,19 @@ describe.each([
       for (const user of [OFFICIAL, ADMIN, null]) {
         TestBed.resetTestingModule();
         configureShell({ compact, user });
+        const fixture = await render();
+        expect(q(fixture, '[data-testid="nav-stats"]')).toBeFalsy();
+      }
+    });
+
+    it('cache Stats au coach, au joueur et au parent sans page de stats (aucun championnat suivi)', async () => {
+      for (const user of [
+        COACH,
+        { ...BASE, id: 'u8', email: 'joueur@pumas.fr', roles: ['joueur'] },
+        { ...NO_ROLE, parentOfPlayer: true },
+      ] satisfies UserDto[]) {
+        TestBed.resetTestingModule();
+        configureShell({ compact, user, hasStats: false });
         const fixture = await render();
         expect(q(fixture, '[data-testid="nav-stats"]')).toBeFalsy();
       }

@@ -1369,7 +1369,7 @@ courant**, pas l'historique du raisonnement.
   (`@error`) ; échec de déconnexion signalé dans la zone compte.
 
 ### [DT-073] Relais du site de la fédération : lecture à la demande, copie en D1
-- 2026-12-11 · actée · liens : DF-006, DF-025, DT-004, DT-006, DT-011, DT-027 · arbitrage humain
+- 2026-12-11 · actée (révisée 2026-12-12) · liens : DF-006, DF-025, DT-004, DT-006, DT-011, DT-027 · arbitrage humain
 - **Décision** : module `apps/api/src/federation-stats/` ; appels vers le seul `ffbs.wbsc.org` (pages HTML
   d'équipe et de joueur, points d'accès JSON publics : voir `wbsc-client.ts`), bornés à 5 s et 2 Mo, sans
   suivre de redirection, User-Agent au nom du club ; liens gardés seulement en `https` vers
@@ -1387,7 +1387,8 @@ courant**, pas l'historique du raisonnement.
 - **Impact** : accès non documenté, sans engagement, conditions d'utilisation non vérifiées : le site peut
   changer ou fermer sans prévenir (« Données du… », puis « Statistiques indisponibles », trace serveur) ;
   jamais de lecture planifiée ni en masse ; les copies d'effectif gardent des noms sans compte, lus par le
-  seul outil du coach ; les copies d'un compte (carrière) survivent à la suppression d'une équipe.
+  seul outil de rapprochement (coach, `bureau-admin`) ; les copies d'un compte (carrière) survivent à la
+  suppression d'une équipe.
 
 ---
 

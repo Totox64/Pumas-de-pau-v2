@@ -50,10 +50,23 @@
       </thead>
       <tbody>
         @for (row of body(); track row.key) {
-        <tr [class.stat-table__row--highlight]="row.highlight">
+        <tr
+          [class.stat-table__row--highlight]="row.highlight"
+          [class.stat-table__row--toggle]="row.expanded !== undefined"
+          [class.stat-table__row--selected]="row.expanded"
+          (click)="toggle(row)"
+        >
           @for (cell of row.lead; track $index) {
           <td class="stat-table__lead" [class.stat-table__stick]="$first">
-            @if (cell.link; as link) {
+            @if ($first && row.expanded !== undefined) {
+            <button
+              type="button"
+              class="stat-table__toggle"
+              [attr.aria-expanded]="row.expanded"
+            >
+              {{ cell.text }}
+            </button>
+            } @else if (cell.link; as link) {
             <a
               class="stat-table__link"
               [routerLink]="link.commands"
