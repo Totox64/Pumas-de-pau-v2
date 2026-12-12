@@ -44,8 +44,8 @@ type Loaded =
 
 /**
  * `/stats/joueur/:userId`: one account's season and history; a history row
- * of a season with a followed championship opens its match by match (open
- * on arrival when the URL names a championship).
+ * of a season with a followed championship opens its match by match, closed
+ * on arrival (a championship named by the URL is only preselected).
  */
 @Component({
   selector: 'app-player-stats',
@@ -145,7 +145,7 @@ export class PlayerStats {
   /** Match by match shown; reset when another account is shown. */
   private readonly gamesOpen = linkedSignal({
     source: () => this.userId().get('userId'),
-    computation: () => this.route.snapshot.queryParamMap.has('championnat'),
+    computation: () => false,
   });
   /** The championship the match by match is read from. */
   private readonly championship = computed(() => {

@@ -183,6 +183,10 @@ describe('PlayerStats', () => {
       ),
       '/stats/joueur/u1?championnat=c1',
     );
+    el.querySelectorAll('table')[1]
+      .querySelector<HTMLElement>('tbody tr')!
+      .click();
+    harness.detectChanges();
     expect(el.textContent).toContain('Match par match');
 
     el.querySelector<HTMLElement>('mat-select')!.click();
@@ -266,8 +270,8 @@ describe('PlayerStats', () => {
     });
   });
 
-  it('présélectionne le championnat d’origine, ouvre ses matchs et affiche le fil Stats › équipe', async () => {
-    const { el, player } = await setup(
+  it('arrivé depuis une équipe : match par match fermé, puis ouvert sur le championnat d’origine ; fil Stats › équipe', async () => {
+    const { el, player, harness } = await setup(
       of(
         dto({
           championships: [
@@ -277,14 +281,23 @@ describe('PlayerStats', () => {
           championshipId: 'c2',
         }),
       ),
-      '/stats/joueur/u1?equipe=t1&championnat=c2',
+      '/stats/joueur/c9?equipe=t1&championnat=c2',
     );
-    expect(player).toHaveBeenCalledWith('u1', {
+    expect(player).toHaveBeenCalledWith('c9', {
       championship: 'c2',
       level: undefined,
     });
-    expect(el.querySelector('mat-select')?.textContent).toContain('Coupe');
+    expect(el.textContent).not.toContain('Match par match');
+
+    el.querySelectorAll('table')[1]
+      .querySelector<HTMLElement>('tbody tr')!
+      .click();
+    harness.detectChanges();
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+
     expect(el.textContent).toContain('Match par match');
+    expect(el.querySelector('mat-select')?.textContent).toContain('Coupe');
     const crumbs = el.querySelector('nav')?.textContent?.replace(/\s+/g, ' ');
     expect(crumbs).toContain('Stats');
     expect(crumbs).toContain('Seniors R1 Baseball');
@@ -364,6 +377,21 @@ describe('PlayerStats', () => {
     expect(el.querySelector('[role="group"]')).toBeNull();
     expect(el.querySelector('nav')).toBeNull();
     expect(text()).toContain('Saison 2026');
+  });
+
+  it('referme le match par match en passant à un autre joueur', async () => {
+    const { el, harness } = await setup(of(dto()));
+    el.querySelectorAll('table')[1]
+      .querySelector<HTMLElement>('tbody tr')!
+      .click();
+    harness.detectChanges();
+    expect(el.textContent).toContain('Match par match');
+
+    await harness.navigateByUrl('/stats/joueur/c9?championnat=c1');
+    harness.detectChanges();
+
+    expect(el.textContent).toContain('Historique');
+    expect(el.textContent).not.toContain('Match par match');
   });
 
   it('repasse par « Chargement… » en changeant de joueur', async () => {

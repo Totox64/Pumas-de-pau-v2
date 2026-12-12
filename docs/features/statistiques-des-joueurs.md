@@ -118,9 +118,9 @@ championnats suivis reste supprimable : ils partent avec elle.
   ligne ouverte referme le bloc. Si la saison cliquée n'est pas celle du
   championnat affiché, la page recharge sur le premier championnat suivi de
   cette saison (`?championnat=`). Le sélecteur « Championnat » du bloc ne
-  propose que les championnats de la saison ouverte. Arrivé avec
-  `?championnat=` dans l'adresse (lien depuis la page d'équipe), le bloc est
-  ouvert d'emblée. Changer de joueur ou de niveau referme le bloc. Saison et
+  propose que les championnats de la saison ouverte. Un `?championnat=` dans
+  l'adresse (lien depuis la page d'équipe) ne fait que présélectionner ce
+  championnat. Changer de joueur ou de niveau referme le bloc. Saison et
   historique se lisent pour **un niveau à la fois** (le plus récent par
   défaut, les autres au choix) : deux niveaux ne sont jamais additionnés. Un
   lien « Voir sur le site de la fédération » ouvre la fiche carrière dans un
