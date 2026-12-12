@@ -114,7 +114,7 @@ describe('parseTeamPage', () => {
         ['376624', 'Enzo', 'LACAZE--SOUBIRON'],
         ['310132', 'Malo', 'SARRAILH CAZAUX'],
       ],
-      coaches: ['CAMDEBORDE'],
+      coachNamesInRoster: ['MOUTET'],
     },
     {
       file: 'team-softball.html',
@@ -129,7 +129,7 @@ describe('parseTeamPage', () => {
         ['394549', 'Maelle', 'SICRE'],
         ['349427', 'Élise', 'Hiriart'],
       ],
-      coaches: ['BORDENAVE', 'DUFAU', 'UHART', 'LOUSTAU'],
+      coachNamesInRoster: ['UHART', 'LOUSTAU'],
     },
   ])(
     'lit nom du championnat, équipe, saison et effectif ($file)',
@@ -140,7 +140,7 @@ describe('parseTeamPage', () => {
       first,
       second,
       others,
-      coaches,
+      coachNamesInRoster,
     }) => {
       const page = parseTeamPage(fixture(file));
       expect(page).toMatchObject({
@@ -165,11 +165,10 @@ describe('parseTeamPage', () => {
           page.roster.find((r) => r.siteRowId === siteRowId),
         ).toMatchObject({ firstName, lastName });
       }
-      // Coaches who also play appear once: the coaches table is not read.
-      for (const coach of coaches) {
-        expect(
-          page.roster.filter((r) => r.lastName === coach).length,
-        ).toBeLessThanOrEqual(1);
+      // A roster name shared with a coach appears once: the coaches table is
+      // not read.
+      for (const coach of coachNamesInRoster) {
+        expect(page.roster.filter((r) => r.lastName === coach)).toHaveLength(1);
       }
     },
   );

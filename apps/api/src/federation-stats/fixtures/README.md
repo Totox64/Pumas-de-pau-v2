@@ -45,18 +45,20 @@ frappent, lancent et défendent : les trois familles ont des lignes, sauf dans
   postes redistribués, maillots tirés en softball (le site affiche `0`
   partout en baseball). L'effectif est trié par nom, comme sur le site.
 - Personnes nommées par les tests (`309671`, `376624`, `310132`, `337582`,
-  `314672`, `360660` en baseball ; `308173`, `342519`, `327183`, `310902`,
-  `395895`, `394549`, `349427`, `300723` en softball ; `392483` NOGARO Gabin
-  d'une autre équipe) : nom et graphie choisis pour les règles de
+  `314672` en baseball ; `308173`, `342519`, `310902`, `395895`, `394549`,
+  `349427` en softball) : nom et graphie choisis pour les règles de
   rapprochement (casse, double tiret, espace, accents), années fixées pour les
   tests ; par rapport à l'historique git, postes différents, maillots
   différents en softball, années à plus de 3 ans. Imposés par les tests :
-  `309671` et `308173` lancent, `360660` ne lance pas, `392483` reste dans
-  l'équipe `42014` et `314062` (personne inventée, sous un autre nom que dans
-  l'historique) dans `42020`.
-- Encadrement : entraîneurs inventés, rôles redistribués ; une joueuse de
-  l'effectif softball dont les tests ne figent aucune valeur est aussi
-  entraîneuse.
+  `309671` et `308173` lancent, `360660` (ligne de
+  `career-baseball-no-pitching.json`) ne lance pas, `NOGARO` (`392483`, équipe
+  `42014`) figure dans les trois familles du championnat baseball, `314062`
+  (personne inventée, sous un autre nom que dans l'historique) reste dans
+  l'équipe `42020`.
+- Encadrement : entraîneurs inventés, rôles redistribués ; dans chaque
+  effectif, une personne dont les tests ne figent aucune statistique est
+  aussi entraîneur, et un autre entraîneur porte le nom d'une autre personne
+  de l'effectif softball (`UHART`).
 - Calendriers des pages d'équipe : rencontres (codes d'équipes) gardées,
   ordre, numéros `#n`, dates, scores et numéros de feuille de match
   fabriqués ; deux matchs par jour. Ils ne sont pas croisés avec le match
@@ -89,11 +91,8 @@ frappent, lancent et défendent : les trois familles ont des lignes, sauf dans
 - Le générateur et sa graine ne sont pas dans le dépôt. Une nouvelle capture
   passe par le même traitement avant tout commit.
 - Historique : les versions de ce dossier antérieures à ces données, dans
-  l'historique git de la PR #92, sont des captures réelles sous des noms
-  fictifs, rattachables aux personnes via le site en ligne : statistiques,
-  maillots, postes, ordre et numéros de feuille de match réels, années de
-  naissance décalées de 1 à 3 ans (mineurs compris). Risque accepté
-  (DT-074).
+  l'historique git de la PR #92, sont des captures réelles pseudonymisées,
+  rattachables via le site. Risque accepté (DT-074).
 
 ## Où lire `fedId`, `eventId` et le niveau
 
@@ -137,7 +136,7 @@ il ne fait pas partie de l'effectif.
 | lignes d'effectif | 23 | 17 |
 | ligne 1 (`siteRowId`, prénom, nom, année) | `398665`, `Adrien`, `ALDAY`, `2009` | `342519`, `Zoé`, `Abadie`, `2008` |
 | ligne 2 | `314672`, `Hugo`, `ARRIBAS-LOPEZ`, `1983` | `359907`, `Estelle`, `BARRERE`, `1988` |
-| entraîneurs (hors effectif) | `CAMDEBORDE Clément` | `BORDENAVE Yuna`, `DUFAU Salomé`, `UHART Margaux`, `LOUSTAU Ainhoa`, `LOUSTAU Maialen` (aussi joueuse) |
+| entraîneurs (second tableau) | `MOUTET Hugues` (aussi joueur) | `BORDENAVE Yuna`, `DUFAU Salomé`, `UHART Margaux`, `LOUSTAU Ainhoa`, `LOUSTAU Maialen` (aussi joueuse) |
 | `fedId`, `eventId`, `level` | `null` | `null` |
 
 Lignes utiles au rapprochement (effectif → compte plausible) :

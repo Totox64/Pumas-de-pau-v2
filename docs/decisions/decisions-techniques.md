@@ -1231,13 +1231,13 @@ courant**, pas l'historique du raisonnement.
   ses notifications, affichées ou à venir, restent actionnables tant que nul ne s'y reconnecte.
 
 ### [DT-066] Dépôt public
-- 2026-11-29 · actée (révisée 2026-12-05) · liens : DT-020, DT-025, DT-033, DT-054, DT-067, DT-074 · arbitrage humain
+- 2026-11-29 · actée (révisée 2026-12-12) · liens : DT-020, DT-025, DT-033, DT-054, DT-067, DT-074 · arbitrage humain
 - **Décision** : dépôt public, historique tel quel, tous droits réservés (`UNLICENSED`, `README.md`).
   Règles : aucun secret ni donnée personnelle réelle dans le dépôt, les journaux ou les artefacts
-  (adresses de test en domaine d'exemple, pas d'artefact de plan, Claude en sortie discrète) ; seuls
-  Claude et les associations `OWNER`, `MEMBER`, `COLLABORATOR` comptent pour la review et déclenchent
-  `claude.yml` ; les PR de fork ne sont ni reviewées, ni déployées, ni mergées ; cache Nx écrit
-  par `affected` et `verify` sur `main` seulement.
+  (adresses de test en domaine d'exemple, pas d'artefact de plan, Claude en sortie discrète ; exception
+  acceptée : historique de la PR #92, DT-074) ; seuls Claude et les associations `OWNER`, `MEMBER`,
+  `COLLABORATOR` comptent pour la review et déclenchent `claude.yml` ; les PR de fork ne sont ni
+  reviewées, ni déployées, ni mergées ; cache Nx écrit par `affected` et `verify` sur `main` seulement.
 - **Pourquoi** : le quota de 2 000 minutes Actions du mois était atteint le 2026-11-29 ; les minutes
   sont illimitées en dépôt public.
 - **Écarté** : regrouper les jobs (pipelines plus lents) ; payer (coût récurrent) ; runner
@@ -1402,9 +1402,8 @@ courant**, pas l'historique du raisonnement.
   écrits à la main (perte de la forme réelle du site) ; réécriture de l'historique de la PR #92.
 - **Impact** : une nouvelle capture passe par le même traitement ; dette : le générateur et sa graine
   restent hors du dépôt, le `README.md` du dossier en tient lieu de spécification. Les anciennes versions
-  du dossier, dans l'historique de la PR #92, sont des captures réelles sous des noms fictifs, rattachables
-  via le site (statistiques, maillots, postes, ordre, feuilles de match réels, années décalées de 1 à 3 ans,
-  mineurs compris) : risque accepté.
+  du dossier, dans l'historique de la PR #92, sont des captures réelles pseudonymisées (mineurs compris),
+  rattachables via le site : risque accepté.
 
 ---
 
