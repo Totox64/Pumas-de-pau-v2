@@ -947,8 +947,8 @@ describe('EventDialog — officiels', () => {
     );
     expect(el.querySelector('[data-testid="officials-panel"]')).toBeNull();
     expect(
-      el.querySelector('[data-testid="officials-locked"]')?.textContent,
-    ).toContain('La liste des officiels est verrouillée');
+      el.querySelector('[data-testid="officials-locked"]')?.textContent?.trim(),
+    ).toBe('Liste des officiels verrouillée : type et suppression bloqués.');
     expect(c['form'].controls.type.disabled).toBe(true);
     await openDialogMenu(fixture);
     const remove = dialogMenuItem('delete');
@@ -1034,13 +1034,10 @@ describe('EventDialog — volet officiels (DF-010)', () => {
     ).click();
   }
 
-  it('coach, création d’un match : pas de panneau officiels, ligne d’information, officials absent du POST', () => {
+  it('coach, création d’un match : pas de panneau officiels, officials absent du POST', () => {
     const { c, fixture, el, http } = setup({}, ['coach']);
     pickType(fixture, c, 'match');
     expect(el.querySelector('[data-testid="officials-panel"]')).toBeNull();
-    expect(
-      el.querySelector('[data-testid="officials-pending-hint"]')?.textContent,
-    ).toContain('sera proposé à l’admin officiels pour validation');
     save(fixture);
     const req = http.expectOne('/api/events');
     expect(req.request.body.type).toBe('match');
@@ -1058,7 +1055,27 @@ describe('EventDialog — volet officiels (DF-010)', () => {
     );
   });
 
-  it('édition d’un entraînement passé en match : ligne d’information « à valider » comme en création, y compris pour un officiel-admin (sans panneau)', () => {
+  it('aucune phrase d’aide superflue', () => {
+    const banned = [
+      'Facultatif',
+      '1 h 30 après le début',
+      'Vous êtes admin officiels',
+      'sera proposé à l’admin officiels',
+      'sera à valider dans la fenêtre',
+    ];
+    for (const roles of [['coach'], ['coach', 'officiel-admin']]) {
+      const { c, fixture, el } = setup({}, roles);
+      pickType(fixture, c, 'match');
+      for (const text of banned) {
+        expect(el.textContent).not.toContain(text);
+      }
+      expect(
+        el.querySelector('[data-testid="officials-pending-hint"]'),
+      ).toBeNull();
+    }
+  });
+
+  it('édition d’un entraînement passé en match : aucune ligne d’attente', () => {
     const training: EventDto = {
       id: 'e2',
       teamId: 't1',
@@ -1075,27 +1092,11 @@ describe('EventDialog — volet officiels (DF-010)', () => {
       createdAt: '',
       updatedAt: '',
     };
-    const hint = '[data-testid="officials-pending-hint"]';
     const coach = setup({ mode: 'edit', event: training }, ['coach']);
-    expect(coach.el.querySelector(hint)).toBeNull();
     pickType(coach.fixture, coach.c, 'match');
-    expect(coach.el.querySelector(hint)?.textContent).toContain(
-      'sera proposé à l’admin officiels pour validation',
-    );
-    const admin = setup({ mode: 'edit', event: training }, [
-      'coach',
-      'officiel-admin',
-    ]);
-    expect(admin.el.querySelector(hint)).toBeNull();
-    pickType(admin.fixture, admin.c, 'match');
     expect(
-      admin.el.querySelector('[data-testid="officials-panel"]'),
+      coach.el.querySelector('[data-testid="officials-pending-hint"]'),
     ).toBeNull();
-    expect(admin.el.querySelector(hint)?.textContent).toContain(
-      'sera à valider dans la fenêtre de consultation',
-    );
-    const match = setup({ mode: 'edit', event: EVENT }, ['coach']);
-    expect(match.el.querySelector(hint)).toBeNull();
   });
 
   it('édition d’un match, même admin : aucun panneau officiels, officials absent du PUT', () => {

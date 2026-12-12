@@ -68,12 +68,7 @@
         [attr.maxlength]="textMax.title"
       />
       @if (form.controls.title.hasError('maxlength')) {
-      <mat-error>Trop long (max {{ textMax.title }} caractères).</mat-error> }
-      @else {
-      <mat-hint
-        >Facultatif. Sans titre, l'événement s'affiche «&nbsp;{{ derivedLabel()
-        }}&nbsp;».</mat-hint
-      >
+      <mat-error>Trop long (max {{ textMax.title }} caractères).</mat-error>
       }</mat-form-field
     >
     <mat-checkbox
@@ -156,9 +151,7 @@
         required
         (input)="markEndEdited()"
       />
-      @if (data.mode === 'create') {
-      <mat-hint>Par défaut, 1 h 30 après le début.</mat-hint>
-      } @if (form.controls.endsAt.hasError('required')) {
+      @if (form.controls.endsAt.hasError('required')) {
       <mat-error>La fin est obligatoire.</mat-error> } @else if
       (form.controls.endsAt.hasError('localDateTime')) {
       <mat-error>Date invalide.</mat-error> } @else if
@@ -332,20 +325,10 @@
         formControlName="officials"
         (focusin)="markOfficialsTouched()"
       />
-      <p class="dlg__hint">
-        Vous êtes admin officiels : le besoin est validé dès la création. Le
-        changement d'équipe reprend son défaut tant que la section n'a pas été
-        ouverte et modifiée.
-      </p>
     </mat-expansion-panel>
-    } @else if (showPendingHint()) {
-    <p class="dlg__span dlg__hint" data-testid="officials-pending-hint">
-      <mat-icon inline>{{ pendingIcon }}</mat-icon> {{ pendingHintText }}
-    </p>
     } @else if (data.mode === 'edit' && locked) {
     <p class="dlg__span dlg__locked" data-testid="officials-locked">
-      La liste des officiels est verrouillée : le type et la suppression du
-      match sont bloqués. Horaires, lieu et notes restent modifiables.
+      Liste des officiels verrouillée : type et suppression bloqués.
     </p>
     }
   </form>

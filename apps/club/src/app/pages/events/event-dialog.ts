@@ -38,7 +38,6 @@ import {
   clubNow,
   clubToday,
   dayOffset,
-  eventLabel,
   hasRole,
   sameRequirement,
   seriesDates,
@@ -76,10 +75,7 @@ import {
 } from '../../shared/attendance/attendance-display';
 import { InviteesPicker } from '../../shared/attendance/invitees-picker';
 import { OfficialsNeedFields } from '../../shared/officials/officials-need-fields';
-import {
-  PENDING_ICON,
-  requirementSummary,
-} from '../../shared/officials/officials-display';
+import { requirementSummary } from '../../shared/officials/officials-display';
 import { addMinutes } from './calendar';
 import { ChoiceCards, type ChoiceCard } from '../../shared/dialog/choice-cards';
 import type {
@@ -334,24 +330,6 @@ export class EventDialog {
       this.data.mode === 'create' &&
       this.isOfficialsAdmin,
   );
-  protected readonly pendingIcon = PENDING_ICON;
-  /**
-   * The match will be born "à valider" (team proposal): at creation by a
-   * non-`officiel-admin` (the admin gets the officials panel instead), or when
-   * editing turns a training into a match, whoever the caller is (the server
-   * makes the facet pending for an `officiel-admin` too).
-   */
-  protected readonly showPendingHint = computed(
-    () =>
-      this.type() === 'match' &&
-      this.data.event?.type !== 'match' &&
-      !this.showOfficials(),
-  );
-  /** Hint wording: an `officiel-admin` editing the event validates the requirement from the consultation dialog. */
-  protected readonly pendingHintText =
-    this.data.mode === 'edit' && this.isOfficialsAdmin
-      ? 'Le besoin en officiels sera à valider dans la fenêtre de consultation.'
-      : 'Le besoin en officiels sera proposé à l’admin officiels pour validation.';
 
   protected readonly form = this.fb.group({
     teamId: [
@@ -874,15 +852,6 @@ export class EventDialog {
   protected heading(): string {
     const v = this.form.controls.startsAt.value;
     return validLocalDateTime(v) ? formatDayFull(dateOf(v)) : 'Date à définir';
-  }
-
-  /** Title hint: derived label when the title stays empty. */
-  protected derivedLabel(): string {
-    const raw = this.form.getRawValue();
-    return eventLabel(
-      { type: raw.type, title: null },
-      this.data.teamName(raw.teamId),
-    );
   }
 
   private toInput(): EventInput {
