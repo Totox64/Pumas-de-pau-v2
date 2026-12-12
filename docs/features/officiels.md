@@ -168,7 +168,8 @@ que verrouillé, posé/effacé uniquement par le verrouillage/déverrouillage.
    route `GET /api/notifications/reponse/:token` dans
    [`notifications-push.md`](notifications-push.md).
 5. **Verrouillage** (`PUT /events/:id/officiels/verrou`, `officiel-admin`
-   seul, besoin validé requis sinon `409 OFFICIALS_NOT_VALIDATED`) :
+   seul, besoin validé requis sinon `409 OFFICIALS_NOT_VALIDATED`, et non vide sinon
+   `409 NO_OFFICIALS_REQUIRED`) :
    sélectionne, par poste, des officiels **présents et encore éligibles** (un
    besoin durci après coup peut rendre un présent inéligible) ; nombre libre,
    plus ou moins que le besoin. Fige `locked_at` et `retained` en un seul
@@ -229,8 +230,8 @@ ouvert à **tout rôle** (`requireAnyRole(...ROLES)`, DF-013) :
 | `PUT /events/:id/officiels/besoin` | Valide ou modifie le besoin (`{ officials }`, `officiel-admin` requis sinon `403 FORBIDDEN`) ; renvoie `{ event, officials }`. `404 EVENT_NOT_FOUND` (inexistant ou invisible), `400 NOT_A_MATCH` (entraînement), `400 VALIDATION_ERROR` (besoin invalide), `409 MATCH_LOCKED` (déverrouiller d'abord). Déclenche « Match à pourvoir » à la première validation. |
 | `GET /events/:id/officiels` | Détail projeté par rôle (`MatchOfficialsDetailDto`) : `retained` nominatif seulement si verrouillé, `admin.candidates` (nominatif, diplômes, éligibilité, réponse) seulement pour `officiel-admin`. `404 EVENT_NOT_FOUND` si inexistant ou invisible ; `400 NOT_A_MATCH` sur un entraînement. |
 | `PUT /events/:id/officiels/reponse` | Réponse de l'appelant (`officiel` requis, sinon `403 FORBIDDEN`). Erreurs : `409 OFFICIALS_NOT_VALIDATED`, `409 MATCH_LOCKED`, `409 MATCH_STARTED`, `403 NOT_ELIGIBLE`, `400 VALIDATION_ERROR`. |
-| `PUT /events/:id/officiels/verrou` | Verrouille (`officiel-admin` requis) ; `404 EVENT_NOT_FOUND` si inexistant ou invisible (entraînement hors périmètre éditable) ; `400 VALIDATION_ERROR` si un retenu n'est plus présent/éligible ; `409 MATCH_LOCKED` si déjà verrouillé ; `409 OFFICIALS_NOT_VALIDATED` si le volet est à valider. |
-| `DELETE /events/:id/officiels/verrou` | Déverrouille (`officiel-admin` requis ; même `404` que le verrouillage) ; réponses conservées, `retained` effacé. |
+| `PUT /events/:id/officiels/verrou` | Verrouille (`officiel-admin` requis) ; `404 EVENT_NOT_FOUND` si inexistant ou invisible (entraînement hors périmètre éditable) ; `400 VALIDATION_ERROR` si un retenu n'est plus présent/éligible ; `409 MATCH_LOCKED` si déjà verrouillé ; `409 OFFICIALS_NOT_VALIDATED` si le volet est à valider ; `409 NO_OFFICIALS_REQUIRED` si le besoin validé est vide (0 × 0). |
+| `DELETE /events/:id/officiels/verrou` | Déverrouille (`officiel-admin` requis ; même `404` que le verrouillage) ; réponses conservées, `retained` effacé ; reste permis sur un besoin vide. |
 
 Routes de l'écran Officiels (`apps/api/src/routes/officials.ts`, `officiel-admin`
 seul, `requireRole` côté serveur) :
@@ -247,7 +248,7 @@ serveur à la lecture (`apps/api/src/officials/overview.ts`), jamais stocké ;
 un match déverrouillé ne compte plus.
 
 Codes d'erreur ajoutés à `EVENT_ERROR_CODES` : `MATCH_LOCKED`,
-`MATCH_STARTED`, `NOT_ELIGIBLE`, `NOT_A_MATCH`, `OFFICIALS_NOT_VALIDATED` (voir
+`MATCH_STARTED`, `NOT_ELIGIBLE`, `NOT_A_MATCH`, `NO_OFFICIALS_REQUIRED`, `OFFICIALS_NOT_VALIDATED` (voir
 [`evenements.md`](evenements.md) pour les codes déjà existants).
 `PUT /events/:id` refuse tout changement de type, et `DELETE` toute suppression,
 sur un match verrouillé (`409 MATCH_LOCKED`) ; `PUT /events/:id` rejette un champ
@@ -306,16 +307,25 @@ l'officiel ne se donne pas dans cet onglet : le clic de la notification
 fois joueur et officiel y donne une réponse **indépendante** de sa réponse de
 joueur. Pour un match dont le volet officiels est à valider
 (indicateur du volet, `validated` du détail), un bandeau « Officiels à valider »
-(icône `pending_actions`) indique à l'admin
-d'ajuster puis valider le besoin ; l'`officiel-admin` y édite le besoin
-(`app-officials-need-fields`) et le bouton affiche « Valider le besoin » tant
-que le volet est à valider, « Enregistrer » ensuite
-(`PUT /events/:id/officiels/besoin`). Actions : Modifier/Supprimer (éditable),
+(icône `pending_actions` et titre) l'annonce ; l'`officiel-admin` y édite le
+besoin (`app-officials-need-fields`). Les boutons du formulaire sont dans la
+barre de la fenêtre (DT-061) : « Valider le besoin » seul, en principal, tant
+que le volet est à valider ; « Enregistrer » en principal et « Annuler » à
+côté pour modifier un besoin validé (`PUT /events/:id/officiels/besoin`).
+Pendant l'édition, « Verrouiller la liste » et sa note cèdent la place à ces
+boutons.
+
+**Besoin validé vide** (0 arbitre, 0 scoreur) : l'onglet « Officiels » disparaît
+pour tout lecteur autre que l'`officiel-admin` (tant que le besoin est à
+valider, il reste avec son bandeau). L'`officiel-admin` garde l'onglet : la
+mention « Aucun officiel requis » remplace le tableau Poste / Besoin / Présents,
+sans « Verrouiller la liste » ni note de verrouillage ; « Modifier le besoin »
+reste au menu pour remettre un besoin. Actions : Modifier/Supprimer (éditable),
 Verrouiller/Déverrouiller avec sélection des retenus par poste
 (`officiel-admin`). L'onglet garde aussi le besoin et ses compteurs. Les erreurs
 serveur de l'onglet sont mappées par code (`MATCH_LOCKED`, `VALIDATION_ERROR`,
 `OFFICIALS_NOT_VALIDATED`, `NOT_A_MATCH`, `EVENT_NOT_FOUND` → fermeture +
-rechargement de la fenêtre).
+rechargement de la fenêtre ; `NO_OFFICIALS_REQUIRED` recharge l'onglet).
 
 **Bloc « Mon officiat »** (`event-detail-replies.ts`, `event-replies.ts`,
 `shared/reply/reply-block.ts`), en dernier des réponses de Détail (après « Ma
@@ -616,4 +626,4 @@ visible au seul `officiel-admin`, entrée de menu « Comptes » visible du seul
   (rôles indépendants, `requireAnyRole`/`roleGuard` en liste).
 
 ## Dernière mise à jour
-2026-12-09
+2026-12-12

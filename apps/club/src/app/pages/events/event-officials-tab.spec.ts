@@ -6,12 +6,14 @@ import { provideHttpClient } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import {
+  EMPTY_REQUIREMENT,
   type MatchEventDto,
   type MatchOfficialsDetailDto,
   type MatchOfficialsSummaryDto,
   type OfficialCandidateDto,
   plannedInvitation,
 } from '@pumas/shared-contracts';
+import { formatLockedAt } from '../../shared/officials/officials-display';
 import { EventOfficialsTab } from './event-officials-tab';
 
 const REQUIREMENT_LOCK_REASON =
@@ -235,15 +237,15 @@ describe('EventOfficialsTab — admin officiels', () => {
 
   it('actions : Verrouiller la liste et Modifier le besoin, Déverrouiller une fois verrouillé', () => {
     const { c } = setup(ADMIN);
-    expect(c.lockAction()?.testId).toBe('lock');
-    expect(c.lockAction()?.label).toBe('Verrouiller la liste');
+    expect(c.primaryAction()?.testId).toBe('lock');
+    expect(c.primaryAction()?.label).toBe('Verrouiller la liste');
     expect(c.requirementAction()?.testId).toBe('edit-requirement');
     expect(c.requirementAction()?.label).toBe('Modifier le besoin');
 
     const locked = setup({ ...ADMIN, locked: true, lockedAt: 'x' });
-    expect(locked.c.lockAction()?.testId).toBe('unlock');
-    expect(locked.c.lockAction()?.label).toBe('Déverrouiller');
-    expect(locked.c.lockAction()?.disabledReason).toBeUndefined();
+    expect(locked.c.primaryAction()?.testId).toBe('unlock');
+    expect(locked.c.primaryAction()?.label).toBe('Déverrouiller');
+    expect(locked.c.primaryAction()?.disabledReason).toBeUndefined();
     expect(locked.c.requirementAction()?.disabledReason).toBe(
       REQUIREMENT_LOCK_REASON,
     );
@@ -253,7 +255,7 @@ describe('EventOfficialsTab — admin officiels', () => {
   it('pendant une opération, « Verrouiller la liste » et « Modifier le besoin » sont grisés sans raison', () => {
     const { c } = setup(ADMIN);
     c['busy'].set(true);
-    for (const action of [c.lockAction(), c.requirementAction()]) {
+    for (const action of [c.primaryAction(), c.requirementAction()]) {
       expect(action?.disabled).toBe(true);
       expect(action?.disabledReason ?? null).toBeNull();
     }
@@ -277,7 +279,7 @@ describe('EventOfficialsTab — admin officiels', () => {
     fixture.detectChanges();
     expect(c.lockSummary()).toContain('1 arbitre et 0 scoreur retenus');
     expect(c.lockSummary()).toContain('restera signalé insuffisant');
-    c.lockAction()?.run();
+    c.primaryAction()?.run();
     const req = http.expectOne('/api/events/e1/officiels/verrou');
     expect(req.request.method).toBe('PUT');
     expect(req.request.body).toEqual({
@@ -297,7 +299,7 @@ describe('EventOfficialsTab — admin officiels', () => {
       },
     });
     fixture.detectChanges();
-    expect(c.lockAction()?.testId).toBe('unlock');
+    expect(c.primaryAction()?.testId).toBe('unlock');
   });
 
   it('Déverrouiller envoie DELETE et revient en affectation ; VALIDATION_ERROR au verrouillage recharge le détail avec message', () => {
@@ -306,13 +308,13 @@ describe('EventOfficialsTab — admin officiels', () => {
       locked: true,
       lockedAt: 'x',
     });
-    c.lockAction()?.run();
+    c.primaryAction()?.run();
     const req = http.expectOne('/api/events/e1/officiels/verrou');
     expect(req.request.method).toBe('DELETE');
     req.flush({ officials: ADMIN });
     fixture.detectChanges();
-    expect(c.lockAction()?.testId).toBe('lock');
-    c.lockAction()?.run();
+    expect(c.primaryAction()?.testId).toBe('lock');
+    c.primaryAction()?.run();
     http
       .expectOne('/api/events/e1/officiels/verrou')
       .flush(
@@ -363,15 +365,11 @@ describe('volet officiels à valider (DF-010)', () => {
       PENDING_SUMMARY,
     );
     expect(el.querySelector('[data-testid="requirement-form"]')).not.toBeNull();
-    // While pending, no lock action.
+    // While pending, no lock action: the bar validates the requirement.
     expect(c.lockSummary()).toBeNull();
-    expect(c.lockAction()).toBeNull();
+    expect(c.primaryAction()?.testId).toBe('validate-requirement');
     expect(c.requirementAction()).toBeNull();
-    (
-      el.querySelector(
-        '[data-testid="validate-requirement"]',
-      ) as HTMLButtonElement
-    ).click();
+    c.primaryAction()?.run();
     const req = http.expectOne('/api/events/e1/officiels/besoin');
     expect(req.request.method).toBe('PUT');
     expect(req.request.body).toEqual({ officials: REQ });
@@ -382,7 +380,7 @@ describe('volet officiels à valider (DF-010)', () => {
     fixture.detectChanges();
     expect(el.querySelector('[data-testid="pending-banner"]')).toBeNull();
     expect(el.querySelector('[data-testid="requirement-form"]')).toBeNull();
-    expect(c.lockAction()?.testId).toBe('lock');
+    expect(c.primaryAction()?.testId).toBe('lock');
     expect(outputs.changed).toBe(1);
   });
 
@@ -394,20 +392,12 @@ describe('volet officiels à valider (DF-010)', () => {
     expect(el.querySelector('[data-testid="requirement-form"]')).not.toBeNull();
     // While editing, the action leaves the bar.
     expect(c.requirementAction()).toBeNull();
-    (
-      el.querySelector(
-        '[data-testid="cancel-requirement"]',
-      ) as HTMLButtonElement
-    ).click();
+    c.cancelAction()?.run();
     fixture.detectChanges();
     expect(el.querySelector('[data-testid="requirement-form"]')).toBeNull();
     c.requirementAction()?.run();
     fixture.detectChanges();
-    (
-      el.querySelector(
-        '[data-testid="validate-requirement"]',
-      ) as HTMLButtonElement
-    ).click();
+    c.primaryAction()?.run();
     http
       .expectOne('/api/events/e1/officiels/besoin')
       .flush({ event: EVENT, officials: VALIDATED_ADMIN_DETAIL });
@@ -425,16 +415,12 @@ describe('volet officiels à valider (DF-010)', () => {
   });
 
   it('erreurs mappées : OFFICIALS_NOT_VALIDATED sur le verrou, MATCH_LOCKED sur la validation', () => {
-    const { el, http, fixture } = setup(
+    const { el, c, http, fixture } = setup(
       PENDING_DETAIL,
       PENDING_EVENT,
       PENDING_SUMMARY,
     );
-    (
-      el.querySelector(
-        '[data-testid="validate-requirement"]',
-      ) as HTMLButtonElement
-    ).click();
+    c.primaryAction()?.run();
     http
       .expectOne('/api/events/e1/officiels/besoin')
       .flush(
@@ -450,7 +436,7 @@ describe('volet officiels à valider (DF-010)', () => {
     );
 
     const v = setup(VALIDATED_ADMIN_DETAIL);
-    v.c.lockAction()?.run();
+    v.c.primaryAction()?.run();
     v.http
       .expectOne('/api/events/e1/officiels/verrou')
       .flush(
@@ -467,16 +453,12 @@ describe('volet officiels à valider (DF-010)', () => {
   });
 
   it('besoin refusé (VALIDATION_ERROR) : message propre au besoin, pas celui du verrouillage', () => {
-    const { el, http, fixture } = setup(
+    const { el, c, http, fixture } = setup(
       PENDING_DETAIL,
       PENDING_EVENT,
       PENDING_SUMMARY,
     );
-    (
-      el.querySelector(
-        '[data-testid="validate-requirement"]',
-      ) as HTMLButtonElement
-    ).click();
+    c.primaryAction()?.run();
     http
       .expectOne('/api/events/e1/officiels/besoin')
       .flush(
@@ -497,11 +479,7 @@ describe('volet officiels à valider (DF-010)', () => {
     const { el, c, http, fixture } = setup(VALIDATED_ADMIN_DETAIL);
     c.requirementAction()?.run();
     fixture.detectChanges();
-    (
-      el.querySelector(
-        '[data-testid="validate-requirement"]',
-      ) as HTMLButtonElement
-    ).click();
+    c.primaryAction()?.run();
     http
       .expectOne('/api/events/e1/officiels/besoin')
       .flush(
@@ -516,12 +494,157 @@ describe('volet officiels à valider (DF-010)', () => {
       },
     });
     fixture.detectChanges();
-    expect(c.lockAction()?.testId).toBe('unlock');
-    c.lockAction()?.run();
+    expect(c.primaryAction()?.testId).toBe('unlock');
+    c.primaryAction()?.run();
     http
       .expectOne('/api/events/e1/officiels/verrou')
       .flush({ officials: VALIDATED_ADMIN_DETAIL });
     fixture.detectChanges();
     expect(el.querySelector('[data-testid="requirement-form"]')).toBeNull();
+  });
+});
+
+const EMPTY_ADMIN_DETAIL: MatchOfficialsDetailDto = {
+  ...DETAIL,
+  validated: true,
+  requirement: EMPTY_REQUIREMENT,
+  staffing: 'none',
+  locked: false,
+  admin: { candidates: CANDIDATES },
+};
+const EMPTY_EVENT: MatchEventDto = { ...EVENT, officials: EMPTY_REQUIREMENT };
+const EMPTY_SUMMARY: MatchOfficialsSummaryDto = {
+  ...SUMMARY,
+  requirement: EMPTY_REQUIREMENT,
+  staffing: 'none',
+};
+
+describe('EventOfficialsTab — besoin vide et actions de la barre', () => {
+  it('admin, besoin validé vide : « Aucun officiel requis » remplace le tableau ; ni affectation, ni verrou, ni note', () => {
+    const { el, c } = setup(EMPTY_ADMIN_DETAIL, EMPTY_EVENT, EMPTY_SUMMARY);
+    expect(
+      el.querySelector('[data-testid="none-required"]')?.textContent?.trim(),
+    ).toBe('Aucun officiel requis');
+    expect(el.querySelector('table')).toBeNull();
+    expect(el.querySelector('[data-testid="admin"]')).toBeNull();
+    expect(c.primaryAction()).toBeNull();
+    expect(c.lockSummary()).toBeNull();
+    expect(c.requirementAction()?.testId).toBe('edit-requirement');
+  });
+
+  it('admin, besoin vide déjà verrouillé : « Déverrouiller » reste l’action principale', () => {
+    const { el, c } = setup(
+      {
+        ...EMPTY_ADMIN_DETAIL,
+        locked: true,
+        lockedAt: '2026-09-20T10:00:00.000Z',
+      },
+      { ...EMPTY_EVENT, locked: true },
+      { ...EMPTY_SUMMARY, locked: true },
+    );
+    expect(c.primaryAction()?.testId).toBe('unlock');
+    expect(
+      el.querySelector('[data-testid="officials"] h3')?.textContent?.trim(),
+    ).toBe('Besoin en officiels');
+    expect(
+      el.querySelector('[data-testid="none-required"]')?.textContent?.trim(),
+    ).toBe('Aucun officiel requis');
+    expect(el.querySelector('table')).toBeNull();
+    expect(el.querySelector('[data-testid="admin"]')).toBeNull();
+    expect(el.querySelector('[data-testid="locked-at"]')).not.toBeNull();
+  });
+
+  it('besoin à valider : « Valider le besoin » en principal, sans Annuler, aucun bouton dans le contenu', () => {
+    const { el, c } = setup(PENDING_DETAIL, PENDING_EVENT, PENDING_SUMMARY);
+    expect(c.primaryAction()?.label).toBe('Valider le besoin');
+    expect(c.cancelAction()).toBeNull();
+    expect(el.querySelector('[data-testid="requirement-form"]')).not.toBeNull();
+    expect(
+      el.querySelector('[data-testid="requirement-form"] button'),
+    ).toBeNull();
+  });
+
+  it('modification d’un besoin validé : « Enregistrer » en principal et Annuler ; ni verrou ni note pendant l’édition', () => {
+    const { el, c, fixture } = setup(VALIDATED_ADMIN_DETAIL);
+    c.requirementAction()?.run();
+    fixture.detectChanges();
+    expect(c.primaryAction()?.label).toBe('Enregistrer');
+    expect(c.primaryAction()?.testId).toBe('validate-requirement');
+    expect(c.cancelAction()?.testId).toBe('cancel-requirement');
+    expect(c.lockSummary()).toBeNull();
+    c.cancelAction()?.run();
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="requirement-form"]')).toBeNull();
+    expect(c.primaryAction()?.testId).toBe('lock');
+  });
+
+  it('valider le besoin à 0 et 0 mène à « Aucun officiel requis »', () => {
+    const { el, c, http, fixture } = setup(
+      PENDING_DETAIL,
+      PENDING_EVENT,
+      PENDING_SUMMARY,
+    );
+    c['requirement'].setValue(EMPTY_REQUIREMENT);
+    c.primaryAction()?.run();
+    const req = http.expectOne('/api/events/e1/officiels/besoin');
+    expect(req.request.body).toEqual({ officials: EMPTY_REQUIREMENT });
+    req.flush({
+      event: { ...EMPTY_EVENT, officialsValidatedAt: '2026-09-21T10:00:00Z' },
+      officials: EMPTY_ADMIN_DETAIL,
+    });
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="none-required"]')).not.toBeNull();
+    expect(c.primaryAction()).toBeNull();
+  });
+
+  it('un refus NO_OFFICIALS_REQUIRED recharge le détail sans bandeau', () => {
+    const { el, c, http, fixture } = setup(VALIDATED_ADMIN_DETAIL);
+    c.primaryAction()?.run();
+    http
+      .expectOne('/api/events/e1/officiels/verrou')
+      .flush(
+        { error: { code: 'NO_OFFICIALS_REQUIRED', message: '' } },
+        { status: 409, statusText: 'Conflict' },
+      );
+    http
+      .expectOne('/api/events/e1/officiels')
+      .flush({ officials: EMPTY_ADMIN_DETAIL });
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="banner"]')).toBeNull();
+    expect(el.querySelector('[data-testid="none-required"]')).not.toBeNull();
+  });
+
+  it('phrases d’aide retirées', () => {
+    const removed = [
+      'Ajustez le besoin',
+      'attend la validation',
+      'réponses des officiels sont en cours',
+      'ne tient qu',
+      'Au déverrouillage',
+      'Les réponses sont figées',
+    ];
+    const lockedAt = '2026-09-22T16:42:00.000Z';
+    const screens = [
+      setup(PENDING_DETAIL, PENDING_EVENT, PENDING_SUMMARY),
+      setup({ ...PENDING_DETAIL, admin: null }, PENDING_EVENT, PENDING_SUMMARY),
+      setup(DETAIL),
+      setup(VALIDATED_ADMIN_DETAIL),
+      setup(
+        { ...VALIDATED_ADMIN_DETAIL, locked: true, lockedAt },
+        { ...EVENT, locked: true },
+      ),
+    ];
+    for (const { el } of screens)
+      for (const text of removed) expect(el.textContent).not.toContain(text);
+    for (const { el } of screens.slice(0, 2)) {
+      const banner = el.querySelector('[data-testid="pending-banner"]');
+      expect(banner?.querySelector('mat-icon')).not.toBeNull();
+      expect(banner?.textContent).toContain('Officiels à valider');
+    }
+    expect(
+      screens[4].el
+        .querySelector('[data-testid="locked-at"]')
+        ?.textContent?.trim(),
+    ).toBe(`Verrouillé le ${formatLockedAt(lockedAt)}.`);
   });
 });

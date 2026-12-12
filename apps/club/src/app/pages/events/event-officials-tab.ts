@@ -8,13 +8,13 @@ import {
   signal,
 } from '@angular/core';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
-import { MatButtonModule } from '@angular/material/button';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatIconModule } from '@angular/material/icon';
 import {
   EMPTY_REQUIREMENT,
   EVENT_ERROR_CODES,
   OFFICIAL_POSTS,
+  requiresOfficials,
 } from '@pumas/shared-contracts';
 import type {
   MatchEventDto,
@@ -26,7 +26,10 @@ import type {
 } from '@pumas/shared-contracts';
 import { EventsService } from '../../core/events/events.service';
 import { apiErrorCode } from '../../core/http/api-error';
-import type { DialogAction } from '../../shared/dialog/dialog-action';
+import type {
+  DialogAction,
+  DialogCancelAction,
+} from '../../shared/dialog/dialog-action';
 import { OfficialsNeedFields } from '../../shared/officials/officials-need-fields';
 import {
   PENDING_ICON,
@@ -49,18 +52,20 @@ function toSummary(d: MatchOfficialsSummaryDto): MatchOfficialsSummaryDto {
  * **Officiels** tab of the consultation dialog (design screens 02, 03, 04, 09,
  * 11): loads the match's officials detail on creation, projected from what the
  * server returned (`mine`, `admin`). While the officials facet is pending, a
- * banner is shown and the admin validates the requirement inline (the same
- * form edits it afterwards, unless locked). The official answers from the
- * Détail tab, which pushes the written summary back through `sync` (or
- * `reload`); Edit requirement / Lock / Unlock are exposed as actions for the
- * dialog's bar, with the lock summary as its note. Every loaded, synced or
+ * banner is shown and the admin fills the requirement inline (the same form
+ * edits it afterwards, unless locked). A validated requirement asking for
+ * nobody replaces the table and leaves nothing to assign or lock. The official
+ * answers from the Détail tab, which pushes the written summary back through
+ * `sync` (or `reload`). The dialog's bar reads the actions exposed here: the
+ * primary (validate or save the requirement while its form is shown, else
+ * Lock / Unlock), its Cancel while editing, Edit requirement for the menu, and
+ * the lock summary as its note. Every loaded, synced or
  * written state goes up as `summaryChange`, every write as `changed`; a
  * vanished event as `stale`. Server errors are mapped by code.
  */
 @Component({
   selector: 'app-event-officials-tab',
   imports: [
-    MatButtonModule,
     MatCheckboxModule,
     MatIconModule,
     OfficialsNeedFields,
@@ -133,8 +138,6 @@ export class EventOfficialsTab implements OnInit {
     const d = this.detail();
     return d ? staffingLabel(d) : null;
   });
-  /** The reader's own officials status; hides the counters-only note. */
-  protected readonly mine = computed(() => this.detail()?.mine ?? null);
   protected readonly admin = computed(() => this.detail()?.admin ?? null);
   /** The inline requirement form is shown to the admin while pending, or on demand once validated (never when locked). */
   protected readonly showRequirementForm = computed(
@@ -142,6 +145,17 @@ export class EventOfficialsTab implements OnInit {
       !!this.admin() &&
       !this.locked() &&
       (this.pending() || this.editingRequirement()),
+  );
+  /** Validated requirement asking for nobody: nothing to assign or lock. */
+  protected readonly noneRequired = computed(() => {
+    const d = this.detail();
+    return !!d && d.validated && !requiresOfficials(d.requirement);
+  });
+  /** Retained officials once locked with someone required, else the requirement. */
+  protected readonly heading = computed(() =>
+    this.locked() && !this.noneRequired()
+      ? 'Officiels retenus'
+      : 'Besoin en officiels',
   );
   /** Candidates of a post: eligible or having answered on it; the admin only ticks those present on the post. */
   protected readonly candidatesOf = (
@@ -164,10 +178,18 @@ export class EventOfficialsTab implements OnInit {
     post: OfficialPost,
   ): boolean => c.response?.response === 'present' && c.response.post !== post;
 
-  /** The bar note while the admin assigns (validated, unlocked); `null` otherwise. */
+  /** The bar note while the admin assigns (validated, unlocked, someone required, form hidden); `null` otherwise. */
   readonly lockSummary = computed<string | null>(() => {
     const d = this.detail();
-    if (!d || !this.admin() || this.pending() || this.locked()) return null;
+    if (
+      !d ||
+      !this.admin() ||
+      this.pending() ||
+      this.locked() ||
+      this.noneRequired() ||
+      this.showRequirementForm()
+    )
+      return null;
     const sel = this.selection();
     const parts = OFFICIAL_POSTS.map(
       (p) => `${sel[p].length} ${postLabel(p, sel[p].length).toLowerCase()}`,
@@ -179,23 +201,48 @@ export class EventOfficialsTab implements OnInit {
     return `${parts} retenus · ${covered ? 'le match sera complet' : 'le match restera signalé insuffisant'}`;
   });
 
-  /** Lock / Unlock, for the officials admin once the requirement is validated. */
-  readonly lockAction = computed<DialogAction | null>(() => {
+  /**
+   * Lock / Unlock, for the officials admin once the requirement is validated:
+   * Unlock whenever locked, Lock only when someone is required.
+   */
+  private readonly lockAction = computed<DialogAction | null>(() => {
     if (!this.admin() || this.pending()) return null;
-    return this.locked()
-      ? {
-          label: 'Déverrouiller',
-          testId: 'unlock',
-          disabled: this.busy(),
-          run: () => this.unlock(),
-        }
-      : {
-          label: 'Verrouiller la liste',
-          testId: 'lock',
-          disabled: this.busy(),
-          run: () => this.lock(),
-        };
+    if (this.locked())
+      return {
+        label: 'Déverrouiller',
+        testId: 'unlock',
+        disabled: this.busy(),
+        run: () => this.unlock(),
+      };
+    if (this.noneRequired()) return null;
+    return {
+      label: 'Verrouiller la liste',
+      testId: 'lock',
+      disabled: this.busy(),
+      run: () => this.lock(),
+    };
   });
+  /** The bar's primary: validate or save the requirement while its form is shown, else Lock / Unlock. */
+  readonly primaryAction = computed<DialogAction | null>(() => {
+    if (!this.showRequirementForm()) return this.lockAction();
+    return {
+      label: this.pending() ? 'Valider le besoin' : 'Enregistrer',
+      testId: 'validate-requirement',
+      disabled: this.busy(),
+      busy: this.busy(),
+      run: () => this.saveRequirement(),
+    };
+  });
+  /** Cancel beside Save while a validated requirement is being edited. */
+  readonly cancelAction = computed<DialogCancelAction | null>(() =>
+    this.showRequirementForm() && !this.pending()
+      ? {
+          testId: 'cancel-requirement',
+          disabled: this.busy(),
+          run: () => this.cancelEditRequirement(),
+        }
+      : null,
+  );
   readonly requirementAction = computed<DialogAction | null>(() =>
     this.admin() && !this.pending() && !this.editingRequirement()
       ? {
@@ -273,12 +320,12 @@ export class EventOfficialsTab implements OnInit {
     this.editingRequirement.set(true);
   }
 
-  protected cancelEditRequirement(): void {
+  private cancelEditRequirement(): void {
     this.editingRequirement.set(false);
   }
 
   /** Validates (pending) or saves (validated) the requirement through the same route. */
-  protected saveRequirement(): void {
+  private saveRequirement(): void {
     this.busy.set(true);
     this.banner.set(null);
     this.eventsApi
@@ -339,6 +386,10 @@ export class EventOfficialsTab implements OnInit {
     action: 'lock' | 'requirement',
   ): void {
     switch (code) {
+      // Raced by a requirement emptied elsewhere: the reload shows it.
+      case EVENT_ERROR_CODES.NO_OFFICIALS_REQUIRED:
+        this.reload();
+        break;
       case EVENT_ERROR_CODES.MATCH_LOCKED:
         this.banner.set({
           tone: 'state',

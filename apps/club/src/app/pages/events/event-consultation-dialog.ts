@@ -23,6 +23,7 @@ import {
   formatDayFull,
   formatDayLong,
   hasRole,
+  requiresOfficials,
   timeOf,
   typeLabel,
 } from '@pumas/shared-contracts';
@@ -80,12 +81,14 @@ let nextId = 0;
  * pending, then short date and hours), then
  * up to three tabs: Détail always, Présences when the reader has it
  * (`attendance.tab`), Officiels on a match whose officials the reader sees
- * (`officials !== null`). The reader's answers (attendance, children,
+ * (`officials !== null`), except a validated requirement asking for nobody,
+ * kept for the officials admin only. The reader's answers (attendance, children,
  * officiating) sit at the top of Détail, which carries the « to answer » dot;
  * the other two tabs hold no answer. Each of them loads its content when it
  * first opens, then is kept, and receives the answers given in Détail.
- * The bar keeps Close, Edit and Delete on every tab; Lock / Unlock and Edit
- * requirement, read on the officials tab, only show under it.
+ * The menu keeps Edit and Delete on every tab; the officials tab's primary
+ * (validate or save the requirement, Lock / Unlock), its Cancel and Edit
+ * requirement only show under it.
  */
 @Component({
   selector: 'app-event-consultation-dialog',
@@ -152,7 +155,9 @@ export class EventConsultationDialog {
     (key) =>
       key === 'detail' ||
       (key === 'presences' && !!this.data.item.attendance?.tab) ||
-      (key === 'officiels' && !!this.matchEvent && !!this.data.item.officials),
+      (key === 'officiels' &&
+        !!this.matchEvent &&
+        this.showsOfficialsTab(this.data.item.officials)),
   );
   protected readonly tab = signal<EventTab>('detail');
   protected readonly hasTabs = this.available.length > 1;
@@ -227,15 +232,16 @@ export class EventConsultationDialog {
         }
       : null,
   );
-  private readonly lockAction = computed(
-    () => this.activeOfficials()?.lockAction() ?? null,
-  );
   private readonly requirementAction = computed(
     () => this.activeOfficials()?.requirementAction() ?? null,
   );
-  /** Lock / Unlock for the officials admin, when available: a validation. */
+  /** The officials tab's validation (requirement, Lock / Unlock), when available. */
   protected readonly primaryAction = computed(
-    () => this.lockAction() ?? undefined,
+    () => this.activeOfficials()?.primaryAction() ?? undefined,
+  );
+  /** Cancel beside the officials tab's requirement save. */
+  protected readonly cancelAction = computed(
+    () => this.activeOfficials()?.cancelAction() ?? undefined,
   );
   /** Edit and Edit requirement open another screen: menu, Delete last. */
   protected readonly menuActions = computed(() =>
@@ -265,6 +271,14 @@ export class EventConsultationDialog {
       if (pending && !this.detailReplies()?.busy())
         untracked(() => this.closeWith(pending.result));
     });
+  }
+
+  /** Officials seen, unless validated as asking for nobody (kept for the officials admin). */
+  private showsOfficialsTab(s: MatchOfficialsSummaryDto | null): boolean {
+    if (!s) return false;
+    return (
+      this.isOfficialsAdmin || !s.validated || requiresOfficials(s.requirement)
+    );
   }
 
   protected selectTab(key: string): void {

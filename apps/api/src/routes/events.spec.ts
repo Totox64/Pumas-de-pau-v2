@@ -5,6 +5,7 @@ import { seedAccount, seedLink, yearsAgo } from '../testing/family-seed';
 import { UserRepository } from '../auth/users';
 import { hashPassword } from '../auth/password';
 import { EventRepository } from '../evenements/events';
+import { OfficialResponseRepository } from '../evenements/official-responses';
 import type { MatchOfficialsSeed } from '../evenements/events';
 import { notifyOfficialsAdminsOfPendingMatch } from '../evenements/pending-match-notification';
 import { notifyEligibleOfficialsOfOpenMatch } from '../evenements/match-open-notification';
@@ -473,12 +474,31 @@ describe('POST /events', () => {
     expect(event.invitation).toEqual(plannedInvitation(event.startsAt, 3));
   });
 
-  it('un délai de 31 jours est refusé', async () => {
+  it('POST /events accepte un délai de 365 jours', async () => {
     const h = harness();
     const admin = await loginAs(h, 'a@x.fr', ['bureau-admin']);
     const res = await admin(
       '/api/events',
-      json('POST', { ...INPUT, inviteLeadDays: 31 }),
+      json('POST', { ...INPUT, inviteLeadDays: 365 }),
+    );
+    expect(res.status).toBe(201);
+    const { event } = await body<{
+      event: {
+        startsAt: string;
+        invitation: { leadDays: number; inviteAt: string };
+      };
+    }>(res);
+    expect(event.startsAt).toBe('2026-09-23T18:00');
+    expect(event.invitation.leadDays).toBe(365);
+    expect(event.invitation.inviteAt).toBe('2025-09-23T18:00');
+  });
+
+  it('un délai de 366 jours est refusé', async () => {
+    const h = harness();
+    const admin = await loginAs(h, 'a@x.fr', ['bureau-admin']);
+    const res = await admin(
+      '/api/events',
+      json('POST', { ...INPUT, inviteLeadDays: 366 }),
     );
     expect(res.status).toBe(400);
     expect((await body<{ error: { code: string } }>(res)).error.code).toBe(
@@ -1862,6 +1882,56 @@ describe('volet à valider — verrou et réponse refusés', () => {
   });
 });
 
+describe('besoin validé vide — verrou refusé, déverrouillage permis', () => {
+  const EMPTY_LOCK = { retained: { arbitre: [], scoreur: [] } };
+  const createEmptyMatch = (h: ReturnType<typeof harness>) =>
+    h.events.create(
+      {
+        ...INPUT,
+        type: 'match',
+        startsAt: '2027-01-10T15:00',
+        endsAt: '2027-01-10T17:00',
+      },
+      validated(EMPTY_REQUIREMENT),
+      TEAM_INVITATION,
+    );
+
+  it('PUT …/verrou → 409 NO_OFFICIALS_REQUIRED, match toujours déverrouillé', async () => {
+    const h = harness();
+    const m = await createEmptyMatch(h);
+    const oa = await loginAs(h, 'oa@x.fr', ['officiel-admin']);
+    const lock = await oa(
+      `/api/events/${m.id}/officiels/verrou`,
+      json('PUT', EMPTY_LOCK),
+    );
+    expect(lock.status).toBe(409);
+    expect((await body<{ error: { code: string } }>(lock)).error.code).toBe(
+      'NO_OFFICIALS_REQUIRED',
+    );
+    const detail = await body<{ officials: { locked: boolean } }>(
+      await oa(`/api/events/${m.id}/officiels`),
+    );
+    expect(detail.officials.locked).toBe(false);
+  });
+
+  it('DELETE …/verrou reste permis sur un match déjà verrouillé au besoin vide', async () => {
+    const h = harness();
+    const m = await createEmptyMatch(h);
+    const oa = await loginAs(h, 'oa@x.fr', ['officiel-admin']);
+    await new OfficialResponseRepository(h.db as never).lock(m.id, {
+      arbitre: [],
+      scoreur: [],
+    });
+    const unlock = await oa(`/api/events/${m.id}/officiels/verrou`, {
+      method: 'DELETE',
+    });
+    expect(unlock.status).toBe(200);
+    expect(
+      (await body<{ officials: { locked: boolean } }>(unlock)).officials.locked,
+    ).toBe(false);
+  });
+});
+
 describe('diplômes périmés', () => {
   const ONE_UMPIRE = {
     arbitre: { count: 1, minLevel: 1 },
@@ -2119,6 +2189,37 @@ describe('POST /events/series', () => {
     expect(h.db.events).toHaveLength(0);
   });
 
+  it('refuse une série convoquée tout de suite sans rien écrire', async () => {
+    const h = harness();
+    const cli = await loginAs(h, 'c@x.fr', ['coach'], ['t1']);
+    const res = await post(cli, { ...SERIES, inviteLeadDays: 0 });
+    expect(res.status).toBe(400);
+    const { error } = await body<{ error: { code: string; message: string } }>(
+      res,
+    );
+    expect(error.code).toBe('VALIDATION_ERROR');
+    expect(error.message).toBe('Une série se convoque de 1 à 365 jours avant.');
+    expect(h.db.events).toHaveLength(0);
+  });
+
+  it('crée une série convoquée 1 jour avant', async () => {
+    const h = harness();
+    const cli = await loginAs(h, 'c@x.fr', ['coach'], ['t1']);
+    const res = await post(cli, { ...SERIES, inviteLeadDays: 1 });
+    expect(res.status).toBe(201);
+    expect(h.db.events.every((e) => e.invite_lead_days === 1)).toBe(true);
+  });
+
+  it('POST /events accepte toujours une convocation tout de suite', async () => {
+    const h = harness();
+    const cli = await loginAs(h, 'c@x.fr', ['coach'], ['t1']);
+    const res = await cli(
+      '/api/events',
+      json('POST', { ...INPUT, inviteLeadDays: 0 }),
+    );
+    expect(res.status).toBe(201);
+  });
+
   it('accepte une fin exactement au plafond', async () => {
     const h = harness();
     const cli = await loginAs(h, 'c@x.fr', ['coach'], ['t1']);
@@ -2269,6 +2370,22 @@ describe('/events/:id/suivantes', () => {
       json('PUT', { ...CHANGES, ...override }),
     );
     expect(res.status).toBe(400);
+    expect(h.db.events.every((e) => e.location === null)).toBe(true);
+  });
+
+  it('PUT refuse une convocation tout de suite et ne change rien', async () => {
+    const h = harness();
+    const { coach, sessions } = await series(h);
+    const res = await coach(
+      `/api/events/${sessions[1].id}/suivantes`,
+      json('PUT', { ...CHANGES, inviteLeadDays: 0 }),
+    );
+    expect(res.status).toBe(400);
+    const { error } = await body<{ error: { code: string; message: string } }>(
+      res,
+    );
+    expect(error.code).toBe('VALIDATION_ERROR');
+    expect(error.message).toBe('Une série se convoque de 1 à 365 jours avant.');
     expect(h.db.events.every((e) => e.location === null)).toBe(true);
   });
 

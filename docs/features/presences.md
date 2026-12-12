@@ -81,11 +81,17 @@ instruction atomique** (`UPDATE … RETURNING`) et les marque **avant** de dépo
 les notifications : une panne peut perdre une notification, jamais en envoyer
 deux. Au plus 50 évènements par étape (`ATTENDANCE_PASS_BATCH`) ; une passe
 oisive coûte trois instructions.
-- **Lancement** : l'évènement est lancé à `invite_at` = début − N jours (N de 0 à
-  30, 7 par défaut, 0 = tout de suite ; même heure). Si l'instant est déjà passé
-  à la création, ou si N vaut 0, il est lancé à la première passe qui suit. **La recherche ne porte que sur les
-  évènements débutant dans les 30 jours** (`INVITE_LEAD_DAYS.max`), borne qui
-  garde le balayage d'index petit quel que soit le nombre d'évènements à venir.
+- **Lancement** : l'évènement est lancé à `invite_at` = début − N jours (N de 1 à
+  365, 7 par défaut, ou 0 = tout de suite par la case « Envoyer les convocations
+  maintenant », contrat 0 à 365 côté serveur ; même heure). Si l'instant est déjà passé à la création, ou si N
+  vaut 0, il est lancé à la première passe qui suit. **La passe lance tout
+  évènement non lancé, non figé et à venir dont l'échéance est atteinte ou dont
+  le délai est nul, quelle que soit sa date de début** : le balayage reste sur
+  deux index partiels (échéance `invite_at` ; délai nul par `starts_at`), donc
+  petit quel que soit le nombre d'évènements à venir (DT-064). Le contrat reste
+  `inviteLeadDays` de 0 à 365 côté serveur pour un évènement seul, de 1 à 365
+  pour une série (`POST /events/series`, `PUT /events/:id/suivantes`), où 0 est
+  refusé en `400 VALIDATION_ERROR`.
   Tant que l'invitation n'est pas lancée, N se modifie et l'échéance suit un
   changement de date ; une fois lancée, elle le reste. Un évènement commencé sans
   lancement n'est **jamais** lancé (pas de notification, liste figée d'emblée,
@@ -274,8 +280,15 @@ sa seule ligne par équipe jouée, un parent les lignes de ses enfants joueurs.
   lecteurs. Les refus d'état (`EVENT_STARTED`, `ATTENDANCE_NOT_LAUNCHED`,
   `NOT_INVITED`) rechargent et l'expliquent dans un bandeau.
 - **Dialogue de création/édition** : panneau « Présences » (« Inviter N jours avant
-  le début », sélecteur 0 à 30, puis « Invités » : toute l'équipe / sélection pour
-  un coach de l'équipe). Quand un choix s'impose, une confirmation propose
+  le début » : sélecteur de 1 à 365 jours, boutons −/+ et champ ; dessous, la case
+  « Envoyer les convocations maintenant » : cochée, elle désactive le sélecteur,
+  enregistre un délai de 0 et la mention devient « Invitation dès l'enregistrement »,
+  sinon la mention donne la date calculée ; un évènement dont le délai est 0
+  s'ouvre case cochée ; la case est présente à la création et à la modification
+  tant que l'invitation n'est pas lancée, **absente pour une série
+  d'entraînements** : chaque séance garde son délai en jours, sans rafale de
+  convocations ; puis « Invités » : toute l'équipe / sélection pour un coach de
+  l'équipe). Quand un choix s'impose, une confirmation propose
   « Garder les réponses » (présélectionné) ou « Remettre à zéro ».
 - **`/presences`** (`pages/attendance-rates/`) : garde `accessGuard` (coach,
   joueur ou parent d'un joueur), entrée de menu « Présences ». Période par défaut :
@@ -361,4 +374,4 @@ manque : les deux comptent) et le lien profond `/evenements?reponse=a-repondre`.
   [`profil.md`](profil.md), [`notifications-push.md`](notifications-push.md).
 
 ## Dernière mise à jour
-2026-11-29
+2026-12-12

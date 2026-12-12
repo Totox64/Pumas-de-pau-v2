@@ -16,18 +16,11 @@
 >
   <mat-icon inline>{{ pendingIcon }}</mat-icon>
   <strong>Officiels à valider</strong>
-  <span>
-    {{ admin() ? 'Ajustez le besoin proposé puis validez : les officiels
-    éligibles seront prévenus.' : 'Le besoin en officiels attend la validation
-    de l’admin officiels ; les officiels ne voient pas encore ce match.' }}
-  </span>
 </div>
 }
 <section class="cons__section" data-testid="officials">
   <div class="cons__row">
-    <h3 class="cons__h">
-      {{ locked() ? 'Officiels retenus' : 'Besoin en officiels' }}
-    </h3>
+    <h3 class="cons__h">{{ heading() }}</h3>
     @if (staffing(); as s) {
     <span
       class="cons__staffing"
@@ -40,32 +33,12 @@
   @if (showRequirementForm()) {
   <div class="cons__requirement" data-testid="requirement-form">
     <app-officials-need-fields [formControl]="requirement" />
-    <div class="cons__answers">
-      @if (!pending()) {
-      <button
-        mat-stroked-button
-        type="button"
-        data-testid="cancel-requirement"
-        [disabled]="busy()"
-        (click)="cancelEditRequirement()"
-      >
-        Annuler
-      </button>
-      }
-      <button
-        mat-flat-button
-        type="button"
-        data-testid="validate-requirement"
-        [disabled]="busy()"
-        (click)="saveRequirement()"
-      >
-        {{ pending() ? 'Valider le besoin' : 'Enregistrer' }}
-      </button>
-    </div>
   </div>
   } @else { @if (loading()) {
   <p class="cons__muted">Chargement…</p>
-  } @if (detail(); as d) {
+  } @if (detail(); as d) { @if (noneRequired()) {
+  <p class="cons__muted" data-testid="none-required">Aucun officiel requis</p>
+  } @else {
   <table class="cons__table">
     <thead>
       <tr>
@@ -96,23 +69,16 @@
       } }
     </tbody>
   </table>
-  @if (d.locked && lockedAtLabel()) {
-  <p class="cons__muted">
-    Verrouillé le {{ lockedAtLabel() }}. Les réponses sont figées ; le besoin,
-    le type et la suppression du match sont bloqués.
-  </p>
-  } @else if (!d.locked && !mine() && !admin()) {
-  <p class="cons__muted">
-    Les réponses des officiels sont en cours. Vous voyez les compteurs, pas les
-    personnes.
+  } @if (d.locked && lockedAtLabel()) {
+  <p class="cons__muted" data-testid="locked-at">
+    Verrouillé le {{ lockedAtLabel() }}.
   </p>
   } } }
 </section>
-@if (!pending() && admin(); as a) {
+@if (admin() && !pending() && !locked() && !noneRequired()) {
 <section class="cons__section" data-testid="admin">
-  <h3 class="cons__h">{{ locked() ? 'Retenus' : 'Affectation' }}</h3>
-  @if (!locked()) { @for (p of posts; track p) { @if
-  (detail()!.requirement[p].count > 0) {
+  <h3 class="cons__h">Affectation</h3>
+  @for (p of posts; track p) { @if (detail()!.requirement[p].count > 0) {
   <div class="cons__post">
     <div class="cons__row">
       <strong
@@ -154,15 +120,5 @@
     </ul>
   </div>
   } }
-  <p class="cons__muted">
-    Un officiel ne tient qu'un seul poste par match : son choix sur un poste le
-    retire des candidats de l'autre.
-  </p>
-  } @else {
-  <p class="cons__muted">
-    Au déverrouillage, les retenus redeviennent présents et toutes les réponses
-    sont conservées.
-  </p>
-  }
 </section>
 }

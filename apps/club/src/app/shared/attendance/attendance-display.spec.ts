@@ -1,4 +1,5 @@
 import {
+  INVITE_ON_SAVE,
   attendanceStatusLabel,
   inviteHint,
   leadDaysLabel,
@@ -20,6 +21,18 @@ describe('attendance-display', () => {
     expect(leadDaysLabel(7)).toBe('7 jours avant');
     expect(leadDaysLabel(1)).toBe('1 jour avant');
     expect(leadDaysLabel(0)).toBe('tout de suite');
+  });
+});
+
+describe('inviteHint', () => {
+  it('renvoie INVITE_ON_SAVE pour un délai 0 ou une échéance passée', () => {
+    expect(INVITE_ON_SAVE).toBe('Invitation dès l’enregistrement');
+    expect(inviteHint('2027-03-20T14:00', 0, '2026-12-12T10:00')).toBe(
+      INVITE_ON_SAVE,
+    );
+    expect(inviteHint('2026-12-15T09:00', 3, '2026-12-12T10:00')).toBe(
+      INVITE_ON_SAVE,
+    );
   });
 });
 

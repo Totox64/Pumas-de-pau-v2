@@ -62,6 +62,12 @@ describe('OfficialsNeedFields', () => {
     expect(host.ctrl.value).toEqual(EMPTY_REQUIREMENT);
   });
 
+  it('n’affiche aucune phrase d’aide', () => {
+    const { el } = setup();
+    expect(el.querySelector('.need__hint')).toBeNull();
+    expect(el.textContent).not.toContain('Nombre à 0');
+  });
+
   it('writeValue reflète une valeur externe ; setDisabledState fige tout', () => {
     const { inner, host, fixture } = setup({
       arbitre: { count: 2, minLevel: 1 },

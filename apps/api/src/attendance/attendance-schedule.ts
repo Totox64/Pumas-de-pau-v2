@@ -1,9 +1,4 @@
-import {
-  INVITE_LEAD_DAYS,
-  addDays,
-  clubNow,
-  reminderAt,
-} from '@pumas/shared-contracts';
+import { clubNow, reminderAt } from '@pumas/shared-contracts';
 import type { EventType } from '@pumas/shared-contracts';
 import type { Bindings } from '../bindings';
 import { AttendanceRepository, type DueEvent } from './attendance-repository';
@@ -66,18 +61,24 @@ UPDATE events SET invitees_frozen_at = ?
 WHERE id IN (SELECT value FROM json_each(?)) AND invitees_frozen_at IS NULL`;
 
 /**
- * `invite_at` is at most `INVITE_LEAD_DAYS.max` days before the start: the
- * upper bound on `starts_at` keeps the index scan to that window, whatever
- * the number of future events. A lead of 0 days means « at once »: its
- * `invite_at` is the start itself, so it is due as soon as it is upcoming.
+ * Two disjoint ranges of partial indexes (unlaunched, unfrozen events), with
+ * no date window: the invites due (`invite_at <= now`, upcoming), and the
+ * « at once » ones (lead 0, whose `invite_at` is the start itself, so always
+ * later than now when upcoming). Both ranges hold only launchable rows, so a
+ * pass only reads due events whatever the lead time.
  */
 const CLAIM_LAUNCHES = `
-UPDATE events SET launched_at = ?
+UPDATE events SET launched_at = ?1
 WHERE id IN (
-  SELECT id FROM events
-  WHERE launched_at IS NULL AND starts_at > ? AND starts_at <= ?
-    AND (invite_at <= ? OR invite_lead_days = 0)
-  ORDER BY starts_at, id LIMIT ?)
+  SELECT id FROM (
+    SELECT id, starts_at FROM events
+    WHERE launched_at IS NULL AND invitees_frozen_at IS NULL
+      AND invite_at <= ?1 AND starts_at > ?1
+    UNION ALL
+    SELECT id, starts_at FROM events
+    WHERE launched_at IS NULL AND invitees_frozen_at IS NULL
+      AND invite_lead_days = 0 AND starts_at > ?1)
+  ORDER BY starts_at, id LIMIT ?2)
 RETURNING id, team_id, type, starts_at`;
 
 const CLAIM_REMINDERS = `
@@ -111,11 +112,6 @@ function toDueEvents(rows: readonly DueEventRow[]): DueEvent[] {
         ? a.id.localeCompare(b.id)
         : a.startsAt.localeCompare(b.startsAt),
     );
-}
-
-/** Same wall-clock time `INVITE_LEAD_DAYS.max` days after `nowLocal`. */
-function latestLaunchableStart(nowLocal: string): string {
-  return `${addDays(nowLocal.slice(0, 10), INVITE_LEAD_DAYS.max)}${nowLocal.slice(10)}`;
 }
 
 /** Freezes the invitee list of started events: writes the live list, drops the rows of accounts that no
@@ -161,7 +157,7 @@ export async function claimLaunches(
 ): Promise<DueEvent[]> {
   const { results } = await db
     .prepare(CLAIM_LAUNCHES)
-    .bind(nowLocal, nowLocal, latestLaunchableStart(nowLocal), nowLocal, limit)
+    .bind(nowLocal, limit)
     .all<DueEventRow>();
   const launched = toDueEvents(results);
   // The claim is committed: a lost reminder must not cost the convocations.

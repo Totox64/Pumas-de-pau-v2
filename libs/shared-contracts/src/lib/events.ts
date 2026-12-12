@@ -298,6 +298,8 @@ export const EVENT_ERROR_CODES = {
   NOT_A_MATCH: 'NOT_A_MATCH',
   /** Officials facet still pending: lock and official responses refused. */
   OFFICIALS_NOT_VALIDATED: 'OFFICIALS_NOT_VALIDATED',
+  /** Lock refused: the validated requirement asks for no official. */
+  NO_OFFICIALS_REQUIRED: 'NO_OFFICIALS_REQUIRED',
   /** `/suivantes` route called on an event outside any series. */
   NOT_IN_SERIES: 'NOT_IN_SERIES',
   /** Attendance answer before the invitation is launched. */

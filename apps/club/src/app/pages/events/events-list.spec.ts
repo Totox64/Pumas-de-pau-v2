@@ -48,6 +48,7 @@ const EVENTS = [
   imports: [EventsList],
   template: `<app-events-list
     [events]="events()"
+    [toDo]="toDo()"
     today="2026-09-21"
     [teamName]="teamName"
     [compact]="compact()"
@@ -56,6 +57,7 @@ const EVENTS = [
 })
 class Host {
   events = signal(EVENTS);
+  toDo = signal<EventListItemDto[]>([]);
   compact = signal(false);
   teamName = (id: string) => (id === 't1' ? 'U13' : id);
   selected: EventListItemDto | null = null;
@@ -441,4 +443,96 @@ describe('EventsList — présences', () => {
       }
     },
   );
+});
+
+describe('EventsList — « À traiter »', () => {
+  const TO_DO = [
+    item({
+      id: 'x',
+      startsAt: '2026-12-16T18:00',
+      endsAt: '2026-12-16T19:30',
+    }),
+    item({
+      id: 'y',
+      type: 'match',
+      startsAt: '2026-12-19T13:00',
+      endsAt: '2026-12-19T15:00',
+    }),
+  ];
+
+  function setupToDo(
+    toDo: EventListItemDto[],
+    events: EventListItemDto[] = EVENTS,
+    compact = false,
+  ) {
+    const ctx = setupWith(events, compact);
+    ctx.host.toDo.set(toDo);
+    ctx.fixture.detectChanges();
+    return ctx;
+  }
+
+  it('bloc « À traiter » avant les jours : nombre, lignes datées', () => {
+    const { el, host } = setupToDo(TO_DO);
+    const block = el.querySelector('[data-testid="todo"]') as HTMLElement;
+    expect(el.querySelector('.list')?.firstElementChild).toBe(block);
+    expect(block.getAttribute('aria-label')).toBe('À traiter');
+    expect(block.querySelector('header')?.textContent).toContain('À traiter');
+    expect(
+      block.querySelector('[data-testid="todo-count"]')?.textContent?.trim(),
+    ).toBe('2');
+    const rows = block.querySelectorAll('[data-testid="row"]');
+    expect(rows).toHaveLength(2);
+    expect(
+      Array.from(rows).map((r) =>
+        r.querySelector('[data-testid="todo-date"]')?.textContent?.trim(),
+      ),
+    ).toEqual(['Mer. 16 déc.', 'Sam. 19 déc.']);
+    // The date sits above the time, in the same time cell.
+    expect(
+      rows[0].querySelector('.list__when > [data-testid="todo-date"]'),
+    ).toBeInstanceOf(HTMLElement);
+    expect(rows[1].getAttribute('data-type')).toBe('match');
+    // The day rows stay undated, the days still follow.
+    expect(el.querySelectorAll('[data-testid="day"]')).toHaveLength(3);
+    expect(
+      el.querySelector('[data-testid="day"] [data-testid="todo-date"]'),
+    ).toBeNull();
+    (rows[1] as HTMLElement).click();
+    expect(host.selected?.event.id).toBe('y');
+  });
+
+  it('vue compacte : cartes datées dans le bloc', () => {
+    const { el } = setupToDo(TO_DO, EVENTS, true);
+    const block = el.querySelector('[data-testid="todo"]') as HTMLElement;
+    const cards = block.querySelectorAll('[data-testid="card"]');
+    expect(cards).toHaveLength(2);
+    // Same line as the time: inside the card head, before the time range.
+    const date = cards[0].querySelector(
+      '.list__card-head [data-testid="todo-date"]',
+    );
+    expect(date?.textContent?.trim()).toBe('Mer. 16 déc.');
+    expect(cards[0].querySelector('.list__card-head')?.textContent).toContain(
+      '18:00',
+    );
+    expect(block.querySelector('[data-testid="row"]')).toBeNull();
+    expect(
+      el.querySelector('[data-testid="day"] [data-testid="todo-date"]'),
+    ).toBeNull();
+  });
+
+  it('bloc vide : absent', () => {
+    const { el } = setupToDo([]);
+    expect(el.querySelector('[data-testid="todo"]')).toBeNull();
+    expect(el.querySelectorAll('[data-testid="day"]')).toHaveLength(3);
+  });
+
+  it('tout est à traiter : bloc seul, sans « Aucun événement sur cette période. »', () => {
+    const { el } = setupToDo(TO_DO, []);
+    expect(el.querySelector('[data-testid="todo"]')).toBeInstanceOf(
+      HTMLElement,
+    );
+    expect(el.querySelector('[data-testid="day"]')).toBeNull();
+    expect(el.querySelector('[data-testid="empty"]')).toBeNull();
+    expect(el.textContent).not.toContain('Aucun événement sur cette période.');
+  });
 });
