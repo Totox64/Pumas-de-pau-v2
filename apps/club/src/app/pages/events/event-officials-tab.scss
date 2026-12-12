@@ -84,15 +84,6 @@
     background: var(--pumas-gold-pale);
   }
 }
-.cons__answers {
-  display: flex;
-  gap: var(--space-3);
-  flex-wrap: wrap;
-  button {
-    min-height: 44px;
-    flex: 1;
-  }
-}
 .cons__post {
   display: flex;
   flex-direction: column;
@@ -170,13 +161,6 @@
   margin: 0;
   font: var(--mat-sys-body-small);
   color: var(--grey-700);
-}
-// Mobile: the answer buttons keep their label on one line.
-@media (max-width: 520px) {
-  .cons__answers button {
-    padding-inline: var(--space-3);
-    white-space: nowrap;
-  }
 }
 .cons__banner--pending {
   flex-direction: row;
