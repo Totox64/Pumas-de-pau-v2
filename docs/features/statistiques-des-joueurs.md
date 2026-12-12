@@ -226,9 +226,10 @@ championnats suivis reste supprimable : ils partent avec elle.
 - Les copies d'effectif gardent des noms de personnes sans compte (lus par les
   coachs de l'équipe et le bureau, dans le seul outil de rapprochement, jamais
   montrés aux membres), conservés 30 jours au plus.
-- Jeux d'essai : réponses réelles du site (baseball et softball) capturées le
-  2026-12-11 puis anonymisées, dans `apps/api/src/federation-stats/fixtures/`
-  (voir son `README.md`) ; dossier exclu de Prettier.
+- Jeux d'essai : forme des réponses du site (baseball et softball) capturées
+  le 2026-12-11, contenu propre aux personnes inventé (DT-074), dans
+  `apps/api/src/federation-stats/fixtures/` (voir son `README.md`) ; dossier
+  exclu de Prettier.
 - Politique de confidentialité de la vitrine mise à jour (nouvelle source,
   copie de 30 jours au plus ; l'effectif publié sur le site est lu par les
   coachs de l'équipe et le bureau, pour rapprocher).

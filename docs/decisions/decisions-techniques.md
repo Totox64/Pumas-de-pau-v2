@@ -1231,7 +1231,7 @@ courant**, pas l'historique du raisonnement.
   ses notifications, affichées ou à venir, restent actionnables tant que nul ne s'y reconnecte.
 
 ### [DT-066] Dépôt public
-- 2026-11-29 · actée (révisée 2026-12-05) · liens : DT-020, DT-025, DT-033, DT-054, DT-067 · arbitrage humain
+- 2026-11-29 · actée (révisée 2026-12-05) · liens : DT-020, DT-025, DT-033, DT-054, DT-067, DT-074 · arbitrage humain
 - **Décision** : dépôt public, historique tel quel, tous droits réservés (`UNLICENSED`, `README.md`).
   Règles : aucun secret ni donnée personnelle réelle dans le dépôt, les journaux ou les artefacts
   (adresses de test en domaine d'exemple, pas d'artefact de plan, Claude en sortie discrète) ; seuls
@@ -1369,7 +1369,7 @@ courant**, pas l'historique du raisonnement.
   (`@error`) ; échec de déconnexion signalé dans la zone compte.
 
 ### [DT-073] Relais du site de la fédération : lecture à la demande, copie en D1
-- 2026-12-11 · actée (révisée 2026-12-12) · liens : DF-006, DF-025, DT-004, DT-006, DT-011, DT-027 · arbitrage humain
+- 2026-12-11 · actée (révisée 2026-12-12) · liens : DF-006, DF-025, DT-004, DT-006, DT-011, DT-027, DT-074 · arbitrage humain
 - **Décision** : module `apps/api/src/federation-stats/` ; appels vers le seul `ffbs.wbsc.org` (pages HTML
   d'équipe et de joueur, points d'accès JSON publics : voir `wbsc-client.ts`), bornés à 5 s et 2 Mo, sans
   suivre de redirection, User-Agent au nom du club ; liens gardés seulement en `https` vers
@@ -1389,6 +1389,22 @@ courant**, pas l'historique du raisonnement.
   jamais de lecture planifiée ni en masse ; les copies d'effectif gardent des noms sans compte, lus par le
   seul outil de rapprochement (coach, `bureau-admin`) ; les copies d'un compte (carrière) survivent à la
   suppression d'une équipe.
+
+### [DT-074] Jeux d'essai d'un site tiers : forme réelle, contenu synthétique
+- 2026-12-12 · actée · liens : DT-066, DT-073 · arbitrage humain
+- **Décision** : un jeu d'essai tiré d'un site tiers (`apps/api/src/federation-stats/fixtures/`) ne garde
+  des captures que la forme (HTML, clés, types, échappements) et les données d'équipe ; tout ce qui se
+  rapporte à une personne est fabriqué avant le commit (détail et égalités gardées : `README.md` du dossier).
+  Un test ne s'appuie pas sur la cohérence arithmétique des valeurs (moyennes, totaux, sommes des matchs).
+- **Pourquoi** : dépôt public sans donnée personnelle réelle (DT-066) ; une capture pseudonymisée, même
+  bruitée, se rattache aux personnes (ordre des noms, parcours, calendrier, rôles d'encadrement).
+- **Écarté** : captures pseudonymisées et statistiques bruitées (rattachement immédiat) ; jeux d'essai
+  écrits à la main (perte de la forme réelle du site) ; réécriture de l'historique de la PR #92.
+- **Impact** : une nouvelle capture passe par le même traitement ; dette : le générateur et sa graine
+  restent hors du dépôt, le `README.md` du dossier en tient lieu de spécification. Les anciennes versions
+  du dossier, dans l'historique de la PR #92, sont des captures réelles sous des noms fictifs, rattachables
+  via le site (statistiques, maillots, postes, ordre, feuilles de match réels, années décalées de 1 à 3 ans,
+  mineurs compris) : risque accepté.
 
 ---
 

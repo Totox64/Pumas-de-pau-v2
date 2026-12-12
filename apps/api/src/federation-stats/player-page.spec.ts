@@ -96,7 +96,7 @@ describe('page joueur (loadPlayerStats)', () => {
     expect(season?.rows).toHaveLength(1);
     expect(season?.rows[0].season).toBe('2026');
     expect(season?.rows[0].club).toBe('PAU');
-    expect(season?.rows[0].values.slice(0, 4)).toEqual(['-', '8', '6', '23']);
+    expect(season?.rows[0].values.slice(0, 4)).toEqual(['-', '6', '4', '35']);
     expect(Object.keys(dto.currentSeason).sort()).toEqual([
       'batting',
       'fielding',
@@ -105,22 +105,22 @@ describe('page joueur (loadPlayerStats)', () => {
 
     expect(dto.career.batting?.rows.map((r) => r.season)).toEqual([
       '2026',
-      '2025',
+      '2023',
     ]);
     expect(dto.career.batting?.totals?.slice(0, 4)).toEqual([
       '-',
-      '19',
-      '17',
-      '54',
+      '8',
+      '2',
+      '21',
     ]);
-    expect(dto.career.pitching?.totals?.[3]).toBe('5.65');
+    expect(dto.career.pitching?.totals?.[3]).toBe('71.40');
 
     const games = dto.games.batting;
-    expect(games?.rows).toHaveLength(8);
+    expect(games?.rows).toHaveLength(10);
     expect(games?.rows[0]).toMatchObject({
-      date: '2026-03-28',
+      date: '2026-03-19',
       matchup: 'PAU@FOR',
-      gameSheetUrl: expect.stringContaining('/box-score/186444'),
+      gameSheetUrl: expect.stringContaining('/box-score/991377'),
     });
     const dates = games?.rows.map((r) => r.date) ?? [];
     expect(dates).toEqual([...dates].sort());
@@ -150,8 +150,8 @@ describe('page joueur (loadPlayerStats)', () => {
     expect(dto.currentSeason.pitching).toBeUndefined();
     expect(dto.currentSeason.batting?.rows[0].values.slice(0, 3)).toEqual([
       '-',
+      '16',
       '8',
-      '6',
     ]);
   });
 
@@ -191,7 +191,7 @@ describe('page joueur (loadPlayerStats)', () => {
       id: 'hugo',
       firstName: 'Hugo',
       lastName: 'Arribas-Lopez',
-      birthDate: '1991-05-05',
+      birthDate: '1983-05-05',
       roles: ['joueur'],
       played: ['t1'],
     });
@@ -333,6 +333,6 @@ describe('page joueur (loadPlayerStats)', () => {
     const stale = await loadPlayerStats(h.env.DB, eloi, {}, LATER);
     expect(stale.state).toBe('ok');
     expect(stale.dataAsOf).toBe(NOW.toISOString());
-    expect(stale.games.batting?.rows).toHaveLength(25);
+    expect(stale.games.batting?.rows).toHaveLength(26);
   });
 });

@@ -15,6 +15,6 @@ pnpm-lock.yaml
 # heurte les conventions de docs/. On prettifie le code, pas la doc.
 *.md
 
-# Jeux d'essai du site fédéral : copies octet pour octet des réponses (anonymisées),
-# à ne pas reformater.
+# Jeux d'essai du site fédéral : forme des réponses gardée octet pour octet, contenu
+# synthétique (DT-074), à ne pas reformater.
 apps/api/src/federation-stats/fixtures/

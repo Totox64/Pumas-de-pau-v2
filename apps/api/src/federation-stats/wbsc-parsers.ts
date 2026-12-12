@@ -252,7 +252,7 @@ interface ScaleFormat {
 
 const THOUSANDTHS: ScaleFormat = { decimals: 3, leadingZero: false };
 
-/** Championship endpoint integers (fixtures README: `268` ↦ `.268`, `90` ↦ `90`). */
+/** Championship endpoint integers: thousandths (`268` ↦ `.268`), `sbap` as is (`90` ↦ `90`). */
 export const EVENT_COLUMN_FORMATS: Readonly<Record<string, ScaleFormat>> = {
   avg: THOUSANDTHS,
   slg: THOUSANDTHS,

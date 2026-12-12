@@ -56,13 +56,13 @@ const linked = (
 });
 
 // Rows of fixtures/team-baseball.html (see fixtures/README.md).
-const ELOI_ROW = row('309671', 'BORDES-ARRIETA', 'Éloi', 1996);
-const ENZO_ROW = row('376624', 'LACAZE--SOUBIRON', 'Enzo', 2009);
-const MALO_ROW = row('310132', 'SARRAILH CAZAUX', 'Malo', 2010);
-const LUCAS_ROW = row('337582', 'CAMPAGNE', 'Lucas', 2000);
-const ELOI = account('eloi', 'Éloi', 'Bordes-Arrieta', '1996-05-03');
-const ENZO = account('enzo', 'Enzo', 'Lacaze-Soubiron', '2009-02-11');
-const MALO = account('malo', 'Malo', 'Sarrailh-Cazaux', '2010-09-30');
+const ELOI_ROW = row('309671', 'BORDES-ARRIETA', 'Éloi', 1987);
+const ENZO_ROW = row('376624', 'LACAZE--SOUBIRON', 'Enzo', 2004);
+const MALO_ROW = row('310132', 'SARRAILH CAZAUX', 'Malo', 1991);
+const LUCAS_ROW = row('337582', 'CAMPAGNE', 'Lucas', 1989);
+const ELOI = account('eloi', 'Éloi', 'Bordes-Arrieta', '1987-05-03');
+const ENZO = account('enzo', 'Enzo', 'Lacaze-Soubiron', '2004-02-11');
+const MALO = account('malo', 'Malo', 'Sarrailh-Cazaux', '1991-09-30');
 
 describe('autoMatches — rapprochement automatique', () => {
   it('rapproche nom, prénom et année identiques à la casse, aux accents, tirets et espaces près', () => {
@@ -88,7 +88,7 @@ describe('autoMatches — rapprochement automatique', () => {
       autoMatches(
         context({
           roster: [
-            row('309671', 'BORDES-ARRIETA', 'Éloi', 1997),
+            row('309671', 'BORDES-ARRIETA', 'Éloi', 1988),
             row('376624', 'LACAZE--SOUBIRON', 'Enzo', null),
           ],
           players: [ELOI, ENZO],
@@ -98,8 +98,8 @@ describe('autoMatches — rapprochement automatique', () => {
   });
 
   it('ne rapproche pas deux homonymes de l’effectif, ni deux lignes du site de même écriture', () => {
-    const twin = account('eloi-2', 'Eloi', 'BORDES ARRIETA', '1996-11-20');
-    const sameSpelling = row('999001', 'Lacaze-Soubiron', 'enzo', 2009);
+    const twin = account('eloi-2', 'Eloi', 'BORDES ARRIETA', '1987-11-20');
+    const sameSpelling = row('999001', 'Lacaze-Soubiron', 'enzo', 2004);
 
     expect(
       autoMatches(
@@ -143,7 +143,7 @@ describe('autoMatches — rapprochement automatique', () => {
 
   it('retrouve par l’écriture retenue un compte relié à la main dans un championnat précédent', () => {
     const unknownYear = row('400001', 'CAMPAGNE', 'Lucas', null);
-    const lucas = account('lucas', 'Luc', 'Campagne', '2000-04-04');
+    const lucas = account('lucas', 'Luc', 'Campagne', '1989-04-04');
 
     expect(
       autoMatches(
@@ -151,7 +151,7 @@ describe('autoMatches — rapprochement automatique', () => {
           roster: [ELOI_ROW, unknownYear, MALO_ROW],
           players: [MALO, lucas, ELOI],
           spellings: [
-            { nameKey: 'bordesarrieta|eloi', birthYear: 1996, userId: 'eloi' },
+            { nameKey: 'bordesarrieta|eloi', birthYear: 1987, userId: 'eloi' },
             { nameKey: 'campagne|lucas', birthYear: 0, userId: 'lucas' },
           ],
         }),
@@ -170,7 +170,7 @@ describe('autoMatches — rapprochement automatique', () => {
           roster: [ELOI_ROW, MALO_ROW],
           players: [MALO],
           spellings: [
-            { nameKey: 'bordesarrieta|eloi', birthYear: 1996, userId: 'eloi' },
+            { nameKey: 'bordesarrieta|eloi', birthYear: 1987, userId: 'eloi' },
           ],
         }),
       ),
@@ -179,7 +179,7 @@ describe('autoMatches — rapprochement automatique', () => {
 
   it('écarte l’écriture retenue quand son compte est déjà pris ou refusé pour cette ligne', () => {
     const taken = account('taken', 'Paul', 'Martin', '1990-01-01');
-    const refused = account('refused', 'Jean', 'Durand', '1991-01-01');
+    const refused = account('refused', 'Jean', 'Durand', '1983-01-01');
 
     expect(
       autoMatches(
@@ -189,10 +189,10 @@ describe('autoMatches — rapprochement automatique', () => {
           matches: [linked(LUCAS_ROW, 'taken')],
           rejections: [{ siteRowId: ENZO_ROW.siteRowId, userId: 'refused' }],
           spellings: [
-            { nameKey: 'bordesarrieta|eloi', birthYear: 1996, userId: 'taken' },
+            { nameKey: 'bordesarrieta|eloi', birthYear: 1987, userId: 'taken' },
             {
               nameKey: 'lacazesoubiron|enzo',
-              birthYear: 2009,
+              birthYear: 2004,
               userId: 'refused',
             },
           ],
@@ -202,8 +202,8 @@ describe('autoMatches — rapprochement automatique', () => {
   });
 
   it('n’applique pas l’écriture retenue à deux lignes de même écriture, ni ne rapproche par élimination', () => {
-    const twinRow = row('999002', 'Bordes-Arrieta', 'Eloi', 1996);
-    const twin = account('eloi-2', 'Éloi', 'Bordes-Arrieta', '1996-11-20');
+    const twinRow = row('999002', 'Bordes-Arrieta', 'Eloi', 1987);
+    const twin = account('eloi-2', 'Éloi', 'Bordes-Arrieta', '1987-11-20');
 
     expect(
       autoMatches(
@@ -211,7 +211,7 @@ describe('autoMatches — rapprochement automatique', () => {
           roster: [twinRow, ELOI_ROW],
           players: [ELOI, twin],
           spellings: [
-            { nameKey: 'bordesarrieta|eloi', birthYear: 1996, userId: 'eloi' },
+            { nameKey: 'bordesarrieta|eloi', birthYear: 1987, userId: 'eloi' },
           ],
         }),
       ),
@@ -263,11 +263,11 @@ describe('rapprochement sur l’effectif du site (SQLite réel)', () => {
       INSERT INTO categories (id, name) VALUES ('cat', 'Seniors');
       INSERT INTO teams (id, category_id, name) VALUES ('t1', 'cat', 'Seniors baseball');
       INSERT INTO users (id, email, password_hash, password_salt, password_iterations, first_name, last_name, birth_date) VALUES
-        ('eloi', 'eloi@x.fr', 'h', 's', 100, 'Éloi', 'Bordes-Arrieta', '1996-05-03'),
-        ('enzo', 'enzo@x.fr', 'h', 's', 100, 'Enzo', 'Lacaze-Soubiron', '2009-02-11'),
-        ('malo', 'malo@x.fr', 'h', 's', 100, 'Malo', 'Sarrailh-Cazaux', '2010-09-30'),
+        ('eloi', 'eloi@x.fr', 'h', 's', 100, 'Éloi', 'Bordes-Arrieta', '1987-05-03'),
+        ('enzo', 'enzo@x.fr', 'h', 's', 100, 'Enzo', 'Lacaze-Soubiron', '2004-02-11'),
+        ('malo', 'malo@x.fr', 'h', 's', 100, 'Malo', 'Sarrailh-Cazaux', '1991-09-30'),
         ('paul', 'paul@x.fr', 'h', 's', 100, 'Paul', 'Martin', '1990-01-01'),
-        ('coach', 'coach@x.fr', 'h', 's', 100, 'Lucas', 'Campagne', '2000-04-04');
+        ('coach', 'coach@x.fr', 'h', 's', 100, 'Lucas', 'Campagne', '1989-04-04');
       INSERT INTO user_roles (user_id, role) VALUES ('coach', 'coach');
       INSERT INTO user_teams (user_id, team_id) VALUES ('coach', 't1');
     `);
@@ -299,7 +299,7 @@ describe('rapprochement sur l’effectif du site (SQLite réel)', () => {
       origin: 'auto',
       siteFirstName: 'Éloi',
       siteLastName: 'BORDES-ARRIETA',
-      birthYear: 1996,
+      birthYear: 1987,
       globalPlayerId: null,
     });
 
@@ -352,16 +352,16 @@ describe('rapprochement sur l’effectif du site (SQLite réel)', () => {
     expect(matching?.unmatchedRows).toHaveLength(20);
     expect(matching?.unmatchedRows.slice(0, 2)).toEqual([
       {
+        siteRowId: '398665',
+        firstName: 'Adrien',
+        lastName: 'ALDAY',
+        birthYear: 2009,
+      },
+      {
         siteRowId: '314672',
         firstName: 'Hugo',
         lastName: 'ARRIBAS-LOPEZ',
-        birthYear: 1991,
-      },
-      {
-        siteRowId: '337582',
-        firstName: 'Lucas',
-        lastName: 'CAMPAGNE',
-        birthYear: 2000,
+        birthYear: 1983,
       },
     ]);
     expect(matching?.unmatchedPlayers).toEqual([
@@ -372,7 +372,7 @@ describe('rapprochement sur l’effectif du site (SQLite réel)', () => {
         siteRowId: '309671',
         firstName: 'Éloi',
         lastName: 'BORDES-ARRIETA',
-        birthYear: 1996,
+        birthYear: 1987,
         userId: 'eloi',
         userFirstName: 'Éloi',
         userLastName: 'Bordes-Arrieta',
@@ -389,7 +389,7 @@ describe('rapprochement sur l’effectif du site (SQLite réel)', () => {
     );
     expect(await matchedRows()).toContainEqual(['337582', 'paul', 'manual']);
     expect(await repo.spellingsOf('t1')).toEqual([
-      { nameKey: 'campagne|lucas', birthYear: 2000, userId: 'paul' },
+      { nameKey: 'campagne|lucas', birthYear: 1989, userId: 'paul' },
     ]);
 
     const owner = { championshipId: 'c1' };
@@ -436,7 +436,7 @@ describe('rapprochement sur l’effectif du site (SQLite réel)', () => {
     );
     expect(await repo.rejectionsOf('c1')).toEqual([]);
     expect(await repo.spellingsOf('t1')).toEqual([
-      { nameKey: 'campagne|lucas', birthYear: 2000, userId: 'paul' },
+      { nameKey: 'campagne|lucas', birthYear: 1989, userId: 'paul' },
     ]);
   });
 
@@ -483,7 +483,7 @@ describe('rapprochement sur l’effectif du site (SQLite réel)', () => {
 
   it('homonymes de l’effectif : aucun rapprochement automatique, le lien à la main fonctionne', async () => {
     db.exec(`INSERT INTO users (id, email, password_hash, password_salt, password_iterations, first_name, last_name, birth_date)
-      VALUES ('eloi-2', 'eloi2@x.fr', 'h', 's', 100, 'Eloi', 'BORDES ARRIETA', '1996-12-24')`);
+      VALUES ('eloi-2', 'eloi2@x.fr', 'h', 's', 100, 'Eloi', 'BORDES ARRIETA', '1987-12-24')`);
     players('eloi-2');
 
     await loadRoster(asD1(db), CHAMPIONSHIP, T0);
@@ -511,10 +511,10 @@ describe('rapprochement sur l’effectif du site (SQLite réel)', () => {
   it('lignes du site de même écriture : aucun rapprochement automatique, le lien à la main fonctionne', async () => {
     site.restore();
     site = fakeWbsc({
-      // Row 309671 rewritten as LACAZE--SOUBIRON Enzo 2009, like row 376624.
+      // Row 309671 rewritten as LACAZE--SOUBIRON Enzo 2004, like row 376624.
       [TEAM_PAGE]: fixture('team-baseball.html').replace(
-        /(players\/309671"><strong>)BORDES-ARRIETA(<\/strong>) Éloi([\s\S]*?<td class="text-center">)1996/,
-        '$1LACAZE--SOUBIRON$2 Enzo$32009',
+        /(players\/309671"><strong>)BORDES-ARRIETA(<\/strong>) Éloi([\s\S]*?<td class="text-center">)1987/,
+        '$1LACAZE--SOUBIRON$2 Enzo$32004',
       ),
     });
 
@@ -526,13 +526,13 @@ describe('rapprochement sur l’effectif du site (SQLite réel)', () => {
         siteRowId: '309671',
         firstName: 'Enzo',
         lastName: 'LACAZE--SOUBIRON',
-        birthYear: 2009,
+        birthYear: 2004,
       },
       {
         siteRowId: '376624',
         firstName: 'Enzo',
         lastName: 'LACAZE--SOUBIRON',
-        birthYear: 2009,
+        birthYear: 2004,
       },
     ]);
     expect(await matchedRows()).toEqual([['310132', 'malo', 'auto']]);

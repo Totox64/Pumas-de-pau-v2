@@ -1,13 +1,14 @@
 # Jeux d'essai du site fédéral (`ffbs.wbsc.org`)
 
-Réponses réelles du site, capturées le **2026-12-11** depuis un poste de
-travail avec `curl -A 'PumasDePau-stats/1.0'` (l'en-tête `User-Agent` de
-l'appli, sans aucun contournement) : toutes les requêtes ont répondu `200`.
-Une requête par ressource, une seconde de pause entre deux requêtes.
-Les fichiers sont ensuite **anonymisés** (voir plus bas) ; rien d'autre n'est
-modifié : HTML et JSON sont octet pour octet ceux du site (fins de ligne CRLF
-d'origine comprises, JSON compact échappé à la PHP : `\/`, `\u00e9`). Le
-dossier est exclu de Prettier (`.prettierignore`) pour le rester.
+Gabarits tirés de réponses du site, capturées le **2026-12-11** depuis un
+poste de travail avec `curl -A 'PumasDePau-stats/1.0'` (l'en-tête
+`User-Agent` de l'appli, sans aucun contournement) : toutes les requêtes ont
+répondu `200`. Une requête par ressource, une seconde de pause entre deux
+requêtes. Des captures ne restent que la **forme** (HTML, clés et types JSON,
+fins de ligne CRLF d'origine, JSON compact échappé à la PHP : `\/`,
+`\u00e9`) et les données d'équipe ; tout ce qui se rapporte à une personne est
+**fabriqué** (voir « Données synthétiques », DT-074). Le dossier est exclu de
+Prettier (`.prettierignore`) pour garder cette forme.
 
 ## Origine des fichiers
 
@@ -37,34 +38,62 @@ de ligne et identifiants globaux des adresses ci-dessous sont les numéros
 frappent, lancent et défendent : les trois familles ont des lignes, sauf dans
 `career-baseball-no-pitching.json`.
 
-## Anonymisation
+## Données synthétiques
 
-- Chaque personne (joueurs de toutes les équipes, entraîneurs) reçoit un nom
-  fictif, le même dans tous les fichiers. Le style d'écriture du site est
-  conservé occurrence par occurrence : nom en majuscules ou non, prénom tel que
-  le renvoie le point d'accès du championnat (`Rose-aimée`, `élise` : seule la
-  première lettre ASCII est remise en capitale), double tiret
-  (`LACAZE--SOUBIRON`), noms composés à espace (`SARRAILH CAZAUX`), accents.
-- Sont remplacés aussi : les numéros de ligne (`/players/<numéro>`, 6
-  chiffres, mêmes numéros d'un fichier à l'autre), les identifiants globaux
-  (`pId`, 7 et 6 chiffres), les années de naissance (décalées de 1 à 3 ans),
-  le nom dans les balises `meta`, `h1` et `alt` de la page joueur, l'adresse
-  `www.wbsc.org/en/player/<nom>-<prénom>-<pId>/history` (même règle de
-  fabrication que le site : minuscules, lettres non ASCII supprimées, d'où
-  `bordes-arrieta-loi-4318207`) et l'adresse de la photo de la joueuse
-  softball (identifiant fictif).
-- Sont conservés : noms d'équipes et de clubs, codes d'équipes, numéros
-  d'équipes (`teamid`), de championnats, de tours et de matchs, toutes les
-  statistiques, clés et structures.
-- Vérification : aucun des 205 noms, 174 prénoms et 233 identifiants
-  d'origine n'apparaît dans ce dossier (recherche insensible à la casse et
-  aux accents, sur le texte brut et décodé des fichiers). Les correspondances
-  ne sont pas conservées dans le dépôt.
-- Limite : les lignes gardent leur ordre, leurs numéros de maillot, postes,
-  statistiques et les vrais numéros d'équipes et de matchs ; en comparant avec
-  le site en ligne, un nom fictif peut être rattaché à la vraie personne. Les
-  jeux d'essai sont pseudonymisés, pas anonymes au sens strict.
-- Rien n'est retiré des pages HTML (scripts, menus et pied de page compris).
+- Personnes : noms tirés d'une liste générique, numéros de ligne et
+  identifiants fictifs, années de naissance tirées entre 1982 et 2011,
+  postes redistribués, maillots tirés en softball (le site affiche `0`
+  partout en baseball). L'effectif est trié par nom, comme sur le site.
+- Personnes nommées par les tests (`309671`, `376624`, `310132`, `337582`,
+  `314672`, `360660` en baseball ; `308173`, `342519`, `327183`, `310902`,
+  `395895`, `394549`, `349427`, `300723` en softball ; `392483` NOGARO Gabin
+  d'une autre équipe) : nom et graphie choisis pour les règles de
+  rapprochement (casse, double tiret, espace, accents), années fixées pour les
+  tests ; par rapport à l'historique git, postes différents, maillots
+  différents en softball, années à plus de 3 ans. Imposés par les tests :
+  `309671` et `308173` lancent, `360660` ne lance pas, `392483` reste dans
+  l'équipe `42014` et `314062` (personne inventée, sous un autre nom que dans
+  l'historique) dans `42020`.
+- Encadrement : entraîneurs inventés, rôles redistribués ; une joueuse de
+  l'effectif softball dont les tests ne figent aucune valeur est aussi
+  entraîneuse.
+- Calendriers des pages d'équipe : rencontres (codes d'équipes) gardées,
+  ordre, numéros `#n`, dates, scores et numéros de feuille de match
+  fabriqués ; deux matchs par jour. Ils ne sont pas croisés avec le match
+  par match : une rencontre jouée peut y apparaître sans feuille de match.
+- Pages joueur : maillot et poste repris de l'effectif ; dans `data-filters`,
+  championnats, tours et matchs fabriqués (matchs joués du jeu d'essai,
+  numéros fictifs), niveaux du site gardés.
+- Statistiques du championnat (`event-players-*`) : qui figure dans chaque
+  famille (lanceurs compris) est tiré ; chaque valeur est prise dans la même
+  colonne d'une ligne de la capture tirée au hasard. Nos lignes plus trois
+  personnes inventées par autre équipe (les lanceurs en sont deux), lignes
+  mélangées.
+- Carrière (`career-*`) : la ligne de saison 2026 reprend la ligne du
+  championnat du même joueur, au format du point d'accès joueur ; l'autre
+  saison (tirée) et les totaux sont tirés comme le championnat.
+- Match par match (`game-logs-*`) : nombre et choix des matchs joués et
+  lancés tirés dans le calendrier, différents de la capture ; valeurs
+  inventées, postes tirés dans une liste générique ; le `totalsRow` reprend la
+  ligne de saison 2026 de la carrière.
+- Restent égales, au format près (`321` ↔ `".321"`, `sbap` `33` ↔ `"33.0"`),
+  la ligne du championnat, la ligne 2026 de la carrière et le `totalsRow` du
+  match par match d'un même joueur, sauf `pitch_whip` (tiré à part, comme le
+  site le calcule autrement) et `sbap` sans tentative (`"-"` côté joueur,
+  `0` côté championnat). Les valeurs ne sont pas cohérentes entre elles
+  (`avg` ≠ `h`/`ab`, totaux ≠ somme des matchs).
+- Sont conservés : noms, codes et numéros d'équipes, numéros et noms des
+  championnats suivis (pas les championnats passés des pages joueur), niveaux,
+  totaux d'équipes (`event-teams-*`), clés et structures. Rien n'est retiré
+  des pages HTML.
+- Le générateur et sa graine ne sont pas dans le dépôt. Une nouvelle capture
+  passe par le même traitement avant tout commit.
+- Historique : les versions de ce dossier antérieures à ces données, dans
+  l'historique git de la PR #92, sont des captures réelles sous des noms
+  fictifs, rattachables aux personnes via le site en ligne : statistiques,
+  maillots, postes, ordre et numéros de feuille de match réels, années de
+  naissance décalées de 1 à 3 ans (mineurs compris). Risque accepté
+  (DT-074).
 
 ## Où lire `fedId`, `eventId` et le niveau
 
@@ -106,9 +135,9 @@ il ne fait pas partie de l'effectif.
 | `teamName` | `Pumas de Pau` | `Pumas de Pau` |
 | `season` | `2026` | `2026` |
 | lignes d'effectif | 23 | 17 |
-| ligne 1 (`siteRowId`, prénom, nom, année) | `314672`, `Hugo`, `ARRIBAS-LOPEZ`, `1991` | `342519`, `Zoé`, `Abadie`, `1995` |
-| ligne 2 | `309671`, `Éloi`, `BORDES-ARRIETA`, `1996` | `327183`, `Justine`, `Bidart`, `1991` |
-| entraîneurs (hors effectif) | `GARAT Mathéo` | `LARRIEU Agathe`, `BORDES-ARRIETA Éloi`, `ELISSALDE Manon`, `MOUSTIROU Nadia`, `SARALEGUI Hélène` |
+| ligne 1 (`siteRowId`, prénom, nom, année) | `398665`, `Adrien`, `ALDAY`, `2009` | `342519`, `Zoé`, `Abadie`, `2008` |
+| ligne 2 | `314672`, `Hugo`, `ARRIBAS-LOPEZ`, `1983` | `359907`, `Estelle`, `BARRERE`, `1988` |
+| entraîneurs (hors effectif) | `CAMDEBORDE Clément` | `BORDENAVE Yuna`, `DUFAU Salomé`, `UHART Margaux`, `LOUSTAU Ainhoa`, `LOUSTAU Maialen` (aussi joueuse) |
 | `fedId`, `eventId`, `level` | `null` | `null` |
 
 Lignes utiles au rapprochement (effectif → compte plausible) :
@@ -123,14 +152,14 @@ Lignes utiles au rapprochement (effectif → compte plausible) :
 | `394549` (softball) | `SICRE` `Maelle` | Maëlle Sicre | casse, tréma |
 | `349427` (softball) | `Hiriart` `Élise` | Élise Hiriart | aucun (nom en casse mixte dans l'effectif) |
 
-Le même joueur peut s'écrire autrement dans les fichiers du championnat :
-`Abadie Zoé` → `ABADIE Zoé`, `Hiriart Élise` → `HIRIART élise`,
+Le même joueur peut s'écrire autrement dans les fichiers du championnat,
+par exemple `Abadie Zoé` → `ABADIE Zoé`, `Hiriart Élise` → `HIRIART élise`,
 `GARAY Rose-Aimée` → `GARAY Rose-aimée`. Le rapprochement se fait par le
 numéro de ligne, jamais par le nom.
 
 Toutes les lignes de notre équipe dans `event-players-*` existent dans
 l'effectif. Trois lignes de l'effectif baseball n'ont aucune stat du
-championnat (`314672`, `371789`, `354405`).
+championnat (`306559`, `308822`, `335552`).
 
 `standings.html` n'a pas de tableau `Roster` : `parseTeamPage` doit échouer
 (`format`). Le mot « Roster » y figure pourtant six fois comme texte de lien
@@ -149,7 +178,7 @@ suivi du tableau, jamais sur le mot seul.
 | `levels` (clé ↔ libellé, ordre du site) | `FRA-CHAMP-LIGUE` ↔ `Ligue Régionale` | `FRA-CHALLENGE-FR-SB-F` ↔ `Challenge de France Féminin de Softball` ; `FRA-CHAMP-LIGUE` ↔ `Ligue Régionale` |
 | `data-year` | `2026` | `2026` |
 | `federationUrl` | `https://www.wbsc.org/en/player/bordes-arrieta-loi-4318207/history` | `https://www.wbsc.org/en/player/larrieu-agathe-527394/history` |
-| `events` (numéro ↔ texte) | `3496` ↔ `Nouvelle-Aquitaine Championnat R1 Féminin Softball 2026` ; `3499` ↔ `Nouvelle-Aquitaine Championnat R1 Baseball 2026` | `3496` ↔ `Nouvelle-Aquitaine Championnat R1 Féminin Softball 2026` ; `2824` ↔ `Championnat R1 Féminin Softball Ligue Nouvelle Aquitaine 2025` ; `2477` ↔ `Challenge de France Féminin de Softball 2024` |
+| `events` (numéro ↔ texte) | `3499` ↔ `Nouvelle-Aquitaine Championnat R1 Baseball 2026` | `3496` ↔ `Nouvelle-Aquitaine Championnat R1 Féminin Softball 2026` ; `2911` ↔ `Challenge de France Féminin de Softball 2025` |
 
 Le lien `federationUrl` est le bouton « Carrière complète » ; les autres liens
 `www.wbsc.org` de la page sont ceux du pied de page.
@@ -159,9 +188,9 @@ Le lien `federationUrl` est le bouton « Carrière complète » ; les autres lie
 Objet `{ tableHeaders: { batting, pitching, fielding }, batting: [], pitching: [], fielding: [], totalsRow: { batting, pitching, fielding }, tab }`.
 Chaque en-tête : `column`, `label` (en français pour les premières colonnes,
 sigles sinon), parfois `tooltip` (anglais) et `format`. Valeurs : entiers pour
-les comptes, **chaînes** pour les moyennes (`".268"`, `"1.020"`), `era`
-(`"7.70"`), `pitch_ip` (`"10.0"`), `sbap` (`"89.8"`, ou `"-"` sans tentative),
-et **nombre JSON** pour `pitch_whip` (`3`, `4.29`, `2.38`).
+les comptes, **chaînes** pour les moyennes (`".321"`, `"1.473"`), `era`
+(`"12.60"`), `pitch_ip` (`"27.2"`), `sbap` (`"33.0"`, ou `"-"` sans tentative),
+et **nombre JSON** pour `pitch_whip` (`0`, `2.57`, `11.36`).
 
 Colonnes (clés), après les colonnes de tête :
 
@@ -175,56 +204,57 @@ Colonnes de tête : `career` → `year` (`Année`, entier ; `"Totaux"` dans
 
 **`career-baseball.json`** : 1 ligne par famille (2026).
 
-- `batting[0]` : `2026 "PAU" "-" 25 25 71 40 19 3 2 0 13 26 ".268" ".366" ".455" ".821" 25 1 8 0 2 0 25 3`
-- `pitching[0]` : `2026 "PAU" "-" 1 0 "7.70" 4 0 0 0 0 "10.0" 15 13 11 15 6 1 1 0 44 ".341" 2 3 0 2 0 9 14 3`
-- `fielding[0]` : `2026 "PAU" "-" 25 128 101 18 9 ".930" 4 44 5 "89.8" 19 1`
+- `batting[0]` : `2026 "PAU" "-" 17 4 29 15 5 0 0 0 0 15 ".321" ".083" ".571" ".730" 6 3 1 0 2 3 0 1`
+- `pitching[0]` : `2026 "PAU" "-" 0 1 "12.60" 7 0 0 9 0 "27.2" 56 6 3 15 83 9 0 0 30 ".297" 1 0 0 0 0 27 5 2.57`
+- `fielding[0]` : `2026 "PAU" "-" 17 3 45 4 0 ".955" 0 0 0 "33.0" 0 0`
 - `totalsRow` : mêmes valeurs, `year` = `"Totaux"`, `teamcode` = `"-"`.
 
-**`career-softball.json`** : 2 lignes par famille, **2025 puis 2026** (ordre
-croissant du site).
+**`career-softball.json`** : 2 lignes par famille, **2023 puis 2026** (ordre
+croissant du site) ; la ligne 2026 vaut celle du championnat.
 
-- `batting[0]` (2025) : `2025 "PAU" "-" 11 11 31 14 12 2 0 0 14 14 ".387" ".452" ".568" "1.020" 13 0 3 0 0 0 5 0`
-- `batting[1]` (2026) : `2026 "PAU" "-" 8 6 23 14 7 0 0 0 13 7 ".304" ".304" ".448" ".752" 6 0 3 0 0 0 11 0`
-- `pitching[0]` (2025) : `2025 "PAU" "-" 4 2 "6.22" 10 5 1 5 0 "45.0" 81 87 40 26 36 7 3 0 247 ".328" 4 6 0 3 1 62 33 2.38`
-- `fielding[0]` (2025) : `2025 "PAU" "-" 11 41 12 25 4 ".902" 0 0 0 "-" 0 0`
-- `totalsRow.batting` : `"Totaux" "-" "-" 19 17 54 28 19 2 0 0 27 21 ".352" ".389" ".521" ".910" 19 0 6 0 0 0 16 0`
-- `totalsRow.pitching` : `"Totaux" "-" "-" 7 4 "5.65" 17 8 1 8 0 "69.1" 126 130 56 30 61 14 6 0 378 ".333" 7 8 1 4 3 92 49 2.25`
-- `totalsRow.fielding` : `"Totaux" "-" "-" 19 62 23 33 6 ".903" 0 6 0 "100.0" 0 0`
+- `batting[0]` (2023) : `2023 "PAU" "-" 2 10 23 6 2 0 1 0 13 0 ".200" ".818" ".800" "1.313" 1 0 0 0 0 0 0 2`
+- `batting[1]` (2026) : `2026 "PAU" "-" 6 4 35 0 20 1 0 0 2 9 ".818" ".000" ".467" "1.473" 11 0 1 0 0 0 1 0`
+- `pitching[0]` (2023) : `2023 "PAU" "-" 0 1 "3.50" 1 2 0 0 0 "9.2" 45 21 0 0 10 3 0 0 33 ".286" 1 2 0 0 3 12 5 0`
+- `fielding[0]` (2023) : `2023 "PAU" "-" 4 8 7 0 4 ".727" 0 0 0 "0.0" 0 0`
+- `totalsRow.batting` : `"Totaux" "-" "-" 8 2 21 7 2 0 0 0 2 1 ".444" ".667" ".000" "1.456" 13 0 2 0 0 0 0 0`
+- `totalsRow.pitching` : `"Totaux" "-" "-" 1 1 "71.40" 5 1 0 4 0 "19.0" 18 58 0 33 25 9 1 0 116 "1.000" 3 2 0 1 0 17 3 11.36`
+- `totalsRow.fielding` : `"Totaux" "-" "-" 8 4 24 6 2 "1.000" 1 1 0 "0.0" 0 0`
 
 **`career-baseball-no-pitching.json`** : `pitching` vaut `[]` **et**
 `totalsRow.pitching` vaut `[]` (tableau vide, pas un objet) ;
 `tableHeaders.pitching` est présent (30 colonnes). `batting` et `fielding` :
 1 ligne (2026).
 
-- `batting[0]` : `2026 "PAU" "-" 8 6 12 1 1 0 0 0 2 1 ".083" ".083" ".214" ".297" 2 0 6 0 0 0 0 2`
-- `fielding[0]` : `2026 "PAU" "-" 8 7 2 3 2 ".714" 0 0 0 "-" 0 0`
+- `batting[0]` : `2026 "PAU" "-" 16 8 16 0 4 1 0 0 2 37 ".281" ".548" ".512" ".000" 1 0 0 0 0 0 7 2`
+- `fielding[0]` : `2026 "PAU" "-" 5 12 13 0 0 ".935" 0 0 0 "-" 1 0`
 
-**`game-logs-baseball.json`** : 25 / 4 / 25 lignes (batting / pitching /
+**`game-logs-baseball.json`** : 26 / 7 / 26 lignes (batting / pitching /
 fielding).
 
 - `gamelabel` de `batting[0]` :
-  `<a data-info-order='2026-03-01 5' target='_blank' href='https://ffbs.wbsc.org/fr/events/2026-nouvelle-aquitaine-championnat-r1-baseball/schedule-and-results/box-score/186157'>BEN@PAU<br><small class='stats-info-game'>01/03/2026</small></a>`
-  → date `2026-03-01`, rencontre `BEN@PAU`, feuille de match
-  `https://ffbs.wbsc.org/fr/events/2026-nouvelle-aquitaine-championnat-r1-baseball/schedule-and-results/box-score/186157`.
-- `batting[0]` (après `gamelabel`) : `"1B" 1 1 4 1 2 1 0 0 2 3 ".500" ".750" ".500" "1.250" 0 0 2 0 0 0 0 0`
-- `pitching[0]` : `gamelabel` `SAM@PAU`, 2026-03-15, box-score `186162` ; valeurs `"P" 0 0 "15.00" 1 0 0 0 0 "2.1" 7 6 5 3 1 1 1 0 13 ".538" 2 1 0 1 0 2 3 4.29`
-- `fielding[0]` : même match que `batting[0]` ; valeurs `"1B" 1 6 6 0 0 "1.000" 0 0 0 "-" 0 0`
+  `<a data-info-order='2026-05-28 15' target='_blank' href='https://ffbs.wbsc.org/fr/events/2026-nouvelle-aquitaine-championnat-r1-baseball/schedule-and-results/box-score/869117'>PAU@ANG<br><small class='stats-info-game'>28/05/2026</small></a>`
+  → date `2026-05-28`, rencontre `PAU@ANG`, feuille de match
+  `https://ffbs.wbsc.org/fr/events/2026-nouvelle-aquitaine-championnat-r1-baseball/schedule-and-results/box-score/869117`.
+- `batting[0]` (après `gamelabel`) : `"LF" 0 0 0 0 0 0 1 2 1 1 ".995" ".998" ".000" ".000" 0 0 2 6 1 0 0 5`
+- `pitching[0]` : `gamelabel` `PES@PAU`, 2026-06-09, box-score `757079` ; valeurs `"P" 2 0 "3.84" 0 0 2 1 5 "6.1" 2 2 0 0 1 0 1 0 1 "1.000" 1 1 5 1 2 0 0 0.34`
+- `fielding[0]` : `PES@PAU`, 2026-05-29, box-score `923923` ; valeurs `"1B" 0 1 0 4 0 ".542" 1 0 0 "-" 4 2`
 - `totalsRow` : `gamelabel` = `"Totaux"`, `pos` = `"-"`, valeurs égales à la
   ligne 2026 de `career-baseball.json`.
-- Ordre du site **non chronologique** (`data-info-order` de `batting`) :
-  `2026-03-01 5`, `2026-03-01 6`, `2026-03-15 9`, `2026-03-15 10`,
-  `2026-03-22 14`, `2026-03-22 13`, `2026-03-29 21`, `2026-03-29 22`,
-  `2026-04-26 29`, `2026-04-26 30`, `2026-04-19 35`, `2026-04-19 36`, …,
-  `2026-07-05 68`.
+- Ordre **non chronologique** (`data-info-order` de `batting`) :
+  `2026-05-28 15`, `2026-06-09 22`, `2026-05-28 16`, `2026-04-26 11`,
+  `2026-04-02 8`, `2026-06-09 21`, `2026-03-07 5`, `2026-05-25 13`, …,
+  `2026-05-29 17`.
 
-**`game-logs-softball.json`** : 8 / 7 / 8 lignes.
+**`game-logs-softball.json`** : 10 / 3 / 10 lignes.
 
-- `batting[0]` : `PAU@FOR`, `2026-03-28`, box-score `186444` ; valeurs `"P" 1 1 4 1 1 0 0 0 1 1 ".250" ".250" ".250" ".500" 0 0 2 0 0 0 0 0`
-- `pitching[0]` : même match ; `pos` vaut `""` ; valeurs `"" 1 0 "0.00" 1 1 0 1 0 "3.0" 4 1 0 0 4 0 0 0 13 ".308" 1 0 0 0 0 3 1 1.33`
-- `fielding[0]` : même match ; valeurs `"P" 1 1 0 1 0 "1.000" 0 0 0 "-" 0 0`
-- `totalsRow.pitching` : `"Totaux" "-" 3 2 "4.60" 7 3 0 3 0 "24.1" 45 43 16 4 25 7 3 0 131 ".344" 3 2 1 1 2 30 16 2.01`
-- Ordre du site : `2026-03-28`, `2026-04-25` ×2, `2026-04-18` ×2,
-  `2026-05-23`, `2026-06-13` ×2 (non chronologique).
+- `batting[0]` : `PAU@FOR`, `2026-03-19`, box-score `991377` ; valeurs `"3B/1B/P" 1 0 1 1 0 1 1 0 0 1 "1.000" ".148" ".199" ".496" 0 0 2 2 1 6 1 2`
+- `pitching[0]` : `FOR@PAU`, `2026-06-24`, box-score `701142` ; `pos` vaut `""` ; valeurs `"" 0 0 "0.97" 0 1 1 0 0 "7.0" 0 0 2 1 0 5 1 0 1 ".821" 2 0 2 1 1 1 2 2`
+- `fielding[0]` : `PAU@TOU`, `2026-06-24`, box-score `972294` ; valeurs `"3B/1B/P" 1 0 0 0 1 ".670" 0 0 1 "-" 0 1`
+- `totalsRow.pitching` : `"Totaux" "-" 0 0 "20.13" 3 0 0 0 0 "2.2" 31 47 16 5 5 3 0 0 94 ".356" 0 2 0 4 3 3 4 2.56`
+- Ordre : `2026-03-19 6`, `2026-03-19 5`, `2026-05-13 7`, `2026-05-13 8`,
+  `2026-06-12 12`, `2026-07-09 15`, `2026-06-24 14`, `2026-06-24 13`,
+  `2026-05-25 9`, `2026-05-25 10` (non chronologique ; les 19/03 et 24/06,
+  l'ordre du fichier n'est pas celui des numéros).
 
 ### Point d'accès du championnat (`event-*`)
 
@@ -247,15 +277,15 @@ Première colonne `name` ; puis `teamcode` côté joueurs seulement.
 
 | Fichier | Lignes | Les nôtres | Colonnes (`format: true`) | Première ligne | Première ligne à nous |
 |---------|--------|------------|---------------------------|----------------|-----------------------|
-| `event-players-batting-baseball.json` | 115 (6 équipes) | 20 | `avg`, `slg`, `obp`, `ops` | `392483`, `NOGARO Gabin`, `42014` | `309671` (rang 2) |
-| `event-players-pitching-baseball.json` | 46 | 8 | `bavg` | `392483`, `NOGARO Gabin`, `42014` | `309671` (rang 2) |
-| `event-players-fielding-baseball.json` | 115 | 20 | `fldp` | `392483`, `NOGARO Gabin`, `42014` | `309671` (rang 2) |
+| `event-players-batting-baseball.json` | 35 (6 équipes) | 20 | `avg`, `slg`, `obp`, `ops` | `343768`, `HONTAS Florian`, `42023` | `343768` (rang 1) |
+| `event-players-pitching-baseball.json` | 18 | 8 | `bavg` | `361480`, `POEYDOMENGE Gabriel`, `42023` | `361480` (rang 1) |
+| `event-players-fielding-baseball.json` | 35 | 20 | `fldp` | `379365`, `PEDEBOSCQ Thibault`, `42023` | `379365` (rang 1) |
 | `event-teams-batting-baseball.json` | 6 | 1 | `avg`, `slg`, `obp`, `ops` | `42014` Blue Jays De Saint-aubin | rang 6 |
 | `event-teams-pitching-baseball.json` | 6 | 1 | `bavg` | `42014` | rang 6 |
 | `event-teams-fielding-baseball.json` | 6 | 1 | `fldp` | `42014` | rang 6 |
-| `event-players-batting-softball.json` | 109 (6 équipes) | 17 | `avg`, `slg`, `obp`, `ops` | `314062`, `FOURTICQ Hortense`, `42020` | `342519` (rang 6) |
-| `event-players-pitching-softball.json` | 26 | 2 | `bavg` | `361091`, `AGUERRE Diane`, `42021` | `383430` (rang 8) |
-| `event-players-fielding-softball.json` | 109 | 17 | `fldp` | `314062`, `FOURTICQ Hortense`, `42020` | `342519` (rang 6) |
+| `event-players-batting-softball.json` | 32 (6 équipes) | 17 | `avg`, `slg`, `obp`, `ops` | `366936`, `POEYDOMENGE Chloé`, `42020` | `387360` (rang 8) |
+| `event-players-pitching-softball.json` | 12 | 2 | `bavg` | `314062`, `ALDAY Uxue`, `42020` | `385518` (rang 4) |
+| `event-players-fielding-softball.json` | 32 | 17 | `fldp` | `349427`, `HIRIART élise`, `42019` | `349427` (rang 1) |
 | `event-teams-batting-softball.json` | 6 | 1 | `avg`, `slg`, `obp`, `ops` | `42024` Cocottes La Force/anglet/périgueux | rang 3 |
 | `event-teams-pitching-softball.json` | 6 | 1 | `bavg` | `42024` | rang 3 |
 | `event-teams-fielding-softball.json` | 6 | 1 | `fldp` | `42024` | rang 3 |
@@ -268,39 +298,39 @@ Colonnes (`headers`, sans `name`/`teamcode`) :
 
 Valeurs brutes, dans l'ordre des `headers` (après `name`) :
 
-- batting baseball, ligne 1 : `"SAM" 17 15 48 16 18 7 1 0 14 27 375 563 466 1029 9 0 2 0 1 0 14 2`
-- batting baseball, ligne `309671` : `"PAU" 25 25 71 40 19 3 2 0 13 26 268 366 455 821 25 1 8 0 2 0 25 3`
-- pitching baseball, ligne `309671` : `"PAU" 1 0 "7.70" 4 0 0 0 0 "10.0" 15 13 11 15 6 1 1 0 44 341 2 3 0 2 0 9 14 "3.00"`
-- fielding baseball, ligne `309671` : `"PAU" 25 128 101 18 9 930 4 44 5 90 19 1`
-- batting softball, ligne 1 : `"EYS" 4 2 4 3 0 0 0 0 1 0 0 0 556 556 4 1 3 0 0 0 1 0`
-- batting softball, ligne `308173` : `"PAU" 8 6 23 14 7 0 0 0 13 7 304 304 448 752 6 0 3 0 0 0 11 0`
-- pitching softball, ligne `308173` : `"PAU" 3 2 "4.60" 7 3 0 3 0 "24.1" 45 43 16 4 25 7 3 0 131 344 3 2 1 1 2 30 16 "2.03"`
-- fielding softball, ligne `308173` : `"PAU" 8 21 11 8 2 905 0 6 0 100 0 0`
+- batting baseball, ligne 1 : `"PAU" 2 10 27 2 4 0 0 0 21 1 500 250 600 1165 5 6 4 0 0 0 11 1`
+- batting baseball, ligne `309671` : `"PAU" 17 4 29 15 5 0 0 0 0 15 321 83 571 730 6 3 1 0 2 3 0 1`
+- pitching baseball, ligne `309671` : `"PAU" 0 1 "12.60" 7 0 0 9 0 "27.2" 56 6 3 15 83 9 0 0 30 297 1 0 0 0 0 27 5 "1.53"`
+- fielding baseball, ligne `309671` : `"PAU" 17 3 45 4 0 955 0 0 0 33 0 0`
+- batting softball, ligne 1 : `"EYS" 7 2 4 4 6 4 0 0 5 12 0 571 692 453 2 1 0 0 0 0 2 0`
+- batting softball, ligne `308173` : `"PAU" 6 4 35 0 20 1 0 0 2 9 818 0 467 1473 11 0 1 0 0 0 1 0`
+- pitching softball, ligne `308173` : `"PAU" 0 0 "20.13" 3 0 0 0 0 "2.2" 31 47 16 5 5 3 0 0 94 356 0 2 0 4 3 3 4 "7.78"`
+- fielding softball, ligne `308173` : `"PAU" 8 0 2 3 0 500 0 0 0 100 0 0`
 - équipes batting baseball, `42023` : `25 611 226 189 24 8 1 147 232 309 380 471 851 162 33 132 1 9 8 183 23`
 - équipes pitching baseball, `42023` : `14 10 "6.01" 38 0 14 1 "139.2" 187 210 120 139 120 22 7 2 624 300 32 30 0 17 2 128 153 "2.34"`
 - équipes fielding baseball, `42023` : `25 650 419 150 81 875 13 111 9 93 29 1`
 - équipes batting softball, `42019` : `10 218 145 69 4 0 1 87 76 317 349 540 889 94 12 38 3 0 0 81 4`
 
 Types : entiers partout sauf `era`, `pitch_ip` et `pitch_whip`, **chaînes**
-déjà formatées (`"10.50"`, `"4.2"`, `"4.05"`). Aucune valeur `null`
-observée. Plages observées : `avg` 0…1000, `slg` 0…1229, `ops` 0…2000,
-`fldp` 0…1000, `bavg` 0…1000, `sbap` 0…100.
+déjà formatées (`"3.53"`, `"67.1"`, `"4.05"`). Aucune valeur `null`.
+Plages : `avg` 0…818, `slg` 0…1133, `ops` 0…1789, `fldp` 0…1000, `bavg`
+0…700, `sbap` 0…100.
 
 Correspondances entier ↔ affichage, en comparant la ligne du championnat au
 `totalsRow` de `game-logs-*` du même joueur :
 
 | Clé | Championnat | Point d'accès joueur | Règle |
 |-----|-------------|----------------------|-------|
-| `avg` | `268` / `304` | `".268"` / `".304"` | millièmes, 3 décimales, sans zéro initial sous 1 |
-| `slg` | `366` / `304` | `".366"` / `".304"` | idem |
-| `obp` | `455` / `448` | `".455"` / `".448"` | idem |
-| `ops` | `821` / `752` | `".821"` / `".752"` | idem ; au-delà de 1 : `1029` ↦ `"1.029"` (le joueur affiche `"1.250"`, `"1.020"`) |
-| `bavg` | `341` / `344` | `".341"` / `".344"` | idem |
-| `fldp` | `930` / `905` | `".930"` / `".905"` | idem ; `1000` ↦ `"1.000"` (vu côté joueur) ; `0` ↦ `".000"` |
-| `sbap` | `90` / `100` | `"89.8"` / `"100.0"` | pourcentage **arrondi à l'entier** côté championnat : afficher `String(raw)` |
-| `era` | `"7.70"` / `"4.60"` | `"7.70"` / `"4.60"` | déjà une chaîne, identique |
-| `pitch_ip` | `"10.0"` / `"24.1"` | `"10.0"` / `"24.1"` | déjà une chaîne, identique |
-| `pitch_whip` | `"3.00"` / `"2.03"` | `3` / `2.01` | chaîne côté championnat ; nombre côté joueur, et calcul différent (`2.03` ≠ `2.01`) |
+| `avg` | `321` / `818` | `".321"` / `".818"` | millièmes, 3 décimales, sans zéro initial sous 1 |
+| `slg` | `83` / `0` | `".083"` / `".000"` | idem |
+| `obp` | `571` / `467` | `".571"` / `".467"` | idem |
+| `ops` | `730` / `1473` | `".730"` / `"1.473"` | idem ; au-delà de 1 : `1473` ↦ `"1.473"` |
+| `bavg` | `297` / `356` | `".297"` / `".356"` | idem |
+| `fldp` | `955` / `500` | `".955"` / `".500"` | idem ; `1000` ↦ `"1.000"` ; `0` ↦ `".000"` |
+| `sbap` | `33` / `100` | `"33.0"` / `"100.0"` | pourcentage **arrondi à l'entier** côté championnat : afficher `String(raw)` |
+| `era` | `"12.60"` / `"20.13"` | `"12.60"` / `"20.13"` | déjà une chaîne, identique |
+| `pitch_ip` | `"27.2"` / `"2.2"` | `"27.2"` / `"2.2"` | déjà une chaîne, identique |
+| `pitch_whip` | `"1.53"` / `"7.78"` | `2.57` / `2.56` | chaîne côté championnat ; nombre côté joueur, calcul différent sur le site |
 
 ## Écarts avec la spec et le plan
 
@@ -325,5 +355,5 @@ Correspondances entier ↔ affichage, en comparant la ligne du championnat au
   d'équipe (nom toujours en majuscules, prénom `Rose-aimée`, `élise`) et les
   équipes en `Pumas De Pau`.
 - Un même joueur peut avoir deux lignes (deux numéros) dans un même
-  championnat s'il a joué pour deux équipes du même club : 14 joueuses ont
-  une ligne en `Toulouse 1` (`42021`) et une en `Toulouse 2` (`42022`).
+  championnat s'il a joué pour deux équipes du même club (en softball,
+  `ABBADIE Bérénice` en `Toulouse 1`, `42021`, et en `Toulouse 2`, `42022`).

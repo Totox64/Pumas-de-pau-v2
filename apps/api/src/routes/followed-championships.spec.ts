@@ -44,7 +44,7 @@ describe('championnats suivis (bureau-admin)', () => {
       id: 'p-hugo',
       firstName: 'Hugo',
       lastName: 'Arribas-Lopez',
-      birthDate: '1991-05-05',
+      birthDate: '1983-05-05',
       roles: ['joueur'],
       played: ['t1'],
     });
@@ -189,7 +189,7 @@ describe('championnats suivis (bureau-admin)', () => {
       id: 'p-hugo',
       firstName: 'Hugo',
       lastName: 'Arribas-Lopez',
-      birthDate: '1991-05-05',
+      birthDate: '1983-05-05',
       roles: ['joueur'],
       played: ['t1'],
     });

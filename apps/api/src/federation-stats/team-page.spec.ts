@@ -48,7 +48,7 @@ describe('page équipe (loadTeamStats)', () => {
       id: 'eloi',
       firstName: 'Éloi',
       lastName: 'Bordes-Arrieta',
-      birthDate: '1996-04-02',
+      birthDate: '1987-04-02',
       roles: ['joueur'],
       played: ['t1'],
     });
@@ -105,12 +105,12 @@ describe('page équipe (loadTeamStats)', () => {
       ['malo', 'Malo', 'Sarrailh-Cazaux', 'child'],
     ]);
     expect(batting?.rows[0].values.slice(0, 4)).toEqual([
-      '25',
-      '25',
-      '71',
-      '40',
+      '17',
+      '4',
+      '29',
+      '15',
     ]);
-    expect(batting?.rows[0].values[10]).toBe('.268');
+    expect(batting?.rows[0].values[10]).toBe('.321');
     // Only Éloi pitched among the linked rows.
     expect(dto.players.pitching?.rows.map((r) => r.userId)).toEqual(['eloi']);
 

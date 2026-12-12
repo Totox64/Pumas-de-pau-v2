@@ -108,28 +108,28 @@ describe('parseTeamPage', () => {
       file: 'team-baseball.html',
       championshipName: 'Nouvelle-Aquitaine Championnat R1 Baseball 2026',
       rosterCount: 23,
-      first: ['314672', 'Hugo', 'ARRIBAS-LOPEZ', 1991],
-      second: ['309671', 'Éloi', 'BORDES-ARRIETA', 1996],
+      first: ['398665', 'Adrien', 'ALDAY', 2009],
+      second: ['314672', 'Hugo', 'ARRIBAS-LOPEZ', 1983],
       others: [
         ['376624', 'Enzo', 'LACAZE--SOUBIRON'],
         ['310132', 'Malo', 'SARRAILH CAZAUX'],
       ],
-      coaches: ['GARAT'],
+      coaches: ['CAMDEBORDE'],
     },
     {
       file: 'team-softball.html',
       championshipName:
         'Nouvelle-Aquitaine Championnat R1 Féminin Softball 2026',
       rosterCount: 17,
-      first: ['342519', 'Zoé', 'Abadie', 1995],
-      second: ['327183', 'Justine', 'Bidart', 1991],
+      first: ['342519', 'Zoé', 'Abadie', 2008],
+      second: ['359907', 'Estelle', 'BARRERE', 1988],
       others: [
         ['310902', 'Melodie', 'SOURGEN LACOSTE'],
         ['395895', 'Clemence', 'IRATZOQUY'],
         ['394549', 'Maelle', 'SICRE'],
         ['349427', 'Élise', 'Hiriart'],
       ],
-      coaches: ['LARRIEU', 'ELISSALDE', 'MOUSTIROU', 'SARALEGUI'],
+      coaches: ['BORDENAVE', 'DUFAU', 'UHART', 'LOUSTAU'],
     },
   ])(
     'lit nom du championnat, équipe, saison et effectif ($file)',
@@ -285,7 +285,7 @@ describe('parseCareer', () => {
       title: expect.stringMatching(/^AVG – Batting Average/),
     });
     const battingValues = values(
-      '- 25 25 71 40 19 3 2 0 13 26 .268 .366 .455 .821 25 1 8 0 2 0 25 3',
+      '- 17 4 29 15 5 0 0 0 0 15 .321 .083 .571 .730 6 3 1 0 2 3 0 1',
     );
     expect(batting.rows).toEqual([
       { season: '2026', club: 'PAU', values: battingValues },
@@ -296,14 +296,14 @@ describe('parseCareer', () => {
     );
     expect(family(career, 'pitching').rows[0].values).toEqual(
       values(
-        '- 1 0 7.70 4 0 0 0 0 10.0 15 13 11 15 6 1 1 0 44 .341 2 3 0 2 0 9 14 3.00',
+        '- 0 1 12.60 7 0 0 9 0 27.2 56 6 3 15 83 9 0 0 30 .297 1 0 0 0 0 27 5 2.57',
       ),
     );
     expect(family(career, 'fielding').columns.map((c) => c.key)).toEqual(
       values(`pos ${FIELDING_KEYS}`),
     );
     expect(family(career, 'fielding').rows[0].values).toEqual(
-      values('- 25 128 101 18 9 .930 4 44 5 89.8 19 1'),
+      values('- 17 3 45 4 0 .955 0 0 0 33.0 0 0'),
     );
   });
 
@@ -314,37 +314,35 @@ describe('parseCareer', () => {
         season: '2026',
         club: 'PAU',
         values: values(
-          '- 8 6 23 14 7 0 0 0 13 7 .304 .304 .448 .752 6 0 3 0 0 0 11 0',
+          '- 6 4 35 0 20 1 0 0 2 9 .818 .000 .467 1.473 11 0 1 0 0 0 1 0',
         ),
       },
       {
-        season: '2025',
+        season: '2023',
         club: 'PAU',
         values: values(
-          '- 11 11 31 14 12 2 0 0 14 14 .387 .452 .568 1.020 13 0 3 0 0 0 5 0',
+          '- 2 10 23 6 2 0 1 0 13 0 .200 .818 .800 1.313 1 0 0 0 0 0 0 2',
         ),
       },
     ]);
     expect(family(career, 'batting').totals).toEqual(
-      values(
-        '- 19 17 54 28 19 2 0 0 27 21 .352 .389 .521 .910 19 0 6 0 0 0 16 0',
-      ),
+      values('- 8 2 21 7 2 0 0 0 2 1 .444 .667 .000 1.456 13 0 2 0 0 0 0 0'),
     );
     expect(family(career, 'pitching').rows[1].values).toEqual(
       values(
-        '- 4 2 6.22 10 5 1 5 0 45.0 81 87 40 26 36 7 3 0 247 .328 4 6 0 3 1 62 33 2.38',
+        '- 0 1 3.50 1 2 0 0 0 9.2 45 21 0 0 10 3 0 0 33 .286 1 2 0 0 3 12 5 0.00',
       ),
     );
     expect(family(career, 'pitching').totals).toEqual(
       values(
-        '- 7 4 5.65 17 8 1 8 0 69.1 126 130 56 30 61 14 6 0 378 .333 7 8 1 4 3 92 49 2.25',
+        '- 1 1 71.40 5 1 0 4 0 19.0 18 58 0 33 25 9 1 0 116 1.000 3 2 0 1 0 17 3 11.36',
       ),
     );
     expect(family(career, 'fielding').rows[1].values).toEqual(
-      values('- 11 41 12 25 4 .902 0 0 0 - 0 0'),
+      values('- 4 8 7 0 4 .727 0 0 0 0.0 0 0'),
     );
     expect(family(career, 'fielding').totals).toEqual(
-      values('- 19 62 23 33 6 .903 0 6 0 100.0 0 0'),
+      values('- 8 4 24 6 2 1.000 1 1 0 0.0 0 0'),
     );
   });
 
@@ -364,14 +362,28 @@ describe('parseCareer', () => {
     ).toBe('.268');
   });
 
+  it('affiche un WHIP entier avec deux décimales (3 ↦ 3.00)', () => {
+    const career = json('career-baseball.json') as Record<string, unknown>;
+    const row = (career['pitching'] as Record<string, unknown>[])[0];
+    const pitching = family(
+      parseCareer({ ...career, pitching: [{ ...row, pitch_whip: 3 }] }),
+      'pitching',
+    );
+    expect(
+      pitching.rows[0].values[
+        pitching.columns.findIndex((c) => c.key === 'pitch_whip')
+      ],
+    ).toBe('3.00');
+  });
+
   it('n’expose pas de famille sans ligne', () => {
     const career = parseCareer(json('career-baseball-no-pitching.json'));
     expect(Object.keys(career)).toEqual(['batting', 'fielding']);
     expect(family(career, 'batting').rows[0].values).toEqual(
-      values('- 8 6 12 1 1 0 0 0 2 1 .083 .083 .214 .297 2 0 6 0 0 0 0 2'),
+      values('- 16 8 16 0 4 1 0 0 2 37 .281 .548 .512 .000 1 0 0 0 0 0 7 2'),
     );
     expect(family(career, 'fielding').rows[0].values).toEqual(
-      values('- 8 7 2 3 2 .714 0 0 0 - 0 0'),
+      values('- 5 12 13 0 0 .935 0 0 0 - 1 0'),
     );
   });
 
@@ -399,81 +411,86 @@ describe('parseCareer', () => {
 describe('parseGameLogs', () => {
   it('lit les matchs baseball, triés par date', () => {
     const games = parseGameLogs(json('game-logs-baseball.json'));
-    expect(family(games, 'batting').rows).toHaveLength(25);
-    expect(family(games, 'pitching').rows).toHaveLength(4);
-    expect(family(games, 'fielding').rows).toHaveLength(25);
+    expect(family(games, 'batting').rows).toHaveLength(26);
+    expect(family(games, 'pitching').rows).toHaveLength(7);
+    expect(family(games, 'fielding').rows).toHaveLength(26);
     expect(family(games, 'batting').columns.map((c) => c.key)).toEqual(
       values(`pos ${BATTING_KEYS}`),
     );
     expect(family(games, 'batting').rows.map((r) => r.date)).toEqual(
       values(
-        '2026-03-01 2026-03-01 2026-03-15 2026-03-15 2026-03-22 2026-03-22 2026-03-29 2026-03-29 2026-04-19 2026-04-19 2026-04-26 2026-04-26 2026-05-10 2026-05-10 2026-05-17 2026-05-17 2026-05-24 2026-05-24 2026-05-31 2026-05-31 2026-06-13 2026-06-14 2026-06-14 2026-07-04 2026-07-05',
+        '2026-03-07 2026-03-07 2026-04-02 2026-04-02 2026-04-22 2026-04-22 2026-04-26 2026-04-26 2026-05-25 2026-05-25 2026-05-28 2026-05-28 2026-05-29 2026-05-29 2026-06-04 2026-06-04 2026-06-09 2026-06-09 2026-06-10 2026-06-10 2026-06-24 2026-06-24 2026-06-30 2026-06-30 2026-07-05 2026-07-05',
       ),
     );
     const sheet = (id: string) =>
       `https://ffbs.wbsc.org/fr/events/2026-nouvelle-aquitaine-championnat-r1-baseball/schedule-and-results/box-score/${id}`;
     expect(family(games, 'batting').rows[0]).toEqual({
-      date: '2026-03-01',
+      date: '2026-03-07',
       matchup: 'BEN@PAU',
-      gameSheetUrl: sheet('186157'),
+      gameSheetUrl: sheet('890091'),
       values: values(
-        '1B 1 1 4 1 2 1 0 0 2 3 .500 .750 .500 1.250 0 0 2 0 0 0 0 0',
+        '1B 1 1 1 1 0 0 2 0 0 1 .013 1.000 1.000 .781 1 1 1 0 0 0 1 0',
       ),
     });
     expect(family(games, 'pitching').rows[0]).toEqual({
-      date: '2026-03-15',
-      matchup: 'SAM@PAU',
-      gameSheetUrl: sheet('186162'),
+      date: '2026-04-02',
+      matchup: 'ANG@PAU',
+      gameSheetUrl: sheet('913062'),
       values: values(
-        'P 0 0 15.00 1 0 0 0 0 2.1 7 6 5 3 1 1 1 0 13 .538 2 1 0 1 0 2 3 4.29',
+        'P 1 0 5.19 0 0 0 0 2 6.1 2 1 1 0 2 1 0 0 2 1.000 1 0 1 1 0 1 0 2.00',
       ),
     });
     expect(family(games, 'fielding').rows[0]).toMatchObject({
-      date: '2026-03-01',
+      date: '2026-03-07',
       matchup: 'BEN@PAU',
-      values: values('1B 1 6 6 0 0 1.000 0 0 0 - 0 0'),
+      values: values('CF 0 0 0 1 0 .277 1 1 0 - 0 1'),
     });
     expect(family(games, 'batting').totals).toEqual(
-      values(
-        '- 25 25 71 40 19 3 2 0 13 26 .268 .366 .455 .821 25 1 8 0 2 0 25 3',
-      ),
+      values('- 17 4 29 15 5 0 0 0 0 15 .321 .083 .571 .730 6 3 1 0 2 3 0 1'),
     );
   });
 
   it('lit les matchs softball, triés par date en gardant l’ordre du site à égalité', () => {
     const games = parseGameLogs(json('game-logs-softball.json'));
-    expect(family(games, 'batting').rows).toHaveLength(8);
-    expect(family(games, 'pitching').rows).toHaveLength(7);
-    expect(family(games, 'fielding').rows).toHaveLength(8);
+    expect(family(games, 'batting').rows).toHaveLength(10);
+    expect(family(games, 'pitching').rows).toHaveLength(3);
+    expect(family(games, 'fielding').rows).toHaveLength(10);
     expect(family(games, 'batting').rows.map((r) => r.date)).toEqual(
       values(
-        '2026-03-28 2026-04-18 2026-04-18 2026-04-25 2026-04-25 2026-05-23 2026-06-13 2026-06-13',
+        '2026-03-19 2026-03-19 2026-05-13 2026-05-13 2026-05-25 2026-05-25 2026-06-12 2026-06-24 2026-06-24 2026-07-09',
       ),
     );
     expect(family(games, 'batting').rows[0]).toEqual({
-      date: '2026-03-28',
+      date: '2026-03-19',
       matchup: 'PAU@FOR',
       gameSheetUrl:
-        'https://ffbs.wbsc.org/fr/events/2026-nouvelle-aquitaine-championnat-r1-feminin-softball/schedule-and-results/box-score/186444',
+        'https://ffbs.wbsc.org/fr/events/2026-nouvelle-aquitaine-championnat-r1-feminin-softball/schedule-and-results/box-score/991377',
       values: values(
-        'P 1 1 4 1 1 0 0 0 1 1 .250 .250 .250 .500 0 0 2 0 0 0 0 0',
+        '3B/1B/P 1 0 1 1 0 1 1 0 0 1 1.000 .148 .199 .496 0 0 2 2 1 6 1 2',
       ),
     });
+    // Same day: the site's order (#14 before #13) is kept, neither the game
+    // number nor the raw "date number" string.
+    expect(
+      family(games, 'batting')
+        .rows.slice(7, 9)
+        .map((r) => r.matchup),
+    ).toEqual(['PAU@TOU', 'FOR@PAU']);
     expect(family(games, 'pitching').rows[0]).toMatchObject({
-      matchup: 'PAU@FOR',
+      matchup: 'EYS@PAU',
       values: [
         '',
         ...values(
-          '1 0 0.00 1 1 0 1 0 3.0 4 1 0 0 4 0 0 0 13 .308 1 0 0 0 0 3 1 1.33',
+          '0 2 13.93 2 1 1 1 0 3.1 1 3 1 0 0 2 1 1 1 .454 0 1 1 0 1 0 2 2.00',
         ),
       ],
     });
     expect(family(games, 'fielding').rows[0].values).toEqual(
-      values('P 1 1 0 1 0 1.000 0 0 0 - 0 0'),
+      values('P 1 0 0 1 0 .468 1 1 1 - 2 2'),
     );
     expect(family(games, 'pitching').totals).toEqual(
       values(
-        '- 3 2 4.60 7 3 0 3 0 24.1 45 43 16 4 25 7 3 0 131 .344 3 2 1 1 2 30 16 2.01',
+        '- 0 0 20.13 3 0 0 0 0 2.2 31 47 16 5 5 3 0 0 94 .356 0 2 0 4 3 3 4 2.56',
       ),
     );
   });
@@ -553,58 +570,50 @@ describe('parseEventPlayers', () => {
     {
       file: 'event-players-batting-baseball.json',
       keys: BATTING_KEYS,
-      count: 115,
+      count: 35,
       ours: 20,
-      first: ['392483', '42014'],
-      own: [
-        1,
-        '309671',
-        '25 25 71 40 19 3 2 0 13 26 .268 .366 .455 .821 25 1 8 0 2 0 25 3',
-      ],
+      first: ['343768', '42023'],
+      own: [0, '343768'],
     },
     {
       file: 'event-players-pitching-baseball.json',
       keys: PITCHING_KEYS,
-      count: 46,
+      count: 18,
       ours: 8,
-      first: ['392483', '42014'],
-      own: [
-        1,
-        '309671',
-        '1 0 7.70 4 0 0 0 0 10.0 15 13 11 15 6 1 1 0 44 .341 2 3 0 2 0 9 14 3.00',
-      ],
+      first: ['361480', '42023'],
+      own: [0, '361480'],
     },
     {
       file: 'event-players-fielding-baseball.json',
       keys: FIELDING_KEYS,
-      count: 115,
+      count: 35,
       ours: 20,
-      first: ['392483', '42014'],
-      own: [1, '309671', '25 128 101 18 9 .930 4 44 5 90 19 1'],
+      first: ['379365', '42023'],
+      own: [0, '379365'],
     },
     {
       file: 'event-players-batting-softball.json',
       keys: BATTING_KEYS,
-      count: 109,
+      count: 32,
       ours: 17,
-      first: ['314062', '42020'],
-      own: [5, '342519', null],
+      first: ['366936', '42020'],
+      own: [7, '387360'],
     },
     {
       file: 'event-players-pitching-softball.json',
       keys: PITCHING_KEYS,
-      count: 26,
+      count: 12,
       ours: 2,
-      first: ['361091', '42021'],
-      own: [7, '383430', null],
+      first: ['314062', '42020'],
+      own: [3, '385518'],
     },
     {
       file: 'event-players-fielding-softball.json',
       keys: FIELDING_KEYS,
-      count: 109,
+      count: 32,
       ours: 17,
-      first: ['314062', '42020'],
-      own: [5, '342519', null],
+      first: ['349427', '42019'],
+      own: [0, '349427'],
     },
   ])(
     'lit les lignes des joueurs du championnat ($file)',
@@ -621,33 +630,47 @@ describe('parseEventPlayers', () => {
         siteRowId: first[0],
         wbscTeamId: first[1],
       });
-      const [rank, siteRowId, line] = own as [number, string, string | null];
+      const [rank, siteRowId] = own as [number, string];
       expect(table.rows.findIndex((r) => r.wbscTeamId === ourTeam)).toBe(rank);
       expect(table.rows[rank].siteRowId).toBe(siteRowId);
-      if (line) expect(table.rows[rank].values).toEqual(values(line));
     },
   );
 
   it.each([
     [
+      'event-players-batting-baseball.json',
+      '309671',
+      '17 4 29 15 5 0 0 0 0 15 .321 .083 .571 .730 6 3 1 0 2 3 0 1',
+    ],
+    [
+      'event-players-pitching-baseball.json',
+      '309671',
+      '0 1 12.60 7 0 0 9 0 27.2 56 6 3 15 83 9 0 0 30 .297 1 0 0 0 0 27 5 1.53',
+    ],
+    [
+      'event-players-fielding-baseball.json',
+      '309671',
+      '17 3 45 4 0 .955 0 0 0 33 0 0',
+    ],
+    [
       'event-players-batting-softball.json',
       '308173',
-      '8 6 23 14 7 0 0 0 13 7 .304 .304 .448 .752 6 0 3 0 0 0 11 0',
+      '6 4 35 0 20 1 0 0 2 9 .818 .000 .467 1.473 11 0 1 0 0 0 1 0',
     ],
     [
       'event-players-pitching-softball.json',
       '308173',
-      '3 2 4.60 7 3 0 3 0 24.1 45 43 16 4 25 7 3 0 131 .344 3 2 1 1 2 30 16 2.03',
+      '0 0 20.13 3 0 0 0 0 2.2 31 47 16 5 5 3 0 0 94 .356 0 2 0 4 3 3 4 7.78',
     ],
     [
       'event-players-fielding-softball.json',
       '308173',
-      '8 21 11 8 2 .905 0 6 0 100 0 0',
+      '8 0 2 3 0 .500 0 0 0 100 0 0',
     ],
     [
       'event-players-batting-softball.json',
       '314062',
-      '4 2 4 3 0 0 0 0 1 0 .000 .000 .556 .556 4 1 3 0 0 0 1 0',
+      '8 4 14 1 0 0 0 0 4 2 .000 .250 .692 1.504 7 0 1 0 0 0 0 0',
     ],
   ])('normalise les valeurs de la ligne %s / %s', (file, siteRowId, line) => {
     const row = parseEventPlayers(json(file)).rows.find(
