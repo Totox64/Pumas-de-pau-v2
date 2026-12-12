@@ -192,7 +192,7 @@ describe('parseInvitationInput', () => {
   });
 
   it('refuse un délai, un mode, une liste ou un choix invalides', () => {
-    expect(parseInvitationInput({ inviteLeadDays: 31 })).toBeNull();
+    expect(parseInvitationInput({ inviteLeadDays: 366 })).toBeNull();
     expect(parseInvitationInput({ inviteLeadDays: 1.5 })).toBeNull();
     expect(parseInvitationInput({ responses: 'x' })).toBeNull();
     expect(parseInvitationInput({ inviteesMode: 'all' })).toBeNull();

@@ -473,12 +473,32 @@ describe('POST /events', () => {
     expect(event.invitation).toEqual(plannedInvitation(event.startsAt, 3));
   });
 
-  it('un délai de 31 jours est refusé', async () => {
+  it('POST /events accepte un délai de 365 jours', async () => {
     const h = harness();
     const admin = await loginAs(h, 'a@x.fr', ['bureau-admin']);
     const res = await admin(
       '/api/events',
-      json('POST', { ...INPUT, inviteLeadDays: 31 }),
+      json('POST', { ...INPUT, inviteLeadDays: 365 }),
+    );
+    expect(res.status).toBe(201);
+    const { event } = await body<{
+      event: {
+        startsAt: string;
+        invitation: { leadDays: number; inviteAt: string };
+      };
+    }>(res);
+    expect(event.invitation.leadDays).toBe(365);
+    expect(event.invitation.inviteAt).toBe(
+      plannedInvitation(event.startsAt, 365).inviteAt,
+    );
+  });
+
+  it('un délai de 366 jours est refusé', async () => {
+    const h = harness();
+    const admin = await loginAs(h, 'a@x.fr', ['bureau-admin']);
+    const res = await admin(
+      '/api/events',
+      json('POST', { ...INPUT, inviteLeadDays: 366 }),
     );
     expect(res.status).toBe(400);
     expect((await body<{ error: { code: string } }>(res)).error.code).toBe(

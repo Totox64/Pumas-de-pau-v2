@@ -109,7 +109,7 @@ describe('passe planifiée des présences', () => {
     expect(recipients()).toEqual(['p1', 'p2']);
   });
 
-  it('un délai de 0 jour ne lance pas un évènement commencé ni au-delà de 30 jours', async () => {
+  it('un délai de 0 jour ne lance pas un évènement commencé ni au-delà de 365 jours', async () => {
     h.seed.event({
       id: 'past',
       teamId: 't1',
@@ -119,7 +119,7 @@ describe('passe planifiée des présences', () => {
     h.seed.event({
       id: 'far',
       teamId: 't1',
-      startsAt: '2026-12-21T14:01',
+      startsAt: '2027-11-21T14:01',
       leadDays: 0,
     });
 
@@ -439,18 +439,18 @@ describe('briques de la passe', () => {
     expect(await claimLaunches(h.env.DB, NOW_LOCAL)).toEqual([]);
   });
 
-  it('claimLaunches ne lit jamais au-delà du délai maximal de 30 jours', async () => {
+  it('claimLaunches ne lit jamais au-delà du délai maximal de 365 jours', async () => {
     h.seed.event({
       id: 'bound',
       teamId: 't1',
-      startsAt: '2026-12-21T14:00',
-      leadDays: 30,
+      startsAt: '2027-11-21T14:00',
+      leadDays: 365,
     });
     h.seed.event({
       id: 'beyond',
       teamId: 't1',
-      startsAt: '2026-12-21T14:01',
-      leadDays: 30,
+      startsAt: '2027-11-21T14:01',
+      leadDays: 365,
     });
     // An `invite_at` already due, beyond the bound: the scan must not reach it.
     h.db

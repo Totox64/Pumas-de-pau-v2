@@ -1277,7 +1277,7 @@ describe('EventDialog — présences', () => {
     expect(panel(el)?.textContent).toContain('Invités');
   });
 
-  it('le délai se borne de 0 à 30', () => {
+  it('le délai se borne de 0 à 365', () => {
     const { c, fixture, el } = setup();
     stepButton(el, 'Un jour de plus')?.click();
     fixture.detectChanges();
@@ -1288,12 +1288,12 @@ describe('EventDialog — présences', () => {
     expect(stepButton(el, 'Un jour de moins')?.disabled).toBe(true);
     expect(stepButton(el, 'Un jour de plus')?.disabled).toBe(false);
     expect(summary(el)).toBe('Toute l’équipe · tout de suite');
-    c['form'].controls.inviteLeadDays.setValue(30);
+    c['form'].controls.inviteLeadDays.setValue(365);
     fixture.detectChanges();
     expect(stepButton(el, 'Un jour de plus')?.disabled).toBe(true);
     expect(stepButton(el, 'Un jour de moins')?.disabled).toBe(false);
     expect(c['form'].valid).toBe(true);
-    c['form'].controls.inviteLeadDays.setValue(31);
+    c['form'].controls.inviteLeadDays.setValue(366);
     fixture.detectChanges();
     expect(c['form'].valid).toBe(false);
     expect(

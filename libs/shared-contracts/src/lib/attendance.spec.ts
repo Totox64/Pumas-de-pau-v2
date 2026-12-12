@@ -39,10 +39,11 @@ describe('reminderAt', () => {
 });
 
 describe('validLeadDays', () => {
-  it('entier de 0 à 30', () => {
-    expect(validLeadDays(30)).toBe(30);
+  it('validLeadDays accepte 0 à 365 jours entiers', () => {
     expect(validLeadDays(0)).toBe(0);
-    for (const bad of [-1, 31, 1.5, '7', null]) {
+    expect(validLeadDays(1)).toBe(1);
+    expect(validLeadDays(365)).toBe(365);
+    for (const bad of [366, -1, 1.5, '7', null]) {
       expect(validLeadDays(bad)).toBeNull();
     }
   });
