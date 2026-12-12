@@ -17,6 +17,12 @@
   margin: 0 0 0.5rem;
 }
 
+// Count badge as in the mockup: black pill, gold figure.
+.reference-data-screen__followed {
+  --mat-badge-background-color: var(--black);
+  --mat-badge-text-color: var(--pumas-gold);
+}
+
 .reference-data-screen__actions {
   display: flex;
   gap: 0.25rem;

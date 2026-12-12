@@ -29,7 +29,7 @@ déclenche (modèle : `0020_drop_user_category.sql`, avec son test sur base
 peuplée).
 
 **Élargir le `CHECK` d'une colonne d'une table référencée : échange de colonne**
-(modèle : `0024`). Quand la colonne n'est nommée que par son propre `CHECK`,
+(modèle : `0025_invite_lead_days.sql`). Quand la colonne n'est nommée que par son propre `CHECK`,
 n'est pas indexée et ne figure ni dans une vue, ni dans un trigger, ni dans une
 clé étrangère de niveau table, on évite la reconstruction de la table : `ALTER
 TABLE … ADD COLUMN` d'une colonne au nouveau `CHECK`, copie des valeurs, `DROP

@@ -2,11 +2,11 @@ import type { DatabaseSync } from 'node:sqlite';
 import { applyMigration, migratedDatabase } from '../testing/sqlite-d1';
 
 /**
- * Runs the real migration 0024 on a populated database: it swaps the
+ * Runs the real migration 0025 on a populated database: it swaps the
  * `events.invite_lead_days` column to widen its CHECK, so every event column
  * and every table referencing `events` must come out unchanged.
  */
-describe('migration 0024 — SQL réel sur une base peuplée', () => {
+describe('migration 0025 — SQL réel sur une base peuplée', () => {
   let db: DatabaseSync;
   let tables: string[];
   const before: Record<string, unknown[]> = {};
@@ -63,7 +63,7 @@ describe('migration 0024 — SQL réel sur une base peuplée', () => {
     for (const table of tables) before[table] = rows(table);
     before['events'] = events();
 
-    applyMigration(db, '0024_invite_lead_days.sql');
+    applyMigration(db, '0025_invite_lead_days.sql');
   });
 
   afterEach(() => {
@@ -131,11 +131,11 @@ describe('migration 0024 — SQL réel sur une base peuplée', () => {
 });
 
 /**
- * Before 0024, a lead-0 event was only launched once it started within 30
+ * Before 0025, a lead-0 event was only launched once it started within 30
  * days. Series sessions saved at 0 and further out keep that effective launch
  * date (lead 30) instead of all being launched by the first pass.
  */
-describe('migration 0024 — séances de série à 0 jour au-delà de 30 jours', () => {
+describe('migration 0025 — séances de série à 0 jour au-delà de 30 jours', () => {
   let db: DatabaseSync;
   const FAR = '2999-06-15T10:00';
   const near = new Date(Date.now() + 10 * 24 * 60 * 60 * 1000)
@@ -176,7 +176,7 @@ describe('migration 0024 — séances de série à 0 jour au-delà de 30 jours',
     insertEvent('far', 's1', FAR);
     const before = event('far');
 
-    applyMigration(db, '0024_invite_lead_days.sql');
+    applyMigration(db, '0025_invite_lead_days.sql');
 
     expect(event('far')).toEqual({
       ...before,
@@ -191,7 +191,7 @@ describe('migration 0024 — séances de série à 0 jour au-delà de 30 jours',
     insertEvent('one-off', null, FAR);
     const before = ['near', 'launched', 'one-off'].map(event);
 
-    applyMigration(db, '0024_invite_lead_days.sql');
+    applyMigration(db, '0025_invite_lead_days.sql');
 
     expect(['near', 'launched', 'one-off'].map(event)).toEqual(before);
   });

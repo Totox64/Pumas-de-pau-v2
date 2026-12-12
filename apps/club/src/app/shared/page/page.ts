@@ -21,7 +21,7 @@ export type PageWidth = 'wide' | 'narrow';
  * kicker), the page's single h1, projected `[pageSummary]` and
  * `[pageActions]`, then the content, at one of the two charte widths.
  * In the compact layout the h1 is visually hidden: the shell bar already
- * shows the route title (DT-037).
+ * shows the page title (DT-037).
  */
 @Component({
   selector: 'app-page',

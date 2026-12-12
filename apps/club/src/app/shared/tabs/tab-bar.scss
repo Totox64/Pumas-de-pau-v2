@@ -37,7 +37,7 @@
   .tabs {
     gap: var(--space-4);
   }
-  .tabs__tab {
+  .tabs:not(.tabs--start) .tabs__tab {
     flex: 1;
     justify-content: center;
   }

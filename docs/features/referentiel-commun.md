@@ -116,7 +116,7 @@ lecture).
 
 ## Écrans front (bureau-admin)
 `apps/club/src/app/pages/reference-data/**`, consommant le service HTTP
-`apps/club/src/app/core/referentiel/referentiel.service.ts` (même convention
+`apps/club/src/app/core/reference-data/reference-data.service.ts` (même convention
 que `core/auth/auth.service.ts`) :
 
 | Route | Écran | Contenu |
@@ -236,7 +236,7 @@ justifie.
   `migrations/0003_referentiel.sql`,
   `migrations/0006_officiels.sql` (`team_official_defaults`),
   `migrations/0021_remove_players.sql`.
-- Front : `apps/club/src/app/core/referentiel/referentiel.service.ts`,
+- Front : `apps/club/src/app/core/reference-data/reference-data.service.ts`,
   `apps/club/src/app/core/teams/coached-teams.service.ts` (équipes coachées,
   partagées par la navigation, `my-teams` et `roster`),
   `apps/club/src/app/pages/reference-data/` (`reference-data-home/`,

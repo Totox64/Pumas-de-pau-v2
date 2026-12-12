@@ -113,6 +113,17 @@
         >
           Présences
         </a>
+        } @if (canSeeStats()) {
+        <a
+          mat-list-item
+          routerLink="/stats"
+          routerLinkActive="app-shell__nav-link--active"
+          ariaCurrentWhenActive="page"
+          data-testid="nav-stats"
+          (click)="closeDrawer()"
+        >
+          Stats
+        </a>
         }
       </mat-nav-list>
       }
@@ -289,6 +300,16 @@
               data-testid="nav-attendance"
             >
               Présences
+            </a>
+            } @if (canSeeStats()) {
+            <a
+              routerLink="/stats"
+              routerLinkActive="app-shell__nav-link--active"
+              ariaCurrentWhenActive="page"
+              class="app-shell__nav-link"
+              data-testid="nav-stats"
+            >
+              Stats
             </a>
             }
           </app-nav-scroller>

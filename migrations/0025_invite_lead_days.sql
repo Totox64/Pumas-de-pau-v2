@@ -1,4 +1,4 @@
--- Migration 0024 — the convocation lead time goes up to 365 days.
+-- Migration 0025 — the convocation lead time goes up to 365 days.
 -- Applied by wrangler/CI, never by Terraform (DT-003).
 --
 -- `events.invite_lead_days` was bounded 0..30 by a CHECK declared with the

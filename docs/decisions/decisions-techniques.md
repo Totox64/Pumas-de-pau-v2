@@ -74,18 +74,21 @@ courant**, pas l'historique du raisonnement.
   précisent la frontière.
 
 ### [DT-004] Persistance : tout Cloudflare (D1, KV, R2)
-- 2026-08-09 · actée (révisée 2026-11-30) · liens : DT-002, DT-005, DT-006, DF-001, DT-034, DT-038, DT-068
+- 2026-08-09 · actée (révisée 2026-12-11) · liens : DT-002, DT-005, DT-006, DF-001, DT-034, DT-038, DT-068, DT-073
 - **Décision** : **D1** (location hint Europe) pour comptes/rôles, référentiel
   (catégories/équipes), **événements** (matchs/entraînements), officiels
   (`user_diplomas`, `team_official_defaults`, `match_officials`,
   `event_official_responses`), abonnements push (`push_subscriptions`),
-  convocations, présence, sélection, notes de frais et contenu éditable de la vitrine ; **KV** pour
-  sessions/jetons, cache, config ; **R2** pour médias, assets lourds et fichiers privés (tickets des
-  notes de frais, DT-068).
+  convocations, présence, sélection, notes de frais, contenu éditable de la vitrine, championnats
+  suivis, rapprochements et copies des réponses du site de la fédération (`stats_snapshots`, DT-073) ;
+  **KV** pour sessions/jetons, cache, config ; **R2** pour médias, assets lourds et fichiers privés
+  (tickets des notes de frais, DT-068).
 - **Pourquoi** : la gestion d'équipe exige du relationnel multi-utilisateurs ; la
   vitrine du contenu et des médias ; le tout en free tier et en UE.
 - **Écarté** : BaaS externe (tout-Cloudflare, UE) ; KV comme store principal
-  (non relationnel, cohérence éventuelle).
+  (non relationnel, cohérence éventuelle) ; KV pour les copies du site de la fédération (quota
+  d'écritures partagé avec les sessions) ; Cache API pour elles (par point de présence, rien à servir
+  en cas de panne).
 - **Impact** : modèle relationnel centralisé (pas de silos) ; quotas confortables.
 
 ### [DT-005] Authentification maison sur Hono/D1
@@ -109,25 +112,25 @@ courant**, pas l'historique du raisonnement.
   au TTL de 7 jours. Un rôle retiré du contrat est écarté à la lecture d'une session (`isRole`).
 
 ### [DT-006] RGPD et localisation : tout en UE, autorisation côté serveur
-- 2026-08-09 · actée (révisée 2026-11-21) · liens : DF-001, DF-004, DF-017, DF-018, DT-038, DT-049, DT-055, DT-057, DT-063 · arbitrage humain
-- **Décision** : toute donnée persistée par l'application l'est en **UE** (D1 = Europe, aucun
-  service hors-UE). L'autorisation (`requireAuth`, `requireRole`, contrôle par ressource) est
-  appliquée **côté API Worker** ; le front ne fait pas foi. Données de mineurs détenues par
-  l'application **jamais servies à un visiteur non authentifié**. Trois **exceptions encadrées** :
-  **Web Push (DT-038)**, contenu chiffré, le push service ne voit qu'endpoint, IP et horodatage ;
-  **relais Meta (DT-049)**, lecture seule du contenu du club, rien persisté hors UE, aucune donnée
-  de l'application envoyée, photos chargées par le navigateur depuis le CDN Meta
-  (`referrerpolicy=no-referrer`) ; **HelloAsso (DT-055, DT-057)**, iframe sur les seules pages
-  `/inscription` de la vitrine (un formulaire à la fois) et `/boutique` de l'espace club (dès
-  l'ouverture), HelloAsso (paiement agréé, hébergé en France) responsable des données saisies et
-  payées, le Worker ne lisant que la description publique. Avec l'iframe HelloAsso, **les deux seules ressources tierces côté
-  visiteur**, déclarées dans la politique de confidentialité. À part, hors application : la
-  **messagerie du club** (Gmail, hors UE, DPF et clauses types), aussi déclarée.
+- 2026-08-09 · actée (révisée 2026-12-11) · liens : DF-001, DF-004, DF-017, DF-018, DF-025, DT-038, DT-049, DT-055, DT-057, DT-063, DT-073 · arbitrage humain
+- **Décision** : toute donnée persistée par l'application l'est en **UE** (D1 = Europe, aucun service
+  hors-UE). L'autorisation (`requireAuth`, `requireRole`, contrôle par ressource) est appliquée **côté API
+  Worker** ; le front ne fait pas foi. Données de mineurs détenues par l'application **jamais servies à un
+  visiteur non authentifié**. Quatre **exceptions encadrées** : **Web Push (DT-038)**, contenu chiffré, le
+  push service ne voit qu'endpoint, IP et horodatage ; **relais Meta (DT-049)**, lecture seule du contenu du
+  club, rien persisté hors UE, aucune donnée de l'application envoyée, photos chargées par le navigateur
+  depuis le CDN Meta (`referrerpolicy=no-referrer`) ; **HelloAsso (DT-055, DT-057)**, iframe sur les seules
+  pages `/inscription` de la vitrine et `/boutique` de l'espace club, HelloAsso (hébergé en France)
+  responsable des données saisies et payées, le Worker ne lisant que la description publique ; **site de la
+  fédération (DT-073)**, lecture seule de données publiées, seuls des identifiants du site envoyés, aucune
+  donnée de l'application, jamais contacté par le navigateur du membre hors lien ouvert par lui. Photos Meta
+  et iframe HelloAsso : **seules ressources tierces côté visiteur**, déclarées dans la politique de
+  confidentialité avec la **messagerie du club**, hors application (Gmail, hors UE, DPF et clauses types).
 - **Pourquoi** : conformité RGPD et protection des mineurs dès le MVP.
-- **Écarté** : stockage hors-UE ; contrôle d'accès uniquement front (contournable) ; messagerie
-  hébergée en UE (boîte Gmail existante du club conservée à ce stade).
-- **Impact** : filtre UE obligatoire pour tout service futur ; chaque exception reste bornée à son
-  canal, jamais un précédent ; les publications du club relèvent de sa politique de publication.
+- **Écarté** : stockage hors-UE ; contrôle d'accès uniquement front (contournable) ; messagerie hébergée
+  en UE (boîte Gmail existante du club conservée à ce stade).
+- **Impact** : filtre UE obligatoire pour tout service futur ; chaque exception reste bornée à son canal,
+  jamais un précédent ; les publications du club relèvent de sa politique de publication.
 
 ### [DT-007] Vitrine : SPA pure, contenu servi au runtime
 - 2026-08-09 · actée (révisée 2026-11-12) · liens : DF-001, DF-017, DF-019, DT-009, DT-014, DT-058, DT-071 · arbitrage humain
@@ -1200,7 +1203,7 @@ courant**, pas l'historique du raisonnement.
 - **Écarté** : invités écrits à la création (une ligne par joueur et par séance, budget D1) ; liste
   jamais figée (taux passés modifiés par un départ d'équipe) ; notification déposée d'avance (non
   annulable si l'évènement change) ; Queues (payant, DT-043).
-- **Impact** : migrations `0019_attendance.sql` et `0024_invite_lead_days.sql` (délai 0 à 365, deux
+- **Impact** : migrations `0019_attendance.sql` et `0025_invite_lead_days.sql` (délai 0 à 365, deux
   index de lancement) ; contrat `attendance.ts` ; un départ d'équipe purge les lignes non figées ou
   à venir ; changer l'invitation touche passe et contrat ; Effectif et présences : comptes `joueur`.
 
@@ -1228,13 +1231,13 @@ courant**, pas l'historique du raisonnement.
   ses notifications, affichées ou à venir, restent actionnables tant que nul ne s'y reconnecte.
 
 ### [DT-066] Dépôt public
-- 2026-11-29 · actée (révisée 2026-12-05) · liens : DT-020, DT-025, DT-033, DT-054, DT-067 · arbitrage humain
+- 2026-11-29 · actée (révisée 2026-12-12) · liens : DT-020, DT-025, DT-033, DT-054, DT-067, DT-074 · arbitrage humain
 - **Décision** : dépôt public, historique tel quel, tous droits réservés (`UNLICENSED`, `README.md`).
   Règles : aucun secret ni donnée personnelle réelle dans le dépôt, les journaux ou les artefacts
-  (adresses de test en domaine d'exemple, pas d'artefact de plan, Claude en sortie discrète) ; seuls
-  Claude et les associations `OWNER`, `MEMBER`, `COLLABORATOR` comptent pour la review et déclenchent
-  `claude.yml` ; les PR de fork ne sont ni reviewées, ni déployées, ni mergées ; cache Nx écrit
-  par `affected` et `verify` sur `main` seulement.
+  (adresses de test en domaine d'exemple, pas d'artefact de plan, Claude en sortie discrète ; exception
+  acceptée : historique de la PR #92, DT-074) ; seuls Claude et les associations `OWNER`, `MEMBER`,
+  `COLLABORATOR` comptent pour la review et déclenchent `claude.yml` ; les PR de fork ne sont ni
+  reviewées, ni déployées, ni mergées ; cache Nx écrit par `affected` et `verify` sur `main` seulement.
 - **Pourquoi** : le quota de 2 000 minutes Actions du mois était atteint le 2026-11-29 ; les minutes
   sont illimitées en dépôt public.
 - **Écarté** : regrouper les jobs (pipelines plus lents) ; payer (coût récurrent) ; runner
@@ -1365,6 +1368,43 @@ courant**, pas l'historique du raisonnement.
   menu différé (`@defer (on idle)`), et un bouton simple la remplace si ce chargement échoue
   (`@error`) ; échec de déconnexion signalé dans la zone compte.
 
+### [DT-073] Relais du site de la fédération : lecture à la demande, copie en D1
+- 2026-12-11 · actée (révisée 2026-12-12) · liens : DF-006, DF-025, DT-004, DT-006, DT-011, DT-027, DT-074 · arbitrage humain
+- **Décision** : module `apps/api/src/federation-stats/` ; appels vers le seul `ffbs.wbsc.org` (pages HTML
+  d'équipe et de joueur, points d'accès JSON publics : voir `wbsc-client.ts`), bornés à 5 s et 2 Mo, sans
+  suivre de redirection, User-Agent au nom du club ; liens gardés seulement en `https` vers
+  `ffbs.wbsc.org` ou `www.wbsc.org`. Le HTML du site n'est jamais relayé (texte et adresses extraits), le
+  corps d'une erreur ni relayé, ni journalisé. Chaque réponse normalisée va dans `stats_snapshots`
+  (migration 0024) : copie de moins d'une heure servie sans appel ; sinon une seule relecture à la fois à
+  l'ouverture d'une page, un échec sert la copie précédente avec sa date et suspend les appels 5 min ;
+  au-delà de 30 jours, copie jamais servie, effacée dans le créneau horaire du Cron. Une copie des stats
+  d'un championnat ne garde que les lignes de notre équipe et les totaux des équipes. Rapprochements,
+  refus et écritures retenues sont enregistrés ; l'identifiant global d'un joueur (page de sa ligne) est
+  retenu, sa fiche réutilisée 30 jours. Accès contrôlé avant tout appel sortant ; `no-store`.
+- **Pourquoi** : le site n'a pas d'API documentée ; la copie limite les appels et survit à une panne.
+- **Écarté** : import planifié (charge, données conservées) ; appel du site par le navigateur (IP du
+  membre, HTML tiers) ; KV et Cache API pour les copies (DT-004).
+- **Impact** : accès non documenté, sans engagement, conditions d'utilisation non vérifiées : le site peut
+  changer ou fermer sans prévenir (« Données du… », puis « Statistiques indisponibles », trace serveur) ;
+  jamais de lecture planifiée ni en masse ; les copies d'effectif gardent des noms sans compte, lus par le
+  seul outil de rapprochement (coach, `bureau-admin`) ; les copies d'un compte (carrière) survivent à la
+  suppression d'une équipe.
+
+### [DT-074] Jeux d'essai d'un site tiers : forme réelle, contenu synthétique
+- 2026-12-12 · actée · liens : DT-066, DT-073 · arbitrage humain
+- **Décision** : un jeu d'essai tiré d'un site tiers (`apps/api/src/federation-stats/fixtures/`) ne garde
+  des captures que la forme (HTML, clés, types, échappements) et les données d'équipe ; tout ce qui se
+  rapporte à une personne est fabriqué avant le commit (détail et égalités gardées : `README.md` du dossier).
+  Un test ne s'appuie pas sur la cohérence arithmétique des valeurs (moyennes, totaux, sommes des matchs).
+- **Pourquoi** : dépôt public sans donnée personnelle réelle (DT-066) ; une capture pseudonymisée, même
+  bruitée, se rattache aux personnes (ordre des noms, parcours, calendrier, rôles d'encadrement).
+- **Écarté** : captures pseudonymisées et statistiques bruitées (rattachement immédiat) ; jeux d'essai
+  écrits à la main (perte de la forme réelle du site) ; réécriture de l'historique de la PR #92.
+- **Impact** : une nouvelle capture passe par le même traitement ; dette : le générateur et sa graine
+  restent hors du dépôt, le `README.md` du dossier en tient lieu de spécification. Les anciennes versions
+  du dossier, dans l'historique de la PR #92, sont des captures réelles pseudonymisées (mineurs compris),
+  rattachables via le site : risque accepté.
+
 ---
 
 ## Points ouverts / différés
@@ -1382,4 +1422,4 @@ courant**, pas l'historique du raisonnement.
 | PO-T9 | Centralisation de `MIN_PASSWORD_LENGTH` | Résolu → DT-023 |
 | PO-T10 | Mise à jour du service worker : une PWA ouverte garde l'ancien bundle tant que l'utilisateur ne recharge pas ; un changement de contrat d'API (premier cas : `officials` refusé par `PUT /events/:id`, DF-010) casse ces clients avec un message trompeur | Résolu → DT-014 (snack-bar « Recharger », dette assumée) |
 | PO-T11 | Protection CSRF au-delà de `SameSite=Lax` (DT-021) : `Lax` admet les requêtes de tout le site `totoshomelab.com` (wildcard → Tunnel du homelab compris) ; aucun contrôle d'`Origin`/`Sec-Fetch-Site` sur les méthodes mutantes, `Content-Type` JSON non exigé, cookie de session sans préfixe `__Host-` | Dette assumée à l'ouverture de la production (DT-008), à traiter dans un chantier dédié. Pistes : middleware Worker refusant POST/PUT/PATCH/DELETE dont l'`Origin` ≠ l'hôte servi (sans `Origin` : refus, ou repli sur `Sec-Fetch-Site: same-origin`), `Content-Type: application/json` exigé, cookie `__Host-` (sessions invalidées au déploiement) |
-| PO-T12 | Durées de conservation et purge des données (RGPD) : la politique de confidentialité affiche « [à compléter : durées par catégorie de données] » et aucune purge (ni procédure, ni automatisme) des anciens membres n'existe : seule la suppression unitaire est possible (`DELETE /users/:id`) | Dette assumée à l'ouverture de la production (DT-008), à traiter avec validation du bureau. Proposition (référentiel CNIL, ligne « Associations : gestion des membres » : pas de conservation après le départ sauf consentement) : comptes et données des membres (identité, date de naissance, e-mail, rôles, équipes, responsables légaux, diplômes et disponibilités des officiels, états de présence aux évènements, téléphone, adresse et contacts d'urgence (données de tiers comprises) ; comptes mineurs et responsables légaux sans prolongation) pendant l'adhésion, suppression si non réinscrit à la fin de la période d'inscription de la saison suivante (ex. 31 décembre) ; mot de passe haché et abonnements push supprimés avec le compte (push : aussi au désabonnement) ; cookie de session 7 jours max (`SESSION_TTL_SECONDS`) ; journaux de l'hébergeur selon Cloudflare (CNIL : 6 mois à 1 an) ; e-mails reçus par le club (boîte Gmail) le temps de traiter la demande ; trace d'une demande d'exercice de droits quelques années (opposition : 3 ans min.). Licences (FFBS) et pièces comptables (10 ans) hors application ; les notes de frais et leurs tickets vivent dans l'application jusqu'à leur suppression par le bureau, noms compris après la suppression du compte, l'archive exportée, gardée 10 ans, restant hors application. À livrer : texte de la section « Durées de conservation », droits manquants de la politique (limitation, directives post-mortem), procédure écrite du bureau pour les demandes reçues par e-mail (répondre uniquement à l'adresse du compte, vérifier qu'un demandeur pour un mineur figure parmi ses responsables légaux) + purge des comptes (procédure manuelle du bureau en fin de saison sur le modèle de DF-004, à étendre lors de l'arbitrage, puis purge automatique) |
+| PO-T12 | Durées de conservation et purge des données (RGPD) : la politique de confidentialité affiche « [à compléter : durées par catégorie de données] » et aucune purge (ni procédure, ni automatisme) des anciens membres n'existe : seule la suppression unitaire est possible (`DELETE /users/:id`) | Dette assumée à l'ouverture de la production (DT-008), à traiter avec validation du bureau. Proposition (référentiel CNIL, ligne « Associations : gestion des membres » : pas de conservation après le départ sauf consentement) : comptes et données des membres (identité, date de naissance, e-mail, rôles, équipes, responsables légaux, diplômes et disponibilités des officiels, états de présence aux évènements, téléphone, adresse et contacts d'urgence (données de tiers comprises) ; comptes mineurs et responsables légaux sans prolongation) pendant l'adhésion, suppression si non réinscrit à la fin de la période d'inscription de la saison suivante (ex. 31 décembre) ; mot de passe haché et abonnements push supprimés avec le compte (push : aussi au désabonnement) ; cookie de session 7 jours max (`SESSION_TTL_SECONDS`) ; journaux de l'hébergeur selon Cloudflare (CNIL : 6 mois à 1 an) ; copies des stats lues sur le site de la fédération (noms et années de naissance de joueurs sans compte compris) 30 jours au plus, purgées par le cron horaire ; orthographe du site d'une ligne reliée à la main gardée pour l'équipe jusqu'à la suppression du compte ou de l'équipe ; e-mails reçus par le club (boîte Gmail) le temps de traiter la demande ; trace d'une demande d'exercice de droits quelques années (opposition : 3 ans min.). Licences (FFBS) et pièces comptables (10 ans) hors application ; les notes de frais et leurs tickets vivent dans l'application jusqu'à leur suppression par le bureau, noms compris après la suppression du compte, l'archive exportée, gardée 10 ans, restant hors application. À livrer : texte de la section « Durées de conservation », droits manquants de la politique (limitation, directives post-mortem), procédure écrite du bureau pour les demandes reçues par e-mail (répondre uniquement à l'adresse du compte, vérifier qu'un demandeur pour un mineur figure parmi ses responsables légaux) + purge des comptes (procédure manuelle du bureau en fin de saison sur le modèle de DF-004, à étendre lors de l'arbitrage, puis purge automatique) |

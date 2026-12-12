@@ -1,0 +1,136 @@
+<app-page [heading]="heading()" [kicker]="'Stats'" [breadcrumb]="breadcrumb()">
+  <div pageSummary>
+    <app-stats-destinations [active]="activeDestination()" />
+    @if (dataAsOf(); as asOf) {
+    <span class="player-stats__stale">
+      <mat-icon aria-hidden="true">schedule</mat-icon> {{ asOf }}
+    </span>
+    }
+  </div>
+  @if (dto()?.federationUrl; as url) {
+  <a
+    pageActions
+    mat-button
+    class="player-stats__federation player-stats__federation--head"
+    [href]="url"
+    target="_blank"
+    rel="noopener noreferrer"
+  >
+    Voir sur le site de la fédération
+    <mat-icon iconPositionEnd>open_in_new</mat-icon>
+  </a>
+  } @if (loaded() === null) {
+  <p class="player-stats__status" role="status">Chargement…</p>
+  } @else if (failed() || dto()?.state === 'unavailable') { @if
+  (showLevelSelect()) {
+  <div class="player-stats__head player-stats__head--end">
+    <ng-container [ngTemplateOutlet]="levelSelect" />
+  </div>
+  }
+  <div class="player-stats__card player-stats__card--down">
+    <mat-icon aria-hidden="true">cloud_off</mat-icon>
+    <strong>Statistiques indisponibles</strong>
+  </div>
+  } @else if (dto(); as d) { @if (d.state === 'no-stats') {
+  <div class="player-stats__card"><strong>Aucune statistique</strong></div>
+  } @else {
+  <div class="player-stats__blocks">
+    @if (hasCurrentSeason()) {
+    <section class="player-stats__block">
+      <div class="player-stats__head">
+        <h2 class="player-stats__h">Saison {{ d.season }}</h2>
+        @if (showLevelSelect()) {
+        <ng-container [ngTemplateOutlet]="levelSelect" />
+        }
+      </div>
+      <app-stat-table
+        [tables]="d.currentSeason"
+        [leadHeaders]="['Saison', 'Club']"
+        [rows]="seasonRows"
+        idPrefix="player-season"
+      />
+    </section>
+    } @else if (showLevelSelect() || showNoStats()) {
+    <div>
+      @if (showLevelSelect()) {
+      <div class="player-stats__head player-stats__head--end">
+        <ng-container [ngTemplateOutlet]="levelSelect" />
+      </div>
+      } @if (showNoStats()) {
+      <div class="player-stats__card"><strong>Aucune statistique</strong></div>
+      }
+    </div>
+    } @if (hasCareer()) {
+    <section class="player-stats__block">
+      <div class="player-stats__head">
+        <h2 class="player-stats__h">Historique</h2>
+      </div>
+      <app-stat-table
+        [tables]="d.career"
+        [leadHeaders]="['Saison', 'Club']"
+        [rows]="careerRows"
+        idPrefix="player-career"
+        (rowToggle)="toggleSeason($event)"
+      />
+    </section>
+    } @if (hasGames()) {
+    <section class="player-stats__block">
+      <div class="player-stats__head">
+        <h2 class="player-stats__h">Match par match</h2>
+        @if (showChampionshipSelect()) {
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>Championnat</mat-label>
+          <mat-select
+            [value]="d.championshipId"
+            (selectionChange)="changeChampionship($event.value)"
+          >
+            @for (c of seasonChampionships(); track c.id) {
+            <mat-option [value]="c.id">{{ c.name }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+        } @else if (championshipName(); as name) {
+        <p class="player-stats__championship">{{ name }}</p>
+        }
+      </div>
+      @if (hasGameRows()) {
+      <app-stat-table
+        [tables]="d.games"
+        [leadHeaders]="['Date', 'Rencontre']"
+        [rows]="gameRows"
+        idPrefix="player-games"
+        sheetHeader="Feuille de match"
+      />
+      } @else {
+      <div class="player-stats__card"><strong>Aucun match</strong></div>
+      }
+    </section>
+    }
+  </div>
+  } @if (d.federationUrl; as url) {
+  <a
+    mat-button
+    class="player-stats__federation player-stats__federation--foot"
+    [href]="url"
+    target="_blank"
+    rel="noopener noreferrer"
+  >
+    Voir sur le site de la fédération
+    <mat-icon iconPositionEnd>open_in_new</mat-icon>
+  </a>
+  } }
+</app-page>
+
+<ng-template #levelSelect>
+  <mat-form-field appearance="outline" subscriptSizing="dynamic">
+    <mat-label>Niveau</mat-label>
+    <mat-select
+      [value]="dto()?.level"
+      (selectionChange)="changeLevel($event.value)"
+    >
+      @for (level of dto()?.levels; track level.key) {
+      <mat-option [value]="level.key">{{ level.label }}</mat-option>
+      }
+    </mat-select>
+  </mat-form-field>
+</ng-template>

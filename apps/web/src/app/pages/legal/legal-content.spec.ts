@@ -107,8 +107,28 @@ describe('contenus légaux', () => {
     expect(list?.items[1]).toContain('navigateur');
   });
 
-  it('la date de mise à jour de la politique est le 9 décembre 2026', () => {
-    expect(PRIVACY_POLICY.updatedOn).toBe('9 décembre 2026');
+  it('la date de mise à jour de la politique est le 11 décembre 2026', () => {
+    expect(PRIVACY_POLICY.updatedOn).toBe('11 décembre 2026');
+  });
+
+  it('la politique de confidentialité couvre les statistiques lues sur le site de la fédération', () => {
+    const section = (id: string) =>
+      flatText({
+        ...PRIVACY_POLICY,
+        sections: [PRIVACY_POLICY.sections.find((s) => s.id === id)!],
+      });
+    expect(section('donnees-espace-club')).toContain(
+      "Statistiques de match : lien entre le compte d'un joueur et sa ligne dans l'effectif d'un championnat publié sur le site de la fédération, et copie des chiffres que ce site publie.",
+    );
+    expect(section('donnees-espace-club')).toContain(
+      "Les statistiques de match proviennent du site de la Fédération française de baseball et softball (ffbs.wbsc.org), qui les publie. L'espace club n'envoie à ce site que ses identifiants de championnat et de joueur, aucune donnée de l'application ; votre navigateur ne le contacte pas, sauf si vous ouvrez un lien vers ce site.",
+    );
+    expect(section('acces')).toContain(
+      "Les statistiques d'un joueur sont lues par lui-même, par ses parents reliés, et par les joueurs, les coachs et les parents des joueurs des équipes où il est rapproché. L'effectif publié sur le site, noms des joueurs sans compte compris, n'est lu que par les coachs de l'équipe et le bureau, pour rapprocher les joueurs.",
+    );
+    expect(section('conservation')).toContain(
+      "Les copies des chiffres lus sur le site de la fédération sont conservées 30 jours au plus ; celle de l'effectif d'un championnat suivi, lue seulement par les coachs de l'équipe et le bureau, comprend les noms et années de naissance de personnes sans compte. Le rapprochement d'un joueur est supprimé avec son compte ou quand le club ne suit plus le championnat ; quand un coach ou le bureau relie une ligne à la main, l'orthographe du site (nom, prénom, année de naissance) est gardée pour l'équipe jusqu'à la suppression du compte ou de l'équipe.",
+    );
   });
 
   it('la liste des données de l’espace club couvre les coordonnées et les contacts d’urgence', () => {

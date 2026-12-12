@@ -28,3 +28,4 @@ export * from './lib/password-reset';
 export * from './lib/attendance';
 export * from './lib/expense-reports';
 export * from './lib/contact-details';
+export * from './lib/player-stats';
