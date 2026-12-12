@@ -1200,7 +1200,7 @@ courant**, pas l'historique du raisonnement.
 - **Écarté** : invités écrits à la création (une ligne par joueur et par séance, budget D1) ; liste
   jamais figée (taux passés modifiés par un départ d'équipe) ; notification déposée d'avance (non
   annulable si l'évènement change) ; Queues (payant, DT-043).
-- **Impact** : migration `0019_attendance.sql` ; contrat `attendance.ts` ; un départ d'équipe purge
+- **Impact** : migrations `0019_attendance.sql` et `0024_invite_lead_days.sql` (délai 0 à 365 ; lancement lu sur deux index partiels des évènements non lancés et non figés) ; contrat `attendance.ts` ; un départ d'équipe purge
   les lignes des évènements non figés ou à venir ; changer le modèle d'invitation touche la passe et le contrat.
   La page Effectif et les présences reposent sur les mêmes comptes (`joueur` + équipes jouées).
 
