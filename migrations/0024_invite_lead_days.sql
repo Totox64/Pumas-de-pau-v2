@@ -9,8 +9,15 @@
 -- and `events` is never dropped, so no cascade or SET NULL fires on the tables
 -- that reference it. SQLite cannot alter a CHECK in place, so a new column
 -- carries the widened CHECK, receives the values, then replaces the old one.
+--
+-- The attendance pass reads the launch on two partial index ranges, with no
+-- date window: invites due (`invite_at`) and immediate ones (lead 0, by start).
 
 ALTER TABLE events ADD COLUMN invite_lead_days_new INTEGER NOT NULL DEFAULT 7 CHECK (invite_lead_days_new BETWEEN 0 AND 365);
 UPDATE events SET invite_lead_days_new = invite_lead_days;
 ALTER TABLE events DROP COLUMN invite_lead_days;
 ALTER TABLE events RENAME COLUMN invite_lead_days_new TO invite_lead_days;
+
+DROP INDEX idx_events_unlaunched;
+CREATE INDEX idx_events_launch_due ON events (invite_at) WHERE launched_at IS NULL AND invitees_frozen_at IS NULL;
+CREATE INDEX idx_events_launch_now ON events (starts_at) WHERE launched_at IS NULL AND invitees_frozen_at IS NULL AND invite_lead_days = 0;

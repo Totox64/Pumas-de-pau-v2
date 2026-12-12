@@ -113,4 +113,19 @@ describe('migration 0024 — SQL réel sur une base peuplée', () => {
       'invite_lead_days',
     ]);
   });
+
+  it('index du lancement : idx_events_launch_due et idx_events_launch_now créés, idx_events_unlaunched supprimé', () => {
+    const indexes = (
+      db
+        .prepare(`SELECT name FROM sqlite_master WHERE type = 'index'`)
+        .all() as { name: string }[]
+    ).map((index) => index.name);
+    expect(indexes).toEqual(
+      expect.arrayContaining([
+        'idx_events_launch_due',
+        'idx_events_launch_now',
+      ]),
+    );
+    expect(indexes).not.toContain('idx_events_unlaunched');
+  });
 });

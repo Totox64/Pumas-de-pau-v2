@@ -109,24 +109,17 @@ describe('passe planifiée des présences', () => {
     expect(recipients()).toEqual(['p1', 'p2']);
   });
 
-  it('un délai de 0 jour ne lance pas un évènement commencé ni au-delà de 365 jours', async () => {
+  it('un délai de 0 jour ne lance pas un évènement commencé', async () => {
     h.seed.event({
       id: 'past',
       teamId: 't1',
       startsAt: '2026-11-21T13:00',
       leadDays: 0,
     });
-    h.seed.event({
-      id: 'far',
-      teamId: 't1',
-      startsAt: '2027-11-21T14:01',
-      leadDays: 0,
-    });
 
     await pass();
 
     expect(row('past').launched_at).toBeNull();
-    expect(row('far').launched_at).toBeNull();
   });
 
   it('un lancement à moins de 24 h du début ne programme pas de relance', async () => {
@@ -375,6 +368,21 @@ describe('passe planifiée des présences', () => {
     expect(recipients()).toEqual(['p1', 'p2']);
   });
 
+  it('la passe convoque un match dans trois mois enregistré « tout de suite »', async () => {
+    h.seed.event({
+      id: 'e1',
+      teamId: 't1',
+      type: 'match',
+      startsAt: '2027-02-20T14:00',
+      leadDays: 0,
+    });
+
+    await pass();
+
+    expect(recipients()).toContain('p1');
+    expect(row('e1').launched_at).toBe(NOW_LOCAL);
+  });
+
   it('celui qui déclenche la passe n’est pas convoqué à l’évènement qu’il a écrit, mais l’est aux autres', async () => {
     h.seed.event({ id: 'e1', teamId: 't1', startsAt: '2026-11-28T14:00' });
     h.seed.event({ id: 'e2', teamId: 't1', startsAt: '2026-11-28T13:00' });
@@ -439,32 +447,61 @@ describe('briques de la passe', () => {
     expect(await claimLaunches(h.env.DB, NOW_LOCAL)).toEqual([]);
   });
 
-  it('claimLaunches ne lit jamais au-delà du délai maximal de 365 jours', async () => {
+  it('claimLaunches lance un évènement à plus de 30 jours dont l’échéance est atteinte', async () => {
     h.seed.event({
-      id: 'bound',
+      id: 'far',
       teamId: 't1',
-      startsAt: '2027-11-21T14:00',
-      leadDays: 365,
+      startsAt: '2027-03-01T14:00',
+      leadDays: 120,
     });
-    h.seed.event({
-      id: 'beyond',
-      teamId: 't1',
-      startsAt: '2027-11-21T14:01',
-      leadDays: 365,
-    });
-    // An `invite_at` already due, beyond the bound: the scan must not reach it.
-    h.db
-      .prepare(
-        "UPDATE events SET invite_at = '2026-11-01T14:00' WHERE id = 'beyond'",
-      )
-      .run();
 
     const claimed = await claimLaunches(h.env.DB, NOW_LOCAL);
 
-    expect(claimed.map((e) => e.id)).toEqual(['bound']);
+    expect(claimed.map((e) => e.id)).toEqual(['far']);
   });
 
-  it('claimLaunches lit les évènements non lancés par une plage bornée de l’index', async () => {
+  it('claimLaunches lance aussitôt un évènement lointain à délai 0', async () => {
+    h.seed.event({
+      id: 'now',
+      teamId: 't1',
+      startsAt: '2027-06-01T10:00',
+      leadDays: 0,
+    });
+
+    const claimed = await claimLaunches(h.env.DB, NOW_LOCAL);
+
+    expect(claimed.map((e) => e.id)).toEqual(['now']);
+  });
+
+  it('claimLaunches ne lance ni une échéance future, ni un évènement commencé, ni un évènement figé', async () => {
+    h.seed.event({
+      id: 'later',
+      teamId: 't1',
+      startsAt: '2027-03-01T14:00',
+      leadDays: 7,
+    });
+    h.seed.event({
+      id: 'started',
+      teamId: 't1',
+      startsAt: '2026-11-20T10:00',
+      leadDays: 0,
+    });
+    h.seed.event({
+      id: 'frozen',
+      teamId: 't1',
+      startsAt: '2027-01-10T10:00',
+      leadDays: 0,
+    });
+    h.db
+      .prepare(
+        "UPDATE events SET invitees_frozen_at = '2026-11-20T09:00' WHERE id = 'frozen'",
+      )
+      .run();
+
+    expect(await claimLaunches(h.env.DB, NOW_LOCAL)).toEqual([]);
+  });
+
+  it('claimLaunches lit les évènements non lancés par deux plages d’index', async () => {
     const prepare = vi.spyOn(h.env.DB, 'prepare');
     await claimLaunches(h.env.DB, NOW_LOCAL);
     const claim = String(
@@ -474,11 +511,11 @@ describe('briques de la passe', () => {
     const plan = h.db
       .prepare(`EXPLAIN QUERY PLAN ${claim}`)
       .all('x', 'a', 'b', 'c', 1)
-      .map((r) => String(r['detail']));
+      .map((r) => String(r['detail']))
+      .join('\n');
 
-    expect(plan.join('\n')).toMatch(
-      /idx_events_unlaunched \(starts_at>\? AND starts_at<\?\)/,
-    );
+    expect(plan).toMatch(/idx_events_launch_due \(invite_at<\?\)/);
+    expect(plan).toMatch(/idx_events_launch_now \(starts_at>\?\)/);
   });
 
   it('claimLaunches renvoie les évènements lancés même si l’écriture des relances échoue', async () => {
