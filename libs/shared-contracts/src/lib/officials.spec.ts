@@ -14,6 +14,7 @@ import {
   parseLockRequest,
   parseRequirement,
   parseResponse,
+  requiresOfficials,
   sameRequirement,
 } from './officials';
 
@@ -174,6 +175,24 @@ describe('parseRequirement / sameRequirement', () => {
       sameRequirement(REQ, { ...REQ, scoreur: { count: 1, minLevel: 2 } }),
     ).toBe(false);
     expect(sameRequirement(EMPTY_REQUIREMENT, EMPTY_REQUIREMENT)).toBe(true);
+  });
+});
+
+describe('requiresOfficials', () => {
+  it('requiresOfficials : faux pour 0 × 0, vrai dès qu’un poste demande quelqu’un', () => {
+    expect(requiresOfficials(EMPTY_REQUIREMENT)).toBe(false);
+    expect(
+      requiresOfficials({
+        arbitre: { count: 1, minLevel: 1 },
+        scoreur: { count: 0, minLevel: null },
+      }),
+    ).toBe(true);
+    expect(
+      requiresOfficials({
+        arbitre: { count: 0, minLevel: null },
+        scoreur: { count: 1, minLevel: 1 },
+      }),
+    ).toBe(true);
   });
 });
 

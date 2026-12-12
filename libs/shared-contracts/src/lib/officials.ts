@@ -318,14 +318,19 @@ export interface PostCounts {
 
 export type OfficialsCounts = Readonly<Record<OfficialPost, PostCounts>>;
 
+/** Whether the requirement asks for at least one official (a post with `count > 0`). */
+export function requiresOfficials(requirement: OfficialsRequirement): boolean {
+  return OFFICIAL_POSTS.some((p) => requirement[p].count > 0);
+}
+
 /** `none` without a need; otherwise `complete` if every requested post is covered by the present (unlocked) or retained (locked) officials. */
 export function computeStaffing(
   requirement: OfficialsRequirement,
   counts: OfficialsCounts,
   locked: boolean,
 ): Staffing {
+  if (!requiresOfficials(requirement)) return 'none';
   const needed = OFFICIAL_POSTS.filter((p) => requirement[p].count > 0);
-  if (needed.length === 0) return 'none';
   const covered = needed.every(
     (p) =>
       (locked ? counts[p].retained : counts[p].present) >= requirement[p].count,

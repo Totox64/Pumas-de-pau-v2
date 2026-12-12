@@ -1,4 +1,11 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import {
+  Component,
+  computed,
+  effect,
+  inject,
+  signal,
+  untracked,
+} from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import {
   NonNullableFormBuilder,
@@ -10,6 +17,7 @@ import {
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatCheckboxModule } from '@angular/material/checkbox';
+import type { ErrorStateMatcher } from '@angular/material/core';
 import {
   MAT_DIALOG_DATA,
   MatDialog,
@@ -31,12 +39,12 @@ import {
   clubNow,
   clubToday,
   dayOffset,
-  eventLabel,
   hasRole,
   sameRequirement,
   seriesDates,
   seriesUntilMax,
   typeLabel,
+  SERIES_LEAD_DAYS_MIN,
   validLeadDays,
   validLocalDate,
   validLocalDateTime,
@@ -62,16 +70,14 @@ import { AuthService } from '../../core/auth/auth.service';
 import { EventsService } from '../../core/events/events.service';
 import { apiErrorCode } from '../../core/http/api-error';
 import {
+  INVITE_ON_SAVE,
   inviteHint,
   leadDaysLabel,
   shortClubDateTime,
 } from '../../shared/attendance/attendance-display';
 import { InviteesPicker } from '../../shared/attendance/invitees-picker';
 import { OfficialsNeedFields } from '../../shared/officials/officials-need-fields';
-import {
-  PENDING_ICON,
-  requirementSummary,
-} from '../../shared/officials/officials-display';
+import { requirementSummary } from '../../shared/officials/officials-display';
 import { addMinutes } from './calendar';
 import { ChoiceCards, type ChoiceCard } from '../../shared/dialog/choice-cards';
 import type {
@@ -161,10 +167,25 @@ function meetingBeforeStart(
   return control.value > start ? { meetingAfterStart: true } : null;
 }
 
+/** The stepper goes from 1 day; `0` ("at once") only comes from the box. */
+const LEAD_DAYS_STEPPER = {
+  min: SERIES_LEAD_DAYS_MIN,
+  max: INVITE_LEAD_DAYS.max,
+} as const;
+
 function leadDaysValidator(
   control: AbstractControl<number>,
 ): ValidationErrors | null {
-  return validLeadDays(control.value) === null ? { leadDays: true } : null;
+  const days = validLeadDays(control.value);
+  return days !== null && days >= LEAD_DAYS_STEPPER.min
+    ? null
+    : { leadDays: true };
+}
+
+/** The saved delay, or the default when it was "at once". */
+function initialLeadDays(event: EventDto | undefined): number {
+  const saved = event?.invitation.leadDays ?? 0;
+  return saved >= LEAD_DAYS_STEPPER.min ? saved : INVITE_LEAD_DAYS.default;
 }
 
 type Schedule = Pick<
@@ -314,24 +335,6 @@ export class EventDialog {
       this.data.mode === 'create' &&
       this.isOfficialsAdmin,
   );
-  protected readonly pendingIcon = PENDING_ICON;
-  /**
-   * The match will be born "à valider" (team proposal): at creation by a
-   * non-`officiel-admin` (the admin gets the officials panel instead), or when
-   * editing turns a training into a match, whoever the caller is (the server
-   * makes the facet pending for an `officiel-admin` too).
-   */
-  protected readonly showPendingHint = computed(
-    () =>
-      this.type() === 'match' &&
-      this.data.event?.type !== 'match' &&
-      !this.showOfficials(),
-  );
-  /** Hint wording: an `officiel-admin` editing the event validates the requirement from the consultation dialog. */
-  protected readonly pendingHintText =
-    this.data.mode === 'edit' && this.isOfficialsAdmin
-      ? 'Le besoin en officiels sera à valider dans la fenêtre de consultation.'
-      : 'Le besoin en officiels sera proposé à l’admin officiels pour validation.';
 
   protected readonly form = this.fb.group({
     teamId: [
@@ -361,9 +364,12 @@ export class EventDialog {
       [maxLengthTrimmed(EVENT_TEXT_MAX.notes)],
     ],
     isPrivate: this.fb.control<boolean>(this.data.event?.isPrivate ?? false),
-    inviteLeadDays: this.fb.control<number>(
-      this.data.event?.invitation.leadDays ?? INVITE_LEAD_DAYS.default,
-      [leadDaysValidator],
+    inviteLeadDays: this.fb.control<number>(initialLeadDays(this.data.event), [
+      leadDaysValidator,
+    ]),
+    /** "Send the invitations now": saved as a `0` delay, never for a series. */
+    inviteNow: this.fb.control<boolean>(
+      this.data.event?.invitation.leadDays === 0 && !this.data.event.seriesId,
     ),
     inviteesMode: this.fb.control<InviteesMode>(
       this.data.event?.invitation.mode ?? 'team',
@@ -496,11 +502,38 @@ export class EventDialog {
   });
 
   /** Presences panel (design screen « Création »). */
-  protected readonly leadDaysBounds = INVITE_LEAD_DAYS;
+  protected readonly leadDaysStepper = LEAD_DAYS_STEPPER;
   private readonly launchedAt = this.data.event?.invitation.launchedAt ?? null;
   protected readonly leadDays = toSignal(
     this.form.controls.inviteLeadDays.valueChanges,
     { initialValue: this.form.controls.inviteLeadDays.value },
+  );
+  /** Typed delay, `null` when out of the stepper bounds. */
+  private readonly stepperDays = computed((): number | null => {
+    const days = validLeadDays(this.leadDays());
+    return days !== null && days >= LEAD_DAYS_STEPPER.min ? days : null;
+  });
+  private readonly leadDaysStatus = toSignal(
+    this.form.controls.inviteLeadDays.statusChanges,
+    { initialValue: this.form.controls.inviteLeadDays.status },
+  );
+  protected readonly leadDaysInvalid = computed(
+    () => this.leadDaysStatus() === 'INVALID',
+  );
+  /** The delay is checked while typing, without waiting for the field to be touched. */
+  protected readonly leadDaysErrors: ErrorStateMatcher = {
+    isErrorState: (control) => !!control?.invalid,
+  };
+  private readonly inviteNow = toSignal(
+    this.form.controls.inviteNow.valueChanges,
+    { initialValue: this.form.controls.inviteNow.value },
+  );
+  /** A series of trainings keeps a delay in days for each session; a launched invitation offers none. */
+  protected readonly showInviteNow = computed(
+    () => !this.repeating() && !this.inSeries && this.leadDaysEditable(),
+  );
+  protected readonly inviteNowChecked = computed(
+    () => this.showInviteNow() && this.inviteNow(),
   );
   protected readonly inviteesMode = toSignal(
     this.form.controls.inviteesMode.valueChanges,
@@ -552,16 +585,19 @@ export class EventDialog {
   /** Hidden once the opened event is launched (the following sessions keep their own date). */
   protected readonly inviteHintText = computed((): string | null => {
     if (this.launchedAt !== null) return null;
-    const days = validLeadDays(this.leadDays());
+    if (this.inviteNowChecked()) return INVITE_ON_SAVE;
+    const days = this.stepperDays();
     const start = this.inviteStart();
     return days === null || start === null
       ? null
       : inviteHint(start, days, clubNow());
   });
   protected readonly attendanceSummary = computed(() => {
-    const days = this.leadDaysEditable()
-      ? validLeadDays(this.leadDays())
-      : (this.data.event?.invitation.leadDays ?? null);
+    const days = !this.leadDaysEditable()
+      ? (this.data.event?.invitation.leadDays ?? null)
+      : this.inviteNowChecked()
+        ? 0
+        : this.stepperDays();
     const parts: string[] = [];
     if (this.showInvitees())
       parts.push(
@@ -641,6 +677,16 @@ export class EventDialog {
     }
     if (this.locked) type.disable();
     this.watchInvitees();
+    // The delay control only counts (validity, body) while it is editable
+    // and not replaced by "send the invitations now".
+    effect(() => {
+      const enabled = this.leadDaysEditable() && !this.inviteNowChecked();
+      untracked(() => {
+        const control = this.form.controls.inviteLeadDays;
+        if (enabled) control.enable();
+        else control.disable();
+      });
+    });
     const { followingTimes } = this.form.controls;
     followingTimes.disable();
     followingTimes.controls.startTime.valueChanges.subscribe(() => {
@@ -691,7 +737,6 @@ export class EventDialog {
       if (this.typedForOneSession)
         this.form.patchValue(this.typedForOneSession);
     }
-    this.syncLeadDaysState();
   }
 
   private coaches(teamId: string): boolean {
@@ -718,7 +763,6 @@ export class EventDialog {
       this.loadPlayersIfNeeded();
     });
     inviteesMode.valueChanges.subscribe(() => this.loadPlayersIfNeeded());
-    this.syncLeadDaysState();
     const event = this.data.event;
     if (
       event &&
@@ -770,18 +814,12 @@ export class EventDialog {
     });
   }
 
-  /** The delay control only counts (validity, body) while it is editable. */
-  private syncLeadDaysState(): void {
-    const control = this.form.controls.inviteLeadDays;
-    if (this.leadDaysEditable()) control.enable();
-    else control.disable();
-  }
-
   protected canStepLeadDays(delta: -1 | 1): boolean {
+    if (this.inviteNowChecked()) return false;
     const days = Number(this.leadDays());
     return delta < 0
-      ? days > INVITE_LEAD_DAYS.min
-      : days < INVITE_LEAD_DAYS.max;
+      ? days > LEAD_DAYS_STEPPER.min
+      : days < LEAD_DAYS_STEPPER.max;
   }
 
   protected stepLeadDays(delta: -1 | 1): void {
@@ -789,8 +827,8 @@ export class EventDialog {
     const days = Math.round(Number(control.value)) || 0;
     control.setValue(
       Math.min(
-        INVITE_LEAD_DAYS.max,
-        Math.max(INVITE_LEAD_DAYS.min, days + delta),
+        LEAD_DAYS_STEPPER.max,
+        Math.max(LEAD_DAYS_STEPPER.min, days + delta),
       ),
     );
     control.markAsDirty();
@@ -825,15 +863,6 @@ export class EventDialog {
     return validLocalDateTime(v) ? formatDayFull(dateOf(v)) : 'Date à définir';
   }
 
-  /** Title hint: derived label when the title stays empty. */
-  protected derivedLabel(): string {
-    const raw = this.form.getRawValue();
-    return eventLabel(
-      { type: raw.type, title: null },
-      this.data.teamName(raw.teamId),
-    );
-  }
-
   private toInput(): EventInput {
     const raw = this.form.getRawValue();
     const text = (v: string): string | null =>
@@ -854,7 +883,7 @@ export class EventDialog {
       notes: text(raw.notes),
       isPrivate: raw.isPrivate,
       ...(this.leadDaysEditable()
-        ? { inviteLeadDays: raw.inviteLeadDays }
+        ? { inviteLeadDays: this.inviteNowChecked() ? 0 : raw.inviteLeadDays }
         : {}),
       // While the planned selection is unknown, only an explicit switch to
       // the whole team is sent.

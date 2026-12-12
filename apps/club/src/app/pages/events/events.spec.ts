@@ -116,7 +116,7 @@ function setup({
   roles = ['bureau-admin'],
   compact = false,
   teams = TEAMS,
-  storedView = null,
+  storedView = 'mois',
   diplomas,
   queryParams = {},
   flushTeams = true,
@@ -362,6 +362,94 @@ describe('Events — « aujourd’hui » est la date du club (Europe/Paris)', ()
 });
 
 describe('Events — vue par défaut et chargement', () => {
+  it('sans choix mémorisé : vue Liste sur ordinateur', () => {
+    const { http, el, fixture } = setup({ storedView: null });
+    http
+      .expectOne('/api/events?from=2026-09-21&to=2027-09-21')
+      .flush({ events: [] });
+    fixture.detectChanges();
+    expect(el.querySelector('app-events-list')).not.toBeNull();
+    expect(localStorage.getItem('evenements.vue')).toBeNull();
+  });
+
+  it('sans choix mémorisé : vue Liste sur mobile', () => {
+    const { http, el, fixture } = setup({
+      storedView: null,
+      compact: true,
+    });
+    http
+      .expectOne('/api/events?from=2026-09-21&to=2027-09-21')
+      .flush({ events: [] });
+    fixture.detectChanges();
+    expect(el.querySelector('app-events-list')).not.toBeNull();
+    expect(localStorage.getItem('evenements.vue')).toBeNull();
+  });
+
+  it('un choix Mois mémorisé est conservé', () => {
+    const { http } = setup({ storedView: 'mois' });
+    http
+      .expectOne('/api/events?from=2026-09-01&to=2026-09-30')
+      .flush({ events: [] });
+  });
+
+  it('le sélecteur affiche « Liste » puis « Mois »', () => {
+    const { http, el } = setup({ storedView: null });
+    http
+      .expectOne('/api/events?from=2026-09-21&to=2027-09-21')
+      .flush({ events: [] });
+    const labels = Array.from(el.querySelectorAll('mat-button-toggle')).map(
+      (t) => t.textContent?.trim(),
+    );
+    expect(labels).toEqual(['Liste', 'Mois']);
+  });
+
+  it('états vides et d’erreur : étiquette, titre et bouton seulement', () => {
+    const error = setup();
+    error.http
+      .expectOne('/api/events?from=2026-09-01&to=2026-09-30')
+      .flush(
+        { error: { code: 'X', message: 'x' } },
+        { status: 500, statusText: 'Error' },
+      );
+    error.fixture.detectChanges();
+    expect(error.el.textContent).not.toContain('Vérifiez votre connexion');
+    TestBed.resetTestingModule();
+
+    for (const compact of [false, true]) {
+      const empty = setup({ compact });
+      empty.http
+        .expectOne('/api/events?from=2026-09-01&to=2026-09-30')
+        .flush({ events: [] });
+      empty.fixture.detectChanges();
+      const text = empty.el.textContent ?? '';
+      expect(text).toContain('Aucun événement en septembre');
+      expect(text).not.toContain('Cliquez');
+      expect(text).not.toContain('Touchez');
+      TestBed.resetTestingModule();
+    }
+
+    const filtered = setup();
+    filtered.http
+      .expectOne('/api/events?from=2026-09-01&to=2026-09-30')
+      .flush({ events: EVENTS });
+    filtered.c['filterTeam'].set('t1');
+    filtered.c['filterType'].set('match');
+    filtered.fixture.detectChanges();
+    expect(
+      filtered.el.querySelector('[data-testid="empty-month-filtered"]'),
+    ).not.toBeNull();
+    expect(filtered.el.textContent).not.toContain('Ce mois contient');
+    TestBed.resetTestingModule();
+
+    const none = setup({ roles: ['officiel'], teams: [] });
+    expect(none.el.textContent).toContain('Aucun événement à afficher');
+    expect(none.el.textContent).not.toContain('apparaîtront ici');
+    TestBed.resetTestingModule();
+
+    const coach = setup({ roles: ['coach'], teams: [] });
+    expect(coach.el.textContent).toContain('Demandez au bureau');
+  });
+
   it('vue mois : aucun « Chargement… » pendant le chargement, grille affichée, pas d’état vide', () => {
     const { http, el, fixture } = setup();
     expect(el.textContent).not.toContain('Chargement');
@@ -455,7 +543,11 @@ describe('Events — vue par défaut et chargement', () => {
   });
 
   it('mobile : vue liste, fenêtre « à venir » de 12 mois, ligne « Vos équipes » pour un coach', () => {
-    const { http, el, fixture } = setup({ roles: ['coach'], compact: true });
+    const { http, el, fixture } = setup({
+      roles: ['coach'],
+      compact: true,
+      storedView: null,
+    });
     http
       .expectOne('/api/events?from=2026-09-21&to=2027-09-21')
       .flush({ events: EVENTS });
@@ -535,15 +627,12 @@ describe('Events — mois vide', () => {
   const emptyMonth = (el: HTMLElement) =>
     el.querySelector('[data-testid="empty-month"]') as HTMLElement;
 
-  it('sur le mois courant : invitation à créer, sans « Revenir à aujourd’hui »', () => {
+  it('sur le mois courant : pas de « Revenir à aujourd’hui »', () => {
     const { http, el, fixture } = setup();
     http
       .expectOne('/api/events?from=2026-09-01&to=2026-09-30')
       .flush({ events: [] });
     fixture.detectChanges();
-    expect(emptyMonth(el).textContent).toContain(
-      'Cliquez sur un jour de la grille',
-    );
     expect(emptyMonth(el).textContent).not.toContain('Revenir à aujourd');
   });
 
@@ -559,35 +648,6 @@ describe('Events — mois vide', () => {
       .flush({ events: [] });
     fixture.detectChanges();
     expect(emptyMonth(el).textContent).toContain('Revenir à aujourd');
-  });
-
-  it('en compact, invite à toucher un jour puis le bouton « Nouvel événement »', () => {
-    const { http, c, el, fixture } = setup({ compact: true });
-    http
-      .expectOne('/api/events?from=2026-09-21&to=2027-09-21')
-      .flush({ events: [] });
-    c['setView']('mois');
-    fixture.detectChanges();
-    http
-      .expectOne('/api/events?from=2026-09-01&to=2026-09-30')
-      .flush({ events: [] });
-    fixture.detectChanges();
-    expect(emptyMonth(el).textContent).toContain(
-      'Touchez un jour de la grille, puis le bouton «\u00a0Nouvel événement\u00a0»',
-    );
-  });
-
-  it('pour un officiel qui ne crée pas d’événement : pas d’invitation à créer', () => {
-    const { http, el, fixture } = setup({
-      roles: ['officiel'],
-      diplomas: ['AF1'],
-      teams: TEAMS.map((t) => ({ ...t, editable: false })),
-    });
-    http
-      .expectOne('/api/events?from=2026-09-01&to=2026-09-30')
-      .flush({ events: [] });
-    fixture.detectChanges();
-    expect(emptyMonth(el).textContent).not.toContain('un jour de la grille');
   });
 });
 
@@ -756,7 +816,7 @@ describe('Events — navigation, filtres, dialogues', () => {
     );
   });
 
-  it('vue mois : un filtre qui masque tous les événements affiche « aucun ne correspond au filtre », réinitialisable', () => {
+  it('vue mois : un filtre qui masque tous les événements affiche « Aucun événement ne correspond au filtre », réinitialisable', () => {
     const { http, el, c, fixture } = setup();
     http
       .expectOne('/api/events?from=2026-09-01&to=2026-09-30')
@@ -1361,6 +1421,7 @@ describe('Evenements — liens profonds (DF-010)', () => {
     nav.mockResolvedValue(true);
     const { http, fixture, dialogOpen, c } = setup({
       roles: ['officiel'],
+      storedView: null,
       queryParams: { evenement: DEEP_ID },
     });
     http.expectOne(`/api/events/${DEEP_ID}`).flush(target);
@@ -1490,6 +1551,7 @@ describe('Evenements — liens profonds (DF-010)', () => {
     nav.mockResolvedValue(true);
     const admin = setup({
       roles: ['officiel-admin'],
+      storedView: null,
       queryParams: { effectif: 'a-valider' },
     });
     admin.http
@@ -1682,5 +1744,175 @@ describe('Events — présences', () => {
     });
     fixture.detectChanges();
     expect(el.querySelector('[data-icon]')).toBeNull();
+  });
+});
+
+describe('Events — « À traiter »', () => {
+  const UPCOMING = '/api/events?from=2026-09-21&to=2027-09-21';
+  const answers = (status: 'present' | null) => ({
+    tab: false,
+    hasStatuses: false,
+    answers: [{ userId: 'me', childFirstName: null, status, canAnswer: true }],
+  });
+  const answered = item(
+    { id: 'a' },
+    { editable: false, attendance: answers('present') },
+  );
+  const toAnswerLater = item(
+    { id: 't2', startsAt: '2026-09-28T18:00', endsAt: '2026-09-28T19:30' },
+    { editable: false, attendance: answers(null) },
+  );
+  const toAnswer = item(
+    { id: 't1', startsAt: '2026-09-24T18:00', endsAt: '2026-09-24T19:30' },
+    { editable: false, attendance: answers(null) },
+  );
+  const toValidate = item(
+    {
+      id: 'p',
+      teamId: 't2',
+      type: 'match',
+      startsAt: '2026-09-26T13:00',
+      endsAt: '2026-09-26T15:00',
+    },
+    { editable: false, officials: { ...SUMMARY, validated: false } },
+  );
+  const todoRows = (el: HTMLElement) =>
+    el.querySelectorAll('[data-testid="todo"] [data-testid="row"]');
+  const dayRows = (el: HTMLElement) =>
+    el.querySelectorAll('[data-testid="day"] [data-testid="row"]');
+
+  function player() {
+    const ctx = setup({ roles: ['joueur'], storedView: 'liste' });
+    ctx.http
+      .expectOne(UPCOMING)
+      .flush({ events: [answered, toAnswer, toAnswerLater] });
+    ctx.fixture.detectChanges();
+    return ctx;
+  }
+
+  it('À venir : un évènement à répondre quitte son jour pour le bloc, trié par date', () => {
+    const { c, el } = player();
+    expect(c['toDo']().map((i: EventListItemDto) => i.event.id)).toEqual([
+      't1',
+      't2',
+    ]);
+    expect(c['listed']().map((i: EventListItemDto) => i.event.id)).toEqual([
+      'a',
+    ]);
+    expect(todoRows(el)).toHaveLength(2);
+    expect(
+      Array.from(todoRows(el)).map((r) =>
+        r.querySelector('[data-testid="todo-date"]')?.textContent?.trim(),
+      ),
+    ).toEqual(['Jeu. 24 sept.', 'Lun. 28 sept.']);
+    expect(dayRows(el)).toHaveLength(1);
+    expect(el.querySelectorAll('[data-testid="day"]')).toHaveLength(1);
+  });
+
+  it('officiel-admin : les matchs à valider remontent ; pas pour un coach', () => {
+    const admin = setup({ roles: ['officiel-admin'], storedView: 'liste' });
+    admin.http.expectOne(UPCOMING).flush({ events: [answered, toValidate] });
+    admin.fixture.detectChanges();
+    expect(admin.c['toDo']().map((i: EventListItemDto) => i.event.id)).toEqual([
+      'p',
+    ]);
+    expect(todoRows(admin.el)).toHaveLength(1);
+    expect(dayRows(admin.el)).toHaveLength(1);
+    TestBed.resetTestingModule();
+
+    const coach = setup({ roles: ['coach'], storedView: 'liste' });
+    coach.http.expectOne(UPCOMING).flush({ events: [answered, toValidate] });
+    coach.fixture.detectChanges();
+    expect(coach.c['toDo']()).toEqual([]);
+    expect(coach.el.querySelector('[data-testid="todo"]')).toBeNull();
+    expect(dayRows(coach.el)).toHaveLength(2);
+  });
+
+  it('Passé et vue Mois : pas de bloc', () => {
+    const { c, el, http, fixture } = player();
+    c['setPeriod']('past');
+    fixture.detectChanges();
+    http.expectOne('/api/events?from=2025-09-21&to=2026-09-20').flush({
+      events: [
+        item(
+          {
+            id: 'old',
+            startsAt: '2026-09-01T18:00',
+            endsAt: '2026-09-01T19:30',
+          },
+          { editable: false, attendance: answers(null) },
+        ),
+      ],
+    });
+    fixture.detectChanges();
+    expect(c['toDo']()).toEqual([]);
+    expect(el.querySelector('[data-testid="todo"]')).toBeNull();
+    expect(dayRows(el)).toHaveLength(1);
+
+    c['setView']('mois');
+    fixture.detectChanges();
+    http
+      .expectOne('/api/events?from=2026-09-01&to=2026-09-30')
+      .flush({ events: [answered, toAnswer] });
+    fixture.detectChanges();
+    expect(c['toDo']()).toEqual([]);
+    expect(el.querySelector('[data-testid="todo"]')).toBeNull();
+  });
+
+  it('les filtres s’appliquent au bloc', () => {
+    const otherTeam = item(
+      {
+        id: 'u',
+        teamId: 't2',
+        startsAt: '2026-09-27T10:00',
+        endsAt: '2026-09-27T12:00',
+      },
+      { editable: false, attendance: answers(null) },
+    );
+    const { c, el, http, fixture } = setup({
+      roles: ['joueur'],
+      storedView: 'liste',
+    });
+    http.expectOne(UPCOMING).flush({ events: [answered, toAnswer, otherTeam] });
+    fixture.detectChanges();
+    expect(todoRows(el)).toHaveLength(2);
+
+    c['setFilterTeam']('t1');
+    fixture.detectChanges();
+    expect(c['toDo']().map((i: EventListItemDto) => i.event.id)).toEqual([
+      't1',
+    ]);
+    expect(todoRows(el)).toHaveLength(1);
+    expect(dayRows(el)).toHaveLength(1);
+  });
+
+  it('filtre « À répondre » : bloc seul, sans message de liste vide', () => {
+    const { c, el, fixture } = player();
+    c['setFilterStatus']('to-answer');
+    fixture.detectChanges();
+    expect(todoRows(el)).toHaveLength(2);
+    expect(el.querySelector('[data-testid="day"]')).toBeNull();
+    expect(el.querySelector('[data-testid="empty"]')).toBeNull();
+  });
+
+  it('une fois répondu, l’évènement reprend sa place à la mise à jour de la liste', () => {
+    const { c, el, http, fixture, dialogOpen } = player();
+    dialogOpen.mockReturnValueOnce({
+      afterClosed: () => of({ kind: 'changed' }),
+    });
+    c['openConsult'](toAnswer);
+    http
+      .expectOne('/api/events/t1')
+      .flush({ ...toAnswer, attendance: answers('present') });
+    fixture.detectChanges();
+    expect(c['toDo']().map((i: EventListItemDto) => i.event.id)).toEqual([
+      't2',
+    ]);
+    expect(todoRows(el)).toHaveLength(1);
+    expect(dayRows(el)).toHaveLength(2);
+    expect(c['listed']().map((i: EventListItemDto) => i.event.id)).toEqual([
+      'a',
+      't1',
+    ]);
   });
 });

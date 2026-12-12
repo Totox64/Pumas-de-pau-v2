@@ -1184,7 +1184,7 @@ courant**, pas l'historique du raisonnement.
 ---
 
 ### [DT-064] Présences : invitation portée par l'évènement, liste figée au début
-- 2026-11-21 · actée · liens : DF-006, DF-008, DF-021, DF-022, DT-002, DT-006, DT-028, DT-032, DT-034, DT-043, DT-053 · arbitrage humain
+- 2026-11-21 · actée (révisée 2026-12-12) · liens : DF-006, DF-008, DF-021, DF-022, DT-002, DT-006, DT-028, DT-032, DT-034, DT-043, DT-053 · arbitrage humain
 - **Décision** : l'évènement porte sept colonnes d'invitation (délai, `invite_at`, `launched_at`,
   `reminder_at`, `reminder_sent_at`, mode `team`/`selection`, `invitees_frozen_at`), toutes en heure
   locale du club (DT-034), et `event_invitees` (état, saisie par le coach). La liste se lit sur
@@ -1200,9 +1200,9 @@ courant**, pas l'historique du raisonnement.
 - **Écarté** : invités écrits à la création (une ligne par joueur et par séance, budget D1) ; liste
   jamais figée (taux passés modifiés par un départ d'équipe) ; notification déposée d'avance (non
   annulable si l'évènement change) ; Queues (payant, DT-043).
-- **Impact** : migration `0019_attendance.sql` ; contrat `attendance.ts` ; un départ d'équipe purge
-  les lignes des évènements non figés ou à venir ; changer le modèle d'invitation touche la passe et le contrat.
-  La page Effectif et les présences reposent sur les mêmes comptes (`joueur` + équipes jouées).
+- **Impact** : migrations `0019_attendance.sql` et `0024_invite_lead_days.sql` (délai 0 à 365, deux
+  index de lancement) ; contrat `attendance.ts` ; un départ d'équipe purge les lignes non figées ou
+  à venir ; changer l'invitation touche passe et contrat ; Effectif et présences : comptes `joueur`.
 
 ---
 

@@ -14,6 +14,7 @@ import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { of, Subject } from 'rxjs';
 import { vi } from 'vitest';
 import {
+  EMPTY_REQUIREMENT,
   type EventAttendanceSummaryDto,
   type EventListItemDto,
   type MatchOfficialsDetailDto,
@@ -513,6 +514,71 @@ describe('EventConsultationDialog — onglets', () => {
     expect(notEditor.el.querySelector('.app-dialog__actions')).toBeNull();
   });
 
+  it('besoin validé vide : pas d’onglet Officiels pour un coach ou un bureau', () => {
+    const officials: MatchOfficialsSummaryDto = {
+      ...SUMMARY,
+      validated: true,
+      requirement: EMPTY_REQUIREMENT,
+      staffing: 'none',
+    };
+    for (const roles of [['coach'], ['bureau-admin']]) {
+      const { el } = setup(
+        {
+          item: {
+            ...MATCH,
+            editable: true,
+            officials,
+            attendance: TO_ANSWER,
+          },
+        },
+        null,
+        roles,
+      );
+      expect(tabKeys(el)).not.toContain('officiels');
+    }
+  });
+
+  it('besoin validé vide déjà verrouillé : pas d’onglet Officiels pour un coach', () => {
+    const { el } = setup(
+      {
+        item: {
+          ...LOCKED_MATCH,
+          editable: true,
+          officials: {
+            ...LOCKED_SUMMARY,
+            validated: true,
+            requirement: EMPTY_REQUIREMENT,
+            staffing: 'none',
+          },
+          attendance: TO_ANSWER,
+        },
+      },
+      null,
+      ['coach'],
+    );
+    expect(tabKeys(el)).not.toContain('officiels');
+  });
+
+  it('besoin vide encore à valider : l’onglet Officiels reste', () => {
+    const { el } = setup(
+      {
+        item: {
+          ...MATCH,
+          editable: true,
+          officials: {
+            ...SUMMARY,
+            validated: false,
+            requirement: EMPTY_REQUIREMENT,
+            staffing: 'none',
+          },
+        },
+      },
+      null,
+      ['coach'],
+    );
+    expect(tabKeys(el)).toContain('officiels');
+  });
+
   it('l’en-tête reste commun aux onglets', () => {
     const item: EventListItemDto = {
       ...LOCKED_MATCH,
@@ -658,8 +724,8 @@ describe('EventConsultationDialog — barre sous l’onglet Officiels', () => {
     expect(dialogMenuItem('edit')?.disabled).toBe(false);
   });
 
-  it('officiel-admin, besoin à valider : aucune barre du bas', () => {
-    const { el } = setup(
+  it('officiel-admin, besoin à valider : « Valider le besoin » en principal dans la barre, sans Annuler', async () => {
+    const { el, fixture, http } = setup(
       {
         item: {
           ...MATCH,
@@ -668,10 +734,64 @@ describe('EventConsultationDialog — barre sous l’onglet Officiels', () => {
         },
       },
       { ...DETAIL, validated: false, admin: { candidates: [] } },
+      ['officiel-admin'],
     );
     expect(el.querySelector('[data-testid="requirement-form"]')).not.toBeNull();
     expect(el.querySelector('[data-testid="lock-summary"]')).toBeNull();
-    expect(el.querySelector('.app-dialog__actions')).toBeNull();
+    expect(primaryButton(el)?.getAttribute('data-testid')).toBe(
+      'validate-requirement',
+    );
+    expect(primaryButton(el)?.textContent).toContain('Valider le besoin');
+    expect(el.querySelector('[data-testid="cancel-requirement"]')).toBeNull();
+    primaryButton(el)?.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(
+      http.expectOne('/api/events/e1/officiels/besoin').request.method,
+    ).toBe('PUT');
+  });
+
+  it('modification du besoin : Annuler et Enregistrer dans la barre, plus de Verrouiller ni de note', async () => {
+    const { el, fixture } = setup({}, ADMIN, ['officiel-admin']);
+    await clickDialogMenuAction(fixture, 'edit-requirement');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const bar = el.querySelector('.app-dialog__actions');
+    expect(primaryButton(el)?.getAttribute('data-testid')).toBe(
+      'validate-requirement',
+    );
+    expect(primaryButton(el)?.textContent).toContain('Enregistrer');
+    expect(
+      bar?.querySelector('[data-testid="cancel-requirement"]')?.textContent,
+    ).toContain('Annuler');
+    expect(el.querySelector('[data-testid="lock"]')).toBeNull();
+    expect(el.querySelector('[data-testid="lock-summary"]')).toBeNull();
+    bar
+      ?.querySelector<HTMLButtonElement>('[data-testid="cancel-requirement"]')
+      ?.click();
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="requirement-form"]')).toBeNull();
+    expect(primaryButton(el)?.getAttribute('data-testid')).toBe('lock');
+  });
+
+  it('officiel-admin, besoin validé vide : l’onglet reste, sans bouton principal, « Modifier le besoin » au menu', async () => {
+    const empty = {
+      ...SUMMARY,
+      validated: true,
+      requirement: EMPTY_REQUIREMENT,
+      staffing: 'none' as const,
+    };
+    const { el, fixture } = setup(
+      { item: { ...MATCH, officials: empty } },
+      { ...ADMIN, ...empty },
+      ['officiel-admin'],
+    );
+    expect(tabKeys(el)).toContain('officiels');
+    expect(el.querySelector('[data-testid="none-required"]')).not.toBeNull();
+    expect(primaryButton(el)).toBeNull();
+    expect(el.querySelector('[data-testid="lock-summary"]')).toBeNull();
+    await openDialogMenu(fixture);
+    expect(menuLabels()).toEqual(['Modifier le besoin']);
   });
 
   it('« Modifier le besoin » (menu) ouvre le formulaire et quitte le menu', async () => {

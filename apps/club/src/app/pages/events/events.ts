@@ -43,7 +43,11 @@ import type {
   MyStatus,
   StaffingFilter,
 } from '../../shared/officials/officials-display';
-import { readerStatuses } from './reader-statuses';
+import {
+  awaitsValidation,
+  needsAnswer,
+  readerStatuses,
+} from './reader-statuses';
 import { groupByDay, pastWindow, upcomingWindow } from './calendar';
 import {
   EventConsultationDialog,
@@ -176,9 +180,7 @@ export class Events {
 
   /** `null` until the user has toggled and while no preference is stored. */
   private readonly chosenView = signal<View | null>(readStoredView());
-  protected readonly view = computed<View>(
-    () => this.chosenView() ?? (this.isCompact() ? 'liste' : 'mois'),
-  );
+  protected readonly view = computed<View>(() => this.chosenView() ?? 'liste');
   protected readonly period = signal<Period>('upcoming');
   protected readonly month = signal(monthOf(this.today));
   protected readonly selectedDay = signal<string | null>(null);
@@ -273,9 +275,7 @@ export class Events {
 
   /** Number of events the reader still has to answer (presence or officials, counted once): counter next to the ⋮. */
   protected readonly statusCounter = computed(
-    () =>
-      this.events().filter((i) => readerStatuses(i).includes('to-answer'))
-        .length,
+    () => this.events().filter(needsAnswer).length,
   );
 
   /**
@@ -284,8 +284,7 @@ export class Events {
    * for an officiel-admin, the facet owner.
    */
   protected readonly pendingCounter = computed(
-    () =>
-      this.events().filter((i) => i.officials && !i.officials.validated).length,
+    () => this.events().filter(awaitsValidation).length,
   );
 
   /** Loaded window: the displayed month, or the next / past 12 months in list view. */
@@ -319,6 +318,24 @@ export class Events {
           .reverse()
           .flatMap((g) => [...g.events])
       : list;
+  });
+  /**
+   * "À traiter" block heading the upcoming list: the visible events the reader
+   * has to answer and, for an officiel-admin, the matches to validate (same
+   * readings as the counters). Empty outside the upcoming list.
+   */
+  protected readonly toDo = computed(() =>
+    this.view() === 'liste' && this.period() === 'upcoming'
+      ? this.visible().filter(
+          (i) =>
+            needsAnswer(i) || (this.isOfficialAdmin() && awaitsValidation(i)),
+        )
+      : [],
+  );
+  /** Visible events left in their day: those of the "À traiter" block are not repeated. */
+  protected readonly listed = computed(() => {
+    const toDo = new Set(this.toDo().map((i) => i.event.id));
+    return this.visible().filter((i) => !toDo.has(i.event.id));
   });
   protected readonly monthName = computed(() => formatMonthName(this.month()));
   /** The calendar shows the current month (no need to offer "back to today"). */

@@ -115,12 +115,13 @@ describe('REFERENTIEL_ERROR_CODES', () => {
 });
 
 describe('codes d’erreur officiels', () => {
-  it('expose MATCH_LOCKED, MATCH_STARTED, NOT_ELIGIBLE, NOT_A_MATCH', () => {
+  it('expose MATCH_LOCKED, MATCH_STARTED, NOT_ELIGIBLE, NOT_A_MATCH, NO_OFFICIALS_REQUIRED', () => {
     expect(EVENT_ERROR_CODES).toMatchObject({
       MATCH_LOCKED: 'MATCH_LOCKED',
       MATCH_STARTED: 'MATCH_STARTED',
       NOT_ELIGIBLE: 'NOT_ELIGIBLE',
       NOT_A_MATCH: 'NOT_A_MATCH',
+      NO_OFFICIALS_REQUIRED: 'NO_OFFICIALS_REQUIRED',
     });
   });
 });

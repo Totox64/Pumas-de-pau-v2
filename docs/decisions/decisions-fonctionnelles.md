@@ -129,25 +129,25 @@ pas l'historique du raisonnement.
   l'identité des *comptes* (page comptes) est un jeu distinct et reste visible.
 
 ### [DF-007] Officiels : éligibilité par diplôme, réponse sur un poste, verrouillage par l'admin
-- 2026-09-22 · actée (révisée 2026-10-17) · liens : DF-001, DF-003, DF-006, DF-010, DF-011, DT-032, DT-034, DT-035 · arbitrage humain
-- **Décision** : un officiel (rôle `officiel`) porte des diplômes codés (nomenclature FFBS,
-  DF-011) ; un niveau N couvre les postes de niveau ≤ N du même poste, jamais l'autre poste ; UC
-  Règle n'ouvre aucun poste. Un match porte un besoin (arbitres et scoreurs : niveau minimum ×
-  nombre), **proposé** depuis le défaut de l'équipe à la création et **validé par
-  l'`officiel-admin`** (DF-010) ; lui seul le modifie ensuite. Un officiel voit les matchs au
-  besoin validé où il est éligible ou a répondu, et répond Présent sur **un seul** poste ou
-  Absent, jusqu'au verrouillage et avant le début du match. L'`officiel-admin` voit tous les
-  matchs, gère les diplômes des officiels depuis `/officiels`, et verrouille par match (besoin
-  validé requis) des présents encore éligibles, plus ou moins que le besoin ; déverrouillage
-  possible, réponses conservées. Un match verrouillé fige besoin, type et suppression. Effectif
-  insuffisant signalé quand un poste n'est pas couvert (présents avant verrou, retenus après).
-- **Pourquoi** : le club doit pourvoir chaque match en officiels diplômés et tracer qui officie,
-  sans exposer les réponses hors de l'admin.
+- 2026-09-22 · actée (révisée 2026-12-12) · liens : DF-001, DF-003, DF-006, DF-010, DF-011, DT-032, DT-034, DT-035 · arbitrage humain
+- **Décision** : un officiel (rôle `officiel`) porte des diplômes codés (FFBS, DF-011) ; un niveau N
+  couvre les postes de niveau ≤ N du même poste, jamais l'autre poste ; UC Règle n'ouvre aucun
+  poste. Un match porte un besoin (arbitres et scoreurs : niveau minimum × nombre), **proposé**
+  depuis le défaut de l'équipe à la création et **validé par l'`officiel-admin`** (DF-010) ; lui
+  seul le modifie ensuite. Un officiel voit les matchs au besoin validé où il est éligible ou a
+  répondu, et répond Présent sur **un seul** poste ou Absent, jusqu'au verrou et avant le début du
+  match. L'`officiel-admin` voit tous les matchs, gère les diplômes depuis `/officiels`, et
+  verrouille par match (besoin validé non vide) des présents encore éligibles, plus ou moins que le
+  besoin ; déverrouillable, réponses conservées. Un match verrouillé fige besoin, type et
+  suppression. Un besoin validé à 0 × 0 n'a ni verrou ni liste à consulter, sauf pour l'admin.
+  Effectif insuffisant signalé si un poste n'est pas couvert (présents avant verrou, retenus après).
+- **Pourquoi** : pourvoir chaque match en officiels diplômés et tracer qui officie, sans exposer les
+  réponses hors de l'admin.
 - **Écarté** : liste des diplômes éditable dans l'appli (l'éligibilité reste du code) ; plusieurs
   niveaux par poste sur un match (l'admin choisit au verrouillage) ; retenir un silencieux ou un
-  absent ; besoin fixé par le coach ou le bureau (ce n'est pas leur rôle, DF-010).
-- **Impact** : noms des retenus visibles par quiconque voit le match une fois verrouillé ; détail
-  des réponses réservé à l'admin ; validité des diplômes : DF-011.
+  absent ; besoin fixé par le coach ou le bureau (DF-010).
+- **Impact** : noms des retenus visibles par quiconque voit le match verrouillé ; détail des
+  réponses réservé à l'admin ; validité des diplômes : DF-011.
 
 ### [DF-008] Notifications push activées à la connexion
 - 2026-09-25 · actée (révisée 2026-11-30) · liens : DF-006, DF-007, DF-009, DF-010, DF-020, DF-022, DF-023, DT-006, DT-038, DT-065 · arbitrage humain
@@ -409,20 +409,22 @@ pas l'historique du raisonnement.
   pas changé, même après ses 18 ans, et peut se connecter avec les rôles du compte.
 
 ### [DF-022] Présences aux entraînements et aux matchs
-- 2026-11-21 · actée (révisée 2026-11-27) · liens : DF-006, DF-008, DF-013, DF-016, DF-021, DT-064, DT-065 · arbitrage humain
+- 2026-11-21 · actée (révisée 2026-12-12) · liens : DF-006, DF-008, DF-013, DF-016, DF-021, DT-064, DT-065 · arbitrage humain
 - **Décision** : les joueurs d'une équipe sont invités à chaque entraînement et à chaque match, par
-  défaut N jours avant (0 à 30, 7 par défaut), à la même heure ; une relance unique part à
-  mi-intervalle, aucune sous 24 h. Le joueur, ou ses parents s'il n'a pas d'accès (DF-021),
-  répond présent ou absent jusqu'au début, et peut changer d'avis, aussi d'un geste depuis la
-  convocation ou la relance quand le destinataire ne répond que pour un invité (DT-065). Le coach
-  saisit ou efface l'état de n'importe quel invité, sans limite de temps, et peut limiter l'invitation à
-  une sélection. La liste est figée au début de l'évènement : un joueur qui quitte l'équipe ensuite
-  n'y change rien, sauf si l'évènement est reporté à venir. Le taux de présence se lit par joueur,
-  par type d'évènement et par période (depuis le 1er septembre le plus récent par défaut).
+  défaut N jours avant, à la même heure (1 à 365, 7 par défaut), ou tout de suite par une case, sauf
+  pour une série d'entraînements (création répétée ou modification groupée : le serveur refuse 0) ; une relance unique part à mi-intervalle, aucune sous 24 h. Le
+  joueur, ou ses parents s'il n'a pas d'accès (DF-021), répond présent ou absent jusqu'au début, et
+  peut changer d'avis, aussi d'un geste depuis la convocation ou la relance quand le destinataire ne
+  répond que pour un invité (DT-065). Le coach saisit ou efface l'état de n'importe quel invité,
+  sans limite de temps, et peut limiter l'invitation à une sélection. La liste est figée au début de
+  l'évènement : un joueur qui quitte l'équipe ensuite n'y change rien, sauf si l'évènement est
+  reporté à venir. Le taux de présence se lit par joueur, par type d'évènement et par période
+  (depuis le 1er septembre le plus récent par défaut).
 - **Pourquoi** : le coach doit savoir qui vient sans relancer chacun, et le club remplace SportEasy
   (DF-001).
 - **Écarté** : motif d'absence ; état « peut-être » ; rôle `parent` stocké (déduit du lien, DF-021) ;
-  réponse après le début (le coach saisit).
+  réponse après le début (le coach saisit) ; case « tout de suite » sur une série (une convocation
+  par séance d'un coup).
 - **Impact** : les noms des invités suivent DF-006 ; six notifications sans nom (DF-008) ; la durée de
   conservation des états de présence reste à arbitrer (PO-T12).
 

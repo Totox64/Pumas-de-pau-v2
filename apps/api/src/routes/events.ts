@@ -6,6 +6,7 @@ import {
   EVENT_TEXT_MAX,
   EVENT_WINDOW_MAX_DAYS,
   INVITE_LEAD_DAYS,
+  validSeriesLeadDays,
   OFFICIAL_POSTS,
   checkEventTimes,
   clubNow,
@@ -15,6 +16,7 @@ import {
   parseRequirement,
   parseResponse,
   reminderAt,
+  requiresOfficials,
   seriesOccurrences,
   seriesUntilMax,
   validLocalDate,
@@ -494,6 +496,23 @@ function parseInput(
   return { ...base, type: 'entrainement' };
 }
 
+const SERIES_LEAD_DAYS_MESSAGE =
+  'Une série se convoque de 1 à 365 jours avant.';
+
+/** A series (or its grouped edit) cannot be invited « at once » (`0`). */
+function hasInvalidSeriesLeadDays(body: unknown): boolean {
+  if (typeof body !== 'object' || body === null) return false;
+  const days = (body as Record<string, unknown>)['inviteLeadDays'];
+  return days !== undefined && validSeriesLeadDays(days) === null;
+}
+
+/** The 400 message of a refused series body. */
+function seriesRefusal(body: unknown): string {
+  return hasInvalidSeriesLeadDays(body)
+    ? SERIES_LEAD_DAYS_MESSAGE
+    : 'Champs invalides.';
+}
+
 /**
  * Validates a `POST /events/series` body and computes its sessions; `null` when
  * it is not a training, when its days or end date are invalid, or when it would
@@ -505,6 +524,7 @@ function parseSeriesInput(body: unknown): {
 } | null {
   const input = parseInput(body, { allowOfficials: false });
   if (!input || input.type !== 'entrainement') return null;
+  if (hasInvalidSeriesLeadDays(body)) return null;
   const { weekdays, until } = body as Record<string, unknown>;
   if (
     !Array.isArray(weekdays) ||
@@ -564,6 +584,7 @@ function parseFollowingInput(
     !input ||
     input.type !== 'entrainement' ||
     input.isPrivate === undefined ||
+    hasInvalidSeriesLeadDays(body) ||
     input.teamId !== session.teamId ||
     input.startsAt.slice(0, 10) !== session.startsAt.slice(0, 10)
   )
@@ -900,13 +921,14 @@ export const eventsRoute = new Hono<AppEnv>()
     return c.json({ event }, 201);
   })
   .post('/events/series', signedIn, async (c) => {
-    const parsed = parseSeriesInput(await readJson(c));
+    const raw = await readJson(c);
+    const parsed = parseSeriesInput(raw);
     if (!parsed)
       return error(
         c,
         400,
         EVENT_ERROR_CODES.VALIDATION_ERROR,
-        'Champs invalides.',
+        seriesRefusal(raw),
       );
     const { access } = await resolveRequest(c);
     if (!inScope(access.teamScope, parsed.input.teamId))
@@ -963,13 +985,14 @@ export const eventsRoute = new Hono<AppEnv>()
   .put('/events/:id/suivantes', signedIn, async (c) => {
     const target = await loadSeriesSession(c);
     if (target instanceof Response) return target;
-    const input = parseFollowingInput(await readJson(c), target.session);
+    const raw = await readJson(c);
+    const input = parseFollowingInput(raw, target.session);
     if (!input)
       return error(
         c,
         400,
         EVENT_ERROR_CODES.VALIDATION_ERROR,
-        'Champs invalides.',
+        seriesRefusal(raw),
       );
     const { events, seriesId, session, access } = target;
     const invitees = inviteesRequest(input);
@@ -1336,6 +1359,13 @@ export const eventsRoute = new Hono<AppEnv>()
         409,
         EVENT_ERROR_CODES.OFFICIALS_NOT_VALIDATED,
         'Validez le besoin en officiels avant de verrouiller.',
+      );
+    if (!requiresOfficials(event.officials))
+      return error(
+        c,
+        409,
+        EVENT_ERROR_CODES.NO_OFFICIALS_REQUIRED,
+        'Aucun officiel requis : rien à verrouiller.',
       );
     const input = parseLockRequest(await readJson(c));
     if (!input)

@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, input, output } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import {
@@ -22,18 +23,20 @@ import { badgeQualifiers, readerStatuses } from './reader-statuses';
 import { groupByDay, typeLabelShort } from './calendar';
 
 /**
- * Chronological list grouped by day (design screens 02 / 05). Purely
- * presentational: receives event items already sorted and filtered by the
- * page.
+ * Chronological list grouped by day (design screens 02 / 05), headed by the
+ * "À traiter" block whose rows carry their date. Purely presentational:
+ * receives event items already sorted, filtered and split by the page.
  */
 @Component({
   selector: 'app-events-list',
-  imports: [MatIconModule, OfficialStatus, AttendanceStatus],
+  imports: [NgTemplateOutlet, MatIconModule, OfficialStatus, AttendanceStatus],
   templateUrl: './events-list.html',
   styleUrl: './events-list.scss',
 })
 export class EventsList {
   readonly events = input.required<readonly EventListItemDto[]>();
+  /** Events to deal with, shown before the days (not repeated in them). */
+  readonly toDo = input<readonly EventListItemDto[]>([]);
   readonly today = input.required<string>();
   readonly teamName = input.required<(id: string) => string>();
   readonly compact = input(false);

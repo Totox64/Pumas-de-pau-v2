@@ -18,6 +18,16 @@ export function readerStatuses(item: EventListItemDto): readonly MyStatus[] {
   ].filter((s): s is MyStatus => s !== null);
 }
 
+/** The reader still has something to answer (presence or officials). */
+export function needsAnswer(item: EventListItemDto): boolean {
+  return readerStatuses(item).includes('to-answer');
+}
+
+/** Match whose officials facet is still pending (the facet's own indicator). */
+export function awaitsValidation(item: EventListItemDto): boolean {
+  return !!item.officials && !item.officials.validated;
+}
+
 const PLAYER_QUALIFIER = 'Joueur';
 const OFFICIAL_QUALIFIER = 'Officiel';
 

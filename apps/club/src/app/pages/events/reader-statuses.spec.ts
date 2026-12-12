@@ -5,7 +5,11 @@ import type {
   EventListItemDto,
   MatchOfficialsSummaryDto,
 } from '@pumas/shared-contracts';
-import { badgeQualifiers } from './reader-statuses';
+import {
+  awaitsValidation,
+  badgeQualifiers,
+  needsAnswer,
+} from './reader-statuses';
 
 type Answer = EventAttendanceSummaryDto['answers'][number];
 
@@ -116,5 +120,41 @@ describe('badgeQualifiers', () => {
         ]),
       ),
     ).toEqual({ attendance: null, official: null });
+  });
+});
+
+describe('needsAnswer', () => {
+  it('vrai pour une présence à répondre', () => {
+    expect(needsAnswer(item('entrainement', null, [selfAnswer(null)]))).toBe(
+      true,
+    );
+  });
+
+  it('vrai pour un statut officiel à répondre', () => {
+    expect(needsAnswer(item('match', official(null), null))).toBe(true);
+  });
+
+  it('faux une fois répondu, ou sans rien à répondre', () => {
+    expect(
+      needsAnswer(item('match', official('absent'), [selfAnswer('present')])),
+    ).toBe(false);
+    expect(needsAnswer(item('entrainement', null, null))).toBe(false);
+  });
+});
+
+describe('awaitsValidation', () => {
+  it('vrai pour un volet officiels à valider', () => {
+    expect(
+      awaitsValidation(
+        item('match', { ...official(null), validated: false }, null),
+      ),
+    ).toBe(true);
+  });
+
+  it('faux pour un volet validé ou un entraînement sans officiels', () => {
+    expect(awaitsValidation(item('match', official(null), null))).toBe(false);
+    expect(
+      awaitsValidation(item('entrainement', null, [selfAnswer(null)])),
+    ).toBe(false);
   });
 });

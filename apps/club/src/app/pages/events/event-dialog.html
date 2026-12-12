@@ -68,12 +68,7 @@
         [attr.maxlength]="textMax.title"
       />
       @if (form.controls.title.hasError('maxlength')) {
-      <mat-error>Trop long (max {{ textMax.title }} caractères).</mat-error> }
-      @else {
-      <mat-hint
-        >Facultatif. Sans titre, l'événement s'affiche «&nbsp;{{ derivedLabel()
-        }}&nbsp;».</mat-hint
-      >
+      <mat-error>Trop long (max {{ textMax.title }} caractères).</mat-error>
       }</mat-form-field
     >
     <mat-checkbox
@@ -156,9 +151,7 @@
         required
         (input)="markEndEdited()"
       />
-      @if (data.mode === 'create') {
-      <mat-hint>Par défaut, 1 h 30 après le début.</mat-hint>
-      } @if (form.controls.endsAt.hasError('required')) {
+      @if (form.controls.endsAt.hasError('required')) {
       <mat-error>La fin est obligatoire.</mat-error> } @else if
       (form.controls.endsAt.hasError('localDateTime')) {
       <mat-error>Date invalide.</mat-error> } @else if
@@ -254,9 +247,11 @@
                 formControlName="inviteLeadDays"
                 data-testid="lead-days"
                 aria-label="Jours avant le début"
+                [errorStateMatcher]="leadDaysErrors"
+                [aria-describedby]="leadDaysInvalid() ? 'lead-days-error' : ''"
                 step="1"
-                [min]="leadDaysBounds.min"
-                [max]="leadDaysBounds.max"
+                [min]="leadDaysStepper.min"
+                [max]="leadDaysStepper.max"
             /></mat-form-field>
             <button
               mat-icon-button
@@ -267,9 +262,27 @@
             >
               <mat-icon>add</mat-icon>
             </button>
-            <span class="dlg__unit">jours avant le début</span>
+            <span class="dlg__unit" [class.dlg__unit--off]="inviteNowChecked()"
+              >jours avant le début</span
+            >
           </div>
-          @if (inviteHintText(); as text) {
+          @if (showInviteNow()) {
+          <mat-checkbox
+            formControlName="inviteNow"
+            data-testid="invite-now"
+            class="dlg__now"
+            >Envoyer les convocations maintenant</mat-checkbox
+          >
+          } @if (leadDaysInvalid()) {
+          <span
+            id="lead-days-error"
+            class="dlg__error"
+            data-testid="lead-days-error"
+            role="alert"
+            >Entre {{ leadDaysStepper.min }} et {{ leadDaysStepper.max }}
+            jours.</span
+          >
+          } @if (inviteHintText(); as text) {
           <span class="dlg__hint dlg__hint--flush" data-testid="invite-hint"
             >{{ text }}</span
           >
@@ -319,20 +332,10 @@
         formControlName="officials"
         (focusin)="markOfficialsTouched()"
       />
-      <p class="dlg__hint">
-        Vous êtes admin officiels : le besoin est validé dès la création. Le
-        changement d'équipe reprend son défaut tant que la section n'a pas été
-        ouverte et modifiée.
-      </p>
     </mat-expansion-panel>
-    } @else if (showPendingHint()) {
-    <p class="dlg__span dlg__hint" data-testid="officials-pending-hint">
-      <mat-icon inline>{{ pendingIcon }}</mat-icon> {{ pendingHintText }}
-    </p>
     } @else if (data.mode === 'edit' && locked) {
     <p class="dlg__span dlg__locked" data-testid="officials-locked">
-      La liste des officiels est verrouillée : le type et la suppression du
-      match sont bloqués. Horaires, lieu et notes restent modifiables.
+      Liste des officiels verrouillée : type et suppression bloqués.
     </p>
     }
   </form>
