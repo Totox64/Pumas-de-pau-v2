@@ -23,6 +23,15 @@
   overflow: visible;
 }
 
+// The row grows past Material's fixed three-line height when the defaults
+// summary wraps; Material's classes are mirrored to outweigh its rule whatever
+// the style order.
+.reference-data-screen__team.mdc-list-item--with-three-lines {
+  height: auto;
+  min-height: var(--mat-list-list-item-three-line-container-height, 88px);
+  padding-bottom: var(--space-3);
+}
+
 // Count badge as in the mockup: black pill, gold figure.
 .reference-data-screen__followed {
   --mat-badge-background-color: var(--black);
@@ -61,7 +70,10 @@
 }
 
 // The defaults summary wraps instead of being cut with an ellipsis on a phone.
-.reference-data-screen__defaults-line {
+// Material's `nowrap` on three-line list item lines has a high specificity:
+// this selector mirrors its classes to outweigh it whatever the style order.
+.reference-data-screen__team.mdc-list-item--with-three-lines
+  .mat-mdc-list-item-line.reference-data-screen__defaults-line {
   white-space: normal;
 }
 
