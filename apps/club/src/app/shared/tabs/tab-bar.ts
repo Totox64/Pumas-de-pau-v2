@@ -23,7 +23,12 @@ export interface TabItem {
   selector: 'app-tab-bar',
   template: `
     @if (tabs().length > 1) {
-      <div class="tabs" role="tablist" [attr.aria-label]="label() ?? null">
+      <div
+        class="tabs"
+        [class.tabs--start]="!stretch()"
+        role="tablist"
+        [attr.aria-label]="label() ?? null"
+      >
         @for (tab of tabs(); track tab.key) {
           <button
             #tabButton
@@ -61,6 +66,8 @@ export class TabBar {
   readonly label = input<string>();
   readonly value = model.required<string>();
   readonly idPrefix = input<string>();
+  /** On a phone the tabs share the width; `false` keeps them left-aligned. */
+  readonly stretch = input(true);
 
   private readonly buttons =
     viewChildren<ElementRef<HTMLButtonElement>>('tabButton');

@@ -11,6 +11,7 @@ import {
   viewChildren,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
+import { MatButton } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIcon } from '@angular/material/icon';
@@ -25,14 +26,16 @@ import {
 } from '@pumas/shared-contracts';
 import { map } from 'rxjs';
 import { AuthService } from '../../../core/auth/auth.service';
-import { ReferentielService } from '../../../core/referentiel/referentiel.service';
+import { ReferenceDataService } from '../../../core/reference-data/reference-data.service';
 import { CoachedTeamsService } from '../../../core/teams/coached-teams.service';
+import { StatsService } from '../../../core/stats/stats.service';
 import { EmailLink } from '../../../shared/contact-details/email-link';
 import { PhoneLink } from '../../../shared/contact-details/phone-link';
 import { injectCutTexts } from '../../../shared/cut-text/cut-text';
 import { type Crumb, Page } from '../../../shared/page/page';
 import { FROM_MY_TEAMS } from '../../my-teams/my-teams-link';
 import { REFERENCE_DATA_BREADCRUMB } from '../reference-data-breadcrumb';
+import { openMatching } from './matching-dialog';
 import { openPlayerSheet } from './player-sheet-dialog';
 import { emailLines, phoneLines, type ContactLine } from './roster-contacts';
 
@@ -63,6 +66,7 @@ const MY_TEAMS_BREADCRUMB: readonly Crumb[] = [
   imports: [
     Page,
     EmailLink,
+    MatButton,
     MatCardModule,
     MatIcon,
     MatTooltip,
@@ -74,11 +78,12 @@ const MY_TEAMS_BREADCRUMB: readonly Crumb[] = [
 })
 export class Roster implements OnInit {
   private readonly route = inject(ActivatedRoute);
-  private readonly referenceData = inject(ReferentielService);
+  private readonly referenceData = inject(ReferenceDataService);
 
   private readonly auth = inject(AuthService);
   private readonly coachedTeams = inject(CoachedTeamsService);
   private readonly breakpoints = inject(BreakpointObserver);
+  private readonly stats = inject(StatsService);
   private readonly dialog = inject(MatDialog);
   private readonly document = inject(DOCUMENT);
 
@@ -123,6 +128,8 @@ export class Roster implements OnInit {
       .pipe(map((result) => result.matches)),
     { initialValue: false },
   );
+  /** True when the team follows a championship: the coach can match. */
+  protected readonly canMatch = signal(false);
   protected readonly loading = signal(false);
   protected readonly errorMessage = signal<string | null>(null);
 
@@ -152,8 +159,14 @@ export class Roster implements OnInit {
       return;
     }
 
+    // Button hidden on any failure (a non-member gets a 404).
+    this.stats.teamChampionships(teamId).subscribe({
+      next: (championships) => this.canMatch.set(championships.length > 0),
+      error: () => this.canMatch.set(false),
+    });
+
     this.loading.set(true);
-    this.referenceData.getEffectif(teamId).subscribe({
+    this.referenceData.getRoster(teamId).subscribe({
       next: (roster) => {
         this.roster.set(roster);
         this.loading.set(false);
@@ -185,5 +198,15 @@ export class Roster implements OnInit {
   /** Opens the player's read-only sheet, full screen in compact. */
   protected openSheet(player: RosterPlayerDto): void {
     openPlayerSheet(this.dialog, this.isCompact(), player);
+  }
+
+  /** Opens the coach matching dialog of the team, full screen in compact. */
+  protected openMatchingDialog(): void {
+    const team = this.roster()?.team;
+    if (!team) return;
+    openMatching(this.dialog, this.isCompact(), {
+      teamId: team.id,
+      teamName: team.name,
+    });
   }
 }

@@ -16,7 +16,7 @@ import {
   type CategoryDto,
 } from '@pumas/shared-contracts';
 import { apiErrorCode } from '../../../core/http/api-error';
-import { ReferentielService } from '../../../core/referentiel/referentiel.service';
+import { ReferenceDataService } from '../../../core/reference-data/reference-data.service';
 import { Page } from '../../../shared/page/page';
 import { REFERENCE_DATA_BREADCRUMB } from '../reference-data-breadcrumb';
 
@@ -45,7 +45,7 @@ import { REFERENCE_DATA_BREADCRUMB } from '../reference-data-breadcrumb';
 export class Categories implements OnInit {
   protected readonly breadcrumb = REFERENCE_DATA_BREADCRUMB;
 
-  private readonly referenceData = inject(ReferentielService);
+  private readonly referenceData = inject(ReferenceDataService);
   private readonly formBuilder = inject(NonNullableFormBuilder);
 
   protected readonly categories = signal<CategoryDto[]>([]);
