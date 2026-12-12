@@ -4,6 +4,7 @@ import { fakeWbsc } from '../federation-stats/testing/fake-wbsc';
 import {
   BASEBALL,
   followFixture,
+  linkFixtureRow,
   siteRoutes,
 } from '../federation-stats/testing/stats-site';
 import type { MatchingDto } from '@pumas/shared-contracts';
@@ -30,14 +31,25 @@ describe('rapprochement du coach ou du bureau (/api/stats/equipes/:id/championna
     });
   const del = (siteRowId: string, p = path('t1', 'c1', `/${siteRowId}`)) =>
     h.request(p, { method: 'DELETE' });
-  /** Links plus rejections written: 0 means a refused call wrote nothing. */
-  const writes = async () =>
-    (
-      await h.env.DB.prepare(
-        `SELECT (SELECT COUNT(*) FROM site_player_matches)
-              + (SELECT COUNT(*) FROM match_rejections) AS n`,
-      ).first<{ n: number }>()
-    )?.n;
+  /**
+   * Refused calls run against a seeded link ROW_A → u1 (DELETE target) and a
+   * PUT of the free ROW_B to an unlinked account: only an untouched link and no
+   * rejection prove that neither call reached the repository.
+   */
+  const seedLinkForRefusedCalls = () =>
+    linkFixtureRow(h.env.DB, 'c1', ROW_A, 'u1');
+  const expectNoWrite = async () => {
+    const links = await h.env.DB.prepare(
+      'SELECT championship_id, site_row_id, user_id FROM site_player_matches',
+    ).all();
+    expect(links.results).toEqual([
+      { championship_id: 'c1', site_row_id: ROW_A, user_id: 'u1' },
+    ]);
+    const rejections = await h.env.DB.prepare(
+      'SELECT COUNT(*) AS n FROM match_rejections',
+    ).first<{ n: number }>();
+    expect(rejections?.n).toBe(0);
+  };
 
   beforeEach(async () => {
     h = await sqliteHarness();
@@ -105,24 +117,26 @@ describe('rapprochement du coach ou du bureau (/api/stats/equipes/:id/championna
   });
 
   it('un bureau-admin reçoit 404 pour une équipe inconnue, comme pour un championnat d’une autre équipe', async () => {
+    await seedLinkForRefusedCalls();
     await h.loginAs('admin');
 
     expect((await get(path('inconnue'))).status).toBe(404);
     expect((await get(path('t2', 'c1'))).status).toBe(404);
     expect(
-      (await put(ROW_A, 'other', path('t2', 'c1', `/${ROW_A}`))).status,
+      (await put(ROW_B, 'other', path('t2', 'c1', `/${ROW_B}`))).status,
     ).toBe(404);
     expect((await del(ROW_A, path('t2', 'c1', `/${ROW_A}`))).status).toBe(404);
     expect(fake.calls).toHaveLength(0);
-    expect(await writes()).toBe(0);
+    await expectNoWrite();
   });
 
   it('un joueur ou le coach d’une autre équipe reçoivent 404', async () => {
+    await seedLinkForRefusedCalls();
     for (const id of ['u1', 'coach2']) {
       await h.loginAs(id);
       for (const res of [
         await get(),
-        await put(ROW_A, 'u1'),
+        await put(ROW_B, 'u2'),
         await del(ROW_A),
         await get(path('inconnue')),
       ]) {
@@ -133,7 +147,7 @@ describe('rapprochement du coach ou du bureau (/api/stats/equipes/:id/championna
       }
     }
     expect(fake.calls).toHaveLength(0);
-    expect(await writes()).toBe(0);
+    await expectNoWrite();
   });
 
   it('un championnat qui n’est pas de l’équipe reçoit 404', async () => {

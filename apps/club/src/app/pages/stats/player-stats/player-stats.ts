@@ -171,6 +171,10 @@ export class PlayerStats {
   protected readonly showLevelSelect = computed(
     () => (this.dto()?.levels.length ?? 0) > 1,
   );
+  /** None of the three blocks has rows at the level shown. */
+  protected readonly showNoStats = computed(
+    () => !this.hasCurrentSeason() && !this.hasCareer() && !this.hasGames(),
+  );
   protected readonly showChampionshipSelect = computed(
     () => this.seasonChampionships().length > 1,
   );

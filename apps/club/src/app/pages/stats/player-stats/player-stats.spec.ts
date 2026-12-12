@@ -424,6 +424,14 @@ describe('PlayerStats', () => {
     expect(text()).toContain('Saison 2026');
   });
 
+  it('sans saison en cours sur un seul niveau, Historique est le seul bloc rendu', async () => {
+    const { el } = await setup(of(dto({ currentSeason: {} })));
+    const blocks = el.querySelector('.player-stats__blocks')!;
+    expect(
+      Array.from(blocks.children).map((c) => c.textContent?.trim()),
+    ).toEqual([expect.stringContaining('Historique')]);
+  });
+
   it('referme le match par match en passant à un autre joueur', async () => {
     const { el, harness } = await setup(of(dto()));
     el.querySelectorAll('table')[1]

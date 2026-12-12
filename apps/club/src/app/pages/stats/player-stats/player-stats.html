@@ -50,13 +50,13 @@
         idPrefix="player-season"
       />
     </section>
-    } @else {
+    } @else if (showLevelSelect() || showNoStats()) {
     <div>
       @if (showLevelSelect()) {
       <div class="player-stats__head player-stats__head--end">
         <ng-container [ngTemplateOutlet]="levelSelect" />
       </div>
-      } @if (!hasCareer() && !hasGames()) {
+      } @if (showNoStats()) {
       <div class="player-stats__card"><strong>Aucune statistique</strong></div>
       }
     </div>
