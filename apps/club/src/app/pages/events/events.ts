@@ -176,9 +176,7 @@ export class Events {
 
   /** `null` until the user has toggled and while no preference is stored. */
   private readonly chosenView = signal<View | null>(readStoredView());
-  protected readonly view = computed<View>(
-    () => this.chosenView() ?? (this.isCompact() ? 'liste' : 'mois'),
-  );
+  protected readonly view = computed<View>(() => this.chosenView() ?? 'liste');
   protected readonly period = signal<Period>('upcoming');
   protected readonly month = signal(monthOf(this.today));
   protected readonly selectedDay = signal<string | null>(null);

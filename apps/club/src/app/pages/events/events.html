@@ -16,8 +16,8 @@
       aria-label="Vue"
       hideSingleSelectionIndicator
     >
-      <mat-button-toggle value="mois">Mois</mat-button-toggle>
       <mat-button-toggle value="liste">Liste</mat-button-toggle>
+      <mat-button-toggle value="mois">Mois</mat-button-toggle>
     </mat-button-toggle-group>
     @if (!isCompact()) { @if (canEdit()) {
     <button
@@ -107,7 +107,6 @@
       </p>
       } @else {
       <h2 class="ev__state-title">Aucun événement à afficher</h2>
-      <p>Les événements qui vous concernent apparaîtront ici.</p>
       }
     </div>
     } @else {
@@ -162,10 +161,6 @@
     >
       <span class="ev__kicker ev__kicker--error">Erreur de chargement</span>
       <h2 class="ev__state-title">Impossible de charger les événements</h2>
-      <p>
-        Vérifiez votre connexion, puis réessayez. Si le problème persiste,
-        contactez le bureau.
-      </p>
       <button
         mat-flat-button
         type="button"
@@ -191,10 +186,6 @@
     <div class="ev__state" data-testid="empty-month-filtered">
       <span class="ev__kicker">Filtre actif</span>
       <h2 class="ev__state-title">Aucun événement ne correspond au filtre</h2>
-      <p>
-        Ce mois contient des événements, mais aucun ne correspond au filtre
-        équipe/type courant.
-      </p>
       <button mat-stroked-button type="button" (click)="clearFilters()">
         Réinitialiser les filtres
       </button>
@@ -203,16 +194,7 @@
     <div class="ev__state" data-testid="empty-month">
       <span class="ev__kicker">Mois vide</span>
       <h2 class="ev__state-title">Aucun événement en {{ monthName() }}</h2>
-      @if (canEdit()) { @if (isCompact()) {
-      <p>
-        Touchez un jour de la grille, puis le bouton «&nbsp;Nouvel
-        événement&nbsp;» pour créer un événement à cette date.
-      </p>
-      } @else {
-      <p>
-        Cliquez sur un jour de la grille pour créer un événement à cette date.
-      </p>
-      } } @if (!isCurrentMonth()) {
+      @if (!isCurrentMonth()) {
       <button mat-stroked-button type="button" (click)="goToday()">
         Revenir à aujourd'hui
       </button>

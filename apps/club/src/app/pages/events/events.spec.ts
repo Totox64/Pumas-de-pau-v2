@@ -116,7 +116,7 @@ function setup({
   roles = ['bureau-admin'],
   compact = false,
   teams = TEAMS,
-  storedView = null,
+  storedView = 'mois',
   diplomas,
   queryParams = {},
   flushTeams = true,
@@ -362,6 +362,93 @@ describe('Events — « aujourd’hui » est la date du club (Europe/Paris)', ()
 });
 
 describe('Events — vue par défaut et chargement', () => {
+  it('sans choix mémorisé : vue Liste sur ordinateur', () => {
+    const { http, el, fixture } = setup({ storedView: null });
+    http
+      .expectOne('/api/events?from=2026-09-21&to=2027-09-21')
+      .flush({ events: [] });
+    fixture.detectChanges();
+    expect(el.querySelector('app-events-list')).not.toBeNull();
+    expect(localStorage.getItem('evenements.vue')).toBeNull();
+  });
+
+  it('sans choix mémorisé : vue Liste sur mobile', () => {
+    const { http, el, fixture } = setup({
+      storedView: null,
+      compact: true,
+    });
+    http
+      .expectOne('/api/events?from=2026-09-21&to=2027-09-21')
+      .flush({ events: [] });
+    fixture.detectChanges();
+    expect(el.querySelector('app-events-list')).not.toBeNull();
+    expect(localStorage.getItem('evenements.vue')).toBeNull();
+  });
+
+  it('un choix Mois mémorisé est conservé', () => {
+    const { http } = setup({ storedView: 'mois' });
+    http
+      .expectOne('/api/events?from=2026-09-01&to=2026-09-30')
+      .flush({ events: [] });
+  });
+
+  it('le sélecteur affiche « Liste » puis « Mois »', () => {
+    const { http, el } = setup({ storedView: null });
+    http
+      .expectOne('/api/events?from=2026-09-21&to=2027-09-21')
+      .flush({ events: [] });
+    const labels = Array.from(el.querySelectorAll('mat-button-toggle')).map(
+      (t) => t.textContent?.trim(),
+    );
+    expect(labels).toEqual(['Liste', 'Mois']);
+  });
+
+  it('états vides et d’erreur : étiquette, titre et bouton seulement', () => {
+    const error = setup();
+    error.http
+      .expectOne('/api/events?from=2026-09-01&to=2026-09-30')
+      .flush(
+        { error: { code: 'X', message: 'x' } },
+        { status: 500, statusText: 'Error' },
+      );
+    error.fixture.detectChanges();
+    expect(error.el.textContent).not.toContain('Vérifiez votre connexion');
+    TestBed.resetTestingModule();
+
+    for (const compact of [false, true]) {
+      const empty = setup({ compact });
+      empty.http
+        .expectOne('/api/events?from=2026-09-01&to=2026-09-30')
+        .flush({ events: [] });
+      empty.fixture.detectChanges();
+      const text = empty.el.textContent ?? '';
+      expect(text).toContain('Aucun événement en septembre');
+      expect(text).not.toContain('Cliquez');
+      expect(text).not.toContain('Touchez');
+      TestBed.resetTestingModule();
+    }
+
+    const filtered = setup();
+    filtered.http
+      .expectOne('/api/events?from=2026-09-01&to=2026-09-30')
+      .flush({ events: EVENTS });
+    filtered.c['filterTeam'].set('t1');
+    filtered.c['filterType'].set('match');
+    filtered.fixture.detectChanges();
+    expect(
+      filtered.el.querySelector('[data-testid="empty-month-filtered"]'),
+    ).not.toBeNull();
+    expect(filtered.el.textContent).not.toContain('Ce mois contient');
+    TestBed.resetTestingModule();
+
+    const none = setup({ roles: ['officiel'], teams: [] });
+    expect(none.el.textContent).not.toContain('apparaîtront ici');
+    TestBed.resetTestingModule();
+
+    const coach = setup({ roles: ['coach'], teams: [] });
+    expect(coach.el.textContent).toContain('Demandez au bureau');
+  });
+
   it('vue mois : aucun « Chargement… » pendant le chargement, grille affichée, pas d’état vide', () => {
     const { http, el, fixture } = setup();
     expect(el.textContent).not.toContain('Chargement');
@@ -455,7 +542,11 @@ describe('Events — vue par défaut et chargement', () => {
   });
 
   it('mobile : vue liste, fenêtre « à venir » de 12 mois, ligne « Vos équipes » pour un coach', () => {
-    const { http, el, fixture } = setup({ roles: ['coach'], compact: true });
+    const { http, el, fixture } = setup({
+      roles: ['coach'],
+      compact: true,
+      storedView: null,
+    });
     http
       .expectOne('/api/events?from=2026-09-21&to=2027-09-21')
       .flush({ events: EVENTS });
@@ -535,15 +626,12 @@ describe('Events — mois vide', () => {
   const emptyMonth = (el: HTMLElement) =>
     el.querySelector('[data-testid="empty-month"]') as HTMLElement;
 
-  it('sur le mois courant : invitation à créer, sans « Revenir à aujourd’hui »', () => {
+  it('sur le mois courant : pas de « Revenir à aujourd’hui »', () => {
     const { http, el, fixture } = setup();
     http
       .expectOne('/api/events?from=2026-09-01&to=2026-09-30')
       .flush({ events: [] });
     fixture.detectChanges();
-    expect(emptyMonth(el).textContent).toContain(
-      'Cliquez sur un jour de la grille',
-    );
     expect(emptyMonth(el).textContent).not.toContain('Revenir à aujourd');
   });
 
@@ -559,35 +647,6 @@ describe('Events — mois vide', () => {
       .flush({ events: [] });
     fixture.detectChanges();
     expect(emptyMonth(el).textContent).toContain('Revenir à aujourd');
-  });
-
-  it('en compact, invite à toucher un jour puis le bouton « Nouvel événement »', () => {
-    const { http, c, el, fixture } = setup({ compact: true });
-    http
-      .expectOne('/api/events?from=2026-09-21&to=2027-09-21')
-      .flush({ events: [] });
-    c['setView']('mois');
-    fixture.detectChanges();
-    http
-      .expectOne('/api/events?from=2026-09-01&to=2026-09-30')
-      .flush({ events: [] });
-    fixture.detectChanges();
-    expect(emptyMonth(el).textContent).toContain(
-      'Touchez un jour de la grille, puis le bouton «\u00a0Nouvel événement\u00a0»',
-    );
-  });
-
-  it('pour un officiel qui ne crée pas d’événement : pas d’invitation à créer', () => {
-    const { http, el, fixture } = setup({
-      roles: ['officiel'],
-      diplomas: ['AF1'],
-      teams: TEAMS.map((t) => ({ ...t, editable: false })),
-    });
-    http
-      .expectOne('/api/events?from=2026-09-01&to=2026-09-30')
-      .flush({ events: [] });
-    fixture.detectChanges();
-    expect(emptyMonth(el).textContent).not.toContain('un jour de la grille');
   });
 });
 
@@ -756,7 +815,7 @@ describe('Events — navigation, filtres, dialogues', () => {
     );
   });
 
-  it('vue mois : un filtre qui masque tous les événements affiche « aucun ne correspond au filtre », réinitialisable', () => {
+  it('vue mois : un filtre qui masque tous les événements affiche « Aucun événement ne correspond au filtre », réinitialisable', () => {
     const { http, el, c, fixture } = setup();
     http
       .expectOne('/api/events?from=2026-09-01&to=2026-09-30')
@@ -1361,6 +1420,7 @@ describe('Evenements — liens profonds (DF-010)', () => {
     nav.mockResolvedValue(true);
     const { http, fixture, dialogOpen, c } = setup({
       roles: ['officiel'],
+      storedView: null,
       queryParams: { evenement: DEEP_ID },
     });
     http.expectOne(`/api/events/${DEEP_ID}`).flush(target);
@@ -1490,6 +1550,7 @@ describe('Evenements — liens profonds (DF-010)', () => {
     nav.mockResolvedValue(true);
     const admin = setup({
       roles: ['officiel-admin'],
+      storedView: null,
       queryParams: { effectif: 'a-valider' },
     });
     admin.http
