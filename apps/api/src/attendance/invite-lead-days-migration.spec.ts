@@ -129,3 +129,70 @@ describe('migration 0024 — SQL réel sur une base peuplée', () => {
     expect(indexes).not.toContain('idx_events_unlaunched');
   });
 });
+
+/**
+ * Before 0024, a lead-0 event was only launched once it started within 30
+ * days. Series sessions saved at 0 and further out keep that effective launch
+ * date (lead 30) instead of all being launched by the first pass.
+ */
+describe('migration 0024 — séances de série à 0 jour au-delà de 30 jours', () => {
+  let db: DatabaseSync;
+  const FAR = '2999-06-15T10:00';
+  const near = new Date(Date.now() + 10 * 24 * 60 * 60 * 1000)
+    .toISOString()
+    .slice(0, 16);
+
+  const event = (id: string) =>
+    db.prepare('SELECT * FROM events WHERE id = ?').get(id) as Record<
+      string,
+      unknown
+    >;
+  const insertEvent = (
+    id: string,
+    seriesId: string | null,
+    startsAt: string,
+    launchedAt: string | null = null,
+  ) =>
+    db
+      .prepare(
+        `INSERT INTO events (id, team_id, type, starts_at, ends_at, series_id, invite_lead_days, invite_at, launched_at)
+         VALUES (?, 't1', 'entrainement', ?, ?, ?, 0, ?, ?)`,
+      )
+      .run(id, startsAt, startsAt, seriesId, startsAt, launchedAt);
+
+  beforeEach(() => {
+    db = migratedDatabase('0023_user_contact_details.sql');
+    db.exec(`
+      INSERT INTO categories (id, name) VALUES ('c1', 'Jeunes');
+      INSERT INTO teams (id, category_id, name) VALUES ('t1', 'c1', '12U');
+    `);
+  });
+
+  afterEach(() => {
+    db.close();
+  });
+
+  it('une séance de série à 0 au-delà de 30 jours passe à 30 jours, invitation 30 jours avant à la même heure', () => {
+    insertEvent('far', 's1', FAR);
+    const before = event('far');
+
+    applyMigration(db, '0024_invite_lead_days.sql');
+
+    expect(event('far')).toEqual({
+      ...before,
+      invite_lead_days: 30,
+      invite_at: '2999-05-16T10:00',
+    });
+  });
+
+  it('une séance de série proche, une séance lancée et un évènement isolé à 0 restent inchangés', () => {
+    insertEvent('near', 's1', near);
+    insertEvent('launched', 's1', FAR, '2026-12-01T10:00');
+    insertEvent('one-off', null, FAR);
+    const before = ['near', 'launched', 'one-off'].map(event);
+
+    applyMigration(db, '0024_invite_lead_days.sql');
+
+    expect(['near', 'launched', 'one-off'].map(event)).toEqual(before);
+  });
+});
