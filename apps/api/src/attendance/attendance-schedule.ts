@@ -64,8 +64,8 @@ WHERE id IN (SELECT value FROM json_each(?)) AND invitees_frozen_at IS NULL`;
  * Two disjoint ranges of partial indexes (unlaunched, unfrozen events), with
  * no date window: the invites due (`invite_at <= now`, upcoming), and the
  * « at once » ones (lead 0, whose `invite_at` is the start itself, so always
- * later than now when upcoming). Frozen events are out of both indexes, so an
- * idle pass only reads upcoming events whatever the lead time.
+ * later than now when upcoming). Both ranges hold only launchable rows, so a
+ * pass only reads due events whatever the lead time.
  */
 const CLAIM_LAUNCHES = `
 UPDATE events SET launched_at = ?

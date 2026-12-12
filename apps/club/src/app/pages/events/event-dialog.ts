@@ -17,6 +17,7 @@ import {
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatCheckboxModule } from '@angular/material/checkbox';
+import type { ErrorStateMatcher } from '@angular/material/core';
 import {
   MAT_DIALOG_DATA,
   MatDialog,
@@ -515,13 +516,17 @@ export class EventDialog {
   protected readonly leadDaysInvalid = computed(
     () => this.leadDaysStatus() === 'INVALID',
   );
+  /** The delay is checked while typing, without waiting for the field to be touched. */
+  protected readonly leadDaysErrors: ErrorStateMatcher = {
+    isErrorState: (control) => !!control?.invalid,
+  };
   private readonly inviteNow = toSignal(
     this.form.controls.inviteNow.valueChanges,
     { initialValue: this.form.controls.inviteNow.value },
   );
-  /** A series of trainings keeps a delay in days for each session. */
+  /** A series of trainings keeps a delay in days for each session; a launched invitation offers none. */
   protected readonly showInviteNow = computed(
-    () => !this.repeating() && !this.inSeries,
+    () => !this.repeating() && !this.inSeries && this.leadDaysEditable(),
   );
   protected readonly inviteNowChecked = computed(
     () => this.showInviteNow() && this.inviteNow(),

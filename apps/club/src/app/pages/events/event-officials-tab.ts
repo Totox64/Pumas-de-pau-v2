@@ -151,6 +151,12 @@ export class EventOfficialsTab implements OnInit {
     const d = this.detail();
     return !!d && d.validated && !requiresOfficials(d.requirement);
   });
+  /** Retained officials once locked with someone required, else the requirement. */
+  protected readonly heading = computed(() =>
+    this.locked() && !this.noneRequired()
+      ? 'Officiels retenus'
+      : 'Besoin en officiels',
+  );
   /** Candidates of a post: eligible or having answered on it; the admin only ticks those present on the post. */
   protected readonly candidatesOf = (
     post: OfficialPost,
@@ -314,12 +320,12 @@ export class EventOfficialsTab implements OnInit {
     this.editingRequirement.set(true);
   }
 
-  protected cancelEditRequirement(): void {
+  private cancelEditRequirement(): void {
     this.editingRequirement.set(false);
   }
 
   /** Validates (pending) or saves (validated) the requirement through the same route. */
-  protected saveRequirement(): void {
+  private saveRequirement(): void {
     this.busy.set(true);
     this.banner.set(null);
     this.eventsApi

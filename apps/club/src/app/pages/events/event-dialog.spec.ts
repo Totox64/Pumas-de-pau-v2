@@ -1303,6 +1303,10 @@ describe('EventDialog — présences', () => {
     expect(stepButton(el, 'Un jour de moins')?.disabled).toBe(true);
     expect(stepButton(el, 'Un jour de plus')?.disabled).toBe(false);
     expect(leadDaysError(el)).toBeNull();
+    expect(leadDays(el)?.getAttribute('aria-invalid')).toBe('false');
+    expect(leadDays(el)?.getAttribute('aria-describedby') ?? '').not.toContain(
+      'lead-days-error',
+    );
     c['form'].controls.inviteLeadDays.setValue(365);
     fixture.detectChanges();
     expect(stepButton(el, 'Un jour de plus')?.disabled).toBe(true);
@@ -1314,6 +1318,10 @@ describe('EventDialog — présences', () => {
       expect(leadDaysError(el)?.textContent?.trim()).toBe(
         'Entre 1 et 365 jours.',
       );
+      expect(leadDays(el)?.getAttribute('aria-invalid')).toBe('true');
+      expect(
+        leadDays(el)?.getAttribute('aria-describedby')?.split(' '),
+      ).toContain(leadDaysError(el)?.id);
       expect(hint(el)).toBeUndefined();
       expect(c['form'].valid).toBe(false);
       expect(saveButton(el)?.disabled).toBe(true);
@@ -1394,7 +1402,8 @@ describe('EventDialog — présences', () => {
       ...LAUNCHED,
       invitation: { ...LAUNCHED.invitation, leadDays: 0 },
     };
-    const { el } = setup({ mode: 'edit', event });
+    const { c, el } = setup({ mode: 'edit', event });
+    expect(c['showInviteNow']()).toBe(false);
     expect(inviteNow(el)).toBeNull();
     expect(leadDays(el)).toBeNull();
     expect(leadDaysError(el)).toBeNull();

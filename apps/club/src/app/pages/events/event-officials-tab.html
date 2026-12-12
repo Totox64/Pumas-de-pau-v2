@@ -20,10 +20,7 @@
 }
 <section class="cons__section" data-testid="officials">
   <div class="cons__row">
-    <h3 class="cons__h">
-      {{ locked() && !noneRequired() ? 'Officiels retenus' : 'Besoin en
-      officiels' }}
-    </h3>
+    <h3 class="cons__h">{{ heading() }}</h3>
     @if (staffing(); as s) {
     <span
       class="cons__staffing"
