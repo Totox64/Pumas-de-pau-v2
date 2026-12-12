@@ -1240,6 +1240,18 @@ describe('EventDialog — présences', () => {
     el.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`);
   const hint = (el: HTMLElement) =>
     el.querySelector('[data-testid="invite-hint"]')?.textContent?.trim();
+  const inviteNowField = (el: HTMLElement) =>
+    el.querySelector('[data-testid="invite-now"]');
+  const inviteNow = (el: HTMLElement) =>
+    el.querySelector<HTMLInputElement>(
+      '[data-testid="invite-now"] input[type="checkbox"]',
+    );
+  const leadDaysError = (el: HTMLElement) =>
+    el.querySelector('[data-testid="lead-days-error"]');
+  const saveButton = (el: HTMLElement) =>
+    el.querySelector<HTMLButtonElement>('[data-testid="save"]');
+  /** Saturday December 12, 2026, 10:00 club time (Paris, UTC+1). */
+  const DECEMBER_12 = '2026-12-12T09:00:00Z';
   const modeToggle = (el: HTMLElement) =>
     el.querySelector('[data-testid="invitees-mode"]');
   const pickSelection = (el: HTMLElement) =>
@@ -1277,37 +1289,180 @@ describe('EventDialog — présences', () => {
     expect(panel(el)?.textContent).toContain('Invités');
   });
 
-  it('le délai se borne de 0 à 365', () => {
+  it('sélecteur de 1 à 365 : − grisé à 1, + grisé à 365 ; 0 et 366 affichent « Entre 1 et 365 jours. » et bloquent l’enregistrement', () => {
     const { c, fixture, el } = setup();
     stepButton(el, 'Un jour de plus')?.click();
     fixture.detectChanges();
     expect(c['form'].controls.inviteLeadDays.value).toBe(8);
     expect(summary(el)).toBe('Toute l’équipe · 8 jours avant');
-    c['form'].controls.inviteLeadDays.setValue(0);
+    expect(leadDays(el)?.min).toBe('1');
+    expect(leadDays(el)?.max).toBe('365');
+    c['form'].controls.inviteLeadDays.setValue(1);
     fixture.detectChanges();
     expect(stepButton(el, 'Un jour de moins')?.disabled).toBe(true);
     expect(stepButton(el, 'Un jour de plus')?.disabled).toBe(false);
-    expect(summary(el)).toBe('Toute l’équipe · tout de suite');
+    expect(leadDaysError(el)).toBeNull();
     c['form'].controls.inviteLeadDays.setValue(365);
     fixture.detectChanges();
     expect(stepButton(el, 'Un jour de plus')?.disabled).toBe(true);
     expect(stepButton(el, 'Un jour de moins')?.disabled).toBe(false);
     expect(c['form'].valid).toBe(true);
-    c['form'].controls.inviteLeadDays.setValue(366);
+    for (const days of [0, 366]) {
+      c['form'].controls.inviteLeadDays.setValue(days);
+      fixture.detectChanges();
+      expect(leadDaysError(el)?.textContent?.trim()).toBe(
+        'Entre 1 et 365 jours.',
+      );
+      expect(hint(el)).toBeUndefined();
+      expect(c['form'].valid).toBe(false);
+      expect(saveButton(el)?.disabled).toBe(true);
+    }
+  });
+
+  it('création : case « Envoyer les convocations maintenant » décochée, délai 7', () => {
+    const { el } = setup();
+    expect(inviteNowField(el)?.textContent).toContain(
+      'Envoyer les convocations maintenant',
+    );
+    expect(inviteNow(el)?.checked).toBe(false);
+    expect(leadDays(el)?.value).toBe('7');
+    expect(leadDays(el)?.disabled).toBe(false);
+  });
+
+  it('case cochée : −, + et champ désactivés, mention « Invitation dès l’enregistrement », résumé « tout de suite », corps inviteLeadDays 0', () => {
+    at(DECEMBER_12, () => {
+      const { fixture, http, el } = setup({ initialDate: '2027-03-20' });
+      expect(hint(el)).toBe('Invitation le sam. 13 mars à 18:00');
+      inviteNow(el)?.click();
+      fixture.detectChanges();
+      expect(inviteNow(el)?.checked).toBe(true);
+      expect(stepButton(el, 'Un jour de moins')?.disabled).toBe(true);
+      expect(stepButton(el, 'Un jour de plus')?.disabled).toBe(true);
+      expect(leadDays(el)?.disabled).toBe(true);
+      expect(hint(el)).toBe('Invitation dès l’enregistrement');
+      expect(summary(el)).toBe('Toute l’équipe · tout de suite');
+      expect(saveButton(el)?.disabled).toBe(false);
+      saveButton(el)?.click();
+      expect(http.expectOne('/api/events').request.body.inviteLeadDays).toBe(0);
+    });
+  });
+
+  it('case décochée : le champ reprend sa valeur', () => {
+    const { fixture, el } = setup();
+    inviteNow(el)?.click();
     fixture.detectChanges();
-    expect(c['form'].valid).toBe(false);
+    inviteNow(el)?.click();
+    fixture.detectChanges();
+    expect(inviteNow(el)?.checked).toBe(false);
+    expect(leadDays(el)?.value).toBe('7');
+    expect(leadDays(el)?.disabled).toBe(false);
+    expect(stepButton(el, 'Un jour de moins')?.disabled).toBe(false);
+    expect(summary(el)).toBe('Toute l’équipe · 7 jours avant');
+  });
+
+  it('match au 20 mars 2027 convoqué 98 jours avant : « Invitation le sam. 12 déc. à 14:00 »', () => {
+    at(DECEMBER_12, () => {
+      const { c, fixture, el } = setup();
+      c['form'].controls.type.setValue('match');
+      c['form'].controls.startsAt.setValue('2027-03-20T14:00');
+      c['form'].controls.inviteLeadDays.setValue(98);
+      fixture.detectChanges();
+      expect(hint(el)).toBe('Invitation le sam. 12 déc. à 14:00');
+      expect(c['form'].valid).toBe(true);
+    });
+  });
+
+  it('modification d’un évènement non lancé enregistré à 0 : case cochée, champ à 7 désactivé', () => {
+    const event: EventDto = {
+      ...EVENT,
+      invitation: plannedInvitation(EVENT.startsAt, 0),
+    };
+    const { c, http, el } = setup({ mode: 'edit', event });
+    expect(inviteNow(el)?.checked).toBe(true);
+    expect(leadDays(el)?.value).toBe('7');
+    expect(leadDays(el)?.disabled).toBe(true);
+    expect(summary(el)).toBe('Toute l’équipe · tout de suite');
+    c['save']();
+    expect(http.expectOne('/api/events/e1').request.body.inviteLeadDays).toBe(
+      0,
+    );
+  });
+
+  it('invitation lancée : ni case ni sélecteur, seulement « Invitation envoyée le … »', () => {
+    const event: EventDto = {
+      ...LAUNCHED,
+      invitation: { ...LAUNCHED.invitation, leadDays: 0 },
+    };
+    const { el } = setup({ mode: 'edit', event });
+    expect(inviteNow(el)).toBeNull();
+    expect(leadDays(el)).toBeNull();
+    expect(leadDaysError(el)).toBeNull();
+    expect(hint(el)).toBeUndefined();
     expect(
-      el.querySelector<HTMLButtonElement>('[data-testid="save"]')?.disabled,
-    ).toBe(true);
+      el.querySelector('[data-testid="invite-sent"]')?.textContent,
+    ).toContain('Invitation envoyée le sam. 19 sept. à 13:00');
+  });
+
+  it('Répéter coché après la case : la case disparaît, le sélecteur se réactive, la série part avec 7', () => {
+    const { c, fixture, http, el } = setup({ initialDate: '2026-09-02' });
+    inviteNow(el)?.click();
+    fixture.detectChanges();
+    el.querySelector<HTMLInputElement>(
+      '[data-testid="repeat-fields"] input[type="checkbox"]',
+    )?.click();
+    c['weekdays'].set([1, 3]);
+    c['until'].set('2027-06-30');
+    fixture.detectChanges();
+    expect(inviteNow(el)).toBeNull();
+    expect(leadDays(el)?.disabled).toBe(false);
+    expect(leadDays(el)?.value).toBe('7');
+    expect(summary(el)).toBe('Toute l’équipe · 7 jours avant');
+    c['save']();
+    expect(
+      http.expectOne('/api/events/series').request.body.inviteLeadDays,
+    ).toBe(7);
+  });
+
+  it('séance d’une série enregistrée à 0 : pas de case, champ à 7, enregistrable', () => {
+    const session: EventDto = {
+      id: 'e9',
+      teamId: 't1',
+      type: 'entrainement',
+      title: null,
+      startsAt: '2027-01-13T18:00',
+      endsAt: '2027-01-13T19:30',
+      meetingAt: null,
+      location: 'Stade',
+      notes: null,
+      isPrivate: false,
+      seriesId: 's1',
+      invitation: plannedInvitation('2027-01-13T18:00', 0),
+      createdAt: '',
+      updatedAt: '',
+    };
+    const { c, fixture, http, el } = setup({ mode: 'edit', event: session });
+    http.expectOne('/api/events/e9/suivantes').flush({
+      count: 3,
+      firstStartsAt: '2027-01-13T18:00',
+      lastStartsAt: '2027-01-27T18:00',
+      hasStatuses: false,
+    });
+    fixture.detectChanges();
+    expect(inviteNow(el)).toBeNull();
+    expect(leadDays(el)?.value).toBe('7');
+    expect(leadDays(el)?.disabled).toBe(false);
+    expect(c['form'].valid).toBe(true);
+    expect(saveButton(el)?.disabled).toBe(false);
+    c['save']();
+    expect(http.expectOne('/api/events/e9').request.body.inviteLeadDays).toBe(
+      7,
+    );
   });
 
   it('la ligne d’aide donne la date réelle d’envoi', () => {
     at('2026-09-01T10:00:00Z', () => {
       const { c, fixture, el } = setup();
       expect(hint(el)).toBe('Invitation le sam. 19 sept. à 18:00');
-      c['form'].controls.inviteLeadDays.setValue(0);
-      fixture.detectChanges();
-      expect(hint(el)).toBe('Invitation dès l’enregistrement');
       c['form'].controls.inviteLeadDays.setValue(30);
       fixture.detectChanges();
       expect(hint(el)).toBe('Invitation dès l’enregistrement');

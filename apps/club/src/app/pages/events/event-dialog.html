@@ -255,8 +255,8 @@
                 data-testid="lead-days"
                 aria-label="Jours avant le début"
                 step="1"
-                [min]="leadDaysBounds.min"
-                [max]="leadDaysBounds.max"
+                [min]="leadDaysStepper.min"
+                [max]="leadDaysStepper.max"
             /></mat-form-field>
             <button
               mat-icon-button
@@ -267,9 +267,22 @@
             >
               <mat-icon>add</mat-icon>
             </button>
-            <span class="dlg__unit">jours avant le début</span>
+            <span class="dlg__unit" [class.dlg__unit--off]="inviteNowChecked()"
+              >jours avant le début</span
+            >
           </div>
-          @if (inviteHintText(); as text) {
+          @if (showInviteNow()) {
+          <mat-checkbox
+            formControlName="inviteNow"
+            data-testid="invite-now"
+            class="dlg__now"
+            >Envoyer les convocations maintenant</mat-checkbox
+          >
+          } @if (leadDaysInvalid()) {
+          <span class="dlg__error" data-testid="lead-days-error" role="alert"
+            >Entre 1 et 365 jours.</span
+          >
+          } @if (inviteHintText(); as text) {
           <span class="dlg__hint dlg__hint--flush" data-testid="invite-hint"
             >{{ text }}</span
           >

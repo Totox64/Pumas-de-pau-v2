@@ -103,6 +103,16 @@
 .dlg__unit {
   color: var(--grey-700);
 }
+.dlg__unit--off {
+  color: var(--grey-400);
+}
+.dlg__now {
+  align-self: flex-start;
+}
+.dlg__error {
+  font: var(--mat-sys-body-small);
+  color: var(--loss);
+}
 .dlg__mode {
   align-self: flex-start;
 }

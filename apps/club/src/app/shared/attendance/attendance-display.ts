@@ -30,7 +30,10 @@ export function shortClubDateTime(local: string): string {
   return `${day} à ${local.slice(11, 16)}`;
 }
 
-/** « Invitation le sam. 5 déc. à 14:00 », or « Invitation dès l’enregistrement » when due. */
+/** Hint of an invitation sent as soon as the event is saved. */
+export const INVITE_ON_SAVE = 'Invitation dès l’enregistrement';
+
+/** « Invitation le sam. 5 déc. à 14:00 », or `INVITE_ON_SAVE` when due. */
 export function inviteHint(
   startsAt: string,
   leadDays: number,
@@ -38,7 +41,7 @@ export function inviteHint(
 ): string {
   const at = `${addDays(startsAt.slice(0, 10), -leadDays)}${startsAt.slice(10)}`;
   return leadDays === 0 || at <= nowLocal
-    ? 'Invitation dès l’enregistrement'
+    ? INVITE_ON_SAVE
     : `Invitation le ${shortClubDateTime(at)}`;
 }
 
