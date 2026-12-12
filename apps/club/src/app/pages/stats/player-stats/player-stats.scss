@@ -1,0 +1,70 @@
+:host {
+  display: block;
+}
+.player-stats__blocks {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+}
+.player-stats__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  margin-block-end: var(--space-3);
+}
+.player-stats__head--end {
+  justify-content: flex-end;
+}
+.player-stats__h {
+  margin: 0;
+  font-size: 18px;
+}
+.player-stats__championship {
+  margin: 0;
+  color: var(--grey-700);
+}
+.player-stats__stale {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--grey-700);
+}
+.player-stats__status {
+  margin: 0;
+  color: var(--grey-700);
+}
+.player-stats__card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 36px 28px;
+  background: var(--white);
+  border: 1px solid var(--grey-200);
+  border-radius: var(--radius-card);
+  color: var(--grey-700);
+  strong {
+    font-size: 16px;
+    color: var(--ink);
+  }
+}
+.player-stats__federation {
+  --mat-button-text-label-text-color: var(--pumas-gold-text);
+  color: var(--pumas-gold-text);
+}
+.player-stats__federation--foot {
+  display: none;
+  margin-block-start: var(--space-6);
+}
+@media (max-width: 959.98px) {
+  .player-stats__federation--head {
+    display: none;
+  }
+  .player-stats__federation--foot {
+    display: inline-flex;
+  }
+}

@@ -28,6 +28,16 @@ export function canSeeAttendanceRates(user: Viewer): boolean {
   );
 }
 
+/** Coach, player, or parent of a player child. */
+export function canSeeStats(user: Viewer): boolean {
+  return (
+    user !== null &&
+    (hasRole(user.roles, 'coach') ||
+      hasRole(user.roles, 'joueur') ||
+      user.parentOfPlayer)
+  );
+}
+
 /**
  * Like `roleGuard`, on an arbitrary check of the session user: not logged in
  * → `/login?retour=<requested URL>`, check failed → `/access-denied`.

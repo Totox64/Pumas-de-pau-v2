@@ -10,7 +10,7 @@ import type {
   RosterPlayerDto,
   TeamDto,
 } from '@pumas/shared-contracts';
-import { ReferentielService } from './referentiel.service';
+import { ReferenceDataService } from './reference-data.service';
 
 const CATEGORY: CategoryDto = {
   id: 'cat-1',
@@ -43,19 +43,19 @@ const PLAYER: RosterPlayerDto = {
 };
 
 function setup(): {
-  service: ReferentielService;
+  service: ReferenceDataService;
   httpMock: HttpTestingController;
 } {
   TestBed.configureTestingModule({
     providers: [provideHttpClient(), provideHttpClientTesting()],
   });
   return {
-    service: TestBed.inject(ReferentielService),
+    service: TestBed.inject(ReferenceDataService),
     httpMock: TestBed.inject(HttpTestingController),
   };
 }
 
-describe('ReferentielService (US002-FRONT — consommation du contrat US002-BACK)', () => {
+describe('ReferenceDataService (US002-FRONT — consommation du contrat US002-BACK)', () => {
   describe('catégories', () => {
     it('listCategories() : GET /categories, déballe { categories }', () => {
       const { service, httpMock } = setup();
@@ -190,12 +190,12 @@ describe('ReferentielService (US002-FRONT — consommation du contrat US002-BACK
       httpMock.verify();
     });
 
-    it('getEffectif() : GET /teams/:id/effectif, renvoie { team, players } tel quel', () => {
+    it('getRoster() : GET /teams/:id/effectif, renvoie { team, players } tel quel', () => {
       const { service, httpMock } = setup();
 
       const effectif: EffectifDto = { team: TEAM, players: [PLAYER] };
       let result: EffectifDto | undefined;
-      service.getEffectif('team-1').subscribe((e) => (result = e));
+      service.getRoster('team-1').subscribe((e) => (result = e));
 
       const req = httpMock.expectOne('/api/teams/team-1/effectif');
       expect(req.request.method).toBe('GET');
@@ -205,15 +205,69 @@ describe('ReferentielService (US002-FRONT — consommation du contrat US002-BACK
       httpMock.verify();
     });
 
-    it("getEffectif() encode l'identifiant d'équipe", () => {
+    it("getRoster() encode l'identifiant d'équipe", () => {
       const { service, httpMock } = setup();
 
-      service.getEffectif('a/b').subscribe();
+      service.getRoster('a/b').subscribe();
 
       httpMock.expectOne('/api/teams/a%2Fb/effectif').flush({
         team: TEAM,
         players: [],
       });
+      httpMock.verify();
+    });
+  });
+  describe('championnats suivis', () => {
+    const FOLLOWED = {
+      id: 'c1',
+      teamId: 'team-1',
+      name: 'Seniors R1',
+      siteTeamName: 'Pumas',
+      season: '2026',
+    };
+
+    it('listFollowedChampionships() : GET /championnats-suivis, déballe { championships }', () => {
+      const { service, httpMock } = setup();
+      let result: unknown;
+      service.listFollowedChampionships().subscribe((c) => (result = c));
+      const req = httpMock.expectOne('/api/championnats-suivis');
+      expect(req.request.method).toBe('GET');
+      expect(req.request.withCredentials).toBe(true);
+      req.flush({ championships: [FOLLOWED] });
+      expect(result).toEqual([FOLLOWED]);
+      httpMock.verify();
+    });
+
+    it('followChampionship() : POST { url }, déballe { championship }', () => {
+      const { service, httpMock } = setup();
+      let result: unknown;
+      service
+        .followChampionship(
+          'team-1',
+          'https://ffbs.wbsc.org/fr/events/x/teams/1',
+        )
+        .subscribe((c) => (result = c));
+      const req = httpMock.expectOne('/api/teams/team-1/championnats');
+      expect(req.request.method).toBe('POST');
+      expect(req.request.body).toEqual({
+        url: 'https://ffbs.wbsc.org/fr/events/x/teams/1',
+      });
+      expect(req.request.withCredentials).toBe(true);
+      req.flush(
+        { championship: FOLLOWED },
+        { status: 201, statusText: 'Created' },
+      );
+      expect(result).toEqual(FOLLOWED);
+      httpMock.verify();
+    });
+
+    it('unfollowChampionship() : DELETE sur le championnat de l’équipe', () => {
+      const { service, httpMock } = setup();
+      service.unfollowChampionship('team-1', 'c1').subscribe();
+      const req = httpMock.expectOne('/api/teams/team-1/championnats/c1');
+      expect(req.request.method).toBe('DELETE');
+      expect(req.request.withCredentials).toBe(true);
+      req.flush(null);
       httpMock.verify();
     });
   });

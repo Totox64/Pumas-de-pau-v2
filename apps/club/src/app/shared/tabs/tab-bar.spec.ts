@@ -59,6 +59,11 @@ describe('TabBar', () => {
     expect(host.value()).toBe('officiels');
   });
 
+  it('les onglets s’étirent par défaut sur téléphone', () => {
+    const { el } = setup();
+    expect(el.querySelector('.tabs--start')).toBeNull();
+  });
+
   it('le point annonce une réponse attendue', () => {
     const { el } = setup();
     const dots = el.querySelectorAll('[aria-label="Réponse attendue"]');

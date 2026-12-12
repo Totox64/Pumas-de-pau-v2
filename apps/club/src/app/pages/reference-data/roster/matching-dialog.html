@@ -1,0 +1,114 @@
+<app-dialog-frame
+  kicker="Rapprochement"
+  [title]="data.teamName"
+  (closeRequested)="close()"
+>
+  @if (loading()) {
+  <p>Chargement…</p>
+  } @else if (unavailable()) {
+  <div class="matching__unavailable" role="status">
+    <mat-icon aria-hidden="true">cloud_off</mat-icon>
+    <p>Statistiques indisponibles</p>
+  </div>
+  } @else if (matching(); as m) { @if (showSelect()) {
+  <mat-form-field appearance="outline" class="matching__championship">
+    <mat-label>Championnat</mat-label>
+    <mat-select
+      data-testid="championship-select"
+      [value]="m.championshipId"
+      (valueChange)="selectChampionship($event)"
+    >
+      @for (championship of m.championships; track championship.id) {
+      <mat-option [value]="championship.id">{{ championship.name }}</mat-option>
+      }
+    </mat-select>
+  </mat-form-field>
+  }
+  <section class="matching__zone" aria-labelledby="matching-rows">
+    <h3 id="matching-rows" class="matching__title">
+      Lignes du site sans compte
+      <span class="matching__count">{{ m.unmatchedRows.length }}</span>
+    </h3>
+    <ul class="matching__list">
+      @for (row of m.unmatchedRows; track row.siteRowId) {
+      <li class="matching__row">
+        <span class="matching__site"
+          ><b>{{ row.firstName }} {{ row.lastName }}</b> @if (row.birthYear !==
+          null) {<span class="matching__year">{{ row.birthYear }}</span>}</span
+        >
+        <mat-form-field
+          appearance="outline"
+          subscriptSizing="dynamic"
+          class="matching__player"
+        >
+          <mat-label>Joueur de l'effectif</mat-label>
+          <mat-select
+            [value]="chosen()[row.siteRowId] ?? null"
+            (valueChange)="choose(row.siteRowId, $event)"
+          >
+            @for (player of m.unmatchedPlayers; track player.userId) {
+            <mat-option [value]="player.userId"
+              >{{ player.firstName }} {{ player.lastName }}</mat-option
+            >
+            }
+          </mat-select>
+        </mat-form-field>
+        <button
+          mat-stroked-button
+          type="button"
+          [attr.data-testid]="'link-' + row.siteRowId"
+          [disabled]="busy() || !chosen()[row.siteRowId]"
+          (click)="link(row.siteRowId)"
+        >
+          <mat-icon>link</mat-icon>Relier
+        </button>
+      </li>
+      }
+    </ul>
+  </section>
+  <section class="matching__zone" aria-labelledby="matching-players">
+    <h3 id="matching-players" class="matching__title">
+      Joueurs de l'effectif sans ligne
+      <span class="matching__count">{{ m.unmatchedPlayers.length }}</span>
+    </h3>
+    <ul class="matching__chips">
+      @for (player of m.unmatchedPlayers; track player.userId) {
+      <li class="matching__chip">
+        {{ player.firstName }} {{ player.lastName }}
+      </li>
+      }
+    </ul>
+  </section>
+  <section class="matching__zone" aria-labelledby="matching-matched">
+    <h3 id="matching-matched" class="matching__title">
+      Rapprochés
+      <span class="matching__count">{{ m.matched.length }}</span>
+    </h3>
+    <ul class="matching__list">
+      @for (row of m.matched; track row.siteRowId) {
+      <li class="matching__row">
+        <span class="matching__site"
+          ><b>{{ row.userFirstName }} {{ row.userLastName }}</b>
+          <span class="matching__year"
+            >{{ row.firstName }} {{ row.lastName }} @if (row.birthYear !== null)
+            {· {{ row.birthYear }}}</span
+          ></span
+        >
+        <span class="matching__tag"
+          >{{ row.origin === 'auto' ? 'Auto' : 'Manuel' }}</span
+        >
+        <button
+          mat-button
+          type="button"
+          [attr.data-testid]="'unlink-' + row.siteRowId"
+          [disabled]="busy()"
+          (click)="unlink(row.siteRowId)"
+        >
+          <mat-icon>link_off</mat-icon>Défaire
+        </button>
+      </li>
+      }
+    </ul>
+  </section>
+  }
+</app-dialog-frame>

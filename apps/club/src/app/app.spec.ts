@@ -20,6 +20,8 @@ import { PageTitleStrategy } from './core/navigation/page-title.strategy';
 import { InstallationService } from './core/pwa/installation.service';
 import type { Plateforme } from './core/pwa/plateforme';
 import { CoachedTeamsService } from './core/teams/coached-teams.service';
+import { StatsEntryService } from './core/stats/stats-entry.service';
+import { canSeeStats } from './core/auth/access';
 
 /**
  * Fake `BreakpointObserver`: drives the compact layout (< 960 px) without
@@ -143,6 +145,8 @@ interface ShellOptions {
   installed?: boolean;
   /** The coach's only coached team (`singleTeam` of `CoachedTeamsService`). */
   singleTeam?: EventTeamDto | null;
+  /** The account has a stats destination (`StatsEntryService`). */
+  hasStats?: boolean;
 }
 
 function configureShell({
@@ -153,6 +157,7 @@ function configureShell({
   platform = 'autre',
   installed = false,
   singleTeam = null,
+  hasStats = true,
 }: ShellOptions = {}) {
   const breakpoints = new FakeBreakpointObserver(compact);
   const auth = new FakeAuthService();
@@ -177,6 +182,14 @@ function configureShell({
       {
         provide: CoachedTeamsService,
         useValue: { singleTeam: signal(singleTeam) },
+      },
+      {
+        provide: StatsEntryService,
+        useValue: {
+          available: computed(
+            () => hasStats && canSeeStats(auth.currentUser()),
+          ),
+        },
       },
     ],
   });
@@ -856,7 +869,7 @@ describe.each([
       expect(q(fixture, '[data-testid="nav-events"]')).toBeTruthy();
     });
 
-    it('le menu montre Présences en dernier au coach, au joueur et au parent d’un enfant joueur, deux fois', async () => {
+    it('le menu montre Présences avant Stats au coach, au joueur et au parent d’un enfant joueur, deux fois', async () => {
       const allowed: UserDto[] = [
         COACH,
         { ...BASE, id: 'u8', email: 'joueur@pumas.fr', roles: ['joueur'] },
@@ -877,13 +890,53 @@ describe.each([
               : '[data-testid="nav-events"]',
           ),
         );
-        expect(link?.nextElementSibling).toBeNull();
+        expect(link?.nextElementSibling).toBe(
+          q(fixture, '[data-testid="nav-stats"]'),
+        );
       }
       for (const user of [OFFICIAL, ADMIN, null]) {
         TestBed.resetTestingModule();
         configureShell({ compact, user });
         const fixture = await render();
         expect(q(fixture, '[data-testid="nav-attendance"]')).toBeFalsy();
+      }
+    });
+
+    it('le menu montre Stats après Présences au coach, au joueur et au parent d’un enfant joueur, deux fois', async () => {
+      const allowed: UserDto[] = [
+        COACH,
+        { ...BASE, id: 'u8', email: 'joueur@pumas.fr', roles: ['joueur'] },
+        { ...NO_ROLE, parentOfPlayer: true },
+      ];
+      for (const user of allowed) {
+        TestBed.resetTestingModule();
+        configureShell({ compact, user });
+        const fixture = await render();
+        const link = q(fixture, 'a[data-testid="nav-stats"]');
+        expect(link?.getAttribute('href')).toBe('/stats');
+        expect(link?.textContent?.trim()).toBe('Stats');
+        expect(link?.previousElementSibling).toBe(
+          q(fixture, '[data-testid="nav-attendance"]'),
+        );
+      }
+      for (const user of [OFFICIAL, ADMIN, null]) {
+        TestBed.resetTestingModule();
+        configureShell({ compact, user });
+        const fixture = await render();
+        expect(q(fixture, '[data-testid="nav-stats"]')).toBeFalsy();
+      }
+    });
+
+    it('cache Stats au coach, au joueur et au parent sans page de stats (aucun championnat suivi)', async () => {
+      for (const user of [
+        COACH,
+        { ...BASE, id: 'u8', email: 'joueur@pumas.fr', roles: ['joueur'] },
+        { ...NO_ROLE, parentOfPlayer: true },
+      ] satisfies UserDto[]) {
+        TestBed.resetTestingModule();
+        configureShell({ compact, user, hasStats: false });
+        const fixture = await render();
+        expect(q(fixture, '[data-testid="nav-stats"]')).toBeFalsy();
       }
     });
 
@@ -939,6 +992,7 @@ describe.each([
         'Notes de frais',
         'Officiels',
         'Présences',
+        'Stats',
       ]);
       expect(labels).toEqual(
         [...labels].sort((a, b) => a.localeCompare(b, 'fr')),

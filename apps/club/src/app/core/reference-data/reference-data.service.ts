@@ -7,6 +7,7 @@ import type {
   CategoryInput,
   CreateTeamInput,
   EffectifDto,
+  FollowedChampionshipDto,
   TeamDto,
   UpdateTeamInput,
 } from '@pumas/shared-contracts';
@@ -27,7 +28,7 @@ import { API_BASE_URL } from '../auth/api-base-url';
  * screen components handle the DTOs directly, never the envelope.
  */
 @Injectable({ providedIn: 'root' })
-export class ReferentielService {
+export class ReferenceDataService {
   private readonly http = inject(HttpClient);
   private readonly baseUrl = inject(API_BASE_URL);
 
@@ -103,12 +104,48 @@ export class ReferentielService {
    * Roster of a team: the accounts holding the `joueur` role in it. Served to
    * the team's coaches only; the front screen is behind `roleGuard('coach')`.
    */
-  getEffectif(teamId: string): Observable<EffectifDto> {
+  getRoster(teamId: string): Observable<EffectifDto> {
     return this.http.get<EffectifDto>(
       `${this.baseUrl}/teams/${encodeURIComponent(teamId)}/effectif`,
       {
         withCredentials: true,
       },
+    );
+  }
+
+  // ── Followed championships (stats) ───────────────────────────────────────
+
+  listFollowedChampionships(): Observable<FollowedChampionshipDto[]> {
+    return this.http
+      .get<{
+        championships: FollowedChampionshipDto[];
+      }>(`${this.baseUrl}/championnats-suivis`, { withCredentials: true })
+      .pipe(map((response) => response.championships));
+  }
+
+  /** `url`: the team page on the federation site; the API validates it. */
+  followChampionship(
+    teamId: string,
+    url: string,
+  ): Observable<FollowedChampionshipDto> {
+    return this.http
+      .post<{
+        championship: FollowedChampionshipDto;
+      }>(
+        `${this.baseUrl}/teams/${encodeURIComponent(teamId)}/championnats`,
+        { url },
+        { withCredentials: true },
+      )
+      .pipe(map((response) => response.championship));
+  }
+
+  unfollowChampionship(
+    teamId: string,
+    championshipId: string,
+  ): Observable<void> {
+    return this.http.delete<void>(
+      `${this.baseUrl}/teams/${encodeURIComponent(teamId)}/championnats/${encodeURIComponent(championshipId)}`,
+      { withCredentials: true },
     );
   }
 }

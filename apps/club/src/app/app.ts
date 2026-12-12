@@ -30,6 +30,7 @@ import {
 import { PageTitleStrategy } from './core/navigation/page-title.strategy';
 import { InstallationService } from './core/pwa/installation.service';
 import { CoachedTeamsService } from './core/teams/coached-teams.service';
+import { StatsEntryService } from './core/stats/stats-entry.service';
 import { FROM_MY_TEAMS } from './pages/my-teams/my-teams-link';
 import { AccountMenu } from './shared/account-menu/account-menu';
 import { NavScroller } from './shared/nav-scroller/nav-scroller';
@@ -109,6 +110,7 @@ export class App {
   );
 
   private readonly coachedTeams = inject(CoachedTeamsService);
+  private readonly statsEntry = inject(StatsEntryService);
 
   /**
    * Coach navigation entry: "Mes équipes" (`/mes-equipes`), or "Mon équipe"
@@ -138,6 +140,9 @@ export class App {
   protected readonly canSeeAttendanceRates = computed(() =>
     canSeeAttendanceRatesCheck(this.auth.currentUser()),
   );
+
+  /** Stats screens: an account with at least one stats destination. */
+  protected readonly canSeeStats = this.statsEntry.available;
 
   /** Shop screen: any role (DF-018). */
   protected readonly hasAnyRole = computed(() => this.auth.roles().length > 0);

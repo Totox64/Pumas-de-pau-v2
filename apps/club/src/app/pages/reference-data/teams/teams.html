@@ -139,6 +139,18 @@
               <button
                 mat-icon-button
                 type="button"
+                (click)="openFollowed(team)"
+                aria-label="Championnats suivis"
+                matTooltip="Championnats suivis"
+                [matBadge]="followedCount()[team.id] ?? ''"
+                [matBadgeHidden]="!followedCount()[team.id]"
+                class="reference-data-screen__followed"
+              >
+                <mat-icon>bar_chart</mat-icon>
+              </button>
+              <button
+                mat-icon-button
+                type="button"
                 (click)="edit(team)"
                 aria-label="Modifier"
                 matTooltip="Modifier"

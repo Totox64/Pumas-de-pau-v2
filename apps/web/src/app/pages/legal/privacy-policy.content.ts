@@ -2,7 +2,7 @@ import { LegalDocument } from './legal-content';
 
 export const PRIVACY_POLICY: LegalDocument = {
   heading: 'Politique de confidentialité',
-  updatedOn: '9 décembre 2026',
+  updatedOn: '11 décembre 2026',
   sections: [
     {
       id: 'responsable',
@@ -81,6 +81,13 @@ export const PRIVACY_POLICY: LegalDocument = {
             'Abonnements aux notifications.',
             'Présences aux entraînements et aux matchs : réponse présent ou absent de chaque joueur convoqué, donnée par lui-même ou par son parent, ou saisie par le coach de son équipe.',
             'Notes de frais : nom de la personne à rembourser, de la personne qui dépose la note et de celle qui la marque payée, déplacement, dépenses et tickets de caisse joints.',
+            "Statistiques de match : lien entre le compte d'un joueur et sa ligne dans l'effectif d'un championnat publié sur le site de la fédération, et copie des chiffres que ce site publie.",
+          ],
+        },
+        {
+          kind: 'paragraph',
+          segments: [
+            "Les statistiques de match proviennent du site de la Fédération française de baseball et softball (ffbs.wbsc.org), qui les publie. L'espace club n'envoie à ce site que ses identifiants de championnat et de joueur, aucune donnée de l'application ; votre navigateur ne le contacte pas, sauf si vous ouvrez un lien vers ce site.",
           ],
         },
         {
@@ -112,6 +119,12 @@ export const PRIVACY_POLICY: LegalDocument = {
           kind: 'paragraph',
           segments: [
             "Le téléphone et les contacts d'urgence servent à joindre un proche en cas de problème à l'entraînement ou en match. L'adresse sert aux dossiers de subvention du club, dont certaines dépendent de la commune des membres.",
+          ],
+        },
+        {
+          kind: 'paragraph',
+          segments: [
+            "Les statistiques de match permettent aux joueurs, à leurs parents et à leurs équipes de suivre leurs performances sans quitter l'espace club.",
           ],
         },
       ],
@@ -199,6 +212,12 @@ export const PRIVACY_POLICY: LegalDocument = {
             "Les notes de frais et leurs tickets sont lus par les coachs de l'équipe concernée et par le bureau.",
           ],
         },
+        {
+          kind: 'paragraph',
+          segments: [
+            "Les statistiques d'un joueur sont lues par lui-même, par ses parents reliés, et par les joueurs, les coachs et les parents des joueurs des équipes où il est rapproché. L'effectif publié sur le site, noms des joueurs sans compte compris, n'est lu que par les coachs de l'équipe et le bureau, pour rapprocher les joueurs.",
+          ],
+        },
       ],
     },
     {
@@ -217,6 +236,12 @@ export const PRIVACY_POLICY: LegalDocument = {
           kind: 'paragraph',
           segments: [
             "Les notes de frais et leurs tickets sont conservés au titre de l'obligation comptable jusqu'à leur suppression par le bureau après archivage, y compris après la suppression du compte des personnes qui y sont nommées.",
+          ],
+        },
+        {
+          kind: 'paragraph',
+          segments: [
+            "Les copies des chiffres lus sur le site de la fédération sont conservées 30 jours au plus ; celle de l'effectif d'un championnat suivi, lue seulement par les coachs de l'équipe et le bureau, comprend les noms et années de naissance de personnes sans compte. Le rapprochement d'un joueur est supprimé avec son compte ou quand le club ne suit plus le championnat ; quand un coach ou le bureau relie une ligne à la main, l'orthographe du site (nom, prénom, année de naissance) est gardée pour l'équipe jusqu'à la suppression du compte ou de l'équipe.",
           ],
         },
       ],

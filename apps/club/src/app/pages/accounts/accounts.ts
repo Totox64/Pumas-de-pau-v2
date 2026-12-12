@@ -57,7 +57,7 @@ import {
 } from '../../shared/chips/filter-chip';
 import { DESKTOP_DIALOG_CONFIG } from '../../shared/dialog/dialog-config';
 import { type Crumb, Page } from '../../shared/page/page';
-import { ReferentielService } from '../../core/referentiel/referentiel.service';
+import { ReferenceDataService } from '../../core/reference-data/reference-data.service';
 import { diplomaShort } from '../../shared/officials/officials-display';
 import {
   AccountEditDialog,
@@ -121,7 +121,7 @@ export class Accounts implements OnInit {
     { label: 'Bureau admin', link: '/bureau-admin' },
   ];
   private readonly accountsService = inject(AccountsService);
-  private readonly referentialService = inject(ReferentielService);
+  private readonly referenceData = inject(ReferenceDataService);
   private readonly auth = inject(AuthService);
   private readonly dialog = inject(MatDialog);
   private readonly snack = inject(SnackService);
@@ -255,7 +255,7 @@ export class Accounts implements OnInit {
     );
     if (isAccountFilter(filterParam)) this.filter.set(filterParam);
     this.loadAccounts();
-    this.referentialService.listTeams().subscribe({
+    this.referenceData.listTeams().subscribe({
       next: (t) => this.teams.set(t),
       error: () =>
         this.errorMessage.set(

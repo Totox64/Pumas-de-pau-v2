@@ -1,0 +1,60 @@
+<app-page [heading]="heading()" [kicker]="'Stats'">
+  <div pageSummary>
+    <app-stats-destinations [active]="activeDestination()" />
+    @if (dataAsOf(); as asOf) {
+    <span class="team-stats__stale">
+      <mat-icon aria-hidden="true">schedule</mat-icon> {{ asOf }}
+    </span>
+    }
+  </div>
+  @if (showChampionshipSelect()) {
+  <mat-form-field
+    pageActions
+    class="team-stats__select"
+    appearance="outline"
+    subscriptSizing="dynamic"
+  >
+    <mat-label>Championnat</mat-label>
+    <mat-select
+      [value]="dto()?.championshipId"
+      (selectionChange)="changeChampionship($event.value)"
+    >
+      @for (c of dto()?.championships; track c.id) {
+      <mat-option [value]="c.id">{{ c.name }}</mat-option>
+      }
+    </mat-select>
+  </mat-form-field>
+  } @else if (championshipName(); as name) {
+  <p pageActions class="team-stats__championship">{{ name }}</p>
+  } @if (loaded() === null) {
+  <p class="team-stats__status" role="status">Chargement…</p>
+  } @else if (failed() || dto()?.state === 'unavailable') {
+  <div class="team-stats__card team-stats__card--down">
+    <mat-icon aria-hidden="true">cloud_off</mat-icon>
+    <strong>Statistiques indisponibles</strong>
+  </div>
+  } @else if (dto(); as d) { @if (d.state === 'no-championship') {
+  <div class="team-stats__card"><strong>Aucun championnat suivi</strong></div>
+  } @else {
+  <div class="team-stats__blocks">
+    <section class="team-stats__block">
+      <h2 class="team-stats__h">Joueurs</h2>
+      <app-stat-table
+        [tables]="d.players"
+        [leadHeaders]="['Joueur']"
+        [rows]="playerRows"
+        idPrefix="team-players"
+      />
+    </section>
+    <section class="team-stats__block">
+      <h2 class="team-stats__h">Équipes</h2>
+      <app-stat-table
+        [tables]="d.teams"
+        [leadHeaders]="['Équipe']"
+        [rows]="teamRows"
+        idPrefix="team-teams"
+      />
+    </section>
+  </div>
+  } }
+</app-page>
