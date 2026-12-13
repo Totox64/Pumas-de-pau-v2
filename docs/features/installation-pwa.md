@@ -66,13 +66,29 @@ dans les actions de l'en-tête :
   pas une seule fois sur la détection ; un paramètre absent ou inconnu laisse
   la détection décider normalement. Utilisé par l'état `ios-non-installee`
   de `/notifications` (lien direct vers le guide iOS).
-- `etapes` (computed) : lit `STEPS[osChoisi()]` dans `installation.steps.ts`
-  — 4 étapes par OS (titre, texte autoporteur, illustration SVG statique sous
-  `apps/club/public/installation/`, `alt` descriptif), servies hors bundle
-  (DT-022) et mises en cache par le service worker (DT-014). 8 SVG d'étapes
-  (`android-1-menu` … `android-4-accueil`, `ios-1-partager` …
-  `ios-4-accueil`) plus `pumas-icone.svg` pour l'encart « déjà installée »
-  (9 SVG au total).
+- `etapes` (computed) : appelle `stepsFor(osChoisi(), variante)` dans
+  `installation.steps.ts` — 4 étapes par OS (titre, texte autoporteur,
+  illustration SVG statique sous `apps/club/public/installation/`, `alt`
+  descriptif), servies hors bundle (DT-022) et mises en cache par le service
+  worker (DT-014). 10 SVG d'étapes (`android-1-menu` … `android-4-accueil` ;
+  côté iPhone `ios-1-safari-27`, `ios-1-safari-26`, `ios-1-partager`, puis
+  `ios-2-…` à `ios-4-accueil`) plus `pumas-icone.svg` pour l'encart « déjà
+  installée » (11 SVG au total).
+- **Étape 1 du guide iPhone selon Safari** : la variante est calculée une
+  seule fois au montage par `detectIosGuideVariant(plateforme, userAgent)`
+  (`core/pwa/ios-guide-variant.ts`, type `IosGuideVariant`, User-Agent fourni
+  par le jeton DI `USER_AGENT`, substituable en test). Elle lit la version
+  majeure de Safari dans `Version/<n>` du User-Agent (la version d'iOS
+  annoncée y est figée depuis Safari 26) : `'27'` pour 27 et plus (bouton
+  « Menu de la page » à gauche de l'adresse), `'26'` pour 26 (bouton ⋯ de la
+  barre du bas), `'18'` pour 18 et avant (bouton Partager de la barre du bas,
+  `ios-1-partager.svg`). Hors iOS (guide iPhone choisi depuis Android ou un
+  ordinateur) ou sans `Version/` lisible (Chrome, Firefox, navigateur intégré
+  sur iOS), la variante est `'27'`. Heuristique d'affichage, jamais un droit
+  (DT-006). Les variantes `'27'` et `'26'` ajoutent au texte de l'étape 1 de
+  toucher directement Partager s'il est déjà visible (onglets « En bas » ou
+  « En haut »). `STEPS.android` et `STEPS.ios[variante]` : seule l'étape 1
+  diffère, les étapes 2 à 4 sont partagées ; le guide Android est inchangé.
 - `natifPropose` (computed) : Android **et** `promptDisponible()` **et**
   aucun résultat encore obtenu — affiche l'encart natif avec le bouton
   « Installer maintenant » (`installer()` → `demanderInstallation()`). Jamais
@@ -107,7 +123,10 @@ contenu des guides (`STEPS`, resté dans `installation.steps.ts`).
   (un parent doit pouvoir installer l'app avant d'en avoir un).
 - **Ajouter/mettre à jour une étape de guide** : éditer `STEPS` dans
   `installation.steps.ts` (titre, texte, `image`, `alt`) et déposer le SVG
-  correspondant dans `apps/club/public/installation/`.
+  correspondant dans `apps/club/public/installation/`. Pour l'étape 1 de
+  l'iPhone, modifier l'entrée de la variante concernée dans `STEPS.ios` ; pour
+  une nouvelle variante de Safari, étendre `IosGuideVariant` et la règle de
+  `detectIosGuideVariant`.
 - **Lien profond vers un guide** : `/installation?os=ios` ou `?os=android`
   présélectionne le guide correspondant (priorité sur la détection de
   plateforme) ; toute autre valeur, ou l'absence du paramètre, laisse la
@@ -128,12 +147,20 @@ contenu des guides (`STEPS`, resté dans `installation.steps.ts`).
   contournable côté app).
 - Illustrations statiques (pas de captures d'écran réelles), à mettre à jour
   si les menus des navigateurs ciblés changent significativement.
+- Pas de sélecteur manuel de version d'iOS ni d'illustration propre à l'iPad
+  (il reçoit la variante de sa version de Safari).
+- À confirmer sur iPhone (iOS 27 et iOS 26) avant mise en production, faute
+  d'appareil lors du développement ; chaque point se corrige par un texte ou
+  un SVG : dessin et place du bouton « Menu de la page » (Safari 27) ; côté du
+  bouton ⋯ (Safari 26) ; « Sur l'écran d'accueil » possiblement derrière « Voir
+  plus » (Safari 27) ; place et libellé de « Ajouter » (Safari 26 et 27) ;
+  libellés français exacts.
 
 ## Références
 - Décision technique :
   [DT-037](../decisions/decisions-techniques.md#dt-037-détection-mobile-et-installation-pwa-côté-client)
-  (détection plateforme, service `beforeinstallprompt`, conditions
-  d'affichage du bouton, repli des badges).
+  (détection plateforme, variante de Safari du guide iPhone, service
+  `beforeinstallprompt`, conditions d'affichage du bouton, repli des badges).
 - Liens DT-037 : DT-006 (autorisation serveur), DT-009 (PWA/mobile-first),
   DT-014 (cache du service worker), DT-022 (budget de bundle), DT-030
   (icônes Material).
@@ -141,6 +168,8 @@ contenu des guides (`STEPS`, resté dans `installation.steps.ts`).
   `apps/club/src/app/core/pwa/installation.service.ts`,
   `apps/club/src/app/core/pwa/installation-guide.ts` (type `Os`, `isOs`,
   `APP_ICON`, partagés avec `/notifications`),
+  `apps/club/src/app/core/pwa/ios-guide-variant.ts` (`IosGuideVariant`,
+  `detectIosGuideVariant`, `USER_AGENT`),
   `apps/club/src/app/pages/installation/` (`installation.ts`, `.html`, `.scss`,
   `installation.steps.ts`), `apps/club/public/installation/*.svg`,
   `apps/club/src/app/app.ts` / `app.html` / `app.scss` (bouton du shell),
@@ -150,4 +179,4 @@ contenu des guides (`STEPS`, resté dans `installation.steps.ts`).
   [`mise-a-jour-pwa.md`](mise-a-jour-pwa.md) pour la mise à jour de la PWA.
 
 ## Dernière mise à jour
-2026-11-01
+2026-12-13
