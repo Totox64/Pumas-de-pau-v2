@@ -4,7 +4,7 @@ import type { Plateforme } from './plateforme';
 
 /**
  * Safari layout shown by step 1 of the iPhone guide (DT-037): `'27'` (page
- * menu button left of the address), `'26'` (⋯ button of the bottom bar),
+ * menu button in the address bar), `'26'` (⋯ button of the bottom bar),
  * `'18'` (Share button of the bottom bar, Safari 18 and earlier).
  */
 export type IosGuideVariant = '27' | '26' | '18';

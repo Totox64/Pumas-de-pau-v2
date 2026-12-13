@@ -80,9 +80,9 @@ export const STEPS: {
     '27': [
       {
         title: 'Touchez Partager',
-        text: `Touchez le bouton à gauche de l’adresse, en bas de Safari, puis « Partager ». ${SHARE_ALREADY_VISIBLE}`,
+        text: `Dans la barre d’adresse, en bas de Safari, touchez l’icône à gauche du nom du site, puis « Partager ». ${SHARE_ALREADY_VISIBLE}`,
         image: `${FOLDER}ios-1-safari-27.svg`,
-        alt: 'Page du club dans Safari, bouton Menu de la page à gauche de l’adresse surligné',
+        alt: 'Page du club dans Safari, bouton Menu de la page dans la barre d’adresse surligné',
       },
       ...IOS_FOLLOWING_STEPS,
     ],

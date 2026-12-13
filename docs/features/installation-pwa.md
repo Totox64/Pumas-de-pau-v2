@@ -80,7 +80,7 @@ dans les actions de l'en-tête :
   par le jeton DI `USER_AGENT`, substituable en test). Elle lit la version
   majeure de Safari dans `Version/<n>` du User-Agent (la version d'iOS
   annoncée y est figée depuis Safari 26) : `'27'` pour 27 et plus (bouton
-  « Menu de la page » à gauche de l'adresse), `'26'` pour 26 (bouton ⋯ de la
+  « Menu de la page » dans la barre d'adresse), `'26'` pour 26 (bouton ⋯ de la
   barre du bas), `'18'` pour 18 et avant (bouton Partager de la barre du bas,
   `ios-1-partager.svg`). Hors iOS (guide iPhone choisi depuis Android ou un
   ordinateur) ou sans `Version/` lisible (Chrome, Firefox, navigateur intégré

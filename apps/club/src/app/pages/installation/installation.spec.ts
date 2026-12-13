@@ -14,6 +14,13 @@ import {
   type ResultatInstallation,
 } from '../../core/pwa/installation.service';
 import { USER_AGENT } from '../../core/pwa/ios-guide-variant';
+import {
+  UA_ANDROID_WEBVIEW,
+  UA_CHROME_IOS,
+  UA_SAFARI_17,
+  UA_SAFARI_26,
+  UA_SAFARI_27,
+} from '../../core/pwa/testing';
 import { Installation } from './installation';
 
 /** `InstallationService` double: signals driven by each test. */
@@ -283,18 +290,8 @@ describe('Installation — double tap avant résolution', () => {
   });
 });
 
-const IPHONE_PREFIX =
-  'Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko)';
-const UA_SAFARI_27 = `${IPHONE_PREFIX} Version/27.0 Mobile/15E148 Safari/604.1`;
-const UA_SAFARI_26 = `${IPHONE_PREFIX} Version/26.1 Mobile/15E148 Safari/604.1`;
-const UA_SAFARI_17 =
-  'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1';
-const UA_CHROME_IOS = `${IPHONE_PREFIX} CriOS/131.0.6778.73 Mobile/15E148 Safari/604.1`;
-const UA_ANDROID_WEBVIEW =
-  'Mozilla/5.0 (Linux; Android 14; Pixel 8 Build/AP1A; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/126.0.0.0 Mobile Safari/537.36';
-
 const TEXT_27 =
-  'Touchez le bouton à gauche de l’adresse, en bas de Safari, puis « Partager ». Si le carré avec une flèche vers le haut est déjà visible dans la barre, touchez-le directement.';
+  'Dans la barre d’adresse, en bas de Safari, touchez l’icône à gauche du nom du site, puis « Partager ». Si le carré avec une flèche vers le haut est déjà visible dans la barre, touchez-le directement.';
 const TEXT_26 =
   'Touchez ⋯ dans la barre du bas de Safari, puis « Partager ». Si le carré avec une flèche vers le haut est déjà visible dans la barre, touchez-le directement.';
 const TEXT_18 =

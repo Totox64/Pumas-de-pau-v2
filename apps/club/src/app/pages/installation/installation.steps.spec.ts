@@ -61,12 +61,12 @@ describe('Étapes d’installation — contenu et illustrations', () => {
     }
   });
 
-  it('étape 1 de la variante 27 : bouton à gauche de l’adresse', () => {
+  it('étape 1 de la variante 27 : icône Menu de la page dans la barre d’adresse', () => {
     expect(STEPS.ios['27'][0]).toEqual({
       title: 'Touchez Partager',
-      text: `Touchez le bouton à gauche de l’adresse, en bas de Safari, puis « Partager ».${ALSO_VISIBLE}`,
+      text: `Dans la barre d’adresse, en bas de Safari, touchez l’icône à gauche du nom du site, puis « Partager ».${ALSO_VISIBLE}`,
       image: '/installation/ios-1-safari-27.svg',
-      alt: 'Page du club dans Safari, bouton Menu de la page à gauche de l’adresse surligné',
+      alt: 'Page du club dans Safari, bouton Menu de la page dans la barre d’adresse surligné',
     });
   });
 
