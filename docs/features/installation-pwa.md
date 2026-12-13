@@ -59,14 +59,14 @@ Route publique (`app.routes.ts`), lazy-loadée, titre « Installer
 l'application ». Composant `Installation`, en-tête `app-page` (DT-041, voir
 [`theme-club.md`](theme-club.md)) : sur-titre « Application », bascule d'OS
 dans les actions de l'en-tête :
-- `osChoisi` (`linkedSignal`) : suit `plateforme()` (iOS si détecté, Android
+- `chosenOs` (`linkedSignal`) : suit `plateforme()` (iOS si détecté, Android
   sinon), modifiable par un sélecteur (`mat-button-toggle-group`, options
   Android / iPhone-iPad). À la construction, une présélection par lien
   profond `?os=ios`/`?os=android` (garde `isOs`, voir ci-dessous) prend le
   pas une seule fois sur la détection ; un paramètre absent ou inconnu laisse
   la détection décider normalement. Utilisé par l'état `ios-non-installee`
   de `/notifications` (lien direct vers le guide iOS).
-- `etapes` (computed) : appelle `stepsFor(osChoisi(), variante)` dans
+- `steps` (computed) : appelle `stepsFor(chosenOs(), iosVariant)` dans
   `installation.steps.ts` — 4 étapes par OS (titre, texte autoporteur,
   illustration SVG statique sous `apps/club/public/installation/`, `alt`
   descriptif), servies hors bundle (DT-022) et mises en cache par le service
@@ -89,9 +89,9 @@ dans les actions de l'en-tête :
   toucher directement Partager s'il est déjà visible (onglets « En bas » ou
   « En haut »). `STEPS.android` et `STEPS.ios[variante]` : seule l'étape 1
   diffère, les étapes 2 à 4 sont partagées ; le guide Android est inchangé.
-- `natifPropose` (computed) : Android **et** `promptDisponible()` **et**
+- `nativeOffered` (computed) : Android **et** `promptDisponible()` **et**
   aucun résultat encore obtenu — affiche l'encart natif avec le bouton
-  « Installer maintenant » (`installer()` → `demanderInstallation()`). Jamais
+  « Installer maintenant » (`install()` → `demanderInstallation()`). Jamais
   affiché sur le guide iOS (pas de `beforeinstallprompt` sur Safari).
 - Retour après la boîte native : message de confirmation sur acceptation,
   message d'aide (suivre le guide ou recharger) sur refus. Ces retours sont

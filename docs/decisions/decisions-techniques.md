@@ -640,7 +640,7 @@ courant**, pas l'historique du raisonnement.
   pre-commit posé par `pnpm install` (`prepare`) ; `pnpm format` / `format:check`.
 
 ### [DT-037] Détection mobile et installation PWA côté client
-- 2026-09-23 · actée · liens : DT-006, DT-009, DT-014, DT-022, DT-030 · arbitrage humain
+- 2026-09-23 · actée (révisée 2026-12-13) · liens : DT-006, DT-009, DT-014, DT-022, DT-030 · arbitrage humain
 - **Décision** : l'OS mobile est déduit côté client (User-Agent Android / iOS, plus
   `MacIntel` tactile pour l'iPad en mode bureau) ; un service racine
   (`apps/club/src/app/core/pwa/`) retient `beforeinstallprompt` et expose plateforme, mode
