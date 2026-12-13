@@ -16,7 +16,7 @@ import {
 } from '../../core/pwa/installation.service';
 import { isOs, APP_ICON, type Os } from '../../core/pwa/installation-guide';
 import { Page } from '../../shared/page/page';
-import { STEPS } from './installation.steps';
+import { stepsFor } from './installation.steps';
 
 /**
  * Feedback displayed then announced after the native dialog. Announced via
@@ -63,7 +63,7 @@ export class Installation {
   /** Outcome of the last `demanderInstallation()`; `null` until one is launched. */
   protected readonly result = signal<ResultatInstallation | null>(null);
 
-  protected readonly steps = computed(() => STEPS[this.chosenOs()]);
+  protected readonly steps = computed(() => stepsFor(this.chosenOs(), '18'));
 
   /** Native panel: Android only, prompt held and not yet consumed. */
   protected readonly nativeOffered = computed(
