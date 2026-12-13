@@ -15,8 +15,12 @@ import {
   type ResultatInstallation,
 } from '../../core/pwa/installation.service';
 import { isOs, APP_ICON, type Os } from '../../core/pwa/installation-guide';
+import {
+  detectIosGuideVariant,
+  USER_AGENT,
+} from '../../core/pwa/ios-guide-variant';
 import { Page } from '../../shared/page/page';
-import { STEPS } from './installation.steps';
+import { stepsFor } from './installation.steps';
 
 /**
  * Feedback displayed then announced after the native dialog. Announced via
@@ -35,7 +39,8 @@ const FEEDBACK_MESSAGES = {
  * now" button when Chrome/Edge Android has emitted `beforeinstallprompt`, an
  * "already installed" panel in standalone mode. `?os=ios`/`?os=android` (deep
  * link from /notifications) preselects the guide, without changing this
- * behaviour when the parameter is absent or unknown.
+ * behaviour when the parameter is absent or unknown. Step 1 of the iOS guide
+ * follows the Safari version, read once at mount (`detectIosGuideVariant`).
  * Lazy chunk: the Material imports below do not weigh on the initial bundle
  * (DT-022).
  */
@@ -63,7 +68,15 @@ export class Installation {
   /** Outcome of the last `demanderInstallation()`; `null` until one is launched. */
   protected readonly result = signal<ResultatInstallation | null>(null);
 
-  protected readonly steps = computed(() => STEPS[this.chosenOs()]);
+  /** Safari layout for step 1 of the iOS guide (DT-037). */
+  private readonly iosVariant = detectIosGuideVariant(
+    this.installation.plateforme(),
+    inject(USER_AGENT),
+  );
+
+  protected readonly steps = computed(() =>
+    stepsFor(this.chosenOs(), this.iosVariant),
+  );
 
   /** Native panel: Android only, prompt held and not yet consumed. */
   protected readonly nativeOffered = computed(

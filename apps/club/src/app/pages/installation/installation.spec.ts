@@ -13,6 +13,14 @@ import {
   InstallationService,
   type ResultatInstallation,
 } from '../../core/pwa/installation.service';
+import { USER_AGENT } from '../../core/pwa/ios-guide-variant';
+import {
+  UA_ANDROID_WEBVIEW,
+  UA_CHROME_IOS,
+  UA_SAFARI_17,
+  UA_SAFARI_26,
+  UA_SAFARI_27,
+} from '../../core/pwa/testing';
 import { Installation } from './installation';
 
 /** `InstallationService` double: signals driven by each test. */
@@ -31,6 +39,7 @@ interface Options {
   installed?: boolean;
   prompt?: boolean;
   queryParams?: Record<string, string>;
+  userAgent?: string;
 }
 
 async function render({
@@ -38,6 +47,7 @@ async function render({
   installed = false,
   prompt = false,
   queryParams = {},
+  userAgent = '',
 }: Options = {}) {
   const service = new FakeInstallationService();
   service.plateforme.set(platform);
@@ -48,6 +58,7 @@ async function render({
     providers: [
       provideRouter([]),
       provideNoopAnimations(),
+      { provide: USER_AGENT, useValue: userAgent },
       {
         provide: InstallationService,
         useValue: service as unknown as InstallationService,
@@ -276,6 +287,79 @@ describe('Installation — double tap avant résolution', () => {
       "Installation lancée, l'icône apparaît sur votre écran d'accueil.",
       'polite',
     );
+  });
+});
+
+const TEXT_27 =
+  'Dans la barre d’adresse, en bas de Safari, touchez l’icône à gauche du nom du site, puis « Partager ». Si le carré avec une flèche vers le haut est déjà visible dans la barre, touchez-le directement.';
+const TEXT_26 =
+  'Touchez ⋯ dans la barre du bas de Safari, puis « Partager ». Si le carré avec une flèche vers le haut est déjà visible dans la barre, touchez-le directement.';
+const TEXT_18 =
+  'Le carré avec une flèche vers le haut, dans la barre du bas de Safari.';
+
+function firstStep(fixture: ComponentFixture<Installation>) {
+  return {
+    count: qa(fixture, '[data-testid="steps"] li').length,
+    text: q(fixture, '.inst__step-text')?.textContent?.trim(),
+    image: q<HTMLImageElement>(fixture, '.inst__illustration')?.getAttribute(
+      'src',
+    ),
+  };
+}
+
+describe('Installation — étape 1 iOS selon la version de Safari', () => {
+  it.each([
+    ['27', UA_SAFARI_27, TEXT_27, '/installation/ios-1-safari-27.svg'],
+    ['26', UA_SAFARI_26, TEXT_26, '/installation/ios-1-safari-26.svg'],
+    ['17', UA_SAFARI_17, TEXT_18, '/installation/ios-1-partager.svg'],
+  ])(
+    'Safari %s sur iPhone : texte et illustration de sa variante, 4 étapes',
+    async (_version, userAgent, text, image) => {
+      const { fixture } = await render({ platform: 'ios', userAgent });
+      expect(firstStep(fixture)).toEqual({ count: 4, text, image });
+    },
+  );
+
+  it('iPhone sans Version/ (Chrome) : variante 27', async () => {
+    const { fixture } = await render({
+      platform: 'ios',
+      userAgent: UA_CHROME_IOS,
+    });
+    expect(firstStep(fixture).image).toBe('/installation/ios-1-safari-27.svg');
+  });
+
+  it('Android puis « iPhone / iPad » choisi : variante 27', async () => {
+    const { fixture } = await render({
+      platform: 'android',
+      userAgent: UA_ANDROID_WEBVIEW,
+    });
+    q<HTMLButtonElement>(fixture, '[data-testid="os-ios"] button')?.click();
+    fixture.detectChanges();
+    expect(firstStep(fixture)).toEqual({
+      count: 4,
+      text: TEXT_27,
+      image: '/installation/ios-1-safari-27.svg',
+    });
+  });
+
+  it('ordinateur avec ?os=ios : variante 27', async () => {
+    const { fixture } = await render({
+      platform: 'autre',
+      queryParams: { os: 'ios' },
+    });
+    expect(firstStep(fixture).image).toBe('/installation/ios-1-safari-27.svg');
+  });
+
+  it('le guide Android reste inchangé', async () => {
+    const { fixture } = await render({
+      platform: 'android',
+      userAgent: UA_ANDROID_WEBVIEW,
+    });
+    expect(firstStep(fixture)).toEqual({
+      count: 4,
+      text: 'Touchez ⋮ en haut à droite de Chrome.',
+      image: '/installation/android-1-menu.svg',
+    });
   });
 });
 
