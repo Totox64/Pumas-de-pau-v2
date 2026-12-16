@@ -202,7 +202,10 @@ Procédure réalisée le 2026-10-24.
 ## Périmètre & limites connues
 - **Accueil de la vitrine** : la section « Actualités » (`NewsSection`,
   `apps/web/src/app/pages/home/`) appelle `SocialPostsApi.latest(3)`. Le plus
-  récent est mis en avant, les deux autres sont des cartes ; chaque post
+  récent des trois qui a au moins une image est mis en avant (à défaut, le plus
+  récent ; `pickFeatured`, `featured-post.ts`), les deux autres sont des cartes
+  dans l'ordre reçu, aucun post n'étant retiré. Les repartages d'une autre Page
+  arrivent sans image : cette règle évite de les mettre en avant. Chaque post
   affiche sa date (fuseau du club), sa première image si elle existe (sinon un
   extrait du texte), son titre et un lien par réseau, le lien principal étant le
   premier de `links`. Les images portent `referrerpolicy="no-referrer"`. Pendant
@@ -252,4 +255,4 @@ Procédure réalisée le 2026-10-24.
   DT-002, DT-006, DT-011, DT-027, [DF-014](../decisions/decisions-fonctionnelles.md#df-014-accueil-de-la-vitrine--quatre-zones-agenda-public-sur-sept-jours) ; point ouvert PO-T2 (résolu par DT-049).
 
 ## Dernière mise à jour
-2026-11-12
+2026-12-16
