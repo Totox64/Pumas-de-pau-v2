@@ -96,6 +96,8 @@ const REPORT: ExpenseReportDetailDto = {
   payeeUserId: 'darrigrand',
   payeeName: 'Marc Darrigrand',
   createdByName: 'Laurent Etcheverry',
+  createdById: 'u1',
+  purpose: null,
   createdAt: '2026-11-23T08:00:00.000Z',
   totalCents: 1740,
   state: 'unpaid',

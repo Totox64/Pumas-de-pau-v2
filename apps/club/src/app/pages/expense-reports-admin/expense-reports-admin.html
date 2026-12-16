@@ -51,6 +51,7 @@
         @for (team of teams(); track team.id) {
         <mat-option [value]="team.id">{{ team.name }}</mat-option>
         }
+        <mat-option [value]="clubFilter">Club</mat-option>
       </mat-select>
     </mat-form-field>
     <span class="expense-reports-admin__count" role="status"
@@ -128,7 +129,7 @@
       <tr>
         <th>Date</th>
         <th>Équipe</th>
-        <th>Lieu</th>
+        <th>Lieu ou motif</th>
         <th>À rembourser</th>
         <th>Déposant</th>
         <th class="expense-reports-admin__num">Total</th>
@@ -145,23 +146,23 @@
         <td
           #teamText
           class="expense-reports-admin__team-name"
-          [matTooltip]="row.report.teamName"
+          [matTooltip]="row.teamName"
           [matTooltipDisabled]="!cutTexts().has(teamText)"
           matTooltipTouchGestures="off"
         >
-          {{ row.report.teamName }}
+          {{ row.teamName }}
         </td>
         <td>
           <button
             #placeText
             type="button"
             class="expense-reports-admin__place"
-            [matTooltip]="row.report.place"
+            [matTooltip]="row.placeOrPurpose"
             [matTooltipDisabled]="!cutTexts().has(placeText)"
             matTooltipTouchGestures="off"
             (click)="open(row.report)"
           >
-            {{ row.report.place }}
+            {{ row.placeOrPurpose }}
           </button>
         </td>
         <td

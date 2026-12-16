@@ -15,6 +15,7 @@ import { MatTooltip } from '@angular/material/tooltip';
 import { filter, map, type Subscription } from 'rxjs';
 import {
   expenseReportLabel,
+  expenseTeamName,
   formatEuros,
   type ExpenseReportDetailDto,
   type ExpenseReportDto,
@@ -28,6 +29,7 @@ import { ExpenseStatePill } from '../../shared/expense-reports/expense-state';
 import {
   formatDay,
   formatShortDay,
+  placeOrPurpose,
 } from '../../shared/expense-reports/expense-display';
 import { TicketCount } from '../../shared/expense-reports/ticket-count';
 import { Page } from '../../shared/page/page';
@@ -66,6 +68,8 @@ export class ExpenseReports {
     (this.response()?.reports ?? []).map((r) => ({
       report: r,
       label: expenseReportLabel(r),
+      teamName: expenseTeamName(r),
+      placeOrPurpose: placeOrPurpose(r),
       day: formatDay(r.tripDate),
       shortDay: formatShortDay(r.tripDate),
       total: formatEuros(r.totalCents),

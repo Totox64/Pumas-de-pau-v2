@@ -1,9 +1,16 @@
-import { CLUB_TIME_ZONE } from '@pumas/shared-contracts';
+import {
+  CLUB_TIME_ZONE,
+  expenseTeamName,
+  isClubReport,
+} from '@pumas/shared-contracts';
 import type {
   ExpenseMatchRefDto,
   ExpenseReportDto,
   ExpenseState,
 } from '@pumas/shared-contracts';
+
+/** Label of the Club entry of the form's team field. */
+export const CLUB_OPTION_LABEL = 'Club (hors équipe)';
 
 export const EXPENSE_STATE_LABELS: Readonly<Record<ExpenseState, string>> = {
   unpaid: 'Non payé',
@@ -73,7 +80,14 @@ export function matchLabel(r: ExpenseReportDto): string {
   if (r.match === null) return '—';
   const day = formatShortDay(r.match.startsAt).toLowerCase();
   const where = r.match.location ? `${r.match.location}, ${day}` : day;
-  return `${r.teamName} · ${where}`;
+  return `${expenseTeamName(r)} · ${where}`;
+}
+
+/** Club report: its purpose; team report: its place. */
+export function placeOrPurpose(
+  r: Pick<ExpenseReportDto, 'teamId' | 'place' | 'purpose'>,
+): string {
+  return (isClubReport(r) ? r.purpose : r.place) ?? '';
 }
 
 export function ticketCountLabel(n: number): string {

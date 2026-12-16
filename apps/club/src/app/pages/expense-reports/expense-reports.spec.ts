@@ -29,6 +29,8 @@ const NOTE = (n: Partial<ExpenseReportDto>): ExpenseReportDto => ({
   payeeUserId: 'me',
   payeeName: 'Laurent Etcheverry',
   createdByName: 'Laurent Etcheverry',
+  createdById: 'u1',
+  purpose: null,
   createdAt: '2026-11-23T08:00:00.000Z',
   totalCents: 17630,
   state: 'unpaid',
@@ -146,7 +148,7 @@ describe('Notes de frais (page du coach)', () => {
     ).toEqual([
       'Date',
       'Équipe',
-      'Lieu',
+      'Lieu ou motif',
       'À rembourser',
       'Total',
       'Tickets',
@@ -201,6 +203,35 @@ describe('Notes de frais (page du coach)', () => {
     const [team, place] = firstRowTips('expense-reports__place');
     expect([team.disabled, place.disabled]).toEqual([true, false]);
     expect(place.message).toBe('Stade municipal, Oloron-Sainte-Marie');
+  });
+
+  const CLUB_NOTE = NOTE({
+    id: 'rc',
+    teamId: null,
+    teamName: null,
+    place: null,
+    purpose: 'Formation arbitre N1',
+  });
+
+  it('une note Club : « Club » en équipe, le motif en lieu', () => {
+    const { el } = setup({
+      flush: { ...RESPONSE, reports: [CLUB_NOTE] },
+    });
+    const cells = [...el.querySelectorAll('tbody tr td')].map((td) =>
+      td.textContent?.replace(/\s+/g, ' ').trim(),
+    );
+    expect(cells[1]).toBe('Club');
+    expect(cells[2]).toBe('Formation arbitre N1');
+  });
+
+  it('en compact, une note Club est titrée « Club · motif »', () => {
+    const { el } = setup({
+      compact: true,
+      flush: { ...RESPONSE, reports: [CLUB_NOTE] },
+    });
+    expect(
+      el.querySelector('.expense-reports__card-title')?.textContent?.trim(),
+    ).toBe('Club · Formation arbitre N1');
   });
 
   it('en compact, une carte par note', () => {

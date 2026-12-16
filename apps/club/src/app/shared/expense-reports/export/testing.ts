@@ -18,6 +18,8 @@ export const MOCKUP_REPORT: ExpenseReportDetailDto = {
   payeeUserId: 'u1',
   payeeName: 'Laurent Etcheverry',
   createdByName: 'Laurent Etcheverry',
+  createdById: 'u1',
+  purpose: null,
   createdAt: '2026-11-23T08:00:00.000Z',
   totalCents: 17630,
   state: 'paid',
