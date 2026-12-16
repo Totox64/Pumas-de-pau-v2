@@ -28,6 +28,18 @@ describe('expenseArchiveEntries', () => {
     expect(entries[`${BASE}_ticket-2.pdf`]).toBe(TICKETS[1].bytes);
   });
 
+  it('une note Club : « Club » à la place de l’équipe', () => {
+    const club = { ...MOCKUP_REPORT, teamId: null, teamName: null };
+    const entries = expenseArchiveEntries(club, PDF, TICKETS.slice(0, 1));
+    expect(Object.keys(entries)).toEqual([
+      '2026-11-22_Club_Etcheverry-Laurent_note.pdf',
+      '2026-11-22_Club_Etcheverry-Laurent_ticket-1.jpg',
+    ]);
+    expect(buildExpenseArchive(club, PDF, TICKETS.slice(0, 1)).fileName).toBe(
+      '2026-11-22_Club_Etcheverry-Laurent.zip',
+    );
+  });
+
   it('aucun nom ne contient de chemin, même avec une équipe « U15/U18 »', () => {
     const entries = expenseArchiveEntries(
       { ...MOCKUP_REPORT, teamName: 'U15/U18', payeeName: 'Jean\\de La Tour' },

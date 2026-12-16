@@ -7,9 +7,11 @@ import {
   expenseTypeTotals,
   formatAmount,
   formatEuros,
+  isClubReport,
   type ExpenseReportDetailDto,
 } from '@pumas/shared-contracts';
 import {
+  CLUB_OPTION_LABEL,
   EXPENSE_STATE_LABELS,
   formatDay,
   formatInstantDay,
@@ -44,29 +46,51 @@ export function expensePdfModel(
   const paid = report.state === 'paid';
   const byType = expenseTypeTotals(report.lines);
   const total = expenseTotal(report.lines);
+  const club = isClubReport(report);
+  const payee = { label: 'Personne à rembourser', value: report.payeeName };
+  const filed = {
+    label: 'Déposée',
+    value: `par ${report.createdByName}, le ${formatInstantDay(report.createdAt)}`,
+  };
+  const payment = {
+    label: 'Paiement',
+    value:
+      paid && report.paidOn !== null
+        ? `Payée le ${formatDay(report.paidOn)}`
+        : 'Non payée',
+  };
+  const tickets = {
+    label: 'Tickets joints',
+    value: String(report.tickets.length),
+  };
+  const fields = club
+    ? [
+        payee,
+        { label: 'Motif', value: report.purpose ?? '' },
+        filed,
+        ...(report.place === null
+          ? []
+          : [{ label: 'Lieu', value: report.place }]),
+        payment,
+        tickets,
+      ]
+    : [
+        payee,
+        { label: 'Lieu', value: report.place ?? '' },
+        filed,
+        { label: 'Match', value: matchLabel(report) },
+        payment,
+        tickets,
+      ];
   return {
     exportedOn: formatDay(exportedOn),
-    title: expenseReportLabel(report),
+    title: club
+      ? `${CLUB_OPTION_LABEL} · ${report.purpose}`
+      : expenseReportLabel(report),
     date: formatLongDay(report.tripDate),
     stateLabel: EXPENSE_STATE_LABELS[report.state],
     paid,
-    fields: [
-      { label: 'Personne à rembourser', value: report.payeeName },
-      { label: 'Lieu', value: report.place },
-      {
-        label: 'Déposée',
-        value: `par ${report.createdByName}, le ${formatInstantDay(report.createdAt)}`,
-      },
-      { label: 'Match', value: matchLabel(report) },
-      {
-        label: 'Paiement',
-        value:
-          paid && report.paidOn !== null
-            ? `Payée le ${formatDay(report.paidOn)}`
-            : 'Non payée',
-      },
-      { label: 'Tickets joints', value: String(report.tickets.length) },
-    ],
+    fields,
     rows: report.lines.map((line, i) => ({
       n: String(i + 1),
       type: expenseLineLabel(line),

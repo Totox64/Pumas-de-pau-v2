@@ -8,6 +8,15 @@ const UNPAID = {
   paidByName: null,
 } as const;
 
+const CLUB = {
+  ...MOCKUP_REPORT,
+  teamId: null,
+  teamName: null,
+  place: null,
+  match: null,
+  purpose: 'Formation arbitre N1',
+} as const;
+
 describe('expensePdfModel', () => {
   it('reprend l’en-tête, le titre, la date et l’état de la note', () => {
     const model = expensePdfModel(MOCKUP_REPORT, '2026-11-30');
@@ -81,5 +90,28 @@ describe('expensePdfModel', () => {
     ]);
     expect(model.grandTotal).toBe('176,30');
     expect(model.totalLabel).toBe('176,30\u00a0€');
+  });
+
+  it('une note Club : titre Club, champs sans match, lieu seulement si saisi', () => {
+    const model = expensePdfModel(CLUB, '2026-11-30');
+    expect(model.title).toBe('Club (hors équipe) · Formation arbitre N1');
+    expect(model.date).toBe('Dimanche 22 novembre 2026');
+    expect(model.fields.map((f) => f.label)).toEqual([
+      'Personne à rembourser',
+      'Motif',
+      'Déposée',
+      'Paiement',
+      'Tickets joints',
+    ]);
+    expect(model.fields[1].value).toBe('Formation arbitre N1');
+    const withPlace = expensePdfModel({ ...CLUB, place: 'Pau' }, '2026-11-30');
+    expect(withPlace.fields.map((f) => f.label)).toEqual([
+      'Personne à rembourser',
+      'Motif',
+      'Déposée',
+      'Lieu',
+      'Paiement',
+      'Tickets joints',
+    ]);
   });
 });

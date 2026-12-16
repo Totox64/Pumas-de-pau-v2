@@ -23,6 +23,23 @@ describe('renderExpenseReportPdf', () => {
     expect(pdf.pageCount).toBe(1);
   });
 
+  it('rend une note Club à cinq champs', () => {
+    const club = {
+      ...MOCKUP_REPORT,
+      teamId: null,
+      teamName: null,
+      place: null,
+      match: null,
+      purpose: 'Formation arbitre N1',
+    };
+    const pdf = renderExpenseReportPdf(
+      expensePdfModel(club, '2026-11-30'),
+      fonts,
+    );
+    expect(head(pdf.bytes)).toBe('%PDF-');
+    expect(pdf.pageCount).toBe(1);
+  });
+
   it('50 dépenses à longs commentaires passent sur plusieurs pages', () => {
     const line: ExpenseLineDto = {
       type: 'other',
