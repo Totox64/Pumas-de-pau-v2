@@ -140,9 +140,7 @@ describe('Notes de frais (page du coach)', () => {
   it('liste les notes en tableau', () => {
     const { el } = setup();
     const table = el.querySelector('table');
-    expect(table?.getAttribute('aria-label')).toBe(
-      'Notes de frais de mes équipes',
-    );
+    expect(table?.getAttribute('aria-label')).toBe('Mes notes de frais');
     expect(
       [...el.querySelectorAll('th')].map((th) => th.textContent?.trim()),
     ).toEqual([

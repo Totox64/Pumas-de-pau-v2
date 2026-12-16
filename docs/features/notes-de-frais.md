@@ -290,7 +290,7 @@ confidentialité de la vitrine, voir [`vitrine.md`](vitrine.md)).
   tickets (photo ou PDF). L'enregistrement envoie la note, puis ses tickets un
   par un : si un ticket échoue, la note reste enregistrée et le formulaire
   reste ouvert pour réessayer.
-- **Détail d'une note Club** : titre « Club (hors équipe) · motif », champ
+- **Détail d'une note Club** : titre « Club · motif », champ
   « Motif », « Lieu » seulement s'il est saisi, pas de « Match ».
 - **Ouvrir un ticket** : depuis le détail, dans un nouvel onglet.
 - **Détail** : tant qu'un paiement, un retour à non payé ou un export lancé
