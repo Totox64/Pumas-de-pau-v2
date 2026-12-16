@@ -241,25 +241,41 @@ sa seule ligne par équipe jouée, un parent les lignes de ses enfants joueurs.
   répondre » est sur l'onglet Détail ; celle d'Officiels n'est que pour
   l'`officiel-admin` quand le volet est à valider.
 - **Réponses en tête de Détail** (`event-detail-replies.ts`, conteneur ;
-  `event-replies.ts`, projection pure ; `shared/reply/reply-block.ts`, bloc
-  présentatif), avant date, horaires, rendez-vous, lieu et notes. Un seul modèle
-  de bloc pour les présences et les officiels : titre, badge de statut à droite,
-  boutons « Présent » / « Absent » (la réponse courante pleine avec une coche,
-  l'autre en contour) et une ligne « Modifiable jusqu’au début du match. » (ou
-  « … de l’entraînement. »). Une fois la réponse impossible (`canAnswer` faux), le
-  badge seul reste, sans boutons ni phrase. Titres : « Ma présence » (le lecteur
-  est invité), « Présence de {prénom} » (un bloc par enfant sans accès dont il
-  répond ; `answers[].childFirstName`), puis « Mon officiat » en dernier (voir
-  [`officiels.md`](officiels.md)). Un bloc n'apparaît que s'il y a une réponse à
-  donner ou une réponse existante ; une réponse saisie par le coach s'affiche dans
-  le badge et reste modifiable avant le début. Une réponse met à jour pastilles et
-  badges, l'onglet Présences s'il est déjà ouvert (`sync`) et la liste à la
-  fermeture (`changed`). Les refus d'état (`EVENT_STARTED`,
-  `ATTENDANCE_NOT_LAUNCHED`, `NOT_INVITED`, `attendance-refusals.ts` partagé avec
-  l'onglet Présences) s'affichent en bandeau en tête de Détail, la fenêtre relit
-  l'évènement et recharge les onglets ouverts ; une erreur inconnue donne un
-  snack. Les badges (fenêtre, liste, vue mois) partagent les icônes `schedule`
-  (À répondre), `check` (Présent) et `close` (Absent). Le badge
+  `event-replies.ts`, projection pure en cartes et `spokenAnswer` ;
+  `shared/reply/reply-block.ts`, `reply-row.ts` et `reply-badge.ts`,
+  présentatifs), avant date, horaires, rendez-vous, lieu et notes. Une carte par
+  type de réponse : la présence, puis « Mon officiat » (voir
+  [`officiels.md`](officiels.md)). Avec une seule personne, la carte la nomme
+  (« Ma présence » pour le lecteur invité, « Présence de {prénom} » pour un
+  enfant sans accès, `answers[].childFirstName`). Avec plusieurs, titre
+  « Présences » et une ligne par personne, « Moi » d'abord puis chaque enfant
+  sans accès dans l'ordre du serveur. Chaque personne a deux boutons séparés
+  « Présent » / « Absent » ; le bouton choisi prend la couleur du statut (vert
+  avec coche, rouge avec croix). Le délai s'affiche une fois à droite du titre,
+  sans point final : « Modifiable jusqu’au début du match » (ou « de
+  l’entraînement »). Sans réponse, une pastille orange « Réponse attendue »
+  précède le nom (ou le titre s'il n'y a qu'une personne). Un clic envoie : le
+  bouton visé se colore aussitôt à la place de la réponse courante de sa ligne,
+  une roue remplace son icône au-delà de 300 ms, toutes les réponses de la
+  fenêtre sont désactivées pendant l'envoi (les autres lignes gardent leur
+  réponse colorée), et recliquer la réponse courante n'envoie rien. Une fois la
+  réponse enregistrée, une zone de statut invisible annonce la phrase complète
+  au lecteur d'écran (« Présence de Jade : présent enregistré ») sans déplacer
+  le focus. Sur mobile avec plusieurs personnes, le prénom passe au-dessus des
+  boutons ; les prénoms ne sont jamais tronqués. Une fois la réponse impossible
+  (`canAnswer` faux), la pastille de statut existante remplace les boutons, en
+  lecture seule (dans l'en-tête de la carte s'il n'y a qu'une personne, sur la
+  ligne sinon). Une carte ou une ligne n'apparaît que s'il y a une réponse à
+  donner ou une réponse existante ; une réponse saisie par le coach apparaît
+  comme le bouton choisi (puis dans la pastille une fois la ligne fermée) et
+  reste modifiable avant le début. Une réponse met à jour pastilles et badges,
+  l'onglet Présences s'il est déjà ouvert (`sync`) et la liste à la fermeture
+  (`changed`). Les refus d'état (`EVENT_STARTED`, `ATTENDANCE_NOT_LAUNCHED`,
+  `NOT_INVITED`, `attendance-refusals.ts` partagé avec l'onglet Présences)
+  s'affichent en bandeau en tête de Détail (le focus passe sur le bandeau), la
+  fenêtre relit l'évènement et recharge les onglets ouverts ; une erreur
+  inconnue donne un snack. Les badges (fenêtre, liste, vue mois) partagent les
+  icônes `schedule` (À répondre), `check` (Présent) et `close` (Absent). Le badge
   `app-attendance-status` accepte une entrée optionnelle `qualifier`
   (`attendanceStatusLabel(status, qualifier)`) : quand l'événement porte aussi
   un badge d'officiel pour le lecteur (liste, carte du jour de la vue Mois
@@ -374,4 +390,4 @@ manque : les deux comptent) et le lien profond `/evenements?reponse=a-repondre`.
   [`profil.md`](profil.md), [`notifications-push.md`](notifications-push.md).
 
 ## Dernière mise à jour
-2026-12-12
+2026-12-16

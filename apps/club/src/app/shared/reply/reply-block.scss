@@ -17,10 +17,14 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-2);
+  gap: var(--space-1) var(--space-3);
+  min-height: 30px;
 }
 
 .reply__title {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
   margin: 0;
   font-family: var(--font-label);
   font-size: 12px;
@@ -31,37 +35,240 @@
   color: var(--grey-700);
 }
 
-.reply__choices {
+// Deadline and badge stay together on the right of the title.
+.reply__aside {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-1) var(--space-3);
+  margin-left: auto;
+}
+
+.reply__until {
+  font-size: 12.5px;
+  color: var(--grey-700);
+}
+
+.reply__rows {
+  display: flex;
+  flex-direction: column;
+}
+
+.reply__row {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-2);
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
 }
 
-.reply__choice {
-  flex: 1 1 140px;
-  min-height: 44px;
-}
-
-// The current answer: black filled button with a white label.
-.reply__choice--on {
-  --mat-button-filled-container-color: var(--black);
-  --mat-button-filled-label-text-color: var(--white);
-}
-
-// Three buttons stack full width on narrow screens.
-@media (max-width: 599px) {
-  .reply__choices--three {
-    flex-direction: column;
-
-    .reply__choice {
-      flex: none;
-      width: 100%;
-    }
+.reply__rows--multi .reply__row {
+  padding: var(--space-3) 0;
+  border-top: 1px solid var(--pumas-gold-light);
+  &:first-child {
+    border-top: 0;
+    padding-top: 0;
+  }
+  &:last-child {
+    padding-bottom: 0;
   }
 }
 
-.reply__note {
+.reply__who {
+  flex: 1 1 96px;
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+// A first name is never cut: it wraps.
+.reply__name {
+  overflow-wrap: anywhere;
+}
+
+.reply__dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--pending);
+}
+
+// Two separate buttons, 8 px apart; the chosen one carries the status color.
+.reply__choices {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  gap: var(--space-2);
+}
+.reply__rows--multi .reply__choices {
+  flex: 0 1 336px;
+}
+// Three choices: widths follow the labels, so that none wraps needlessly.
+.reply__choices--stack .reply__choice {
+  flex: 1 1 auto;
+}
+
+.reply__choice {
+  box-sizing: border-box;
+  flex: 1 1 0;
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: 48px;
   margin: 0;
-  font-size: 12.5px;
-  color: var(--grey-700);
+  padding: var(--space-2) var(--space-4);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.25;
+  text-align: center;
+  // A label never overflows its button (enlarged text, narrow screen).
+  overflow-wrap: anywhere;
+  color: var(--ink);
+  background: var(--white);
+  border: 1px solid var(--grey-700);
+  border-radius: var(--radius-card);
+  cursor: pointer;
+  // Immediate press feedback, no tap delay.
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    background-color 150ms ease-out,
+    color 150ms ease-out,
+    border-color 150ms ease-out;
+
+  mat-icon {
+    flex: none;
+    width: 20px;
+    height: 20px;
+    font-size: 20px;
+  }
+  &:hover {
+    background: var(--grey-50);
+  }
+  &:active:not([aria-disabled='true']) {
+    background: var(--grey-200);
+    transition-duration: 0ms;
+  }
+  &:focus-visible {
+    outline: var(--focus-ring);
+    outline-offset: 2px;
+  }
+  &[aria-disabled='true'] {
+    cursor: not-allowed;
+    background: var(--white);
+    color: var(--grey-400);
+    border-color: var(--grey-200);
+    mat-icon {
+      color: var(--grey-400);
+    }
+  }
+}
+// Icon in the status color; the chosen (or sending) button filled with it,
+// locked or not.
+@each $tone, $color in (present: var(--win), absent: var(--loss)) {
+  .reply__choice--#{$tone} {
+    mat-icon {
+      color: $color;
+    }
+    &.reply__choice--on,
+    &.reply__choice--on[aria-disabled='true'],
+    &.reply__choice--on:hover,
+    &.reply__choice--on:active:not([aria-disabled='true']),
+    &.reply__choice--busy[aria-disabled='true'] {
+      color: var(--white);
+      background: $color;
+      border-color: $color;
+      mat-icon {
+        color: var(--white);
+      }
+    }
+  }
+}
+.reply__choice--on {
+  cursor: default;
+}
+.reply__choice--busy[aria-disabled='true'] {
+  cursor: progress;
+}
+
+// The chosen button fills at once; the spinner replaces its icon past 300 ms.
+.reply__mark {
+  position: relative;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  mat-icon,
+  .reply__spin {
+    position: absolute;
+  }
+  mat-icon {
+    animation: reply-fade-out 1ms 300ms both;
+  }
+}
+.reply__spin {
+  width: 18px;
+  height: 18px;
+  box-sizing: border-box;
+  border: 2px solid rgb(255 255 255 / 45%);
+  border-top-color: var(--white);
+  border-radius: 50%;
+  animation:
+    reply-fade-in 1ms 300ms both,
+    reply-spin 800ms linear infinite;
+}
+@keyframes reply-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes reply-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes reply-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .reply__choice {
+    transition: none;
+  }
+  .reply__spin {
+    animation-duration: 1ms, 2400ms;
+  }
+}
+
+// Full-width buttons; with several people, the name goes above its buttons.
+@media (max-width: 599px) {
+  .reply__choice {
+    padding: var(--space-2) var(--space-3);
+  }
+  .reply__rows--multi {
+    .reply__who,
+    .reply__choices {
+      flex: 1 1 100%;
+    }
+  }
+  .reply__choices--stack {
+    flex-direction: column;
+    .reply__choice {
+      flex: none;
+    }
+  }
 }

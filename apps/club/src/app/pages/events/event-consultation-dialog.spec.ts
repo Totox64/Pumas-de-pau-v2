@@ -866,7 +866,7 @@ describe('EventConsultationDialog — réponses en tête de Détail', () => {
     ).toBe('tab-detail');
   });
 
-  it('parent : un bloc « Présence de {prénom} » par enfant', () => {
+  it('parent de deux enfants : une carte « Présences », une ligne par enfant', () => {
     const { el } = setup({
       item: {
         ...MATCH,
@@ -891,15 +891,13 @@ describe('EventConsultationDialog — réponses en tête de Détail', () => {
         officials: null,
       },
     });
-    const blocks = Array.from(el.querySelectorAll('app-reply-block')).map(
-      (b) =>
-        b.textContent?.includes('Présence de Léa')
-          ? 'lea'
-          : b.textContent?.includes('Présence de Tom')
-            ? 'tom'
-            : '?',
-    );
-    expect(blocks).toEqual(['lea', 'tom']);
+    const card = el.querySelector('[data-testid="card-attendance"]') as Element;
+    expect(card.querySelector('h3')?.textContent?.trim()).toBe('Présences');
+    expect(
+      Array.from(card.querySelectorAll('.reply__who')).map((w) =>
+        w.textContent?.trim(),
+      ),
+    ).toEqual(['Léa', 'Tom']);
   });
 
   it('lecteur sans réponse à donner : pas de bloc', () => {
