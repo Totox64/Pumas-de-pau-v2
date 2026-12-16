@@ -35,6 +35,16 @@
   color: var(--grey-700);
 }
 
+// Deadline and badge stay together on the right of the title.
+.reply__aside {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-1) var(--space-3);
+  margin-left: auto;
+}
+
 .reply__until {
   font-size: 12.5px;
   color: var(--grey-700);

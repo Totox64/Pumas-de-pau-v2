@@ -7,7 +7,10 @@ export interface ReplyRow {
   readonly label: string;
   /** Short name shown when the card holds several lines ("Moi", "Jade"). */
   readonly who: string;
-  /** Empty once the reply is closed: the projected badge shows instead. */
+  /**
+   * Empty once the reply is closed: the projected badge shows instead. The
+   * badge also shows next to them when the line is answered with none of them.
+   */
   readonly choices: readonly ReplyChoice[];
   readonly toAnswer: boolean;
 }

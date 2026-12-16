@@ -6,14 +6,16 @@
       <ng-container [ngTemplateOutlet]="dot" />
       } {{ title() }}
     </h3>
-    @if ((multi() || first?.choices?.length) && until()) {
-    <span class="reply__until">{{ until() }}</span>
-    } @if (!multi() && first && showsBadge(first)) {
-    <ng-container
-      [ngTemplateOutlet]="badge()?.template ?? null"
-      [ngTemplateOutletContext]="{ $implicit: first.key }"
-    />
-    }
+    <div class="reply__aside">
+      @if ((multi() || first?.choices?.length) && until()) {
+      <span class="reply__until">{{ until() }}</span>
+      } @if (!multi() && first && showsBadge(first)) {
+      <ng-container
+        [ngTemplateOutlet]="badge()?.template ?? null"
+        [ngTemplateOutletContext]="{ $implicit: first.key }"
+      />
+      }
+    </div>
   </div>
   @if (multi() || first?.choices?.length) {
   <div class="reply__rows" [class.reply__rows--multi]="multi()">
