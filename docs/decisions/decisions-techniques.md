@@ -1272,26 +1272,26 @@ courant**, pas l'historique du raisonnement.
   approbation sur le même head ne retire pas celle comptée par `main` (`claude-verdict.sh` la tient
   pour retirée) : seuls ses threads bloquent. Échec de la demande de review = job rouge, non requis.
 
-### [DT-068] Notes de frais : tickets privés en R2, plafond de stockage, export dans le navigateur
-- 2026-11-30 · actée (révisée 2026-12-10) · liens : DF-023, DT-002, DT-004, DT-006, DT-014, DT-022, DT-030, DT-043, DT-056 · arbitrage humain
-- **Décision** : tables `expense_reports`, `expense_report_lines`, `expense_report_tickets`. Tickets sous
-  le préfixe `expense-tickets/` du bucket `MEDIA`, nom généré, servis seulement par
+### [DT-068] Notes de frais : rattachement Club, tickets privés en R2, plafond, export dans le navigateur
+- 2026-11-30 · actée (révisée 2026-12-16) · liens : DF-023, DT-002, DT-004, DT-006, DT-014, DT-022, DT-030, DT-043, DT-056 · arbitrage humain
+- **Décision** : tables `expense_reports`, `expense_report_lines`, `expense_report_tickets` ; `team_id` NULL =
+  note Club, motif `purpose`, `CHECK` croisé porté par `purpose` (migration 0026, échange de colonnes) ;
+  périmètre du coach : ses équipes coachées et ses notes Club (`created_by`), résolu à chaque requête.
+  Tickets sous le préfixe `expense-tickets/` du bucket `MEDIA`, nom généré, servis seulement par
   `GET /api/expense-reports/:id/tickets/:ticketId` après contrôle du périmètre, `no-store`, URL sans
-  extension (le service worker du club exclut `/api/**` de ses URLs de navigation, pour qu'un ticket ouvert
-  dans un nouvel onglet atteigne l'API). Taille de chaque ticket en D1 ; plafond `EXPENSE_TICKETS_MAX_BYTES`
-  par environnement, 1 Go dans chacun (production comprise ; absent = 0), ajout
-  refusé s'il ferait dépasser. Photos réduites sur l'appareil (2 000 px, JPEG). Export fabriqué dans le
-  navigateur (`jspdf`, `fflate`, polices Archivo en TTF auto-hébergées), chargé au clic ; son chunk, nommé
-  `expense-report-archive-*` (`namedChunks`), mis en cache à sa première utilisation (groupe `bureau-exports`) ;
-  `fflate`, partagé avec l'export des comptes (DT-070), dans un chunk commun préchargé (~9 kB).
+  extension (le service worker exclut `/api/**` de ses URLs de navigation). Taille de chaque ticket en D1 ;
+  plafond `EXPENSE_TICKETS_MAX_BYTES` par environnement, 1 Go dans chacun (absent = 0), ajout refusé s'il
+  ferait dépasser. Photos réduites sur l'appareil (2 000 px, JPEG). Export fabriqué dans le navigateur
+  (`jspdf`, `fflate`, polices Archivo TTF auto-hébergées), chargé au clic ; chunk `expense-report-archive-*`
+  (`namedChunks`) mis en cache à sa première utilisation (groupe `bureau-exports`) ; `fflate`, partagé avec
+  l'export des comptes (DT-070), dans un chunk commun préchargé (~9 kB).
 - **Pourquoi** : 10 ms de calcul et 10 Go en free tier, partagés par tous les environnements et les autres fichiers.
-- **Écarté** : export serveur (10 ms) ; PDF stocké au dépôt (à refaire à chaque modification) ; bucket dédié
-  (infra en plus) ; occupation lue chez Cloudflare (jeton d'API) ; plafond en constante (non réglable).
-- **Impact** : dépôts simultanés pouvant dépasser le plafond de quelques Mo ; suppression en D1 d'abord, un
-  échec R2 laissant des objets orphelins journalisés, hors plafond, retirés à la main ; listes sans pagination
-  (quelques centaines de notes) ; `jspdf` installe des dépendances optionnelles jamais chargées ; renommer le
-  module d'export oblige à mettre à jour `ngsw-config.json` (une spec le garde) ; un poste non rechargé après
-  un déploiement ne peut plus exporter.
+- **Écarté** : export serveur (10 ms) ; PDF stocké au dépôt ; bucket dédié ; occupation lue chez Cloudflare
+  (jeton d'API) ; plafond en constante ; table séparée pour les notes Club (API, tickets, export dupliqués).
+- **Impact** : dépôts simultanés pouvant dépasser le plafond de quelques Mo ; échec R2 après suppression en D1 :
+  objets orphelins journalisés, retirés à la main ; listes sans pagination ; renommer le module d'export
+  oblige à mettre à jour `ngsw-config.json` ; un poste non rechargé après un déploiement ne peut plus
+  exporter ; le `CHECK` de `purpose` bloque tout `DROP` de `team_id`, `place` ou `event_id` (README migrations).
 
 ### [DT-069] Champs mot de passe : composant partagé `PasswordField`
 - 2026-12-06 · actée · liens : DT-009, DT-010, DT-030, DT-040, DT-047 · arbitrage humain
