@@ -37,3 +37,8 @@ COLUMN` de l'ancienne, puis `RENAME COLUMN`. Un test sur base peuplée est
 obligatoire. Attention : l'index partiel `idx_events_launch_now` nomme
 `invite_lead_days` dans son prédicat ; un futur échange de cette colonne doit
 d'abord supprimer cet index, puis le recréer.
+
+Second modèle : `0026_expense_reports_club.sql`, qui rend `team_id` (colonne
+indexée) et `place` facultatives : l'index est supprimé puis recréé. Le `CHECK`
+de `expense_reports.purpose` nomme `team_id`, `place` et `event_id` : un futur
+échange ou `DROP` de l'une d'elles doit d'abord échanger `purpose`.
