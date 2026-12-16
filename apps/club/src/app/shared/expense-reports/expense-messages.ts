@@ -1,4 +1,5 @@
 import {
+  EXPENSE_ERROR_CODES,
   EXPENSE_TICKET_FORMATS,
   EXPENSE_TICKET_MAX_BYTES,
   expenseTicketFormatOf,
@@ -31,9 +32,20 @@ const FAILURES: Readonly<Record<string, string>> = {
   STORAGE_UNAVAILABLE: 'Les tickets sont indisponibles, réessayez plus tard.',
 };
 
-/** Message of a refused expense report operation; generic when unknown. */
-export function expenseFailureMessage(err: unknown): string {
+/** `TEAM_FORBIDDEN` on a Club note: someone else filed it. */
+const CLUB_FORBIDDEN = 'Seul le déposant peut rattacher cette note au Club.';
+
+/**
+ * Message of a refused expense report operation; generic when unknown.
+ * `club`: the note sent was attached to the Club.
+ */
+export function expenseFailureMessage(
+  err: unknown,
+  context: { club?: boolean } = {},
+): string {
   const code = apiErrorCode(err);
+  if (context.club && code === EXPENSE_ERROR_CODES.TEAM_FORBIDDEN)
+    return CLUB_FORBIDDEN;
   return (code !== undefined && FAILURES[code]) || GENERIC_FAILURE;
 }
 

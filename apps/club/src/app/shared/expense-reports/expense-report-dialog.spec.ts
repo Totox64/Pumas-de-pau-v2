@@ -42,6 +42,7 @@ vi.mock('./image-reduction', () => ({
 
 const OPTIONS_URL = (teamId: string) =>
   `/api/expense-reports/form-options?teamId=${teamId}`;
+const CLUB_OPTIONS_URL = '/api/expense-reports/form-options';
 
 const OPTIONS: ExpenseFormOptionsResponse = {
   matches: [
@@ -742,6 +743,7 @@ describe('ExpenseReportDialog — enregistrement', () => {
     expect(post.request.body).toEqual({
       teamId: 't1',
       place: 'Stade municipal, Oloron-Sainte-Marie',
+      purpose: null,
       tripDate: '2026-11-22',
       eventId: 'm1',
       payeeUserId: 'me',
@@ -953,6 +955,280 @@ describe('ExpenseReportDialog — enregistrement', () => {
     retry.flush(
       { error: { code: 'VALIDATION_ERROR', message: 'invalide' } },
       { status: 400, statusText: 'Bad Request' },
+    );
+  });
+});
+
+describe('ExpenseReportDialog — rattachement au Club', () => {
+  const CLUB_OPTIONS: ExpenseFormOptionsResponse = {
+    matches: [],
+    payees: [OPTIONS.payees[0], OPTIONS.payees[2]],
+  };
+  const CLUB_REPORT: ExpenseReportDetailDto = {
+    ...REPORT,
+    teamId: null,
+    teamName: null,
+    place: null,
+    purpose: 'Formation arbitre N1',
+    match: null,
+    createdById: 'me',
+    payeeUserId: 'me',
+    payeeName: 'Laurent Etcheverry',
+  };
+
+  const overlay = () => TestBed.inject(OverlayContainer).getContainerElement();
+
+  const fieldOf = (el: HTMLElement, name: string) =>
+    control(el, name)[0]?.closest('mat-form-field') ?? null;
+
+  const labelOf = (el: HTMLElement, name: string) =>
+    text(fieldOf(el, name)?.querySelector('mat-label'));
+
+  const requiredMarker = (el: HTMLElement, name: string) =>
+    fieldOf(el, name)?.querySelector('.mat-mdc-form-field-required-marker') ??
+    null;
+
+  /** Team options as listed, with the separator spelled `—`. */
+  async function teamEntries(
+    fixture: ComponentFixture<unknown>,
+    el: HTMLElement,
+  ): Promise<string[]> {
+    await openSelect(fixture, control(el, 'teamId')[0]);
+    const panel = overlay().querySelector('.mat-mdc-select-panel');
+    return Array.from(panel?.children ?? []).map((c) =>
+      c.tagName.toLowerCase() === 'mat-divider' ? '—' : text(c),
+    );
+  }
+
+  /** Coach on a single team who switches to the Club. */
+  async function club() {
+    const ctx = await ready();
+    await pick(ctx.fixture, control(ctx.el, 'teamId')[0], 'Club (hors équipe)');
+    ctx.http.expectOne(CLUB_OPTIONS_URL).flush(CLUB_OPTIONS);
+    await settle(ctx.fixture);
+    return ctx;
+  }
+
+  it('le champ Équipe liste les équipes puis, après un séparateur, « Club (hors équipe) »', async () => {
+    const bureau = await setup({ scope: 'bureau', teams: TEAMS });
+    expect(await teamEntries(bureau.fixture, bureau.el)).toEqual([
+      'U15',
+      'U12',
+      '—',
+      'Club (hors équipe)',
+    ]);
+
+    const creation = await ready();
+    expect(await teamEntries(creation.fixture, creation.el)).toEqual([
+      'U15',
+      '—',
+      'Club (hors équipe)',
+    ]);
+
+    const own = await ready({ report: { ...REPORT, createdById: 'me' } });
+    expect(await teamEntries(own.fixture, own.el)).toEqual([
+      'U15',
+      '—',
+      'Club (hors équipe)',
+    ]);
+  });
+
+  it('absent pour un coach sur une note déposée par quelqu’un d’autre', async () => {
+    const { fixture, el } = await ready({ report: REPORT });
+    expect(await teamEntries(fixture, el)).toEqual(['U15']);
+  });
+
+  it('choisir le Club masque le match, affiche « Motif », rend le lieu facultatif et renomme la date et le bloc', async () => {
+    const { fixture, el } = await club();
+    expect(control(el, 'eventId')).toEqual([]);
+    expect(legends(el)[0]).toBe('Informations');
+    expect(labelOf(el, 'tripDate')).toBe('Date');
+
+    const purpose = control(el, 'purpose')[0];
+    expect(labelOf(el, 'purpose')).toBe('Motif');
+    expect(requiredMarker(el, 'purpose')).not.toBeNull();
+    expect(purpose?.getAttribute('maxlength')).toBe('200');
+    expect(purpose?.placeholder).toBe('Formation arbitre N1, AG de ligue…');
+    // The purpose takes the place of the match: right after the team.
+    const fields = Array.from(el.querySelectorAll('fieldset')[0].children);
+    expect(fields.indexOf(fieldOf(el, 'purpose') as Element)).toBe(
+      fields.indexOf(fieldOf(el, 'teamId') as Element) + 1,
+    );
+
+    expect(labelOf(el, 'place')).toBe('Lieu');
+    expect(requiredMarker(el, 'place')).toBeNull();
+    typeIn(fixture, control(el, 'place')[0], '');
+    expect(el.textContent).not.toContain('Le lieu est obligatoire.');
+  });
+
+  it('motif vidé ou fait d’espaces : « Le motif est obligatoire. » et « Enregistrer » désactivé', async () => {
+    const { fixture, el } = await club();
+    typeIn(fixture, control(el, 'tripDate')[0], '2026-12-05');
+    await pick(fixture, control(el, 'type')[0], 'Autre…');
+    typeIn(fixture, control(el, 'otherLabel')[0], 'Inscription');
+    typeIn(fixture, control(el, 'amount')[0], '85');
+    expect(save(el)?.disabled).toBe(true);
+
+    typeIn(fixture, control(el, 'purpose')[0], 'Formation arbitre N1');
+    expect(save(el)?.disabled).toBe(false);
+
+    typeIn(fixture, control(el, 'purpose')[0], '');
+    expect(el.textContent).toContain('Le motif est obligatoire.');
+    expect(save(el)?.disabled).toBe(true);
+
+    typeIn(fixture, control(el, 'purpose')[0], '   ');
+    expect(save(el)?.disabled).toBe(true);
+  });
+
+  it('équipe → Club → équipe : motif vidé, match réaffiché, lieu obligatoire, coach remis comme personne à rembourser', async () => {
+    const { fixture, el, http } = await setup({ teams: TEAMS });
+    await pick(fixture, control(el, 'teamId')[0], 'U15');
+    http.expectOne(OPTIONS_URL('t1')).flush(OPTIONS);
+    await settle(fixture);
+    await pick(
+      fixture,
+      control(el, 'eventId')[0],
+      'Dim. 22 nov. · Stade municipal, Oloron-Sainte-Marie',
+    );
+
+    await pick(fixture, control(el, 'teamId')[0], 'Club (hors équipe)');
+    http.expectOne(CLUB_OPTIONS_URL).flush(CLUB_OPTIONS);
+    await settle(fixture);
+    typeIn(fixture, control(el, 'purpose')[0], 'Formation arbitre N1');
+    typeIn(fixture, control(el, 'place')[0], '');
+    await pick(fixture, control(el, 'payee')[0], 'Pierre Haurie');
+
+    await pick(fixture, control(el, 'teamId')[0], 'U12');
+    http.expectOne(OPTIONS_URL('t2')).flush(OPTIONS);
+    await settle(fixture);
+    expect(control(el, 'purpose')).toEqual([]);
+    expect(selectText(control(el, 'eventId')[0])).toBe('Aucun match');
+    expect(legends(el)[0]).toBe('Déplacement');
+    expect(labelOf(el, 'tripDate')).toBe('Date du déplacement');
+    expect(requiredMarker(el, 'place')).not.toBeNull();
+    typeIn(fixture, control(el, 'place')[0], '');
+    expect(el.textContent).toContain('Le lieu est obligatoire.');
+    expect(selectText(control(el, 'payee')[0])).toBe(
+      'Laurent Etcheverry (vous)',
+    );
+
+    await pick(fixture, control(el, 'teamId')[0], 'Club (hors équipe)');
+    http.expectOne(CLUB_OPTIONS_URL).flush(CLUB_OPTIONS);
+    await settle(fixture);
+    expect(control(el, 'purpose')[0]?.value).toBe('');
+  });
+
+  it('passer d’une équipe au Club retire le match relié', async () => {
+    const { fixture, el, http } = await filled();
+    await pick(fixture, control(el, 'teamId')[0], 'Club (hors équipe)');
+    http.expectOne(CLUB_OPTIONS_URL).flush(CLUB_OPTIONS);
+    await settle(fixture);
+    typeIn(fixture, control(el, 'purpose')[0], 'Formation arbitre N1');
+    save(el)?.click();
+    const post = http.expectOne('/api/expense-reports');
+    expect(post.request.body).toMatchObject({
+      teamId: null,
+      eventId: null,
+      purpose: 'Formation arbitre N1',
+      place: 'Stade municipal, Oloron-Sainte-Marie',
+    });
+    post.flush({ report: CLUB_REPORT });
+  });
+
+  it('coach sans équipe : le Club est présélectionné et ses options chargées', async () => {
+    const { fixture, el, http } = await setup({ teams: [] });
+    http.expectOne(CLUB_OPTIONS_URL).flush(CLUB_OPTIONS);
+    await settle(fixture);
+    expect(selectText(control(el, 'teamId')[0])).toBe('Club (hors équipe)');
+    expect(control(el, 'purpose')).toHaveLength(1);
+    expect(await teamEntries(fixture, el)).toEqual(['Club (hors équipe)']);
+  });
+
+  it('enregistre une note Club : sans équipe ni match, lieu null tant qu’il n’est pas saisi', async () => {
+    for (const [typed, place] of [
+      ['', null],
+      [' CREPS de Talence ', 'CREPS de Talence'],
+    ] as const) {
+      const { fixture, el, http } = await setup({ teams: [] });
+      http.expectOne(CLUB_OPTIONS_URL).flush(CLUB_OPTIONS);
+      await settle(fixture);
+      typeIn(fixture, control(el, 'purpose')[0], ' Formation arbitre N1 ');
+      typeIn(fixture, control(el, 'place')[0], typed);
+      typeIn(fixture, control(el, 'tripDate')[0], '2026-12-05');
+      await pick(fixture, control(el, 'type')[0], 'Autre…');
+      typeIn(fixture, control(el, 'otherLabel')[0], 'Inscription');
+      typeIn(fixture, control(el, 'amount')[0], '85');
+      save(el)?.click();
+      const post = http.expectOne('/api/expense-reports');
+      expect(post.request.method).toBe('POST');
+      expect(post.request.body).toEqual({
+        teamId: null,
+        purpose: 'Formation arbitre N1',
+        place,
+        tripDate: '2026-12-05',
+        eventId: null,
+        payeeUserId: 'me',
+        payeeName: null,
+        lines: [
+          {
+            type: 'other',
+            otherLabel: 'Inscription',
+            amountCents: 8500,
+            comment: null,
+          },
+        ],
+      });
+      post.flush({ report: CLUB_REPORT });
+    }
+  });
+
+  it('modification d’une note Club : Club sélectionné, motif prérempli', async () => {
+    const { fixture, el, http } = await setup({ report: CLUB_REPORT });
+    http.expectOne(CLUB_OPTIONS_URL).flush(CLUB_OPTIONS);
+    await settle(fixture);
+    expect(selectText(control(el, 'teamId')[0])).toBe('Club (hors équipe)');
+    expect(control(el, 'purpose')[0]?.value).toBe('Formation arbitre N1');
+    expect(control(el, 'place')[0]?.value).toBe('');
+    expect(save(el)?.disabled).toBe(false);
+    save(el)?.click();
+    const put = http.expectOne('/api/expense-reports/r1');
+    expect(put.request.body).toMatchObject({
+      teamId: null,
+      purpose: 'Formation arbitre N1',
+      place: null,
+    });
+    put.flush({ report: CLUB_REPORT });
+  });
+
+  it('refus TEAM_FORBIDDEN d’une note Club : « Seul le déposant peut rattacher cette note au Club. »', async () => {
+    const { fixture, el, http } = await setup({ report: CLUB_REPORT });
+    http.expectOne(CLUB_OPTIONS_URL).flush(CLUB_OPTIONS);
+    await settle(fixture);
+    save(el)?.click();
+    http
+      .expectOne('/api/expense-reports/r1')
+      .flush(
+        { error: { code: 'TEAM_FORBIDDEN', message: 'interdit' } },
+        { status: 403, statusText: 'Forbidden' },
+      );
+    fixture.detectChanges();
+    expect(text(el.querySelector('[data-testid="server-banner"]'))).toBe(
+      'Seul le déposant peut rattacher cette note au Club.',
+    );
+  });
+
+  it('refus TEAM_FORBIDDEN d’une note d’équipe : message inchangé', async () => {
+    const { fixture, el, http } = await filled();
+    save(el)?.click();
+    http
+      .expectOne('/api/expense-reports')
+      .flush(
+        { error: { code: 'TEAM_FORBIDDEN', message: 'interdit' } },
+        { status: 403, statusText: 'Forbidden' },
+      );
+    fixture.detectChanges();
+    expect(text(el.querySelector('[data-testid="server-banner"]'))).toBe(
+      'Vous ne coachez pas cette équipe.',
     );
   });
 });
