@@ -78,11 +78,11 @@ frais). Elle est rattachée à **une équipe ou au Club**.
 - **Personne à rembourser** : un compte proposé ou un nom saisi (100
   caractères). Un coach choisit dans l'entourage de l'équipe (coachs, joueurs
   majeurs, parents reliés à ses joueurs), lui-même par défaut ; pour une note
-Club, dans l'entourage de **toutes les équipes qu'il coache**, lui-même
-toujours compris (même sans équipe) ; le bureau parmi
-  tous les comptes majeurs. Les mineurs ne sont jamais proposés. Un compte qui
-  n'est pas dans la liste du déposant est refusé (`400`), sauf s'il est déjà
-  celui de la note pour le même rattachement. Le nom est **recopié** dans la note, comme celui du
+  Club, dans l'entourage de **toutes les équipes qu'il coache**, lui-même
+  toujours compris (même sans équipe) ; le bureau parmi tous les comptes
+  majeurs. Les mineurs ne sont jamais proposés. Un compte qui n'est pas dans la
+  liste du déposant est refusé (`400`), sauf s'il est déjà celui de la note pour
+  le même rattachement. Le nom est **recopié** dans la note, comme celui du
   déposant et de celui qui l'a marquée payée : la note est une pièce comptable
   qui survit à la suppression d'un compte ou d'un match (les liens passent à
   `NULL`).
@@ -101,8 +101,8 @@ reconstruire la table que les lignes et tickets référencent en cascade ;
 - `expense_reports` : `id`, `team_id` (nul pour une note Club ; sans action de
   suppression : une équipe qui porte des notes ne se supprime pas), `event_id`,
   `place` (nul possible pour une note Club), `purpose` (motif, présent si et
-  seulement si la note est Club), `trip_date`,
-  `payee_user_id` / `payee_name`, `created_by` / `created_by_name`,
+  seulement si la note est Club), `trip_date` (date du déplacement, ou de la
+  dépense ou de l'événement pour une note Club), `payee_user_id` / `payee_name`, `created_by` / `created_by_name`,
   `total_cents` (> 0), `paid_on` / `paid_by` / `paid_by_name` (cohérents : date
   et nom présents ensemble), `exported_on`, `created_at`, `updated_at`. Les
   dates sont des `YYYY-MM-DD` à l'heure du club, les montants des centimes.
@@ -215,15 +215,16 @@ tier) et le PDF reflète toujours l'état courant de la note.
 3. Les quatre polices **Archivo TTF** (400, 600, 700 et Narrow 700), servies
    par l'application elle-même sous `/theme/fonts/…` (jsPDF n'embarque que du
    TTF, aucun CDN, DT-006/DT-030), sont lues puis embarquées dans le PDF.
-4. `renderExpenseReportPdf` dessine la note : club, équipe (ou « Club
+4. `renderExpenseReportPdf` dessine la note : club, équipe et lieu (ou « Club
    (hors équipe) · motif » pour une note Club, avec un champ Motif, le lieu
-   n'apparaissant que s'il est saisi), lieu, date, personne à rembourser, déposant et date de dépôt, tableau des dépenses,
-   totaux par type et total, état et date de paiement, nombre de tickets ;
+   n'apparaissant que s'il est saisi), date, personne à rembourser, déposant
+   et date de dépôt, tableau des dépenses, totaux par type et total, état et
+   date de paiement, nombre de tickets ;
    au-delà d'une page, l'en-tête du tableau est répété, les pages sont
    numérotées et les totaux sont sur la dernière.
-5. `fflate` assemble le ZIP sans compression : `<date>_<équipe>_<NOM-Prénom>.zip` (`<date>_Club_<NOM-Prénom>.zip` pour une
-   note Club)
-   contenant `…_note.pdf` et `…_ticket-1.jpg`, `…_ticket-2.pdf`… dans leur
+5. `fflate` assemble le ZIP sans compression :
+   `<date>_<équipe>_<NOM-Prénom>.zip` (`<date>_Club_<NOM-Prénom>.zip` pour une
+   note Club) contenant `…_note.pdf` et `…_ticket-1.jpg`, `…_ticket-2.pdf`… dans leur
    format d'origine (nom ne contenant que `[A-Za-z0-9_-]`, aucun chemin).
 6. L'archive est téléchargée, puis `PUT …/exported` enregistre la date. Tout
    échec affiche « Export impossible, réessayez plus tard. » et **n'enregistre
