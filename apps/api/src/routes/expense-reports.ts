@@ -52,21 +52,22 @@ import { TeamRepository } from '../referentiel/teams';
 /**
  * Expense reports (DF-023, DT-068), `/api/expense-reports*`, every response
  * `no-store`. The scope is resolved on every request (bureau: all teams;
- * coach: the teams coached right now); a report outside it answers
- * `404 EXPENSE_REPORT_NOT_FOUND`, like an unknown one.
+ * coach: the teams coached right now and the Club reports they filed); a
+ * report outside it answers `404 EXPENSE_REPORT_NOT_FOUND`, like an unknown
+ * one.
  *
- * | Action                                  | Coach of the team | Bureau        |
- * |-----------------------------------------|-------------------|---------------|
- * | File a report                           | its teams, Club   | any team, Club|
- * | See reports                             | its teams, its Club reports | all |
- * | Move a report to Club                   | only its filer    | yes           |
- * | Edit an unpaid report, manage tickets   | yes               | yes           |
- * | Delete an unpaid report                 | yes               | yes           |
- * | Edit a paid report                      | no                | no            |
- * | Change the state                        | no                | yes           |
- * | Delete a paid report                    | no                | yes           |
- * | Export                                  | no                | yes           |
- * | See the storage                         | no                | yes           |
+ * | Action                                | Coach                       | Bureau         |
+ * |---------------------------------------|-----------------------------|----------------|
+ * | File a report                         | its teams, Club             | any team, Club |
+ * | See reports                           | its teams, its Club reports | all            |
+ * | Move a report to Club                 | only its filer              | yes            |
+ * | Edit an unpaid report, manage tickets | yes                         | yes            |
+ * | Delete an unpaid report               | yes                         | yes            |
+ * | Edit a paid report                    | no                          | no             |
+ * | Change the state                      | no                          | yes            |
+ * | Delete a paid report                  | no                          | yes            |
+ * | Export                                | no                          | yes            |
+ * | See the storage                       | no                          | yes            |
  *
  * - `GET /expense-reports?scope=coach|bureau` (default `coach`): the reports
  *   of the requested scope, the teams of that scope, whether the ticket
@@ -297,16 +298,19 @@ async function checkAttachment(
 ): Promise<Response | null> {
   const session = c.get('session');
   if (teamId === null) {
-    return isBureau(session) ||
+    if (
+      isBureau(session) ||
       !existing ||
       existing.createdById === session.userId
-      ? null
-      : error(
-          c,
-          403,
-          CODES.TEAM_FORBIDDEN,
-          'Seul le déposant peut rattacher cette note au Club.',
-        );
+    ) {
+      return null;
+    }
+    return error(
+      c,
+      403,
+      CODES.TEAM_FORBIDDEN,
+      'Seul le déposant peut rattacher cette note au Club.',
+    );
   }
   const scope = await expenseScope(c.env.DB, session);
   if (scope !== 'all') {

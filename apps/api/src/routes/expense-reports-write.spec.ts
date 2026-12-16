@@ -377,6 +377,7 @@ describe('notes de frais : formulaire, dépôt, modification, suppression', () =
           input({ purpose: 'Motif' }),
         );
         expect(res.status).toBe(400);
+        expect(await code(res)).toBe('VALIDATION_ERROR');
       });
 
       it('un joueur majeur d’une équipe non coachée : 400', async () => {
@@ -770,6 +771,29 @@ describe('notes de frais : formulaire, dépôt, modification, suppression', () =
           input({ teamId: 't2', payeeUserId: 'par-t1' }),
         );
         expect(res.status).toBe(400);
+      });
+
+      it('le déposant ne passe pas sa note Club sur une équipe non coachée : 403', async () => {
+        const res = await send(
+          'coach1',
+          'PUT',
+          '/c1',
+          input({ teamId: 't2', payeeUserId: null, payeeName: 'X' }),
+        );
+        expect(res.status).toBe(403);
+        const { error } = (await res.json()) as {
+          error: { code: string; message: string };
+        };
+        expect(error).toMatchObject({
+          code: 'TEAM_FORBIDDEN',
+          message: 'Équipe hors de votre périmètre.',
+        });
+      });
+
+      it('Club vers une équipe sans lieu : 400', async () => {
+        const res = await send('coach1', 'PUT', '/c1', input({ place: null }));
+        expect(res.status).toBe(400);
+        expect(await code(res)).toBe('VALIDATION_ERROR');
       });
 
       it('le déposant modifie sa note Club, un autre coach reçoit 404', async () => {
