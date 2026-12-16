@@ -1,15 +1,17 @@
 import type { Context } from 'hono';
 import { EXPENSE_ERROR_CODES as CODES, hasRole } from '@pumas/shared-contracts';
-import type { ExpenseReportDetailDto } from '@pumas/shared-contracts';
+import type {
+  ExpenseReportDetailDto,
+  ExpenseReportDto,
+} from '@pumas/shared-contracts';
 import type { SessionData } from '../auth/session';
 import type { AppEnv } from '../bindings';
-import {
-  inScope,
-  loadCoachedTeamIds,
-  type TeamScope,
-} from '../evenements/scope';
+import { loadCoachedTeamIds } from '../evenements/scope';
 import { error } from '../http/responses';
-import { ExpenseReportRepository } from './expense-reports';
+import {
+  ExpenseReportRepository,
+  type ExpenseReportScope,
+} from './expense-reports';
 
 /** The `bureau-admin` role: every report, state changes, export, storage. */
 export function isBureau(session: SessionData): boolean {
@@ -17,15 +19,40 @@ export function isBureau(session: SessionData): boolean {
 }
 
 /**
- * Teams whose reports the caller may reach (DT-068): every team for the
- * bureau, otherwise the teams coached right now (empty without the `coach`
- * role). Resolved on every request, never cached in the session.
+ * What the caller may reach (DT-068): everything for the bureau, otherwise the
+ * reports of the teams coached right now (none without the `coach` role) and
+ * the Club reports the caller filed, even with no team left. Resolved on every
+ * request, never cached in the session.
  */
 export async function expenseScope(
   db: D1Database,
   session: SessionData,
-): Promise<TeamScope> {
-  return isBureau(session) ? 'all' : loadCoachedTeamIds(db, session);
+): Promise<ExpenseReportScope> {
+  return isBureau(session)
+    ? 'all'
+    : {
+        teamIds: await loadCoachedTeamIds(db, session),
+        userId: session.userId,
+      };
+}
+
+/** Whether a report lies in `scope`: its team is coached, or the caller filed it as Club. */
+export function reportInScope(
+  scope: ExpenseReportScope,
+  r: Pick<ExpenseReportDto, 'teamId' | 'createdById'>,
+): boolean {
+  if (scope === 'all') return true;
+  return r.teamId === null
+    ? r.createdById === scope.userId
+    : scope.teamIds.has(r.teamId);
+}
+
+/** Whether `teamId` is a team the caller may file for. */
+export function teamInScope(
+  scope: ExpenseReportScope,
+  teamId: string,
+): boolean {
+  return scope === 'all' || scope.teamIds.has(teamId);
 }
 
 /** `404 EXPENSE_REPORT_NOT_FOUND`, the same answer for unknown and out of scope. */
@@ -48,7 +75,7 @@ export async function loadReport(
 ): Promise<ExpenseReportDetailDto | Response> {
   const report = await new ExpenseReportRepository(c.env.DB).findById(id);
   const scope = await expenseScope(c.env.DB, c.get('session'));
-  if (!report || !inScope(scope, report.teamId)) return reportNotFound(c);
+  if (!report || !reportInScope(scope, report)) return reportNotFound(c);
   return report;
 }
 

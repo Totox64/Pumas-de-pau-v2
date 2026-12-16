@@ -188,6 +188,33 @@ describe('notes de frais : état payé, export, notifications', () => {
       expect(await outbox()).toEqual([]);
     });
 
+    it('payer une note Club notifie son déposant avec Club et le motif', async () => {
+      h.seed.expenseReport({
+        id: 'club1',
+        teamId: null,
+        purpose: 'Formation arbitre N1',
+        createdBy: 'coach1',
+      });
+      await setState('admin', 'paid', 'club1');
+      expect(await outbox()).toEqual([
+        expect.objectContaining({
+          userId: 'coach1',
+          type: 'note-de-frais-payee',
+          body: 'Club · Formation arbitre N1 · 10,00 €',
+        }),
+      ]);
+    });
+
+    it('payer une note Club sans déposant ne notifie personne', async () => {
+      h.seed.expenseReport({
+        id: 'clubOrphan',
+        teamId: null,
+        createdBy: null,
+      });
+      await setState('admin', 'paid', 'clubOrphan');
+      expect(await outbox()).toEqual([]);
+    });
+
     it('marquer payée une note déjà payée ne change rien et ne notifie pas', async () => {
       h.seed.expenseReport({
         id: 'r4',

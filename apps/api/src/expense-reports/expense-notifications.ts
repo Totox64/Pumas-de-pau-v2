@@ -9,15 +9,14 @@ import type { Bindings } from '../bindings';
 import { sendPush, type PushNotification } from '../push/send';
 
 /**
- * Push emitters of the expense reports (DF-023, DF-008). Content rule: team,
- * place and total only, never the name of the person who filed the report or
+ * Push emitters of the expense reports (DF-023, DF-008). Content rule: team and place, or Club and purpose, and total only, never the name of the person who filed the report or
  * of the person reimbursed. Every emitter never rejects (scheduled through
  * `runInBackground`), and there is no anti-burst window.
  */
 
 type NotificationSource = Pick<
   ExpenseReportDto,
-  'teamName' | 'place' | 'totalCents'
+  'teamId' | 'teamName' | 'place' | 'purpose' | 'totalCents'
 >;
 
 /** `U15 · Stade municipal, Oloron-Sainte-Marie · 176,30 €`. */

@@ -250,4 +250,100 @@ describe('GET /api/expense-reports (lecture par périmètre)', () => {
       'no-store',
     );
   });
+
+  describe('notes Club', () => {
+    beforeEach(() => {
+      h.seed.account({ id: 'coachless', roles: ['coach'] });
+      h.seed.expenseReport({
+        id: 'club1',
+        teamId: null,
+        purpose: 'Formation arbitre N1',
+        tripDate: '2026-11-18',
+        createdBy: 'coach1',
+      });
+      h.seed.expenseReport({
+        id: 'club2',
+        teamId: null,
+        tripDate: '2026-11-17',
+        createdBy: 'admin',
+      });
+      h.seed.expenseReport({
+        id: 'clubOrphan',
+        teamId: null,
+        tripDate: '2026-11-14',
+        createdBy: null,
+      });
+      h.seed.expenseReport({
+        id: 'clubLess',
+        teamId: null,
+        tripDate: '2026-11-10',
+        createdBy: 'coachless',
+      });
+    });
+
+    it('le coach reçoit ses notes d’équipe et ses notes Club, mêlées par date décroissante', async () => {
+      const res = await list('coach1');
+      expect(await ids(res)).toEqual(['r4', 'r1', 'club1', 'r2']);
+    });
+
+    it('un autre coach ne reçoit aucune note Club', async () => {
+      expect(await ids(await list('coach3'))).toEqual(['r3']);
+    });
+
+    it('un coach sans équipe reçoit les notes Club qu’il a déposées', async () => {
+      const body = (await (
+        await list('coachless')
+      ).json()) as ExpenseReportsResponse;
+      expect(body.reports.map((r) => r.id)).toEqual(['clubLess']);
+      expect(body.teams).toEqual([]);
+    });
+
+    it('le bureau reçoit toutes les notes Club, sans équipe ni lieu, avec motif et déposant', async () => {
+      const body = (await (
+        await list('admin', '?scope=bureau')
+      ).json()) as ExpenseReportsResponse;
+      const clubs = body.reports.filter((r) => r.teamId === null);
+      expect(clubs.map((r) => r.id)).toEqual([
+        'club1',
+        'club2',
+        'clubOrphan',
+        'clubLess',
+      ]);
+      expect(clubs[0]).toMatchObject({
+        teamName: null,
+        place: null,
+        purpose: 'Formation arbitre N1',
+        createdById: 'coach1',
+      });
+      expect(clubs[2]).toMatchObject({
+        teamId: null,
+        teamName: null,
+        place: null,
+        createdById: null,
+      });
+      expect(clubs[2].purpose).toBeTruthy();
+    });
+
+    it('le détail d’une note Club : 200 pour son déposant et le bureau, 404 pour un autre coach', async () => {
+      expect((await detail('coach1', 'club1')).status).toBe(200);
+      expect((await detail('admin', 'club1')).status).toBe(200);
+      const res = await detail('coach3', 'club1');
+      expect(res.status).toBe(404);
+      expect(await res.json()).toEqual(NOT_FOUND);
+    });
+
+    it('le détail d’une note Club d’un autre dépôt est introuvable pour le coach', async () => {
+      expect((await detail('coach1', 'club2')).status).toBe(404);
+    });
+
+    it('une note Club sans déposant n’est visible que du bureau', async () => {
+      expect((await detail('coach1', 'clubOrphan')).status).toBe(404);
+      expect((await detail('coach3', 'clubOrphan')).status).toBe(404);
+      const res = await detail('admin', 'clubOrphan');
+      expect(res.status).toBe(200);
+      expect(
+        ((await res.json()) as ExpenseReportResponse).report,
+      ).toMatchObject({ teamId: null, createdById: null });
+    });
+  });
 });

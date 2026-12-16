@@ -8,13 +8,21 @@ import type {
   ExpenseType,
 } from '@pumas/shared-contracts';
 import { EXPENSE_TICKETS_MAX, expenseTotal } from '@pumas/shared-contracts';
-import type { TeamScope } from '../evenements/scope';
+
+/**
+ * Reports a caller may reach: `'all'` (bureau) or the coached teams, plus the
+ * Club reports (no team) the caller filed.
+ */
+export type ExpenseReportScope =
+  'all' | { readonly teamIds: ReadonlySet<string>; readonly userId: string };
 
 interface ReportRow {
   id: string;
-  team_id: string;
-  team_name: string;
-  place: string;
+  team_id: string | null;
+  team_name: string | null;
+  place: string | null;
+  purpose: string | null;
+  created_by: string | null;
   trip_date: string;
   event_id: string | null;
   event_starts_at: string | null;
@@ -45,14 +53,15 @@ interface TicketRow {
 }
 
 const SELECT_REPORTS = `
-  SELECT r.id, r.team_id, t.name AS team_name, r.place, r.trip_date, r.event_id,
+  SELECT r.id, r.team_id, t.name AS team_name, r.place, r.purpose, r.created_by,
+         r.trip_date, r.event_id,
          e.starts_at AS event_starts_at, e.location AS event_location,
          r.payee_user_id, r.payee_name, r.created_by_name, r.created_at,
          r.total_cents, r.paid_on, r.paid_by_name, r.exported_on,
          (SELECT COUNT(*) FROM expense_report_tickets k
            WHERE k.report_id = r.id) AS ticket_count
   FROM expense_reports r
-  JOIN teams t ON t.id = r.team_id
+  LEFT JOIN teams t ON t.id = r.team_id
   LEFT JOIN events e ON e.id = r.event_id`;
 
 function toDto(row: ReportRow): ExpenseReportDto {
@@ -61,6 +70,8 @@ function toDto(row: ReportRow): ExpenseReportDto {
     teamId: row.team_id,
     teamName: row.team_name,
     place: row.place,
+    purpose: row.purpose,
+    createdById: row.created_by,
     tripDate: row.trip_date,
     match:
       row.event_id !== null && row.event_starts_at !== null
@@ -87,8 +98,8 @@ function toDto(row: ReportRow): ExpenseReportDto {
 export class ExpenseReportRepository {
   constructor(private readonly db: D1Database) {}
 
-  /** Reports of the teams in `scope`, latest trip first. */
-  async list(scope: TeamScope): Promise<ExpenseReportDto[]> {
+  /** Reports in `scope`, latest trip first. */
+  async list(scope: ExpenseReportScope): Promise<ExpenseReportDto[]> {
     const order = 'ORDER BY r.trip_date DESC, r.created_at DESC, r.id';
     const statement =
       scope === 'all'
@@ -96,9 +107,10 @@ export class ExpenseReportRepository {
         : this.db
             .prepare(
               `${SELECT_REPORTS}
-               WHERE r.team_id IN (SELECT value FROM json_each(?)) ${order}`,
+               WHERE r.team_id IN (SELECT value FROM json_each(?))
+                  OR (r.team_id IS NULL AND r.created_by = ?) ${order}`,
             )
-            .bind(JSON.stringify([...scope]));
+            .bind(JSON.stringify([...scope.teamIds]), scope.userId);
     const { results } = await statement.all<ReportRow>();
     return results.map(toDto);
   }
@@ -162,15 +174,16 @@ export class ExpenseReportRepository {
     await this.db.batch([
       this.db
         .prepare(
-          `INSERT INTO expense_reports (id, team_id, event_id, place, trip_date, payee_user_id,
-                                        payee_name, created_by, created_by_name, total_cents)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          `INSERT INTO expense_reports (id, team_id, event_id, place, purpose, trip_date,
+                                        payee_user_id, payee_name, created_by, created_by_name, total_cents)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         )
         .bind(
           id,
           input.teamId,
           input.eventId,
           input.place,
+          input.purpose,
           input.tripDate,
           input.payeeUserId,
           names.payeeName,
@@ -196,7 +209,7 @@ export class ExpenseReportRepository {
       this.db
         .prepare(
           `UPDATE expense_reports
-           SET team_id = ?, event_id = ?, place = ?, trip_date = ?, payee_user_id = ?,
+           SET team_id = ?, event_id = ?, place = ?, purpose = ?, trip_date = ?, payee_user_id = ?,
                payee_name = ?, total_cents = ?,
                updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
            WHERE id = ? AND paid_on IS NULL`,
@@ -205,6 +218,7 @@ export class ExpenseReportRepository {
           input.teamId,
           input.eventId,
           input.place,
+          input.purpose,
           input.tripDate,
           input.payeeUserId,
           payeeName,

@@ -41,6 +41,7 @@ describe('notes de frais : formulaire, dépôt, modification, suppression', () =
   const input = (over: Record<string, unknown> = {}) => ({
     teamId: 't1',
     place: 'Bayonne',
+    purpose: null,
     tripDate: addDays(today, -3),
     eventId: null,
     payeeUserId: 'coach1',

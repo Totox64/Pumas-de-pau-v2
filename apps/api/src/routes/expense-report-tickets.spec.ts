@@ -76,6 +76,7 @@ describe('notes de frais : tickets privés et plafond de stockage', () => {
     h.seed.account({ id: 'player', roles: ['joueur'] });
     h.seed.expenseReport({ id: 'r1', teamId: 't1', createdBy: 'coach1' });
     h.seed.expenseReport({ id: 'r2', teamId: 't2', createdBy: 'coach2' });
+    h.seed.expenseReport({ id: 'club1', teamId: null, createdBy: 'coach1' });
     h.setVar('EXPENSE_TICKETS_MAX_BYTES', '1000000000');
     // Storage failures are logged by the routes; keep the output clean.
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
@@ -101,6 +102,30 @@ describe('notes de frais : tickets privés et plafond de stockage', () => {
       const res = await h.request('/api/expense-reports/r1/tickets/k1');
       expect(res.status).toBe(401);
       expect(res.headers.get('cache-control')).toBe('no-store');
+    });
+  });
+
+  describe('note Club', () => {
+    it('son déposant ajoute, lit et retire un ticket', async () => {
+      const up = await upload('coach1', jpg(), 'club1');
+      expect(up.status).toBe(201);
+      const { ticket } = (await up.json()) as ExpenseTicketResponse;
+      const read = await send('coach1', 'GET', `/club1/tickets/${ticket.id}`);
+      expect(read.status).toBe(200);
+      const del = await send('coach1', 'DELETE', `/club1/tickets/${ticket.id}`);
+      expect(del.status).toBe(204);
+    });
+
+    it('un autre coach reçoit 404 pour ajouter, lire et retirer', async () => {
+      const up = await upload('coach1', jpg(), 'club1');
+      const { ticket } = (await up.json()) as ExpenseTicketResponse;
+      const res = [
+        await upload('coach2', jpg(), 'club1'),
+        await send('coach2', 'GET', `/club1/tickets/${ticket.id}`),
+        await send('coach2', 'DELETE', `/club1/tickets/${ticket.id}`),
+      ];
+      expect(res.map((r) => r.status)).toEqual([404, 404, 404]);
+      expect(await code(res[0])).toBe('EXPENSE_REPORT_NOT_FOUND');
     });
   });
 

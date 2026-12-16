@@ -15,8 +15,11 @@ import type {
   ExpenseReportsResponse,
 } from '@pumas/shared-contracts';
 import type { AppEnv } from '../bindings';
+import { loadCoachedTeamIds } from '../evenements/scope';
+import type { ExpenseReportScope } from '../expense-reports/expense-reports';
 import {
   expenseScope,
+  teamInScope,
   isBureau,
   loadReport,
   paidResponse,
@@ -38,7 +41,6 @@ import {
   ticketKey,
   ticketStorageLimit,
 } from '../expense-reports/ticket-storage';
-import { loadCoachedTeamIds, inScope } from '../evenements/scope';
 import { noStore } from '../http/no-store';
 import { runInBackground } from '../http/background-task';
 import { readJson } from '../http/request';
@@ -98,7 +100,12 @@ export const expenseReportsRoute = new Hono<AppEnv>()
     if (!hasRole(session.roles, bureau ? 'bureau-admin' : 'coach')) {
       return error(c, 403, AUTH_ERROR_CODES.FORBIDDEN, 'Rôle requis absent.');
     }
-    const scope = bureau ? 'all' : await loadCoachedTeamIds(c.env.DB, session);
+    const scope: ExpenseReportScope = bureau
+      ? 'all'
+      : {
+          teamIds: await loadCoachedTeamIds(c.env.DB, session),
+          userId: session.userId,
+        };
     const repo = new ExpenseReportRepository(c.env.DB);
     const [reports, teams, used] = await Promise.all([
       repo.list(scope),
@@ -109,7 +116,7 @@ export const expenseReportsRoute = new Hono<AppEnv>()
     const body: ExpenseReportsResponse = {
       reports,
       teams: teams
-        .filter((t) => inScope(scope, t.id))
+        .filter((t) => teamInScope(scope, t.id))
         .map((t) => ({ id: t.id, name: t.name })),
       ticketStorageFull: used >= limit,
       storage: bureau ? { usedBytes: used, limitBytes: limit } : null,
@@ -283,7 +290,7 @@ async function checkTeam(
 ): Promise<Response | null> {
   const scope = await expenseScope(c.env.DB, c.get('session'));
   if (scope !== 'all') {
-    return inScope(scope, teamId)
+    return teamInScope(scope, teamId)
       ? null
       : error(c, 403, CODES.TEAM_FORBIDDEN, 'Équipe hors de votre périmètre.');
   }
