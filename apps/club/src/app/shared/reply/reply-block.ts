@@ -16,8 +16,13 @@ import type { ReplyPick, ReplyRow } from './reply-row';
  * right, then one line per person with two (or three) answer buttons. A single
  * line is named by the card title; several lines each show their person. A
  * closed line shows the container's `appReplyBadge` template instead of its
- * buttons. Purely presentational: the container decides the choices, sends
- * `choose` and passes the choice being sent as `pending`.
+ * buttons; an open line answered with none of its choices (a post no longer
+ * eligible) shows it next to them. Purely presentational: the container
+ * decides the choices, handles `choose` and passes the choice being sent as
+ * `pending`, which locks every button.
+ *
+ * Locked buttons are `aria-disabled`, not `disabled`: the clicked one keeps
+ * the keyboard focus while its answer is sent.
  *
  * Native buttons rather than Material ones (DT-010): the chosen button takes
  * its status color, darkens at once on press (no ripple) and swaps its icon
@@ -41,6 +46,17 @@ export class ReplyBlock {
 
   protected readonly badge = contentChild(ReplyBadge);
   protected readonly multi = computed(() => this.rows().length > 1);
+  protected readonly locked = computed(
+    () => this.disabled() || this.pending() !== null,
+  );
+
+  /** Closed, or answered with none of its choices. */
+  protected showsBadge(row: ReplyRow): boolean {
+    return (
+      row.choices.length === 0 ||
+      (!row.toAnswer && !row.choices.some((c) => c.on))
+    );
+  }
 
   protected isPending(row: ReplyRow, choice: ReplyChoice): boolean {
     const p = this.pending();
@@ -52,7 +68,7 @@ export class ReplyBlock {
   }
 
   protected pick(row: ReplyRow, choice: ReplyChoice): void {
-    if (choice.on) return;
+    if (choice.on || this.locked()) return;
     this.choose.emit({ rowKey: row.key, choiceId: choice.id });
   }
 }

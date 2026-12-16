@@ -5,7 +5,12 @@ import type {
   MyOfficialStatusDto,
   OfficialPost,
 } from '@pumas/shared-contracts';
-import { eventReplies, officialAnswer, spokenAnswer } from './event-replies';
+import {
+  awaitsAnswer,
+  eventReplies,
+  officialAnswer,
+  spokenAnswer,
+} from './event-replies';
 
 type Answer = EventAttendanceSummaryDto['answers'][number];
 
@@ -50,8 +55,13 @@ function officials(
 }
 
 const choices = (current: string | null) => [
-  { id: 'present', label: 'Présent', on: current === 'present' },
-  { id: 'absent', label: 'Absent', on: current === 'absent' },
+  {
+    id: 'present',
+    label: 'Présent',
+    tone: 'present',
+    on: current === 'present',
+  },
+  { id: 'absent', label: 'Absent', tone: 'absent', on: current === 'absent' },
 ];
 
 describe('eventReplies', () => {
@@ -202,8 +212,8 @@ describe('eventReplies', () => {
       'match',
     );
     expect(card.rows[0].choices).toEqual([
-      { id: 'present:scoreur', label: 'Présent', on: true },
-      { id: 'absent', label: 'Absent', on: false },
+      { id: 'present:scoreur', label: 'Présent', tone: 'present', on: true },
+      { id: 'absent', label: 'Absent', tone: 'absent', on: false },
     ]);
   });
 
@@ -252,8 +262,13 @@ describe('eventReplies', () => {
       'match',
     );
     expect(card.rows[0].choices).toEqual([
-      { id: 'present:arbitre', label: 'Présent · Arbitre', on: false },
-      { id: 'absent', label: 'Absent', on: false },
+      {
+        id: 'present:arbitre',
+        label: 'Présent · Arbitre',
+        tone: 'present',
+        on: false,
+      },
+      { id: 'absent', label: 'Absent', tone: 'absent', on: false },
     ]);
   });
 
@@ -281,6 +296,38 @@ describe('eventReplies', () => {
       answers: [a],
       hasStatuses: false,
     });
+  });
+});
+
+describe('awaitsAnswer', () => {
+  it('vrai dès qu’une ligne attend une réponse, présence ou officiat', () => {
+    expect(awaitsAnswer([])).toBe(false);
+    expect(
+      awaitsAnswer(
+        eventReplies(attendance(answer({ status: 'present' })), null, 'match'),
+      ),
+    ).toBe(false);
+    expect(
+      awaitsAnswer(
+        eventReplies(
+          attendance(answer({ status: 'present' })),
+          officials({}),
+          'match',
+        ),
+      ),
+    ).toBe(true);
+    expect(
+      awaitsAnswer(
+        eventReplies(
+          attendance(
+            answer({ status: 'present' }),
+            answer({ userId: 'kid', childFirstName: 'Jade' }),
+          ),
+          null,
+          'match',
+        ),
+      ),
+    ).toBe(true);
   });
 });
 

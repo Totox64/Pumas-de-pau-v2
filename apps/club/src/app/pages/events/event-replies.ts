@@ -52,8 +52,18 @@ function attendanceRow(answer: Answer): AttendanceRow {
     badge: { tab: true, answers: [answer], hasStatuses: false },
     choices: open
       ? [
-          { id: 'present', label: 'Présent', on: answer.status === 'present' },
-          { id: 'absent', label: 'Absent', on: answer.status === 'absent' },
+          {
+            id: 'present',
+            label: 'Présent',
+            tone: 'present',
+            on: answer.status === 'present',
+          },
+          {
+            id: 'absent',
+            label: 'Absent',
+            tone: 'absent',
+            on: answer.status === 'absent',
+          },
         ]
       : [],
     toAnswer: open && answer.status === null,
@@ -97,9 +107,15 @@ function officialCard(summary: MatchOfficialsSummaryDto): OfficialCard | null {
         ...posts.map((post) => ({
           id: `${PRESENT_PREFIX}${post}`,
           label: bare ? 'Présent' : `Présent · ${postLabel(post)}`,
+          tone: 'present' as const,
           on: response?.response === 'present' && response.post === post,
         })),
-        { id: 'absent', label: 'Absent', on: response?.response === 'absent' },
+        {
+          id: 'absent',
+          label: 'Absent',
+          tone: 'absent',
+          on: response?.response === 'absent',
+        },
       ]
     : [];
   return {
@@ -133,6 +149,11 @@ export function eventReplies(
     attendanceCard(attendance, type),
     officials ? officialCard(officials) : null,
   ].filter((c): c is ReplyCard => c !== null);
+}
+
+/** A line of the cards awaits an answer: dot on the Détail tab. */
+export function awaitsAnswer(cards: readonly ReplyCard[]): boolean {
+  return cards.some((c) => c.rows.some((r) => r.toAnswer));
 }
 
 /** Request matching an officials choice id; `null` when unknown. */

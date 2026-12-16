@@ -119,6 +119,8 @@
   font-weight: 600;
   line-height: 1.25;
   text-align: center;
+  // A label never overflows its button (enlarged text, narrow screen).
+  overflow-wrap: anywhere;
   color: var(--ink);
   background: var(--white);
   border: 1px solid var(--grey-700);
@@ -141,7 +143,7 @@
   &:hover {
     background: var(--grey-50);
   }
-  &:active:not(:disabled) {
+  &:active:not([aria-disabled='true']) {
     background: var(--grey-200);
     transition-duration: 0ms;
   }
@@ -149,8 +151,9 @@
     outline: var(--focus-ring);
     outline-offset: 2px;
   }
-  &:disabled {
+  &[aria-disabled='true'] {
     cursor: not-allowed;
+    background: var(--white);
     color: var(--grey-400);
     border-color: var(--grey-200);
     mat-icon {
@@ -166,8 +169,8 @@
     }
     &.reply__choice--on,
     &.reply__choice--on:hover,
-    &.reply__choice--on:active:not(:disabled),
-    &.reply__choice--busy:disabled {
+    &.reply__choice--on:active:not([aria-disabled='true']),
+    &.reply__choice--busy[aria-disabled='true'] {
       color: var(--white);
       background: $color;
       border-color: $color;
@@ -180,7 +183,7 @@
 .reply__choice--on {
   cursor: default;
 }
-.reply__choice--busy:disabled {
+.reply__choice--busy[aria-disabled='true'] {
   cursor: progress;
 }
 

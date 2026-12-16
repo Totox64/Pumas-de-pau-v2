@@ -69,6 +69,8 @@ const OFFICIALS = {
   },
 } as MatchOfficialsSummaryDto;
 
+const MINE = OFFICIALS.mine as NonNullable<MatchOfficialsSummaryDto['mine']>;
+
 const snack = { show: vi.fn().mockReturnValue(of()) };
 
 function setup() {
@@ -131,8 +133,8 @@ beforeEach(() => snack.show.mockClear());
 describe('EventDetailReplies', () => {
   it('une carte par type de réponse, présence puis officiat', () => {
     const { el } = setup();
-    const att = el.querySelector('[data-testid="card-attendance"]')!;
-    const off = el.querySelector('[data-testid="card-officials"]')!;
+    const att = el.querySelector('[data-testid="card-attendance"]') as Element;
+    const off = el.querySelector('[data-testid="card-officials"]') as Element;
     expect(att.compareDocumentPosition(off)).toBe(
       Node.DOCUMENT_POSITION_FOLLOWING,
     );
@@ -156,7 +158,7 @@ describe('EventDetailReplies', () => {
           ...OFFICIALS,
           locked: true,
           mine: {
-            ...OFFICIALS.mine!,
+            ...MINE,
             canRespond: false,
             retained: true,
             response: { response: 'present', post: 'arbitre' },
@@ -220,8 +222,35 @@ describe('EventDetailReplies', () => {
     click('reply-attendance-me', 'present');
     const buttons = Array.from(el.querySelectorAll('button'));
     expect(buttons.length).toBeGreaterThan(2);
-    expect(buttons.every((b) => b.disabled)).toBe(true);
+    expect(
+      buttons.every((b) => b.getAttribute('aria-disabled') === 'true'),
+    ).toBe(true);
     http.expectOne('/api/events/e1/presences/reponse');
+  });
+
+  it('officiel présent sur un poste devenu non éligible : sa réponse reste visible à côté des boutons', () => {
+    const { el, fixture } = setup();
+    fixture.componentRef.setInput(
+      'replies',
+      eventReplies(
+        null,
+        {
+          ...OFFICIALS,
+          mine: {
+            ...MINE,
+            eligiblePosts: ['arbitre'],
+            response: { response: 'present', post: 'scoreur' },
+          },
+        },
+        'match',
+      ),
+    );
+    fixture.detectChanges();
+    const card = el.querySelector('[data-testid="card-officials"]') as Element;
+    expect(text(card.querySelector('app-official-status .status__label'))).toBe(
+      'Présent · Scoreur',
+    );
+    expect(card.querySelectorAll('button').length).toBe(2);
   });
 
   it('pendant l’envoi, le bouton visé porte l’état d’envoi', () => {
@@ -230,14 +259,16 @@ describe('EventDetailReplies', () => {
     expect(
       el.querySelector(
         '[data-testid="reply-attendance-me"] [data-testid="choice-present"]',
-      )!.classList,
+      )?.classList,
     ).toContain('reply__choice--busy');
     http.expectOne('/api/events/e1/presences/reponse');
   });
 
   it('réponse enregistrée : la zone de statut annonce la phrase complète sans déplacer le focus', () => {
     const { http, click, el, fixture } = setup();
-    const status = el.querySelector('[data-testid="replies-status"]')!;
+    const status = el.querySelector(
+      '[data-testid="replies-status"]',
+    ) as Element;
     expect(status.getAttribute('role')).toBe('status');
     expect(text(status)).toBe('');
     click('reply-attendance-me', 'present');
@@ -261,7 +292,7 @@ describe('EventDetailReplies', () => {
     );
   });
 
-  it('deux enregistrements successifs : l’annonce est vidée à l’envoi', () => {
+  it('un nouvel envoi vide l’annonce précédente', () => {
     const { http, click, el, fixture } = setup();
     click('reply-attendance-me', 'present');
     http
@@ -278,10 +309,8 @@ describe('EventDetailReplies', () => {
     click('reply-attendance-me', 'present');
     refuse(http, '/api/events/e1/presences/reponse', 'EVENT_STARTED', 409);
     fixture.detectChanges();
-    const banner = el.querySelector<HTMLElement>(
-      '[data-testid="replies-banner"]',
-    )!;
-    expect(banner.getAttribute('tabindex')).toBe('-1');
+    const banner = el.querySelector('[data-testid="replies-banner"]');
+    expect(banner?.getAttribute('tabindex')).toBe('-1');
     expect(document.activeElement).toBe(banner);
     http.expectOne('/api/events/e1');
   });
@@ -340,7 +369,9 @@ describe('EventDetailReplies', () => {
   it('pendant la relecture après un refus, les blocs restent désactivés', () => {
     const { http, click, el, fixture } = setup();
     const disabled = () =>
-      Array.from(el.querySelectorAll('button')).every((b) => b.disabled);
+      Array.from(el.querySelectorAll('button')).every(
+        (b) => b.getAttribute('aria-disabled') === 'true',
+      );
     click('reply-attendance-me', 'present');
     refuse(http, '/api/events/e1/presences/reponse', 'EVENT_STARTED', 409);
     fixture.detectChanges();
@@ -348,7 +379,9 @@ describe('EventDetailReplies', () => {
     http.expectOne('/api/events/e1').flush({ event: EVENT });
     fixture.detectChanges();
     expect(
-      Array.from(el.querySelectorAll('button')).every((b) => !b.disabled),
+      Array.from(el.querySelectorAll('button')).every(
+        (b) => !b.hasAttribute('aria-disabled'),
+      ),
     ).toBe(true);
   });
 

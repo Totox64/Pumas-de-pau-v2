@@ -48,7 +48,7 @@ import { EventAttendanceTab } from './event-attendance-tab';
 import { openEventDelete } from './event-delete-confirmation';
 import { EventDetailReplies } from './event-detail-replies';
 import { EventOfficialsTab } from './event-officials-tab';
-import { eventReplies } from './event-replies';
+import { awaitsAnswer, eventReplies } from './event-replies';
 
 export interface EventConsultationData {
   readonly item: EventListItemDto;
@@ -170,7 +170,7 @@ export class EventConsultationDialog {
       label: TAB_LABELS[key],
       dot:
         key === 'detail'
-          ? this.replies().some((c) => c.rows.some((r) => r.toAnswer))
+          ? awaitsAnswer(this.replies())
           : key === 'officiels'
             ? this.isOfficialsAdmin && this.headerPending()
             : false,

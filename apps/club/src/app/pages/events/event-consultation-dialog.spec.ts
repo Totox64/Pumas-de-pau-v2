@@ -891,7 +891,7 @@ describe('EventConsultationDialog — réponses en tête de Détail', () => {
         officials: null,
       },
     });
-    const card = el.querySelector('[data-testid="card-attendance"]')!;
+    const card = el.querySelector('[data-testid="card-attendance"]') as Element;
     expect(card.querySelector('h3')?.textContent?.trim()).toBe('Présences');
     expect(
       Array.from(card.querySelectorAll('.reply__who')).map((w) =>

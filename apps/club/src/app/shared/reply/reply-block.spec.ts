@@ -6,8 +6,13 @@ import type { ReplyChoice } from './reply-choice';
 import type { ReplyPick, ReplyRow } from './reply-row';
 
 const PRESENT_ABSENT = (current: string | null): readonly ReplyChoice[] => [
-  { id: 'present', label: 'Présent', on: current === 'present' },
-  { id: 'absent', label: 'Absent', on: current === 'absent' },
+  {
+    id: 'present',
+    label: 'Présent',
+    tone: 'present',
+    on: current === 'present',
+  },
+  { id: 'absent', label: 'Absent', tone: 'absent', on: current === 'absent' },
 ];
 
 const ME: ReplyRow = {
@@ -144,7 +149,9 @@ describe('ReplyBlock', () => {
     });
     const buttons = Array.from(el.querySelectorAll('button'));
     expect(buttons.length).toBe(2);
-    expect(buttons.every((b) => b.disabled)).toBe(true);
+    expect(
+      buttons.every((b) => b.getAttribute('aria-disabled') === 'true'),
+    ).toBe(true);
     const busy = btn(el, 'absent');
     expect(busy.classList).toContain('reply__choice--busy');
     expect(busy.querySelector('.reply__spin')).not.toBeNull();
@@ -191,13 +198,84 @@ describe('ReplyBlock', () => {
         who: '',
         toAnswer: false,
         choices: [
-          { id: 'present:arbitre', label: 'Présent · Arbitre', on: false },
-          { id: 'present:scoreur', label: 'Présent · Scoreur', on: true },
-          { id: 'absent', label: 'Absent', on: false },
+          {
+            id: 'present:arbitre',
+            label: 'Présent · Arbitre',
+            tone: 'present',
+            on: false,
+          },
+          {
+            id: 'present:scoreur',
+            label: 'Présent · Scoreur',
+            tone: 'present',
+            on: true,
+          },
+          { id: 'absent', label: 'Absent', tone: 'absent', on: false },
         ],
       },
     ]);
     fixture.detectChanges();
     expect(el.querySelector('.reply__choices--stack')).not.toBeNull();
+  });
+
+  it('réponse enregistrée sans choix courant : badge dans l’en-tête, boutons conservés', () => {
+    const { el } = render((h) =>
+      h.rows.set([{ ...ME, choices: PRESENT_ABSENT(null), toAnswer: false }]),
+    );
+    expect(text(el.querySelector('.reply__head [data-testid="badge"]'))).toBe(
+      'me',
+    );
+    expect(el.querySelector('.reply__until')).not.toBeNull();
+    expect(el.querySelectorAll('button').length).toBe(2);
+  });
+
+  it('plusieurs personnes : badge sur la ligne répondue sans choix courant', () => {
+    const { el } = render((h) => {
+      h.title.set('Présences');
+      h.rows.set([{ ...ME, choices: PRESENT_ABSENT(null) }, KID]);
+    });
+    expect(text(row(el, 'me').querySelector('[data-testid="badge"]'))).toBe(
+      'me',
+    );
+    expect(row(el, 'me').querySelectorAll('button').length).toBe(2);
+    expect(row(el, 'kid').querySelector('[data-testid="badge"]')).toBeNull();
+  });
+
+  it('la couleur et l’icône suivent le ton du choix, pas son identifiant', () => {
+    const { el } = render((h) =>
+      h.rows.set([
+        {
+          ...ME,
+          choices: [{ id: 'x', label: 'X', tone: 'absent', on: true }],
+        },
+      ]),
+    );
+    const b = btn(el, 'x');
+    expect(b.classList).toContain('reply__choice--absent');
+    expect(text(b.querySelector('mat-icon'))).toBe('close');
+  });
+
+  it('envoi : le bouton cliqué garde le focus et ne réémet pas', () => {
+    const { fixture, el, host } = render();
+    const absent = btn(el, 'absent');
+    absent.focus();
+    host.pending.set({ rowKey: 'me', choiceId: 'absent' });
+    fixture.detectChanges();
+    expect(document.activeElement).toBe(absent);
+    expect(absent.disabled).toBe(false);
+    absent.click();
+    expect(host.chosen).toEqual([]);
+  });
+
+  it('un envoi en cours suffit à désactiver les boutons', () => {
+    const { el } = render((h) =>
+      h.pending.set({ rowKey: 'me', choiceId: 'absent' }),
+    );
+    expect(
+      Array.from(el.querySelectorAll('button')).every(
+        (b) => b.getAttribute('aria-disabled') === 'true',
+      ),
+    ).toBe(true);
+    expect(btn(el, 'absent').classList).toContain('reply__choice--busy');
   });
 });

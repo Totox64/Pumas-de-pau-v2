@@ -6,9 +6,9 @@
       <ng-container [ngTemplateOutlet]="dot" />
       } {{ title() }}
     </h3>
-    @if (multi() || first?.choices?.length) { @if (until()) {
+    @if ((multi() || first?.choices?.length) && until()) {
     <span class="reply__until">{{ until() }}</span>
-    } } @else if (first) {
+    } @if (!multi() && first && showsBadge(first)) {
     <ng-container
       [ngTemplateOutlet]="badge()?.template ?? null"
       [ngTemplateOutletContext]="{ $implicit: first.key }"
@@ -26,7 +26,12 @@
         }
         <span class="reply__name">{{ row.who }}</span>
       </span>
-      } @if (row.choices.length) {
+      @if (showsBadge(row)) {
+      <ng-container
+        [ngTemplateOutlet]="badge()?.template ?? null"
+        [ngTemplateOutletContext]="{ $implicit: row.key }"
+      />
+      } } @if (row.choices.length) {
       <div
         class="reply__choices"
         [class.reply__choices--stack]="row.choices.length > 2"
@@ -35,18 +40,18 @@
         [attr.aria-busy]="rowPending(row) ? 'true' : null"
       >
         @for (choice of row.choices; track choice.id) { @let busy =
-        isPending(row, choice); @let icon = choice.id === 'absent' ? 'close' :
+        isPending(row, choice); @let icon = choice.tone === 'absent' ? 'close' :
         'check';
         <button
           type="button"
           class="reply__choice"
-          [class.reply__choice--present]="choice.id !== 'absent'"
-          [class.reply__choice--absent]="choice.id === 'absent'"
-          [class.reply__choice--on]="choice.on && !disabled()"
+          [class.reply__choice--present]="choice.tone === 'present'"
+          [class.reply__choice--absent]="choice.tone === 'absent'"
+          [class.reply__choice--on]="choice.on && !locked()"
           [class.reply__choice--busy]="busy"
           [attr.data-testid]="'choice-' + choice.id"
           [attr.aria-pressed]="choice.on"
-          [disabled]="disabled()"
+          [attr.aria-disabled]="locked() ? 'true' : null"
           (click)="pick(row, choice)"
         >
           @if (busy) {
@@ -59,11 +64,6 @@
         </button>
         }
       </div>
-      } @else {
-      <ng-container
-        [ngTemplateOutlet]="badge()?.template ?? null"
-        [ngTemplateOutletContext]="{ $implicit: row.key }"
-      />
       }
     </div>
     }
