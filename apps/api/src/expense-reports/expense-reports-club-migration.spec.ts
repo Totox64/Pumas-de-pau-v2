@@ -117,7 +117,12 @@ describe('migration 0026 — notes Club, SQL réel sur une base peuplée', () =>
     expect(() => insert('ghost', null, 'Pau')).toThrow(
       /FOREIGN KEY constraint failed/,
     );
-    expect(() => db.exec(`DELETE FROM teams WHERE id = 't1'`)).toThrow(
+    db.exec(`
+      INSERT INTO teams (id, category_id, name) VALUES ('t2', 'c1', '15U');
+      INSERT INTO expense_reports (id, team_id, place, trip_date, payee_name, created_by_name, total_cents, purpose)
+      VALUES ('r3', 't2', 'Pau', '2026-12-03', 'P', 'C', 100, NULL);
+    `);
+    expect(() => db.exec(`DELETE FROM teams WHERE id = 't2'`)).toThrow(
       /FOREIGN KEY constraint failed/,
     );
   });
