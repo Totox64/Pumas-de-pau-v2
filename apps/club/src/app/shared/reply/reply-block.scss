@@ -72,6 +72,7 @@
   gap: var(--space-2);
   font-size: 15px;
   font-weight: 600;
+  color: var(--ink);
 }
 
 // A first name is never cut: it wraps.
@@ -96,6 +97,10 @@
 }
 .reply__rows--multi .reply__choices {
   flex: 0 1 336px;
+}
+// Three choices: widths follow the labels, so that none wraps needlessly.
+.reply__choices--stack .reply__choice {
+  flex: 1 1 auto;
 }
 
 .reply__choice {
