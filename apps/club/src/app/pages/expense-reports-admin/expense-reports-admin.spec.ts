@@ -34,6 +34,8 @@ const NOTE = (n: Partial<ExpenseReportDto>): ExpenseReportDto => ({
   payeeUserId: 'u1',
   payeeName: 'Laurent Etcheverry',
   createdByName: 'Laurent Etcheverry',
+  createdById: 'u1',
+  purpose: null,
   createdAt: '2026-11-23T08:00:00.000Z',
   totalCents: 17630,
   state: 'unpaid',
@@ -58,6 +60,8 @@ const REPORTS: ExpenseReportDto[] = [
     tripDate: '2026-11-21',
     payeeName: 'Pierre Haurie',
     createdByName: 'Pierre Haurie',
+    createdById: 'u1',
+    purpose: null,
     totalCents: 8000,
   }),
   NOTE({
@@ -232,7 +236,7 @@ describe('Notes de frais (page de gestion du bureau)', () => {
     ).toEqual([
       'Date',
       'Équipe',
-      'Lieu',
+      'Lieu ou motif',
       'À rembourser',
       'Déposant',
       'Total',
@@ -351,6 +355,69 @@ describe('Notes de frais (page de gestion du bureau)', () => {
     expect(rows()).toHaveLength(1);
     expect(clean(count()?.textContent)).toBe('1 note');
     expect(clean(rows()[0].textContent)).toContain('Madrid');
+  });
+
+  describe('filtre « Club »', () => {
+    const CLUB_NOTES = [
+      NOTE({
+        id: 'rc1',
+        teamId: null,
+        teamName: null,
+        place: null,
+        purpose: 'Formation arbitre N1',
+      }),
+      NOTE({
+        id: 'rc2',
+        teamId: null,
+        teamName: null,
+        place: null,
+        purpose: 'AG de ligue',
+        ...PAID,
+      }),
+    ];
+
+    function chooseTeam(
+      setupResult: ReturnType<typeof setup>,
+      label: string,
+    ): void {
+      const { fixture, el } = setupResult;
+      el.querySelector<HTMLElement>(
+        'mat-select .mat-mdc-select-trigger',
+      )?.click();
+      fixture.detectChanges();
+      const options = [...document.querySelectorAll<HTMLElement>('mat-option')];
+      if (label === 'last') {
+        expect(clean(options[options.length - 1].textContent)).toBe('Club');
+      }
+      options
+        .find(
+          (o) => o.textContent?.trim() === (label === 'last' ? 'Club' : label),
+        )
+        ?.click();
+      fixture.detectChanges();
+    }
+
+    it('« Club » est la dernière option et ne garde que les notes Club', () => {
+      const s = setup({
+        flush: { ...RESPONSE, reports: [...REPORTS, ...CLUB_NOTES] },
+      });
+      chooseTeam(s, 'last');
+      expect(s.rows()).toHaveLength(2);
+      expect(clean(s.count()?.textContent)).toBe('2 notes');
+      expect(clean(s.rows()[0].textContent)).toContain('Formation arbitre N1');
+    });
+
+    it('se combine au filtre d’état', () => {
+      const s = setup({
+        flush: { ...RESPONSE, reports: [...REPORTS, ...CLUB_NOTES] },
+      });
+      s.chip('Payé')?.querySelector('button')?.click();
+      s.fixture.detectChanges();
+      chooseTeam(s, 'last');
+      expect(s.rows()).toHaveLength(1);
+      expect(clean(s.count()?.textContent)).toBe('1 note');
+      expect(clean(s.rows()[0].textContent)).toContain('AG de ligue');
+    });
   });
 
   it('aucun résultat : « Aucune note ne correspond. »', () => {

@@ -124,6 +124,21 @@ describe('notes de frais : état payé, export, notifications', () => {
       ]);
     });
 
+    it('déposer une note Club notifie le bureau avec Club et le motif', async () => {
+      const res = await send('coach1', 'POST', '', {
+        ...input,
+        teamId: null,
+        place: null,
+        purpose: 'Formation arbitre N1',
+      });
+      expect(res.status).toBe(201);
+      const sent = await outbox();
+      expect(sent.map((o) => o.userId).sort()).toEqual(['admin', 'both']);
+      for (const o of sent) {
+        expect(o.body).toBe('Club · Formation arbitre N1 · 176,30 €');
+      }
+    });
+
     it('le texte ne cite aucun nom', async () => {
       await send('both', 'POST', '', input);
       await send('admin', 'PUT', '/r1/state', { state: 'paid' });
@@ -185,6 +200,33 @@ describe('notes de frais : état payé, export, notifications', () => {
       h.seed.expenseReport({ id: 'r3', teamId: 't1', createdBy: null });
       await setState('admin', 'paid', 'r2');
       await setState('admin', 'paid', 'r3');
+      expect(await outbox()).toEqual([]);
+    });
+
+    it('payer une note Club notifie son déposant avec Club et le motif', async () => {
+      h.seed.expenseReport({
+        id: 'club1',
+        teamId: null,
+        purpose: 'Formation arbitre N1',
+        createdBy: 'coach1',
+      });
+      await setState('admin', 'paid', 'club1');
+      expect(await outbox()).toEqual([
+        expect.objectContaining({
+          userId: 'coach1',
+          type: 'note-de-frais-payee',
+          body: 'Club · Formation arbitre N1 · 10,00 €',
+        }),
+      ]);
+    });
+
+    it('payer une note Club sans déposant ne notifie personne', async () => {
+      h.seed.expenseReport({
+        id: 'clubOrphan',
+        teamId: null,
+        createdBy: null,
+      });
+      await setState('admin', 'paid', 'clubOrphan');
       expect(await outbox()).toEqual([]);
     });
 

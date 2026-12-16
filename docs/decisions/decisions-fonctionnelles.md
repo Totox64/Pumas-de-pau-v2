@@ -427,24 +427,26 @@ pas l'historique du raisonnement.
 - **Impact** : les noms des invités suivent DF-006 ; six notifications sans nom (DF-008) ; la durée de
   conservation des états de présence reste à arbitrer (PO-T12).
 
-### [DF-023] Notes de frais de déplacement
-- 2026-11-30 · actée · liens : DF-001, DF-006, DF-008, DT-068 · arbitrage humain
-- **Décision** : une note par déplacement et par personne à rembourser ; une ligne par dépense (type
-  Autoroute, Location, Essence, Hôtel ou saisi à la main ; montant ; commentaire) ; totaux par type et
-  total calculés, les types saisis à la main regroupés sous « Autres ». Deux états, Non payé et Payé,
-  changés par le bureau seul, réversibles. Les coachs de l'équipe et le bureau déposent, modifient et
-  suppriment une note non payée ; une note payée est figée, le bureau seul la supprime. La personne à
-  rembourser se choisit parmi l'entourage de l'équipe (coach) ou les comptes majeurs (bureau), ou en nom
-  libre, jamais un mineur. Les noms du déposant, de la personne et de qui marque la note payée sont
-  recopiés dans la note, conservée jusqu'à sa suppression par le bureau après export. Deux notifications sans nom : déposée (bureau),
-  payée (déposant). Les tickets joints sont une copie : les originaux sont remis au bureau avant
-  remboursement, ce que le formulaire de note annonce.
+### [DF-023] Notes de frais
+- 2026-11-30 · actée (révisée 2026-12-16) · liens : DF-001, DF-006, DF-008, DT-068 · arbitrage humain
+- **Décision** : une note par dépense ou déplacement et par personne à rembourser, rattachée à une
+  équipe ou au Club (formations, réunions, achats, événements du club) avec un motif obligatoire ; une
+  ligne par dépense (type Autoroute, Location, Essence, Hôtel ou saisi à la main ; montant ;
+  commentaire) ; totaux par type et total calculés, les types saisis regroupés sous « Autres ». Deux
+  états, Non payé et Payé, changés par le bureau seul, réversibles. Les coachs de l'équipe (note Club :
+  son déposant) et le bureau déposent, modifient et suppriment une note non payée ; seul le déposant
+  rattache une note au Club, le bureau librement ; une note payée est figée, le bureau seul la
+  supprime. La personne à rembourser se choisit parmi l'entourage de l'équipe, ou de toutes ses
+  équipes pour une note Club (coach), ou les comptes majeurs (bureau), ou en nom libre, jamais un
+  mineur. Noms du déposant, de la personne et du payeur recopiés ; note conservée jusqu'à sa
+  suppression par le bureau après export. Notifications sans nom : déposée (bureau), payée (déposant).
+  Les tickets sont une copie : originaux remis au bureau avant remboursement, ce qu'annonce le formulaire.
 - **Pourquoi** : sortir du PDF et des tickets épars une tâche récurrente des bénévoles.
 - **Écarté** : état « Refusée » et circuit de validation ; rôle trésorier ; dépôt par un parent ;
-  indemnité kilométrique ; export par lot ; purge automatique ; suivi de la remise des originaux.
-- **Impact** : premiers fichiers privés de l'application ; une équipe qui porte des notes ne se supprime
-  pas ; les noms survivent à la suppression du compte (pièce comptable) ; politique de confidentialité
-  mise à jour.
+  indemnité kilométrique ; export par lot ; purge automatique ; suivi de la remise des originaux ;
+  fausse équipe « Club » au référentiel (polluerait événements, effectifs, stats).
+- **Impact** : premiers fichiers privés ; une équipe qui porte des notes ne se supprime pas ; les noms
+  survivent à la suppression du compte (pièce comptable) ; note Club sans déposant : bureau seul.
 
 ### [DF-024] Coordonnées et contacts d'urgence
 - 2026-12-02 · actée (révisée 2026-12-10) · liens : DF-006, DF-012, DF-021, DT-070 · arbitrage humain

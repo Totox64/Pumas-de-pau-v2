@@ -15,8 +15,11 @@ import type {
   ExpenseReportsResponse,
 } from '@pumas/shared-contracts';
 import type { AppEnv } from '../bindings';
+import type { ExpenseReportScope } from '../expense-reports/expense-reports';
 import {
+  coachExpenseScope,
   expenseScope,
+  teamInScope,
   isBureau,
   loadReport,
   paidResponse,
@@ -38,7 +41,6 @@ import {
   ticketKey,
   ticketStorageLimit,
 } from '../expense-reports/ticket-storage';
-import { loadCoachedTeamIds, inScope } from '../evenements/scope';
 import { noStore } from '../http/no-store';
 import { runInBackground } from '../http/background-task';
 import { readJson } from '../http/request';
@@ -50,30 +52,34 @@ import { TeamRepository } from '../referentiel/teams';
 /**
  * Expense reports (DF-023, DT-068), `/api/expense-reports*`, every response
  * `no-store`. The scope is resolved on every request (bureau: all teams;
- * coach: the teams coached right now); a report outside it answers
- * `404 EXPENSE_REPORT_NOT_FOUND`, like an unknown one.
+ * coach: the teams coached right now and the Club reports they filed); a
+ * report outside it answers `404 EXPENSE_REPORT_NOT_FOUND`, like an unknown
+ * one.
  *
- * | Action                                  | Coach of the team | Bureau        |
- * |-----------------------------------------|-------------------|---------------|
- * | File a report                           | its teams         | any team      |
- * | See reports                             | its teams         | all           |
- * | Edit an unpaid report, manage tickets   | yes               | yes           |
- * | Delete an unpaid report                 | yes               | yes           |
- * | Edit a paid report                      | no                | no            |
- * | Change the state                        | no                | yes           |
- * | Delete a paid report                    | no                | yes           |
- * | Export                                  | no                | yes           |
- * | See the storage                         | no                | yes           |
+ * | Action                                | Coach                       | Bureau         |
+ * |---------------------------------------|-----------------------------|----------------|
+ * | File a report                         | its teams, Club             | any team, Club |
+ * | See reports                           | its teams, its Club reports | all            |
+ * | Move a report to Club                 | only its filer              | yes            |
+ * | Edit an unpaid report, manage tickets | yes                         | yes            |
+ * | Delete an unpaid report               | yes                         | yes            |
+ * | Edit a paid report                    | no                          | no             |
+ * | Change the state                      | no                          | yes            |
+ * | Delete a paid report                  | no                          | yes            |
+ * | Export                                | no                          | yes            |
+ * | See the storage                       | no                          | yes            |
  *
  * - `GET /expense-reports?scope=coach|bureau` (default `coach`): the reports
  *   of the requested scope, the teams of that scope, whether the ticket
  *   storage is full and, for `bureau` only, the storage usage.
  * - `GET /expense-reports/form-options?teamId=`: the matches of the last 92
- *   days and the people who may be reimbursed for that team.
+ *   days and the people who may be reimbursed for that team. Without `teamId`
+ *   (Club report): no match, the people of every team the caller coaches.
  * - `GET /expense-reports/:id`: one report with its lines and tickets.
  * - `POST /expense-reports`, `PUT /expense-reports/:id`: file or edit a
- *   report. The person reimbursed must come from `form-options` (or be the one
- *   already stored), the match must be a match of the team.
+ *   report (`teamId: null` = Club). The person reimbursed must come from
+ *   `form-options` (or be the one already stored for the same attachment), the
+ *   match must be a match of the team.
  * - `DELETE /expense-reports/:id`: delete a report (`204`).
  * - `PUT /expense-reports/:id/state` (bureau, body `{ state }`): mark paid
  *   (today, author and name copied; the depositor is notified once, on the
@@ -98,7 +104,9 @@ export const expenseReportsRoute = new Hono<AppEnv>()
     if (!hasRole(session.roles, bureau ? 'bureau-admin' : 'coach')) {
       return error(c, 403, AUTH_ERROR_CODES.FORBIDDEN, 'Rôle requis absent.');
     }
-    const scope = bureau ? 'all' : await loadCoachedTeamIds(c.env.DB, session);
+    const scope: ExpenseReportScope = bureau
+      ? 'all'
+      : await coachExpenseScope(c.env.DB, session);
     const repo = new ExpenseReportRepository(c.env.DB);
     const [reports, teams, used] = await Promise.all([
       repo.list(scope),
@@ -109,7 +117,7 @@ export const expenseReportsRoute = new Hono<AppEnv>()
     const body: ExpenseReportsResponse = {
       reports,
       teams: teams
-        .filter((t) => inScope(scope, t.id))
+        .filter((t) => teamInScope(scope, t.id))
         .map((t) => ({ id: t.id, name: t.name })),
       ticketStorageFull: used >= limit,
       storage: bureau ? { usedBytes: used, limitBytes: limit } : null,
@@ -117,15 +125,15 @@ export const expenseReportsRoute = new Hono<AppEnv>()
     return c.json(body);
   })
   .get('/expense-reports/form-options', async (c) => {
-    const teamId = c.req.query('teamId');
-    if (!teamId) {
-      return error(c, 400, CODES.VALIDATION_ERROR, 'Équipe manquante.');
-    }
+    const teamId = c.req.query('teamId') || null;
     const session = c.get('session');
-    const denied = await checkTeam(c, teamId);
+    const denied = await checkAttachment(c, teamId, null);
     if (denied) return denied;
     const body: ExpenseFormOptionsResponse = {
-      matches: await listRecentMatches(c.env.DB, teamId, clubToday()),
+      matches:
+        teamId === null
+          ? []
+          : await listRecentMatches(c.env.DB, teamId, clubToday()),
       payees: await listPayees(
         c.env.DB,
         { userId: session.userId, bureau: isBureau(session) },
@@ -143,12 +151,15 @@ export const expenseReportsRoute = new Hono<AppEnv>()
   .post('/expense-reports', async (c) => {
     const input = parseExpenseReportInput(await readJson(c));
     if (!input) return invalid(c);
-    const denied = await checkTeam(c, input.teamId);
+    const denied = await checkAttachment(c, input.teamId, null);
     if (denied) return denied;
     const session = c.get('session');
     const payeeName = await payeeNameFor(c, input, null);
     if (payeeName === null) return invalid(c);
-    if (!(await matchAllowed(c.env.DB, input.eventId, input.teamId, null))) {
+    if (
+      input.teamId !== null &&
+      !(await matchAllowed(c.env.DB, input.eventId, input.teamId, null))
+    ) {
       return invalid(c);
     }
     const createdByName = await accountName(c, session.userId);
@@ -167,13 +178,14 @@ export const expenseReportsRoute = new Hono<AppEnv>()
     if (existing.state === 'paid') return paidResponse(c);
     const input = parseExpenseReportInput(await readJson(c));
     if (!input) return invalid(c);
-    const denied = await checkTeam(c, input.teamId);
+    const denied = await checkAttachment(c, input.teamId, existing);
     if (denied) return denied;
-    // Stored payee and match are kept only within the same team.
+    // Stored payee and match are kept only within the same attachment.
     const stored = input.teamId === existing.teamId ? existing : null;
     const payeeName = await payeeNameFor(c, input, stored);
     if (payeeName === null) return invalid(c);
     if (
+      input.teamId !== null &&
       !(await matchAllowed(
         c.env.DB,
         input.eventId,
@@ -274,16 +286,36 @@ function invalid(c: Context<AppEnv>): Response {
 }
 
 /**
- * `null` when the caller may file for `teamId`; else `403 TEAM_FORBIDDEN`
- * (team outside the coach's scope) or `400` (unknown team, bureau).
+ * `null` when the caller may attach a report to `teamId` (`null` = Club); else
+ * `403 TEAM_FORBIDDEN` (team outside the coach's scope, or a coach moving to
+ * Club a report he did not file) or `400` (unknown team, bureau). Filing a new
+ * report (no `existing`) under Club is open to every caller the route
+ * admits (coach or bureau).
  */
-async function checkTeam(
+async function checkAttachment(
   c: Context<AppEnv>,
-  teamId: string,
+  teamId: string | null,
+  existing: ExpenseReportDetailDto | null,
 ): Promise<Response | null> {
-  const scope = await expenseScope(c.env.DB, c.get('session'));
+  const session = c.get('session');
+  if (teamId === null) {
+    if (
+      isBureau(session) ||
+      !existing ||
+      existing.createdById === session.userId
+    ) {
+      return null;
+    }
+    return error(
+      c,
+      403,
+      CODES.TEAM_FORBIDDEN,
+      'Seul le déposant peut rattacher cette note au Club.',
+    );
+  }
+  const scope = await expenseScope(c.env.DB, session);
   if (scope !== 'all') {
-    return inScope(scope, teamId)
+    return teamInScope(scope, teamId)
       ? null
       : error(c, 403, CODES.TEAM_FORBIDDEN, 'Équipe hors de votre périmètre.');
   }
@@ -300,7 +332,7 @@ async function checkTeam(
 async function payeeNameFor(
   c: Context<AppEnv>,
   input: {
-    teamId: string;
+    teamId: string | null;
     payeeUserId: string | null;
     payeeName: string | null;
   },

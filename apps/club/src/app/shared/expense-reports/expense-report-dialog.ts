@@ -8,6 +8,7 @@ import {
   type ValidationErrors,
 } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
+import { MatDividerModule } from '@angular/material/divider';
 import type { ErrorStateMatcher } from '@angular/material/core';
 import {
   MAT_DIALOG_DATA,
@@ -57,7 +58,7 @@ import type { DialogAction, DialogCancelAction } from '../dialog/dialog-action';
 import { frameDialogConfig } from '../dialog/dialog-config';
 import { DialogFrame, DialogNote } from '../dialog/dialog-frame';
 import { SnackService } from '../snack-bar/snack.service';
-import { matchOptionLabel } from './expense-display';
+import { CLUB_ATTACHMENT_LABEL, matchOptionLabel } from './expense-display';
 import {
   LINES_MAX_MESSAGE,
   STORAGE_FULL_MESSAGE,
@@ -78,6 +79,8 @@ export interface ExpenseReportDialogData {
 
 /** Choice of the payee select besides a user id. */
 const OTHER_PAYEE = 'other';
+/** Choice of the team select besides a team id: the note is a Club note. */
+const CLUB_CHOICE = 'club';
 /** Id of the originals warning, which describes the dialog. */
 const ORIGINALS_WARNING_ID = 'expense-originals-warning';
 
@@ -130,11 +133,13 @@ const savedTicket = (t: ExpenseTicketDto): TicketItem => ({
 
 /**
  * Files or modifies an expense report (design screen 02): trip, expense
- * lines with a live total, tickets. Saving writes the note first (`POST`,
- * then `PUT` as soon as its id is known), then removes and uploads the
- * tickets one by one, stopping at the first failure: the note stays saved,
- * the dialog stays open on it and a new « Enregistrer » resumes. Closes with
- * `true` whenever a note was created or modified.
+ * lines with a live total, tickets. The team field ends with the Club entry
+ * (bureau, or a coach creating a note or modifying one they filed): a Club
+ * note has a purpose instead of a match and an optional place. Saving writes
+ * the note first (`POST`, then `PUT` as soon as its id is known), then
+ * removes and uploads the tickets one by one, stopping at the first failure:
+ * the note stays saved, the dialog stays open on it and a new « Enregistrer »
+ * resumes. Closes with `true` whenever a note was created or modified.
  */
 @Component({
   selector: 'app-expense-report-dialog',
@@ -143,6 +148,7 @@ const savedTicket = (t: ExpenseTicketDto): TicketItem => ({
     DialogFrame,
     DialogNote,
     MatButtonModule,
+    MatDividerModule,
     MatFormFieldModule,
     MatIconModule,
     MatInputModule,
@@ -169,6 +175,8 @@ export class ExpenseReportDialog {
   protected readonly linesMaxMessage = LINES_MAX_MESSAGE;
   protected readonly originalsWarningId = ORIGINALS_WARNING_ID;
   protected readonly matchLabel = matchOptionLabel;
+  protected readonly clubChoice = CLUB_CHOICE;
+  protected readonly clubLabel = CLUB_ATTACHMENT_LABEL;
   /** « Montant invalide » only for an unreadable amount, as soon as typed. */
   protected readonly amountMatcher: ErrorStateMatcher = {
     isErrorState: (control) => !!control?.hasError('amount'),
@@ -180,17 +188,23 @@ export class ExpenseReportDialog {
   /** A note was created or modified during this dialog. */
   private changed = false;
 
-  protected readonly teams: readonly NamedRefDto[] =
-    this.report && !this.data.teams.some((t) => t.id === this.report?.teamId)
-      ? [
-          ...this.data.teams,
-          { id: this.report.teamId, name: this.report.teamName },
-        ]
-      : this.data.teams;
+  protected readonly teams: readonly NamedRefDto[] = this.listedTeams();
+  /** A coach attaches to the Club only their own notes (the server checks). */
+  protected readonly clubOffered =
+    this.data.scope === 'bureau' ||
+    this.report === null ||
+    this.report.createdById === this.meId;
 
   protected readonly form = this.fb.group({
     teamId: [this.initialTeamId(), Validators.required],
     eventId: [this.report?.match?.id ?? ''],
+    purpose: this.fb.control(
+      {
+        value: this.report?.purpose ?? '',
+        disabled: this.initialTeamId() !== CLUB_CHOICE,
+      },
+      [Validators.required, notBlank],
+    ),
     place: [this.report?.place ?? '', [Validators.required, notBlank]],
     tripDate: [this.report?.tripDate ?? '', Validators.required],
     payee: [this.initialPayee(), Validators.required],
@@ -237,6 +251,9 @@ export class ExpenseReportDialog {
 
   protected readonly title = computed(() =>
     this.reportId() === null ? 'Nouvelle note' : 'Modifier la note',
+  );
+  protected readonly club = computed(
+    () => this.formValue().teamId === CLUB_CHOICE,
   );
   protected readonly lineCount = computed(() => this.formValue().lines.length);
   protected readonly linesFull = computed(
@@ -308,6 +325,7 @@ export class ExpenseReportDialog {
       if (payee === OTHER_PAYEE) c.payeeName.enable();
       else c.payeeName.disable();
     });
+    this.applyAttachment(c.teamId.value);
     this.loadOptions(c.teamId.value);
   }
 
@@ -389,7 +407,9 @@ export class ExpenseReportDialog {
       .subscribe({
         error: (err: unknown) => {
           this.saving.set(false);
-          this.banner.set(expenseFailureMessage(err));
+          this.banner.set(
+            expenseFailureMessage(err, { club: input.teamId === null }),
+          );
         },
         complete: () => {
           this.snack.show({
@@ -452,11 +472,13 @@ export class ExpenseReportDialog {
   private input(): ExpenseReportInput {
     const v = this.form.getRawValue();
     const other = v.payee === OTHER_PAYEE;
+    const club = v.teamId === CLUB_CHOICE;
     return {
-      teamId: v.teamId,
-      place: v.place.trim(),
+      teamId: club ? null : v.teamId,
+      place: v.place.trim() || null,
+      purpose: club ? v.purpose.trim() : null,
       tripDate: v.tripDate,
-      eventId: v.eventId || null,
+      eventId: club ? null : v.eventId || null,
       payeeUserId: other ? null : v.payee,
       payeeName: other ? v.payeeName.trim() : null,
       lines: v.lines.map((l): ExpenseLineDto => ({
@@ -490,10 +512,20 @@ export class ExpenseReportDialog {
     return group;
   }
 
+  /** The note's own team stays listed once out of the scope's teams. */
+  private listedTeams(): readonly NamedRefDto[] {
+    const id = this.report?.teamId ?? null;
+    if (id === null || this.data.teams.some((t) => t.id === id)) {
+      return this.data.teams;
+    }
+    return [...this.data.teams, { id, name: this.report?.teamName ?? '' }];
+  }
+
   private initialTeamId(): string {
-    if (this.report) return this.report.teamId;
+    if (this.report) return this.report.teamId ?? CLUB_CHOICE;
     const [only, ...others] = this.data.teams;
-    return only && others.length === 0 ? only.id : '';
+    if (only) return others.length === 0 ? only.id : '';
+    return CLUB_CHOICE;
   }
 
   private initialPayee(): string {
@@ -506,7 +538,26 @@ export class ExpenseReportDialog {
     const c = this.form.controls;
     c.eventId.setValue('');
     if (this.data.scope === 'coach') c.payee.setValue(this.meId ?? '');
+    this.applyAttachment(teamId);
     this.loadOptions(teamId);
+  }
+
+  /**
+   * Club: optional place, required purpose, no match. Team: required place,
+   * the purpose cleared and left out.
+   */
+  private applyAttachment(teamId: string): void {
+    const c = this.form.controls;
+    if (teamId === CLUB_CHOICE) {
+      c.place.clearValidators();
+      c.purpose.enable();
+      c.eventId.setValue('');
+    } else {
+      c.place.setValidators([Validators.required, notBlank]);
+      c.purpose.setValue('');
+      c.purpose.disable();
+    }
+    c.place.updateValueAndValidity();
   }
 
   /** Pre-fills place and date, which stay editable; « Aucun match » keeps them. */
@@ -522,7 +573,7 @@ export class ExpenseReportDialog {
     this.options.set(null);
     if (teamId === '') return;
     this.optionsLoad = this.api
-      .formOptions(teamId)
+      .formOptions(teamId === CLUB_CHOICE ? null : teamId)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (options) => {

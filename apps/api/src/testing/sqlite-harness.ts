@@ -73,8 +73,10 @@ export interface SqliteHarness {
     /** One report with its lines; `total_cents` is computed from the lines. */
     expenseReport(r: {
       id: string;
-      teamId: string;
-      place?: string;
+      /** `null` = Club report (needs a purpose, no place by default). */
+      teamId: string | null;
+      purpose?: string | null;
+      place?: string | null;
       tripDate?: string;
       eventId?: string | null;
       payeeUserId?: string | null;
@@ -272,16 +274,18 @@ export async function sqliteHarness(): Promise<SqliteHarness> {
           comment: l.comment ?? null,
         }));
         const paid = r.paid ?? null;
+        const club = r.teamId === null;
         db.prepare(
-          `INSERT INTO expense_reports (id, team_id, event_id, place, trip_date, payee_user_id, payee_name,
+          `INSERT INTO expense_reports (id, team_id, event_id, place, purpose, trip_date, payee_user_id, payee_name,
                                         created_by, created_by_name, total_cents, paid_on, paid_by, paid_by_name,
                                         exported_on, created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         ).run(
           r.id,
           r.teamId,
           r.eventId ?? null,
-          r.place ?? 'Pau',
+          r.place === undefined ? (club ? null : 'Pau') : r.place,
+          r.purpose === undefined ? (club ? 'Motif' : null) : r.purpose,
           r.tripDate ?? '2026-05-01',
           r.payeeUserId ?? null,
           r.payeeName ?? 'Personne remboursée',

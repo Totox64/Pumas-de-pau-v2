@@ -11,6 +11,7 @@ import {
   expenseLineLabel,
   EXPENSE_ERROR_CODES,
   expenseReportLabel,
+  isClubReport,
   formatEuros,
   type ExpenseReportDetailDto,
   type ExpenseReportDto,
@@ -106,14 +107,23 @@ export class ExpenseDetailDialog {
   });
   protected readonly pairs = computed(() => {
     const r = this.report();
+    const deposited = {
+      label: 'Déposée',
+      value: `par ${r.createdByName}, le ${formatInstantDay(r.createdAt)}`,
+    };
+    if (isClubReport(r)) {
+      return [
+        { label: 'Personne à rembourser', value: r.payeeName },
+        { label: 'Motif', value: r.purpose ?? '' },
+        ...(r.place === null ? [] : [{ label: 'Lieu', value: r.place }]),
+        deposited,
+      ];
+    }
     return [
       { label: 'Personne à rembourser', value: r.payeeName },
-      { label: 'Lieu', value: r.place },
+      { label: 'Lieu', value: r.place ?? '' },
       { label: 'Match', value: matchLabel(r) },
-      {
-        label: 'Déposée',
-        value: `par ${r.createdByName}, le ${formatInstantDay(r.createdAt)}`,
-      },
+      deposited,
     ];
   });
   protected readonly total = computed(() =>

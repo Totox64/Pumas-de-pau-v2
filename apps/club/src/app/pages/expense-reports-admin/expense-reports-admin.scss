@@ -133,13 +133,14 @@
     vertical-align: middle;
   }
 }
-// Replaces the export button while the archive is being built.
+// Replaces the export button while the archive is being built, in the same
+// box (the icon button's touch target overflows it) so the row keeps its height.
 .expense-reports-admin__exporting {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 48px;
-  height: 48px;
+  width: var(--mat-icon-button-state-layer-size, 40px);
+  height: var(--mat-icon-button-state-layer-size, 40px);
   vertical-align: middle;
   color: var(--pumas-gold-text);
   mat-icon {

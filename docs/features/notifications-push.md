@@ -629,7 +629,8 @@ touche au socle :
 Deux émetteurs dans `apps/api/src/expense-reports/expense-notifications.ts`,
 lancés via `runInBackground`, jamais rejetés, **sans fenêtre anti-rafale**,
 déposés par `sendPush`. Le corps cite l'équipe, le lieu et le total
-(`<équipe> · <lieu> · <total> €`), **jamais un nom de personne** ; détail
+(`<équipe> · <lieu> · <total> €`), ou pour une note Club le motif saisi
+(`Club · <motif> · <total> €`), **jamais un nom ajouté par l'application** ; détail
 fonctionnel dans [`notes-de-frais.md`](notes-de-frais.md) :
 - **« Note de frais déposée »** : type `note-de-frais-deposee`, titre « Nouvelle
   note de frais », vers les `bureau-admin` **sauf le déposant** ; `url`
@@ -898,7 +899,7 @@ DT-003, au même titre que `SESSION_SECRET`).
   (notification du bureau à l'inscription, premier émetteur),
   [DF-020](../decisions/decisions-fonctionnelles.md#df-020-mot-de-passe-oublié--lien-de-réinitialisation-remis-par-le-bureau)
   (notification « mot de passe oublié »),
-  [DF-023](../decisions/decisions-fonctionnelles.md#df-023-notes-de-frais-de-déplacement)
+  [DF-023](../decisions/decisions-fonctionnelles.md#df-023-notes-de-frais)
   (notes de frais : deux émetteurs),
   [DF-006](../decisions/decisions-fonctionnelles.md#df-006-aucun-joueur-nominatif-en-public--le-nominatif-réservé-aux-coachs-de-léquipe)
   (règle de contenu prolongée),
@@ -989,4 +990,4 @@ DT-003, au même titre que `SESSION_SECRET`).
   `ios-not-installed` et le guide de déblocage).
 
 ## Dernière mise à jour
-2026-12-11
+2026-12-16

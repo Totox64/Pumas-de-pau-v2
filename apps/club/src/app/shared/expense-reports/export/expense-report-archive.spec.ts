@@ -6,7 +6,7 @@ import {
   expenseReportArchive,
   type ArchiveTicket,
 } from './expense-report-archive';
-import { MOCKUP_REPORT, fontFileBytes } from './testing';
+import { CLUB_REPORT, MOCKUP_REPORT, fontFileBytes } from './testing';
 
 const PDF = new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d]);
 const TICKETS: ArchiveTicket[] = [
@@ -26,6 +26,21 @@ describe('expenseArchiveEntries', () => {
       `${BASE}_ticket-3.jpg`,
     ]);
     expect(entries[`${BASE}_ticket-2.pdf`]).toBe(TICKETS[1].bytes);
+  });
+
+  it('une note Club : « Club » à la place de l’équipe', () => {
+    const entries = expenseArchiveEntries(
+      CLUB_REPORT,
+      PDF,
+      TICKETS.slice(0, 1),
+    );
+    expect(Object.keys(entries)).toEqual([
+      '2026-12-05_Club_Etcheverry-Laurent_note.pdf',
+      '2026-12-05_Club_Etcheverry-Laurent_ticket-1.jpg',
+    ]);
+    expect(
+      buildExpenseArchive(CLUB_REPORT, PDF, TICKETS.slice(0, 1)).fileName,
+    ).toBe('2026-12-05_Club_Etcheverry-Laurent.zip');
   });
 
   it('aucun nom ne contient de chemin, même avec une équipe « U15/U18 »', () => {

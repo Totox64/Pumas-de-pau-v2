@@ -34,9 +34,12 @@ export class ExpenseReportsService {
       .pipe(map((r) => r.report));
   }
 
-  formOptions(teamId: string): Observable<ExpenseFormOptionsResponse> {
+  /** Options of the form: the team's, or the Club's (no team) for `null`. */
+  formOptions(teamId: string | null): Observable<ExpenseFormOptionsResponse> {
+    const query =
+      teamId === null ? '' : `?teamId=${encodeURIComponent(teamId)}`;
     return this.http.get<ExpenseFormOptionsResponse>(
-      `${this.root()}/form-options?teamId=${encodeURIComponent(teamId)}`,
+      `${this.root()}/form-options${query}`,
       this.options,
     );
   }
