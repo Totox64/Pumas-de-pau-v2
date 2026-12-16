@@ -3,6 +3,7 @@ import { MatIcon } from '@angular/material/icon';
 import type { SocialNetwork, SocialPost } from '@pumas/shared-contracts';
 import { SocialPostsApi } from '../../core/api/social-posts-api';
 import { SITE_DATA } from '../../shared/site-data';
+import { pickFeatured } from './featured-post';
 import { formatPostDate } from './post-date';
 
 type NewsState =
@@ -31,10 +32,12 @@ export class NewsSection {
     inject(SocialPostsApi)
       .latest(NEWS_LIMIT)
       .subscribe({
-        next: ([main, ...secondary]) =>
+        next: (posts) => {
+          const featured = pickFeatured(posts);
           this.state.set(
-            main ? { kind: 'ok', main, secondary } : { kind: 'fallback' },
-          ),
+            featured ? { kind: 'ok', ...featured } : { kind: 'fallback' },
+          );
+        },
         error: () => this.state.set({ kind: 'fallback' }),
       });
   }

@@ -84,6 +84,20 @@ describe('NewsSection', () => {
     expect(secondary[0].getAttribute('rel')).toBe('noopener noreferrer');
   });
 
+  it('la grande carte va à la plus récente publication avec photo ; les autres suivent dans l’ordre reçu', () => {
+    const { el } = answer([THIRD, NO_TEXT, SECOND]);
+    const main = el.querySelector('[data-testid="news-main"]');
+    expect(main?.querySelector('a.news__cover')?.getAttribute('href')).toBe(
+      'https://fb.example/p2',
+    );
+    expect(main?.querySelector('img')).not.toBeNull();
+    const secondary = el.querySelectorAll('[data-testid="news-secondary"]');
+    expect(Array.from(secondary, (a) => a.getAttribute('href'))).toEqual([
+      'https://fb.example/p3',
+      'https://fb.example/p4',
+    ]);
+  });
+
   it('la carte principale porte une pastille par réseau avec le libellé accessible', () => {
     const { el } = answer([MAIN, SECOND, THIRD]);
     const main = el.querySelector('[data-testid="news-main"]');
@@ -125,7 +139,7 @@ describe('NewsSection', () => {
         ?.classList.contains('news__main--text'),
     ).toBe(false);
     TestBed.resetTestingModule();
-    const noImage = answer([NO_TEXT, SECOND]).el;
+    const noImage = answer([NO_TEXT, THIRD]).el;
     expect(
       noImage
         .querySelector('[data-testid="news-main"]')
@@ -134,7 +148,7 @@ describe('NewsSection', () => {
   });
 
   it('un texte vide ne rend aucun <p>, sur la carte principale', () => {
-    const { el } = answer([NO_TEXT, SECOND]);
+    const { el } = answer([NO_TEXT, THIRD]);
     const card = el.querySelector('[data-testid="news-main"]');
     expect(card?.querySelector('img')).toBeNull();
     expect(card?.querySelector('p')).toBeNull();
