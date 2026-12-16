@@ -255,24 +255,27 @@ sa seule ligne par équipe jouée, un parent les lignes de ses enfants joueurs.
   sans point final : « Modifiable jusqu’au début du match » (ou « de
   l’entraînement »). Sans réponse, une pastille orange « Réponse attendue »
   précède le nom (ou le titre s'il n'y a qu'une personne). Un clic envoie : le
-  bouton visé se colore aussitôt, une roue remplace son icône au-delà de 300 ms,
-  toutes les réponses de la fenêtre sont désactivées pendant l'envoi, et recliquer
-  la réponse courante n'envoie rien. Une fois la réponse enregistrée, une zone de
-  statut invisible annonce la phrase complète au lecteur d'écran (« Présence de
-  Jade : présent enregistré ») sans déplacer le focus. Sur mobile avec plusieurs
-  personnes, le prénom passe au-dessus des boutons ; les prénoms ne sont jamais
-  tronqués. Une fois la réponse impossible (`canAnswer` faux), la pastille de
-  statut existante remplace les boutons, en lecture seule (dans l'en-tête de la
-  carte s'il n'y a qu'une personne, sur la ligne sinon). Une carte ou une ligne
-  n'apparaît que s'il y a une réponse à donner ou une réponse existante ; une
-  réponse saisie par le coach s'affiche dans la pastille et reste modifiable
-  avant le début. Une réponse met à jour pastilles et badges, l'onglet Présences
-  s'il est déjà ouvert (`sync`) et la liste à la fermeture (`changed`). Les refus d'état (`EVENT_STARTED`,
-  `ATTENDANCE_NOT_LAUNCHED`, `NOT_INVITED`, `attendance-refusals.ts` partagé avec
-  l'onglet Présences) s'affichent en bandeau en tête de Détail (le focus passe sur le bandeau), la fenêtre relit
-  l'évènement et recharge les onglets ouverts ; une erreur inconnue donne un
-  snack. Les badges (fenêtre, liste, vue mois) partagent les icônes `schedule`
-  (À répondre), `check` (Présent) et `close` (Absent). Le badge
+  bouton visé se colore aussitôt à la place de la réponse courante de sa ligne,
+  une roue remplace son icône au-delà de 300 ms, toutes les réponses de la
+  fenêtre sont désactivées pendant l'envoi (les autres lignes gardent leur
+  réponse colorée), et recliquer la réponse courante n'envoie rien. Une fois la
+  réponse enregistrée, une zone de statut invisible annonce la phrase complète
+  au lecteur d'écran (« Présence de Jade : présent enregistré ») sans déplacer
+  le focus. Sur mobile avec plusieurs personnes, le prénom passe au-dessus des
+  boutons ; les prénoms ne sont jamais tronqués. Une fois la réponse impossible
+  (`canAnswer` faux), la pastille de statut existante remplace les boutons, en
+  lecture seule (dans l'en-tête de la carte s'il n'y a qu'une personne, sur la
+  ligne sinon). Une carte ou une ligne n'apparaît que s'il y a une réponse à
+  donner ou une réponse existante ; une réponse saisie par le coach apparaît
+  comme le bouton choisi (puis dans la pastille une fois la ligne fermée) et
+  reste modifiable avant le début. Une réponse met à jour pastilles et badges,
+  l'onglet Présences s'il est déjà ouvert (`sync`) et la liste à la fermeture
+  (`changed`). Les refus d'état (`EVENT_STARTED`, `ATTENDANCE_NOT_LAUNCHED`,
+  `NOT_INVITED`, `attendance-refusals.ts` partagé avec l'onglet Présences)
+  s'affichent en bandeau en tête de Détail (le focus passe sur le bandeau), la
+  fenêtre relit l'évènement et recharge les onglets ouverts ; une erreur
+  inconnue donne un snack. Les badges (fenêtre, liste, vue mois) partagent les
+  icônes `schedule` (À répondre), `check` (Présent) et `close` (Absent). Le badge
   `app-attendance-status` accepte une entrée optionnelle `qualifier`
   (`attendanceStatusLabel(status, qualifier)`) : quand l'événement porte aussi
   un badge d'officiel pour le lecteur (liste, carte du jour de la vue Mois

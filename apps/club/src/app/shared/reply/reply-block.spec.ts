@@ -267,6 +267,25 @@ describe('ReplyBlock', () => {
     expect(host.chosen).toEqual([]);
   });
 
+  it('envoi sur une autre ligne : la réponse courante garde sa couleur', () => {
+    const { el } = render((h) => {
+      h.rows.set([ME, KID]);
+      h.disabled.set(true);
+      h.pending.set({ rowKey: 'kid', choiceId: 'absent' });
+    });
+    expect(btn(row(el, 'me'), 'present').classList).toContain(
+      'reply__choice--on',
+    );
+    expect(btn(row(el, 'me'), 'present').getAttribute('aria-disabled')).toBe(
+      'true',
+    );
+  });
+
+  it('verrouillée sans envoi : la réponse courante garde sa couleur', () => {
+    const { el } = render((h) => h.disabled.set(true));
+    expect(btn(el, 'present').classList).toContain('reply__choice--on');
+  });
+
   it('un envoi en cours suffit à désactiver les boutons', () => {
     const { el } = render((h) =>
       h.pending.set({ rowKey: 'me', choiceId: 'absent' }),

@@ -49,7 +49,7 @@
           class="reply__choice"
           [class.reply__choice--present]="choice.tone === 'present'"
           [class.reply__choice--absent]="choice.tone === 'absent'"
-          [class.reply__choice--on]="choice.on && !locked()"
+          [class.reply__choice--on]="choice.on && !rowPending(row)"
           [class.reply__choice--busy]="busy"
           [attr.data-testid]="'choice-' + choice.id"
           [attr.aria-pressed]="choice.on"

@@ -171,13 +171,15 @@
     }
   }
 }
-// Icon in the status color; the chosen (or sending) button filled with it.
+// Icon in the status color; the chosen (or sending) button filled with it,
+// locked or not.
 @each $tone, $color in (present: var(--win), absent: var(--loss)) {
   .reply__choice--#{$tone} {
     mat-icon {
       color: $color;
     }
     &.reply__choice--on,
+    &.reply__choice--on[aria-disabled='true'],
     &.reply__choice--on:hover,
     &.reply__choice--on:active:not([aria-disabled='true']),
     &.reply__choice--busy[aria-disabled='true'] {

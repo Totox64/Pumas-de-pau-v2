@@ -19,7 +19,8 @@ import type { ReplyPick, ReplyRow } from './reply-row';
  * buttons; an open line answered with none of its choices (a post no longer
  * eligible) shows it next to them. Purely presentational: the container
  * decides the choices, handles `choose` and passes the choice being sent as
- * `pending`, which locks every button.
+ * `pending`, which locks every button; only the line being sent loses the
+ * color of its current answer.
  *
  * Locked buttons are `aria-disabled`, not `disabled`: the clicked one keeps
  * the keyboard focus while its answer is sent.

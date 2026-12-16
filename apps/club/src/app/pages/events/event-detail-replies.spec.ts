@@ -264,20 +264,35 @@ describe('EventDetailReplies', () => {
     http.expectOne('/api/events/e1/presences/reponse');
   });
 
-  it('réponse enregistrée : la zone de statut annonce la phrase complète sans déplacer le focus', () => {
-    const { http, click, el, fixture } = setup();
+  it('réponse enregistrée : la zone de statut annonce la phrase complète, le bouton cliqué reste en place et garde le focus', () => {
+    const { http, el, fixture } = setup();
     const status = el.querySelector(
       '[data-testid="replies-status"]',
     ) as Element;
     expect(status.getAttribute('role')).toBe('status');
     expect(text(status)).toBe('');
-    click('reply-attendance-me', 'present');
+    const present = el.querySelector<HTMLElement>(
+      '[data-testid="reply-attendance-me"] [data-testid="choice-present"]',
+    )!;
+    present.focus();
+    present.click();
+    fixture.detectChanges();
+    const saved: EventAttendanceSummaryDto = {
+      ...ATTENDANCE,
+      answers: [{ ...ATTENDANCE.answers[0], status: 'present' }],
+    };
     http
       .expectOne('/api/events/e1/presences/reponse')
-      .flush({ attendance: {}, summary: ATTENDANCE });
+      .flush({ attendance: {}, summary: saved });
+    fixture.componentRef.setInput(
+      'replies',
+      eventReplies(saved, OFFICIALS, 'match'),
+    );
     fixture.detectChanges();
     expect(text(status)).toBe('Ma présence : présent enregistré');
-    expect(document.activeElement).not.toBe(status);
+    expect(present.isConnected).toBe(true);
+    expect(present.classList).toContain('reply__choice--on');
+    expect(document.activeElement).toBe(present);
   });
 
   it('officiat enregistré : annonce avec le poste', () => {
