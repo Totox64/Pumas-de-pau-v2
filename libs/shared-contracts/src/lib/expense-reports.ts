@@ -1,7 +1,8 @@
 /**
  * Expense reports contract (DF-023, DT-068): DTOs, limits and the pure rules
  * (amounts, totals per type, file names, storage levels) shared by the API,
- * the club app and the PDF export.
+ * the club app and the PDF export. A report belongs to a team or, with a
+ * `null` team, to the Club (then it carries a purpose instead of a match).
  */
 import { validLocalDate } from './events';
 import { hasControlCharacter } from './public-documents';
@@ -32,11 +33,14 @@ export const EXPENSE_TICKET_FORMATS = ['jpg', 'png', 'webp', 'pdf'] as const;
 export type ExpenseTicketFormat = (typeof EXPENSE_TICKET_FORMATS)[number];
 export const EXPENSE_TEXT_MAX = {
   place: 200,
+  purpose: 200,
   otherLabel: 100,
   comment: 200,
   payeeName: 100,
   ticketName: 100,
 } as const;
+/** Display name of a report that belongs to no team. */
+export const EXPENSE_CLUB_NAME = 'Club';
 export const EXPENSE_AMOUNT_MAX_CENTS = 9_999_999;
 export const EXPENSE_MATCH_WINDOW_DAYS = 92;
 export const EXPENSE_STORAGE_ALERT_RATIO = 0.8;
@@ -86,13 +90,18 @@ export interface ExpenseMatchRefDto {
 
 export interface ExpenseReportDto {
   readonly id: string;
-  readonly teamId: string;
-  readonly teamName: string;
-  readonly place: string;
+  /** `null` for a Club report (no team). */
+  readonly teamId: string | null;
+  readonly teamName: string | null;
+  readonly place: string | null;
+  /** Set if and only if the report is a Club report. */
+  readonly purpose: string | null;
   readonly tripDate: string;
   readonly match: ExpenseMatchRefDto | null;
   readonly payeeUserId: string | null;
   readonly payeeName: string;
+  /** `null` once the depositor's account has been deleted. */
+  readonly createdById: string | null;
   readonly createdByName: string;
   readonly createdAt: string;
   readonly totalCents: number;
@@ -141,8 +150,9 @@ export interface ExpenseFormOptionsResponse {
 }
 
 export interface ExpenseReportInput {
-  readonly teamId: string;
-  readonly place: string;
+  readonly teamId: string | null;
+  readonly place: string | null;
+  readonly purpose: string | null;
   readonly tripDate: string;
   readonly eventId: string | null;
   readonly payeeUserId: string | null;
@@ -221,12 +231,22 @@ export function expenseTotal(
   return lines.reduce((sum, line) => sum + line.amountCents, 0);
 }
 
-/** Team and place, the place exactly as typed. */
-export function expenseReportLabel(r: {
-  teamName: string;
-  place: string;
-}): string {
-  return `${r.teamName} · ${r.place}`;
+export function isClubReport(r: { teamId: string | null }): boolean {
+  return r.teamId === null;
+}
+
+/** Team name, or `Club` for a report without team. */
+export function expenseTeamName(r: { teamName: string | null }): string {
+  return r.teamName ?? EXPENSE_CLUB_NAME;
+}
+
+/** Team and place (the place as typed), or `Club` and purpose. */
+export function expenseReportLabel(
+  r: Pick<ExpenseReportDto, 'teamId' | 'teamName' | 'place' | 'purpose'>,
+): string {
+  return isClubReport(r)
+    ? `${EXPENSE_CLUB_NAME} · ${r.purpose ?? ''}`
+    : `${expenseTeamName(r)} · ${r.place ?? ''}`;
 }
 
 // ---------------------------------------------------------------- tickets
@@ -300,7 +320,7 @@ function archivePart(text: string): string {
 /** `2026-11-22_U15_Etcheverry-Laurent`: only `[A-Za-z0-9_-]`. */
 export function expenseArchiveBaseName(r: {
   tripDate: string;
-  teamName: string;
+  teamName: string | null;
   payeeName: string;
 }): string {
   const [first = '', ...rest] = r.payeeName.trim().split(/\s+/);
@@ -308,7 +328,7 @@ export function expenseArchiveBaseName(r: {
     [archivePart(rest.join(' ')), archivePart(first)]
       .filter((part) => part !== '')
       .join('-') || 'note';
-  return `${archivePart(r.tripDate) || 'note'}_${archivePart(r.teamName) || 'note'}_${person}`;
+  return `${archivePart(r.tripDate) || 'note'}_${archivePart(expenseTeamName(r)) || 'note'}_${person}`;
 }
 
 // ------------------------------------------------------------------ input
@@ -374,13 +394,36 @@ export function parseExpenseReportInput(
   body: unknown,
 ): ExpenseReportInput | null {
   if (!isRecord(body)) return null;
-  const teamId = requiredText(body['teamId'], 100);
-  const place = requiredText(body['place'], EXPENSE_TEXT_MAX.place);
+  // An absent `teamId` is invalid: only an explicit `null` means the Club.
+  const rawTeamId = body['teamId'];
+  const teamId = rawTeamId === null ? null : requiredText(rawTeamId, 100);
+  if (rawTeamId !== null && teamId === null) return null;
   const tripDate = validLocalDate(body['tripDate']);
-  if (teamId === null || place === null || tripDate === null) return null;
+  if (tripDate === null) return null;
 
   const eventId = body['eventId'];
   if (eventId !== null && typeof eventId !== 'string') return null;
+
+  let place: string | null;
+  let purpose: string | null;
+  if (teamId === null) {
+    purpose = requiredText(body['purpose'], EXPENSE_TEXT_MAX.purpose);
+    const optionalPlace = optionalText(
+      body['place'] ?? null,
+      EXPENSE_TEXT_MAX.place,
+    );
+    if (purpose === null || optionalPlace === undefined) return null;
+    if (eventId !== null && eventId !== '') return null;
+    place = optionalPlace;
+  } else {
+    place = requiredText(body['place'], EXPENSE_TEXT_MAX.place);
+    const optionalPurpose = optionalText(
+      body['purpose'] ?? null,
+      EXPENSE_TEXT_MAX.purpose,
+    );
+    if (place === null || optionalPurpose !== null) return null;
+    purpose = null;
+  }
 
   const payeeUserId = body['payeeUserId'];
   if (payeeUserId !== null && typeof payeeUserId !== 'string') return null;
@@ -410,6 +453,7 @@ export function parseExpenseReportInput(
   return {
     teamId,
     place,
+    purpose,
     tripDate,
     eventId: eventId === '' ? null : eventId,
     payeeUserId: userId,
