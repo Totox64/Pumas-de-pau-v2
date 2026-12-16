@@ -124,6 +124,21 @@ describe('notes de frais : état payé, export, notifications', () => {
       ]);
     });
 
+    it('déposer une note Club notifie le bureau avec Club et le motif', async () => {
+      const res = await send('coach1', 'POST', '', {
+        ...input,
+        teamId: null,
+        place: null,
+        purpose: 'Formation arbitre N1',
+      });
+      expect(res.status).toBe(201);
+      const sent = await outbox();
+      expect(sent.map((o) => o.userId).sort()).toEqual(['admin', 'both']);
+      for (const o of sent) {
+        expect(o.body).toBe('Club · Formation arbitre N1 · 176,30 €');
+      }
+    });
+
     it('le texte ne cite aucun nom', async () => {
       await send('both', 'POST', '', input);
       await send('admin', 'PUT', '/r1/state', { state: 'paid' });

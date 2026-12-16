@@ -118,6 +118,7 @@ describe('notes de frais : tickets privés et plafond de stockage', () => {
 
     it('un autre coach reçoit 404 pour ajouter, lire et retirer', async () => {
       const up = await upload('coach1', jpg(), 'club1');
+      expect(up.status).toBe(201);
       const { ticket } = (await up.json()) as ExpenseTicketResponse;
       const res = [
         await upload('coach2', jpg(), 'club1'),

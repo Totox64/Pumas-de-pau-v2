@@ -68,16 +68,18 @@ interface PayeeRow {
 }
 
 /**
- * People who may be reimbursed for a team's report, adults only. Bureau: every
- * adult account (group `accounts`). Otherwise the team's coaches, players and
- * the parents with an effective link (DF-021: the child is a minor or has no
- * login, same predicate as `loadPlayerChildren`), each account once, in the
- * first group that holds it, sorted by last then first name.
+ * People who may be reimbursed for a report, adults only. Bureau: every adult
+ * account (group `accounts`). Otherwise the coaches, players and the parents
+ * with an effective link (DF-021: the child is a minor or has no login, same
+ * predicate as `loadPlayerChildren`) of the team, or, for a Club report
+ * (`teamId` null), of every team the caller coaches, plus the caller among the
+ * coaches. Each account once, in the first group that holds it, sorted by last
+ * then first name.
  */
 export async function listPayees(
   db: D1Database,
   caller: { userId: string; bureau: boolean },
-  teamId: string,
+  teamId: string | null,
   now: Date = new Date(),
 ): Promise<ExpensePayeeDto[]> {
   const cutoff = adultBirthDateCutoff(now);
@@ -91,29 +93,37 @@ export async function listPayees(
         .all<PayeeRow>()
     : await db
         .prepare(
-          `SELECT u.id, u.first_name, u.last_name, g.grp
+          `WITH scope_teams(id) AS (
+             SELECT ?1 WHERE ?1 IS NOT NULL
+             UNION
+             SELECT team_id FROM user_teams WHERE user_id = ?3 AND ?1 IS NULL
+           )
+           SELECT u.id, u.first_name, u.last_name, g.grp
            FROM (
              SELECT t.user_id AS id, 'coaches' AS grp
              FROM user_teams t
              JOIN user_roles r ON r.user_id = t.user_id AND r.role = 'coach'
-             WHERE t.team_id = ?1
+             WHERE t.team_id IN (SELECT id FROM scope_teams)
+             UNION ALL
+             SELECT ?3, 'coaches' WHERE ?1 IS NULL
              UNION ALL
              SELECT t.user_id, 'players'
              FROM user_played_teams t
              JOIN user_roles r ON r.user_id = t.user_id AND r.role = 'joueur'
-             WHERE t.team_id = ?1
+             WHERE t.team_id IN (SELECT id FROM scope_teams)
              UNION ALL
              SELECT p.parent_id, 'parents'
              FROM user_parents p
              JOIN users c ON c.id = p.user_id
              JOIN user_roles r ON r.user_id = c.id AND r.role = 'joueur'
-             JOIN user_played_teams t ON t.user_id = c.id AND t.team_id = ?1
+             JOIN user_played_teams t ON t.user_id = c.id
+               AND t.team_id IN (SELECT id FROM scope_teams)
              WHERE c.birth_date > ?2 OR c.email IS NULL
            ) g
            JOIN users u ON u.id = g.id
            WHERE u.birth_date <= ?2`,
         )
-        .bind(teamId, cutoff)
+        .bind(teamId, cutoff, caller.userId)
         .all<PayeeRow>();
 
   const best = new Map<string, PayeeRow>();
@@ -143,7 +153,7 @@ export async function listPayees(
 export async function resolvePayeeName(
   db: D1Database,
   caller: { userId: string; bureau: boolean },
-  teamId: string,
+  teamId: string | null,
   payeeUserId: string,
   now?: Date,
 ): Promise<string | null> {

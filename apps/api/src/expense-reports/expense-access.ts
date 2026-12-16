@@ -28,15 +28,24 @@ export async function expenseScope(
   db: D1Database,
   session: SessionData,
 ): Promise<ExpenseReportScope> {
-  return isBureau(session)
-    ? 'all'
-    : {
-        teamIds: await loadCoachedTeamIds(db, session),
-        userId: session.userId,
-      };
+  return isBureau(session) ? 'all' : coachExpenseScope(db, session);
 }
 
-/** Whether a report lies in `scope`: its team is coached, or the caller filed it as Club. */
+/** The coach scope of the caller, even for a bureau account that also coaches. */
+export async function coachExpenseScope(
+  db: D1Database,
+  session: SessionData,
+): Promise<ExpenseReportScope> {
+  return {
+    teamIds: await loadCoachedTeamIds(db, session),
+    userId: session.userId,
+  };
+}
+
+/**
+ * Whether a report lies in `scope`: its team is coached, or the caller filed
+ * it as Club.
+ */
 export function reportInScope(
   scope: ExpenseReportScope,
   r: Pick<ExpenseReportDto, 'teamId' | 'createdById'>,
