@@ -58,7 +58,7 @@ import type { DialogAction, DialogCancelAction } from '../dialog/dialog-action';
 import { frameDialogConfig } from '../dialog/dialog-config';
 import { DialogFrame, DialogNote } from '../dialog/dialog-frame';
 import { SnackService } from '../snack-bar/snack.service';
-import { CLUB_OPTION_LABEL, matchOptionLabel } from './expense-display';
+import { CLUB_ATTACHMENT_LABEL, matchOptionLabel } from './expense-display';
 import {
   LINES_MAX_MESSAGE,
   STORAGE_FULL_MESSAGE,
@@ -176,7 +176,7 @@ export class ExpenseReportDialog {
   protected readonly originalsWarningId = ORIGINALS_WARNING_ID;
   protected readonly matchLabel = matchOptionLabel;
   protected readonly clubChoice = CLUB_CHOICE;
-  protected readonly clubLabel = CLUB_OPTION_LABEL;
+  protected readonly clubLabel = CLUB_ATTACHMENT_LABEL;
   /** « Montant invalide » only for an unreadable amount, as soon as typed. */
   protected readonly amountMatcher: ErrorStateMatcher = {
     isErrorState: (control) => !!control?.hasError('amount'),

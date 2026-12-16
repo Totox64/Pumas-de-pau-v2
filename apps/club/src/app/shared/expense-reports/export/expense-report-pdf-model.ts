@@ -11,7 +11,7 @@ import {
   type ExpenseReportDetailDto,
 } from '@pumas/shared-contracts';
 import {
-  CLUB_OPTION_LABEL,
+  CLUB_ATTACHMENT_LABEL,
   EXPENSE_STATE_LABELS,
   formatDay,
   formatInstantDay,
@@ -85,7 +85,7 @@ export function expensePdfModel(
   return {
     exportedOn: formatDay(exportedOn),
     title: club
-      ? `${CLUB_OPTION_LABEL} · ${report.purpose ?? ''}`
+      ? `${CLUB_ATTACHMENT_LABEL} · ${report.purpose ?? ''}`
       : expenseReportLabel(report),
     date: formatLongDay(report.tripDate),
     stateLabel: EXPENSE_STATE_LABELS[report.state],

@@ -169,7 +169,7 @@ describe('contenus légaux', () => {
     );
     const list = club?.blocks.find((b) => b.kind === 'list');
     expect(list?.items).toContain(
-      'Notes de frais : nom de la personne à rembourser, de la personne qui dépose la note et de celle qui la marque payée, déplacement, dépenses et tickets de caisse joints.',
+      "Notes de frais : nom de la personne à rembourser, de la personne qui dépose la note et de celle qui la marque payée, déplacement, motif en texte libre d'une note du club, dépenses et tickets de caisse joints.",
     );
   });
 
@@ -177,7 +177,7 @@ describe('contenus légaux', () => {
     const acces = PRIVACY_POLICY.sections.find((s) => s.id === 'acces');
     const text = flatText({ ...PRIVACY_POLICY, sections: [acces!] });
     expect(text).toContain(
-      "Les notes de frais et leurs tickets sont lus par les coachs de l'équipe concernée et par le bureau.",
+      "Les notes de frais et leurs tickets sont lus par les coachs de l'équipe concernée et par le bureau ; une note du club, rattachée à aucune équipe, n'est lue que par le coach qui l'a déposée et par le bureau.",
     );
   });
 

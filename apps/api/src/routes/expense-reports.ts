@@ -289,7 +289,8 @@ function invalid(c: Context<AppEnv>): Response {
  * `null` when the caller may attach a report to `teamId` (`null` = Club); else
  * `403 TEAM_FORBIDDEN` (team outside the coach's scope, or a coach moving to
  * Club a report he did not file) or `400` (unknown team, bureau). Filing a new
- * report (no `existing`) under Club is open to everyone.
+ * report (no `existing`) under Club is open to every caller the route
+ * admits (coach or bureau).
  */
 async function checkAttachment(
   c: Context<AppEnv>,

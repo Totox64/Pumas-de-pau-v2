@@ -104,7 +104,8 @@ export class ExpenseReportRepository {
     const statement =
       scope === 'all'
         ? this.db.prepare(`${SELECT_REPORTS} ${order}`)
-        : this.db
+        : // Keep in step with `reportInScope` (expense-access.ts).
+          this.db
             .prepare(
               `${SELECT_REPORTS}
                WHERE r.team_id IN (SELECT value FROM json_each(?))

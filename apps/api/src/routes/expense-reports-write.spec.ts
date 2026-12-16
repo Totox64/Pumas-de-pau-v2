@@ -315,6 +315,27 @@ describe('notes de frais : formulaire, dépôt, modification, suppression', () =
     });
 
     describe('note Club', () => {
+      it('un joueur seul ne dépose pas de note Club : 403', async () => {
+        const res = await send(
+          'p-adult',
+          'POST',
+          '',
+          input({ teamId: null, place: null, purpose: 'Formation' }),
+        );
+        expect(res.status).toBe(403);
+      });
+
+      it('anonyme : 401', async () => {
+        const res = await h.request('/api/expense-reports', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify(
+            input({ teamId: null, place: null, purpose: 'Formation' }),
+          ),
+        });
+        expect(res.status).toBe(401);
+      });
+
       const club = (over: Record<string, unknown> = {}) =>
         input({
           teamId: null,

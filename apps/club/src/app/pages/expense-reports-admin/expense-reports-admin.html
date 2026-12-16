@@ -51,7 +51,7 @@
         @for (team of teams(); track team.id) {
         <mat-option [value]="team.id">{{ team.name }}</mat-option>
         }
-        <mat-option [value]="clubFilter">Club</mat-option>
+        <mat-option [value]="clubFilter">{{ clubName }}</mat-option>
       </mat-select>
     </mat-form-field>
     <span class="expense-reports-admin__count" role="status"

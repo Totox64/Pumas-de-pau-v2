@@ -20,6 +20,7 @@ import { MatSelectModule } from '@angular/material/select';
 import { MatTooltip } from '@angular/material/tooltip';
 import { filter, map, type Subscription } from 'rxjs';
 import {
+  EXPENSE_CLUB_NAME,
   expenseReportLabel,
   expenseTeamName,
   formatEuros,
@@ -90,6 +91,7 @@ export class ExpenseReportsAdmin {
   protected readonly breadcrumb = BUREAU_ADMIN_BREADCRUMB;
   protected readonly allChip = ALL_CHIP;
   protected readonly clubFilter = CLUB_FILTER;
+  protected readonly clubName = EXPENSE_CLUB_NAME;
   protected readonly fromChip = fromChip;
   protected readonly keepAllChipSelected = keepAllChipSelected;
 

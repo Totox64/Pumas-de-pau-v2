@@ -93,6 +93,8 @@ export async function listPayees(
         .all<PayeeRow>()
     : await db
         .prepare(
+          // A non-bureau caller here always holds `coach` (route guard), so
+          // `user_teams` is its coached teams, as in `loadCoachedTeamIds`.
           `WITH scope_teams(id) AS (
              SELECT ?1 WHERE ?1 IS NOT NULL
              UNION

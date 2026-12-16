@@ -44,8 +44,9 @@ export function expenseFailureMessage(
   context: { club?: boolean } = {},
 ): string {
   const code = apiErrorCode(err);
-  if (context.club && code === EXPENSE_ERROR_CODES.TEAM_FORBIDDEN)
+  if (context.club && code === EXPENSE_ERROR_CODES.TEAM_FORBIDDEN) {
     return CLUB_FORBIDDEN;
+  }
   return (code !== undefined && FAILURES[code]) || GENERIC_FAILURE;
 }
 

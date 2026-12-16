@@ -43,6 +43,7 @@ export async function coachExpenseScope(
 }
 
 /**
+ * Keep in step with the SQL scope of `ExpenseReportRepository.list`.
  * Whether a report lies in `scope`: its team is coached, or the caller filed
  * it as Club.
  */

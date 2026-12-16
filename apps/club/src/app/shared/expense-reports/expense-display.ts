@@ -9,8 +9,8 @@ import type {
   ExpenseState,
 } from '@pumas/shared-contracts';
 
-/** Label of the Club entry of the form's team field. */
-export const CLUB_OPTION_LABEL = 'Club (hors équipe)';
+/** Label of the Club attachment: form team option and PDF title. */
+export const CLUB_ATTACHMENT_LABEL = 'Club (hors équipe)';
 
 export const EXPENSE_STATE_LABELS: Readonly<Record<ExpenseState, string>> = {
   unpaid: 'Non payé',

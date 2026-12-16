@@ -80,7 +80,7 @@ export const PRIVACY_POLICY: LegalDocument = {
             'Officiels : diplômes et disponibilités.',
             'Abonnements aux notifications.',
             'Présences aux entraînements et aux matchs : réponse présent ou absent de chaque joueur convoqué, donnée par lui-même ou par son parent, ou saisie par le coach de son équipe.',
-            'Notes de frais : nom de la personne à rembourser, de la personne qui dépose la note et de celle qui la marque payée, déplacement, dépenses et tickets de caisse joints.',
+            "Notes de frais : nom de la personne à rembourser, de la personne qui dépose la note et de celle qui la marque payée, déplacement, motif en texte libre d'une note du club, dépenses et tickets de caisse joints.",
             "Statistiques de match : lien entre le compte d'un joueur et sa ligne dans l'effectif d'un championnat publié sur le site de la fédération, et copie des chiffres que ce site publie.",
           ],
         },
@@ -209,7 +209,7 @@ export const PRIVACY_POLICY: LegalDocument = {
         {
           kind: 'paragraph',
           segments: [
-            "Les notes de frais et leurs tickets sont lus par les coachs de l'équipe concernée et par le bureau.",
+            "Les notes de frais et leurs tickets sont lus par les coachs de l'équipe concernée et par le bureau ; une note du club, rattachée à aucune équipe, n'est lue que par le coach qui l'a déposée et par le bureau.",
           ],
         },
         {
