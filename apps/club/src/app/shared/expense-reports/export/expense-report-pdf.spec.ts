@@ -8,7 +8,12 @@ import {
   traceExpenseReportPdf,
   type PdfTrace,
 } from './expense-report-pdf';
-import { MOCKUP_REPORT, diskFonts, fontFileBytes } from './testing';
+import {
+  CLUB_REPORT,
+  MOCKUP_REPORT,
+  diskFonts,
+  fontFileBytes,
+} from './testing';
 
 const fonts = diskFonts();
 const head = (bytes: Uint8Array) => String.fromCharCode(...bytes.slice(0, 5));
@@ -24,16 +29,8 @@ describe('renderExpenseReportPdf', () => {
   });
 
   it('rend une note Club à cinq champs', () => {
-    const club = {
-      ...MOCKUP_REPORT,
-      teamId: null,
-      teamName: null,
-      place: null,
-      match: null,
-      purpose: 'Formation arbitre N1',
-    };
     const pdf = renderExpenseReportPdf(
-      expensePdfModel(club, '2026-11-30'),
+      expensePdfModel(CLUB_REPORT, '2026-11-30'),
       fonts,
     );
     expect(head(pdf.bytes)).toBe('%PDF-');

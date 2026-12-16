@@ -61,6 +61,17 @@ export const MOCKUP_REPORT: ExpenseReportDetailDto = {
   ],
 };
 
+/** A Club report (no team, no match, no place), dated 2026-12-05. */
+export const CLUB_REPORT: ExpenseReportDetailDto = {
+  ...MOCKUP_REPORT,
+  teamId: null,
+  teamName: null,
+  place: null,
+  match: null,
+  purpose: 'Formation arbitre N1',
+  tripDate: '2026-12-05',
+};
+
 const REPO_ROOT = join(__dirname, '../../../../../../..');
 
 /** Bytes of a font served at `url`, read from `libs/theme/assets`. */
