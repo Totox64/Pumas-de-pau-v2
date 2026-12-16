@@ -142,7 +142,7 @@ export class EventConsultationDialog {
     this.data.item.attendance,
   );
 
-  /** Reply blocks of the Détail tab. */
+  /** Reply cards of the Détail tab. */
   protected readonly replies = computed(() =>
     eventReplies(
       this.attendance(),
@@ -170,7 +170,7 @@ export class EventConsultationDialog {
       label: TAB_LABELS[key],
       dot:
         key === 'detail'
-          ? this.replies().some((r) => r.toAnswer)
+          ? this.replies().some((c) => c.rows.some((r) => r.toAnswer))
           : key === 'officiels'
             ? this.isOfficialsAdmin && this.headerPending()
             : false,

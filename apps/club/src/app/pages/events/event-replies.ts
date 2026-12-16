@@ -7,47 +7,48 @@ import type {
 } from '@pumas/shared-contracts';
 import { postLabel } from '../../shared/officials/officials-display';
 import type { ReplyChoice } from '../../shared/reply/reply-choice';
+import type { ReplyRow } from '../../shared/reply/reply-row';
 
-interface ReplyBase {
-  readonly title: string;
-  /** Empty once the reply is closed. */
-  readonly choices: readonly ReplyChoice[];
-  /** `null` once the reply is closed. */
-  readonly note: string | null;
-  readonly toAnswer: boolean;
-}
-
-export interface AttendanceReply extends ReplyBase {
-  readonly kind: 'attendance';
-  readonly key: string;
+export interface AttendanceRow extends ReplyRow {
   readonly userId: string;
-  /** Single-answer summary for `app-attendance-status`. */
+  /** Single-answer summary for `app-attendance-status`, once closed. */
   readonly badge: EventAttendanceSummaryDto;
 }
 
-export interface OfficialReply extends ReplyBase {
+export interface AttendanceCard {
+  readonly kind: 'attendance';
+  readonly key: 'attendance';
+  /** "Présences" with several lines, else the line's own label. */
+  readonly title: string;
+  /** `null` once every line is closed. */
+  readonly until: string | null;
+  readonly rows: readonly AttendanceRow[];
+}
+
+export interface OfficialCard {
   readonly kind: 'officials';
   readonly key: 'officials';
   readonly title: 'Mon officiat';
+  /** `null` once the reply is closed. */
+  readonly until: string | null;
+  readonly rows: readonly [ReplyRow];
   readonly badge: MatchOfficialsSummaryDto;
 }
 
-export type EventReply = AttendanceReply | OfficialReply;
+export type ReplyCard = AttendanceCard | OfficialCard;
 
 const PRESENT_PREFIX = 'present:';
 
 type Answer = EventAttendanceSummaryDto['answers'][number];
 
-function attendanceReply(answer: Answer, type: EventType): AttendanceReply {
+function attendanceRow(answer: Answer): AttendanceRow {
   const open = answer.canAnswer;
+  const child = answer.childFirstName;
   return {
-    kind: 'attendance',
     key: `attendance-${answer.userId}`,
     userId: answer.userId,
-    title:
-      answer.childFirstName === null
-        ? 'Ma présence'
-        : `Présence de ${answer.childFirstName}`,
+    who: child ?? 'Moi',
+    label: child === null ? 'Ma présence' : `Présence de ${child}`,
     badge: { tab: true, answers: [answer], hasStatuses: false },
     choices: open
       ? [
@@ -55,18 +56,33 @@ function attendanceReply(answer: Answer, type: EventType): AttendanceReply {
           { id: 'absent', label: 'Absent', on: answer.status === 'absent' },
         ]
       : [],
-    note: open
-      ? type === 'match'
-        ? 'Modifiable jusqu’au début du match.'
-        : 'Modifiable jusqu’au début de l’entraînement.'
-      : null,
     toAnswer: open && answer.status === null,
   };
 }
 
-function officialReply(
-  summary: MatchOfficialsSummaryDto,
-): OfficialReply | null {
+function attendanceCard(
+  summary: EventAttendanceSummaryDto | null,
+  type: EventType,
+): AttendanceCard | null {
+  const rows = (summary?.answers ?? [])
+    .filter((a) => a.canAnswer || a.status !== null)
+    .map(attendanceRow);
+  if (rows.length === 0) return null;
+  const open = rows.some((r) => r.choices.length > 0);
+  return {
+    kind: 'attendance',
+    key: 'attendance',
+    title: rows.length > 1 ? 'Présences' : rows[0].label,
+    until: open
+      ? type === 'match'
+        ? 'Modifiable jusqu’au début du match'
+        : 'Modifiable jusqu’au début de l’entraînement'
+      : null,
+    rows,
+  };
+}
+
+function officialCard(summary: MatchOfficialsSummaryDto): OfficialCard | null {
   const mine = summary.mine;
   if (!summary.validated || !mine) return null;
   if (!mine.canRespond && mine.response === null) return null;
@@ -90,24 +106,33 @@ function officialReply(
     kind: 'officials',
     key: 'officials',
     title: 'Mon officiat',
+    until: mine.canRespond ? 'Modifiable jusqu’au verrouillage' : null,
+    rows: [
+      {
+        key: 'officials',
+        who: '',
+        label: 'Mon officiat',
+        choices,
+        toAnswer: mine.canRespond && response === null,
+      },
+    ],
     badge: summary,
-    choices,
-    note: mine.canRespond ? 'Modifiable jusqu’au verrouillage.' : null,
-    toAnswer: mine.canRespond && response === null,
   };
 }
 
-/** Reply blocks of the Détail tab: attendance in server order, then officials. */
+/**
+ * Reply cards of the Détail tab: one attendance card (the reader, then their
+ * children without access, in server order), then the officials card.
+ */
 export function eventReplies(
   attendance: EventAttendanceSummaryDto | null,
   officials: MatchOfficialsSummaryDto | null,
   type: EventType,
-): readonly EventReply[] {
-  const blocks: EventReply[] = (attendance?.answers ?? [])
-    .filter((a) => a.canAnswer || a.status !== null)
-    .map((a) => attendanceReply(a, type));
-  const official = officials ? officialReply(officials) : null;
-  return official ? [...blocks, official] : blocks;
+): readonly ReplyCard[] {
+  return [
+    attendanceCard(attendance, type),
+    officials ? officialCard(officials) : null,
+  ].filter((c): c is ReplyCard => c !== null);
 }
 
 /** Request matching an officials choice id; `null` when unknown. */
@@ -117,4 +142,13 @@ export function officialAnswer(choiceId: string): RespondRequest | null {
     ? choiceId.slice(PRESENT_PREFIX.length)
     : null;
   return isOfficialPost(post) ? { response: 'present', post } : null;
+}
+
+/** Answer as spoken once saved: "présent", "absent", "présent · arbitre". */
+export function spokenAnswer(choiceId: string): string {
+  if (choiceId === 'absent') return 'absent';
+  const request = officialAnswer(choiceId);
+  return request?.response === 'present'
+    ? `présent · ${postLabel(request.post).toLowerCase()}`
+    : 'présent';
 }

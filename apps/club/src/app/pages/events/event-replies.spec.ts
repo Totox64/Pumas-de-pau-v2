@@ -5,7 +5,7 @@ import type {
   MyOfficialStatusDto,
   OfficialPost,
 } from '@pumas/shared-contracts';
-import { eventReplies, officialAnswer } from './event-replies';
+import { eventReplies, officialAnswer, spokenAnswer } from './event-replies';
 
 type Answer = EventAttendanceSummaryDto['answers'][number];
 
@@ -49,40 +49,70 @@ function officials(
   } as MatchOfficialsSummaryDto;
 }
 
+const choices = (current: string | null) => [
+  { id: 'present', label: 'Présent', on: current === 'present' },
+  { id: 'absent', label: 'Absent', on: current === 'absent' },
+];
+
 describe('eventReplies', () => {
-  it('joueur invité à répondre : « Ma présence », deux choix, note du match, à répondre', () => {
+  it('joueur invité : une carte « Ma présence », deux choix, délai du match sans point final, à répondre', () => {
     expect(eventReplies(attendance(answer()), null, 'match')).toMatchObject([
       {
         kind: 'attendance',
+        key: 'attendance',
         title: 'Ma présence',
-        choices: [
-          { id: 'present', label: 'Présent', on: false },
-          { id: 'absent', label: 'Absent', on: false },
+        until: 'Modifiable jusqu’au début du match',
+        rows: [
+          {
+            key: 'attendance-me',
+            userId: 'me',
+            who: 'Moi',
+            label: 'Ma présence',
+            toAnswer: true,
+            choices: choices(null),
+          },
         ],
-        note: 'Modifiable jusqu’au début du match.',
-        toAnswer: true,
       },
     ]);
   });
 
-  it('entraînement : note de l’entraînement', () => {
+  it('entraînement : délai de l’entraînement', () => {
     expect(
       eventReplies(attendance(answer()), null, 'entrainement')[0],
-    ).toMatchObject({ note: 'Modifiable jusqu’au début de l’entraînement.' });
+    ).toMatchObject({ until: 'Modifiable jusqu’au début de l’entraînement' });
   });
 
   it('réponse saisie par le coach : le choix courant est marqué', () => {
-    const [block] = eventReplies(
+    const [card] = eventReplies(
       attendance(answer({ status: 'absent' })),
       null,
       'match',
     );
-    expect(block.choices[1].on).toBe(true);
-    expect(block).toMatchObject({ toAnswer: false });
+    expect(card.rows[0]).toMatchObject({
+      choices: choices('absent'),
+      toAnswer: false,
+    });
   });
 
-  it('parent de deux enfants sans accès : un bloc par enfant, dans l’ordre du serveur', () => {
-    const blocks = eventReplies(
+  it('joueur parent d’un enfant sans accès : une carte « Présences », Moi puis l’enfant', () => {
+    const [card] = eventReplies(
+      attendance(
+        answer({ userId: 'me' }),
+        answer({ userId: 'kid', childFirstName: 'Jade' }),
+      ),
+      null,
+      'match',
+    );
+    expect(card.title).toBe('Présences');
+    expect(card.rows.map((r) => r.who)).toEqual(['Moi', 'Jade']);
+    expect(card.rows.map((r) => r.label)).toEqual([
+      'Ma présence',
+      'Présence de Jade',
+    ]);
+  });
+
+  it('parent de deux enfants sans accès : une ligne par enfant, dans l’ordre du serveur', () => {
+    const cards = eventReplies(
       attendance(
         answer({ userId: 'a', childFirstName: 'Léo', status: 'present' }),
         answer({ userId: 'b', childFirstName: 'Jade' }),
@@ -90,15 +120,22 @@ describe('eventReplies', () => {
       null,
       'match',
     );
-    expect(blocks.map((b) => b.title)).toEqual([
-      'Présence de Léo',
-      'Présence de Jade',
-    ]);
-    expect(blocks.map((b) => b.toAnswer)).toEqual([false, true]);
+    expect(cards).toHaveLength(1);
+    expect(cards[0].rows.map((r) => r.who)).toEqual(['Léo', 'Jade']);
+    expect(cards[0].rows.map((r) => r.toAnswer)).toEqual([false, true]);
   });
 
-  it('après le début : badge seul, pas de bloc sans réponse', () => {
-    const blocks = eventReplies(
+  it('enfant seul : la carte le nomme', () => {
+    const [card] = eventReplies(
+      attendance(answer({ userId: 'kid', childFirstName: 'Jade' })),
+      null,
+      'match',
+    );
+    expect(card.title).toBe('Présence de Jade');
+  });
+
+  it('après le début : ligne en lecture seule, pas de ligne sans réponse, pas de délai', () => {
+    const cards = eventReplies(
       attendance(
         answer({ userId: 'a', canAnswer: false, status: 'present' }),
         answer({ userId: 'b', canAnswer: false }),
@@ -106,37 +143,57 @@ describe('eventReplies', () => {
       null,
       'match',
     );
-    expect(blocks).toHaveLength(1);
-    expect(blocks[0]).toMatchObject({ choices: [], note: null });
+    expect(cards).toHaveLength(1);
+    expect(cards[0]).toMatchObject({ title: 'Ma présence', until: null });
+    expect(cards[0].rows).toHaveLength(1);
+    expect(cards[0].rows[0].choices).toEqual([]);
   });
 
-  it('coach invité avant le lancement : aucun bloc', () => {
+  it('carte mixte : délai affiché dès qu’une ligne est ouverte', () => {
+    const [card] = eventReplies(
+      attendance(
+        answer({ userId: 'me', canAnswer: false, status: 'present' }),
+        answer({ userId: 'kid', childFirstName: 'Jade' }),
+      ),
+      null,
+      'match',
+    );
+    expect(card.until).toBe('Modifiable jusqu’au début du match');
+    expect(card.rows[0].choices).toEqual([]);
+    expect(card.rows[1].choices).toHaveLength(2);
+  });
+
+  it('coach invité avant le lancement : aucune carte', () => {
     expect(
       eventReplies(attendance(answer({ canAnswer: false })), null, 'match'),
     ).toEqual([]);
   });
 
   it('officiel éligible aux deux postes : trois choix', () => {
-    const [block] = eventReplies(null, officials({}), 'match');
-    expect(block.choices.map((c) => c.id)).toEqual([
+    const [card] = eventReplies(null, officials({}), 'match');
+    expect(card.rows[0].choices.map((c) => c.id)).toEqual([
       'present:arbitre',
       'present:scoreur',
       'absent',
     ]);
-    expect(block.choices.map((c) => c.label)).toEqual([
+    expect(card.rows[0].choices.map((c) => c.label)).toEqual([
       'Présent · Arbitre',
       'Présent · Scoreur',
       'Absent',
     ]);
-    expect(block).toMatchObject({
+    expect(card).toMatchObject({
+      kind: 'officials',
+      key: 'officials',
       title: 'Mon officiat',
-      note: 'Modifiable jusqu’au verrouillage.',
-      toAnswer: true,
+      until: 'Modifiable jusqu’au verrouillage',
+      rows: [
+        { key: 'officials', who: '', label: 'Mon officiat', toAnswer: true },
+      ],
     });
   });
 
   it('officiel éligible à un poste : « Présent » et « Absent »', () => {
-    const [block] = eventReplies(
+    const [card] = eventReplies(
       null,
       officials({
         eligiblePosts: ['scoreur'],
@@ -144,13 +201,13 @@ describe('eventReplies', () => {
       }),
       'match',
     );
-    expect(block.choices).toEqual([
+    expect(card.rows[0].choices).toEqual([
       { id: 'present:scoreur', label: 'Présent', on: true },
       { id: 'absent', label: 'Absent', on: false },
     ]);
   });
 
-  it('pas de bloc « Mon officiat » : volet à valider, aucun poste, ou verrouillé sans réponse', () => {
+  it('pas de carte « Mon officiat » : volet à valider, aucun poste, ou verrouillé sans réponse', () => {
     expect(
       eventReplies(null, officials({}, { validated: false }), 'match'),
     ).toEqual([]);
@@ -171,23 +228,21 @@ describe('eventReplies', () => {
     ).toEqual([]);
   });
 
-  it('liste verrouillée avec réponse : badge seul', () => {
-    const [block] = eventReplies(
-      null,
-      officials(
-        {
-          canRespond: false,
-          response: { response: 'present', post: 'arbitre' },
-        },
-        { locked: true },
-      ),
-      'match',
+  it('liste verrouillée avec réponse : lecture seule, pas de délai', () => {
+    const summary = officials(
+      {
+        canRespond: false,
+        response: { response: 'present', post: 'arbitre' },
+      },
+      { locked: true },
     );
-    expect(block).toMatchObject({ choices: [], note: null });
+    const [card] = eventReplies(null, summary, 'match');
+    expect(card).toMatchObject({ until: null, badge: summary });
+    expect(card.rows[0]).toMatchObject({ choices: [], toAnswer: false });
   });
 
   it('présent sur un poste devenu non éligible : aucun choix courant, poste restant nommé', () => {
-    const [block] = eventReplies(
+    const [card] = eventReplies(
       null,
       officials({
         eligiblePosts: ['arbitre'],
@@ -196,14 +251,14 @@ describe('eventReplies', () => {
       }),
       'match',
     );
-    expect(block.choices).toEqual([
+    expect(card.rows[0].choices).toEqual([
       { id: 'present:arbitre', label: 'Présent · Arbitre', on: false },
       { id: 'absent', label: 'Absent', on: false },
     ]);
   });
 
-  it('ordre : Ma présence, les enfants, puis Mon officiat', () => {
-    const blocks = eventReplies(
+  it('ordre : carte présence puis carte officiat', () => {
+    const cards = eventReplies(
       attendance(
         answer({ userId: 'me' }),
         answer({ userId: 'kid', childFirstName: 'Léo' }),
@@ -211,21 +266,30 @@ describe('eventReplies', () => {
       officials({}),
       'match',
     );
-    expect(blocks.map((b) => b.key)).toEqual([
+    expect(cards.map((c) => c.key)).toEqual(['attendance', 'officials']);
+    expect(cards[0].rows.map((r) => r.key)).toEqual([
       'attendance-me',
       'attendance-kid',
-      'officials',
     ]);
   });
 
   it('badge de présence : résumé à une seule réponse', () => {
     const a = answer({ status: 'present' });
-    const [block] = eventReplies(attendance(a), null, 'match');
-    expect(block.badge).toEqual({
+    const [card] = eventReplies(attendance(a), null, 'match');
+    expect(card.kind === 'attendance' && card.rows[0].badge).toEqual({
       tab: true,
       answers: [a],
       hasStatuses: false,
     });
+  });
+});
+
+describe('spokenAnswer', () => {
+  it('réponse dite au lecteur d’écran, poste compris', () => {
+    expect(spokenAnswer('present')).toBe('présent');
+    expect(spokenAnswer('absent')).toBe('absent');
+    expect(spokenAnswer('present:arbitre')).toBe('présent · arbitre');
+    expect(spokenAnswer('present:scoreur')).toBe('présent · scoreur');
   });
 });
 

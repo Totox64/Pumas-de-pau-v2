@@ -129,24 +129,59 @@ const text = (node: Element | null) =>
 beforeEach(() => snack.show.mockClear());
 
 describe('EventDetailReplies', () => {
-  it('un bloc par réponse, badge à droite du titre', () => {
+  it('une carte par type de réponse, présence puis officiat', () => {
     const { el } = setup();
-    const att = el.querySelector('[data-testid="reply-attendance-me"]')!;
-    const off = el.querySelector('[data-testid="reply-officials"]')!;
-    expect(att.querySelector('app-attendance-status')).not.toBeNull();
-    expect(off.querySelector('app-official-status')).not.toBeNull();
+    const att = el.querySelector('[data-testid="card-attendance"]')!;
+    const off = el.querySelector('[data-testid="card-officials"]')!;
+    expect(att.compareDocumentPosition(off)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+    expect(text(att.querySelector('h3'))).toBe('Ma présence');
+    expect(text(off.querySelector('h3'))).toBe('Mon officiat');
+    // Open replies: buttons, no read-only badge.
+    expect(el.querySelector('app-attendance-status')).toBeNull();
+    expect(el.querySelector('app-official-status')).toBeNull();
   });
 
-  it('réponses de l’onglet Détail : libellés complets', () => {
-    const { el } = setup();
+  it('réponse fermée : badge complet sur la carte', () => {
+    const { el, fixture } = setup();
+    fixture.componentRef.setInput(
+      'replies',
+      eventReplies(
+        {
+          ...ATTENDANCE,
+          answers: [{ ...ATTENDANCE.answers[0], canAnswer: false }],
+        },
+        {
+          ...OFFICIALS,
+          locked: true,
+          mine: {
+            ...OFFICIALS.mine!,
+            canRespond: false,
+            retained: true,
+            response: { response: 'present', post: 'arbitre' },
+          },
+        },
+        'match',
+      ),
+    );
+    fixture.detectChanges();
     expect(
       text(
         el.querySelector(
-          '[data-testid="reply-attendance-me"] app-attendance-status .status__label',
+          '[data-testid="card-attendance"] app-attendance-status .status__label',
         ),
       ),
     ).toBe('Absent');
+    expect(
+      text(
+        el.querySelector(
+          '[data-testid="card-officials"] app-official-status .status__label',
+        ),
+      ),
+    ).toBe('Retenu · Arbitre');
     expect(el.querySelector('.status__sr')).toBeNull();
+    expect(el.querySelector('button')).toBeNull();
   });
 
   it('répondre présent envoie la réponse de présence et remonte l’état', () => {
@@ -187,6 +222,68 @@ describe('EventDetailReplies', () => {
     expect(buttons.length).toBeGreaterThan(2);
     expect(buttons.every((b) => b.disabled)).toBe(true);
     http.expectOne('/api/events/e1/presences/reponse');
+  });
+
+  it('pendant l’envoi, le bouton visé porte l’état d’envoi', () => {
+    const { http, click, el } = setup();
+    click('reply-attendance-me', 'present');
+    expect(
+      el.querySelector(
+        '[data-testid="reply-attendance-me"] [data-testid="choice-present"]',
+      )!.classList,
+    ).toContain('reply__choice--busy');
+    http.expectOne('/api/events/e1/presences/reponse');
+  });
+
+  it('réponse enregistrée : la zone de statut annonce la phrase complète sans déplacer le focus', () => {
+    const { http, click, el, fixture } = setup();
+    const status = el.querySelector('[data-testid="replies-status"]')!;
+    expect(status.getAttribute('role')).toBe('status');
+    expect(text(status)).toBe('');
+    click('reply-attendance-me', 'present');
+    http
+      .expectOne('/api/events/e1/presences/reponse')
+      .flush({ attendance: {}, summary: ATTENDANCE });
+    fixture.detectChanges();
+    expect(text(status)).toBe('Ma présence : présent enregistré');
+    expect(document.activeElement).not.toBe(status);
+  });
+
+  it('officiat enregistré : annonce avec le poste', () => {
+    const { http, click, el, fixture } = setup();
+    click('reply-officials', 'present:scoreur');
+    http
+      .expectOne('/api/events/e1/officiels/reponse')
+      .flush({ officials: OFFICIALS });
+    fixture.detectChanges();
+    expect(text(el.querySelector('[data-testid="replies-status"]'))).toBe(
+      'Mon officiat : présent · scoreur enregistré',
+    );
+  });
+
+  it('deux enregistrements successifs : l’annonce est vidée à l’envoi', () => {
+    const { http, click, el, fixture } = setup();
+    click('reply-attendance-me', 'present');
+    http
+      .expectOne('/api/events/e1/presences/reponse')
+      .flush({ attendance: {}, summary: ATTENDANCE });
+    fixture.detectChanges();
+    click('reply-officials', 'absent');
+    expect(text(el.querySelector('[data-testid="replies-status"]'))).toBe('');
+    http.expectOne('/api/events/e1/officiels/reponse');
+  });
+
+  it('refus : le focus passe sur le bandeau', () => {
+    const { http, click, el, fixture } = setup();
+    click('reply-attendance-me', 'present');
+    refuse(http, '/api/events/e1/presences/reponse', 'EVENT_STARTED', 409);
+    fixture.detectChanges();
+    const banner = el.querySelector<HTMLElement>(
+      '[data-testid="replies-banner"]',
+    )!;
+    expect(banner.getAttribute('tabindex')).toBe('-1');
+    expect(document.activeElement).toBe(banner);
+    http.expectOne('/api/events/e1');
   });
 
   it('cliquer la réponse courante n’envoie rien', () => {
@@ -279,9 +376,10 @@ describe('EventDetailReplies', () => {
       expect.objectContaining({ kind: 'error', message: GENERIC_FAILURE }),
     );
     expect(el.querySelector('[data-testid="replies-banner"]')).toBeNull();
+    expect(text(el.querySelector('[data-testid="replies-status"]'))).toBe('');
   });
 
-  it('sans bloc : rien n’est rendu', () => {
+  it('sans carte : aucune carte ni marge', () => {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       imports: [EventDetailReplies],
@@ -291,6 +389,8 @@ describe('EventDetailReplies', () => {
     fixture.componentRef.setInput('event', EVENT);
     fixture.componentRef.setInput('replies', []);
     fixture.detectChanges();
-    expect((fixture.nativeElement as HTMLElement).children.length).toBe(0);
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('app-reply-block')).toBeNull();
+    expect(host.classList).not.toContain('replies--filled');
   });
 });
