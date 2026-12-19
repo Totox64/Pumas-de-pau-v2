@@ -75,8 +75,9 @@ partenaires : DF-019.
     (masquée si absente).
   - **Actualités** (`NewsSection`) : les 3 derniers posts Facebook et
     Instagram, via `GET /api/social/posts?limit=3` (voir
-    [reseaux-sociaux.md](reseaux-sociaux.md)). Le plus récent est mis en
-    avant, les deux autres sont des cartes ; date en français à l'heure du
+    [reseaux-sociaux.md](reseaux-sociaux.md)). Le plus récent des trois qui a
+    au moins une image est mis en avant (à défaut, le plus récent), les deux
+    autres sont des cartes dans l'ordre reçu ; date en français à l'heure du
     club, titre, image éventuelle (sinon extrait du texte), un lien par réseau
     ouvert dans un nouvel onglet. Les images viennent du CDN Meta et sont
     chargées par le navigateur du visiteur (`referrerpolicy="no-referrer"`,
@@ -432,4 +433,4 @@ partenaires : DF-019.
   `scripts/tf-plan-guard.mjs`, `.github/workflows/`
 - Décisions : DT-006, DT-007, DT-009, DT-013, DT-021, DT-022, DT-024, DT-025, DT-026, DT-030, DT-031, DT-049, DT-050, DT-051, DT-052, DT-055, DT-056, DT-058, DT-063, DT-071, DF-014, DF-015, DF-017, DF-019, DF-023, DF-024
 
-Dernière mise à jour : 2026-12-11
+Dernière mise à jour : 2026-12-16
