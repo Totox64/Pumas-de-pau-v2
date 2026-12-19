@@ -15,7 +15,7 @@ export interface Crumb {
 
 /**
  * Charte §D widths: `wide` 1180 px (lists, calendar), `narrow` 720 px
- * (reading, forms), `slim` 384 px (single-card account screens).
+ * (reading, forms), `slim` 448 px (single-card account screens).
  */
 export type PageWidth = 'wide' | 'narrow' | 'slim';
 

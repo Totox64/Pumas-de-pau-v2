@@ -78,7 +78,7 @@ les blocs de texte.
 ## D. Grille et espacements
 - Grille **12 colonnes**, gouttière 24 px, trois largeurs de contenu : 1180 px
   (`wide`, listes, calendrier, tableaux de bord), 720 px (`narrow`, lecture,
-  formulaires, réglages) et 384 px (`slim`, écrans de compte à carte unique :
+  formulaires, réglages) et 448 px (`slim`, écrans de compte à carte unique :
   connexion, inscription, mot de passe ; bloc centré, en-tête aligné sur la
   carte),
   portées par `app-page` (DT-041).

@@ -15,9 +15,10 @@
 }
 
 // Single-card account screens (login, registration, password): the whole
-// block, header included, stays as wide as the card.
+// block, header included, stays as wide as the card, wide enough for the
+// longest account h1 to stay on one line.
 :host(.page--slim) {
-  max-width: 384px;
+  max-width: 448px;
 }
 
 .page__header {
