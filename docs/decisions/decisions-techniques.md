@@ -724,11 +724,11 @@ courant**, pas l'historique du raisonnement.
   (`apps/club/src/app/shared/page/`) : contexte (fil d'Ariane déclaré par la page
   pour une page imbriquée, sur-titre sinon), un seul `h1` au style H1 de la
   charte, résumé et actions projetés, largeur `wide` (1180 px), `narrow`
-  (720 px) ou `slim` (384 px, réservée aux écrans de compte à carte unique :
-  connexion, inscription, mot de passe). En compact (< 960 px), le `h1` est
-  masqué visuellement : la barre du shell porte le titre. Aucun `h1`, `max-width` de page ni en-tête maison hors
-  de ce composant ; un titre de carte n'est jamais le titre de la page. La
-  vitrine (DT-013) a sa propre règle : DT-050.
+  (720 px) ou `slim` (384 px, écrans de compte à carte unique : connexion,
+  inscription, mot de passe). En compact (< 960 px), le `h1` est masqué
+  visuellement : la barre du shell porte le titre. Aucun `h1`, `max-width` de
+  page ni en-tête maison hors de ce composant ; un titre de carte n'est jamais
+  le titre de la page. La vitrine (DT-013) a sa propre règle : DT-050.
 - **Pourquoi** : six motifs d'en-tête, cinq largeurs et quatre retours arrière
   coexistaient ; chaque nouvelle page réinventait le sien.
 - **Écarté** : variante compacte à deux tailles de h1 (charte à rouvrir) ;
