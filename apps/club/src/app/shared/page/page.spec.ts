@@ -146,4 +146,12 @@ describe('Page', () => {
     expect(host?.classList.contains('page--narrow')).toBe(true);
     expect(host?.classList.contains('page--wide')).toBe(false);
   });
+
+  it('pose la largeur slim sur demande, sans les deux autres', () => {
+    const el = render((h) => h.width.set('slim'));
+    const host = el.querySelector('app-page');
+    expect(host?.classList.contains('page--slim')).toBe(true);
+    expect(host?.classList.contains('page--narrow')).toBe(false);
+    expect(host?.classList.contains('page--wide')).toBe(false);
+  });
 });

@@ -13,13 +13,16 @@ export interface Crumb {
   readonly link: string;
 }
 
-/** Charte §D widths: `wide` 1180 px (lists, calendar), `narrow` 720 px (reading, forms). */
-export type PageWidth = 'wide' | 'narrow';
+/**
+ * Charte §D widths: `wide` 1180 px (lists, calendar), `narrow` 720 px
+ * (reading, forms), `slim` 384 px (single-card account screens).
+ */
+export type PageWidth = 'wide' | 'narrow' | 'slim';
 
 /**
  * Shared frame of every routed page (DT-041): context line (breadcrumb or
  * kicker), the page's single h1, projected `[pageSummary]` and
- * `[pageActions]`, then the content, at one of the two charte widths.
+ * `[pageActions]`, then the content, at one of the three charte widths.
  * In the compact layout the h1 is visually hidden: the shell bar already
  * shows the page title (DT-037).
  */
@@ -33,6 +36,7 @@ export type PageWidth = 'wide' | 'narrow';
     class: 'page',
     '[class.page--wide]': "width() === 'wide'",
     '[class.page--narrow]': "width() === 'narrow'",
+    '[class.page--slim]': "width() === 'slim'",
   },
 })
 export class Page {
