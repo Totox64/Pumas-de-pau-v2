@@ -56,7 +56,7 @@ import {
   keepChipSelected,
 } from '../../shared/chips/filter-chip';
 import { DESKTOP_DIALOG_CONFIG } from '../../shared/dialog/dialog-config';
-import { type Crumb, Page } from '../../shared/page/page';
+import { Page } from '../../shared/page/page';
 import { ReferenceDataService } from '../../core/reference-data/reference-data.service';
 import { diplomaShort } from '../../shared/officials/officials-display';
 import {
@@ -117,9 +117,6 @@ const FILTER_LABELS: Record<AccountFilter, string> = {
 })
 export class Accounts implements OnInit {
   protected readonly isUnlinkedMinor = isUnlinkedMinor;
-  protected readonly bureauBreadcrumb: readonly Crumb[] = [
-    { label: 'Bureau admin', link: '/bureau-admin' },
-  ];
   private readonly accountsService = inject(AccountsService);
   private readonly referenceData = inject(ReferenceDataService);
   private readonly auth = inject(AuthService);

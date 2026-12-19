@@ -175,8 +175,8 @@ suppression en cascade des deux côtés ; voir [`profil.md`](profil.md).
   pastilles inutilisées restent rendues, hors flux et invisibles, pour rester
   mesurables). La zone des rôles suit la largeur de sa colonne (184 px, soit 160 px de
   contenu). L'en-tête
-  est un `app-page` (DT-041, voir [`theme-club.md`](theme-club.md)) : fil
-  d'Ariane « Bureau admin », recherche dans les actions de l'en-tête. Le paramètre d'URL
+  est un `app-page` (DT-041, voir [`theme-club.md`](theme-club.md)) :
+  recherche dans les actions de l'en-tête. Le paramètre d'URL
   `?filtre=` présélectionne le chip de filtre : lu **une seule fois** au
   chargement, nom du paramètre `ACCOUNT_FILTER_QUERY_PARAM` (`'filtre'`),
   valeur validée par la garde `isAccountFilter` de `@pumas/shared-contracts`
