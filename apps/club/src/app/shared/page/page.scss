@@ -1,4 +1,4 @@
-// Shared page frame (DT-041, charte §D/§E). Widths are the two charte
+// Shared page frame (DT-041, charte §D/§E). Widths are the three charte
 // content widths; the compact breakpoint matches the shell's
 // `Breakpoints.Small` (< 960 px).
 :host {
@@ -12,6 +12,13 @@
 
 :host(.page--narrow) {
   max-width: 720px;
+}
+
+// Single-card account screens (login, registration, password): the whole
+// block, header included, stays as wide as the card, wide enough for the
+// longest account h1 to stay on one line.
+:host(.page--slim) {
+  max-width: 448px;
 }
 
 .page__header {

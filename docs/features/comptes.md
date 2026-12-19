@@ -279,7 +279,7 @@ suppression en cascade des deux côtés ; voir [`profil.md`](profil.md).
   côté back ; le message de succès est « Inscription réussie ! Le bureau est
   informé de votre inscription et vous attribuera vos accès. Vous pouvez vous
   connecter. ». Le formulaire est sous un titre de page `app-page`
-  (sur-titre « Mon compte », largeur `narrow`).
+  (sur-titre « Mon compte », largeur `slim`).
 - `pages/awaiting-access/` : page `/en-attente` (titre d'onglet « Accès en
   attente », sur-titre « Bienvenue », en-tête « Bonjour <prénom> ») réservée au
   compte connecté sans aucun rôle, qui y voit le bandeau d'attente. La route est
