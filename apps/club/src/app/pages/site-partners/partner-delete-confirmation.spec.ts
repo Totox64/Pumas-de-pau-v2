@@ -34,7 +34,7 @@ describe('partnerDeleteConfirmation', () => {
   it('l’action est celle fournie', () => {
     const action = vi.fn(() => of(null));
     const data = partnerDeleteConfirmation(PARTNER, action);
-    data.action?.();
+    data.action?.('');
     expect(action).toHaveBeenCalledOnce();
   });
 

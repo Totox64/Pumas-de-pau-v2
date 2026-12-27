@@ -30,7 +30,7 @@ describe('accountDeleteConfirmation', () => {
     const remove = vi.fn().mockReturnValue(of(undefined));
     const data = accountDeleteConfirmation(ACCOUNT, { remove });
 
-    data.action?.().subscribe();
+    data.action?.('').subscribe();
 
     expect(remove).toHaveBeenCalledWith('a');
   });

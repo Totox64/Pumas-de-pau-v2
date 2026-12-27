@@ -438,7 +438,7 @@ describe('NavScroller', () => {
 
       for (const callback of callbacks) {
         callback(
-          [{ target: element } as ResizeObserverEntry],
+          [{ target: element } as unknown as ResizeObserverEntry],
           {} as ResizeObserver,
         );
       }
@@ -461,7 +461,7 @@ describe('NavScroller', () => {
 
       for (const callback of callbacks) {
         callback(
-          [{ target: element } as ResizeObserverEntry],
+          [{ target: element } as unknown as ResizeObserverEntry],
           {} as ResizeObserver,
         );
       }

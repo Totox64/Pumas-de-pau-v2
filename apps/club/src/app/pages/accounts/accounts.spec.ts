@@ -128,7 +128,9 @@ function editDialogRef(
 /** jsdom does not lay out: a chip is "cut" when its text width (one unit per
  * char, times `charWidth`) exceeds 20. */
 function mockChipLayout() {
-  onTestFinished(() => vi.restoreAllMocks());
+  onTestFinished(() => {
+    vi.restoreAllMocks();
+  });
   const layout = { charWidth: 1 };
   const width = (el: Element) =>
     (el.textContent ?? '').trim().length * layout.charWidth;
@@ -1125,7 +1127,9 @@ describe('Comptes — mineurs non reliés et comptes sans accès', () => {
  * wide, any other element `charWidth` per char of its text. The gap read
  * from the computed style is 0 in jsdom. */
 function mockRoleLayout(boxWidth: number) {
-  onTestFinished(() => vi.restoreAllMocks());
+  onTestFinished(() => {
+    vi.restoreAllMocks();
+  });
   const layout = { boxWidth, charWidth: 10 };
   vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(
     function (this: Element) {

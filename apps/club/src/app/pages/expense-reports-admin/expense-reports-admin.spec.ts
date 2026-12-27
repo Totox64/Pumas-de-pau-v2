@@ -17,6 +17,9 @@ import type {
   ExpenseReportDto,
   ExpenseReportsResponse,
 } from '@pumas/shared-contracts';
+import type { ConfirmDialogData } from '../../shared/dialog/confirm-dialog';
+import type { ExpenseDetailDialogData } from '../../shared/expense-reports/expense-report-detail-dialog';
+import type { ExpenseReportDialogData } from '../../shared/expense-reports/expense-report-dialog';
 import { SnackService } from '../../shared/snack-bar/snack.service';
 import {
   MOCKUP_REPORT,
@@ -205,6 +208,12 @@ function setup({
 }
 
 const dialogRef = (result: unknown) => ({ afterClosed: () => of(result) });
+
+/** Signature of `MatDialog.open`, for the mocks whose calls are read back. */
+type OpenDialog<D> = (
+  component: unknown,
+  config: { data: D },
+) => ReturnType<typeof dialogRef>;
 const itemText = (item: HTMLElement) =>
   item.getAttribute('role') === 'separator'
     ? '—'
@@ -510,7 +519,7 @@ describe('Notes de frais (page de gestion du bureau)', () => {
   });
 
   it('« Supprimer » d’une note payée jamais exportée ouvre la confirmation avec son avertissement', () => {
-    const open = vi.fn(() => dialogRef(false));
+    const open = vi.fn<OpenDialog<ConfirmDialogData>>(() => dialogRef(false));
     const { fixture, rows, menuItems } = setup({ open });
     rows()[5].querySelector<HTMLElement>('[aria-haspopup="menu"]')?.click();
     fixture.detectChanges();
@@ -556,7 +565,9 @@ describe('Notes de frais (page de gestion du bureau)', () => {
   });
 
   it('« Modifier » ouvre le formulaire en portée bureau', () => {
-    const open = vi.fn(() => dialogRef(false));
+    const open = vi.fn<OpenDialog<ExpenseReportDialogData>>(() =>
+      dialogRef(false),
+    );
     const { fixture, http, rows, menuItems } = setup({ open });
     rows()[0].querySelector<HTMLElement>('[aria-haspopup="menu"]')?.click();
     fixture.detectChanges();
@@ -596,7 +607,9 @@ describe('Notes de frais (page de gestion du bureau)', () => {
   });
 
   it('« Ouvrir » montre le détail en portée bureau ; la liste se recharge après un changement', () => {
-    const open = vi.fn(() => dialogRef({ changed: true, edit: false }));
+    const open = vi.fn<OpenDialog<ExpenseDetailDialogData>>(() =>
+      dialogRef({ changed: true, edit: false }),
+    );
     const { fixture, http, rows, menuItems } = setup({ open });
     rows()[0].querySelector<HTMLElement>('[aria-haspopup="menu"]')?.click();
     fixture.detectChanges();
@@ -628,7 +641,9 @@ describe('Notes de frais (page de gestion du bureau)', () => {
   });
 
   it('« Nouvelle note » ouvre le formulaire en portée bureau avec toutes les équipes', () => {
-    const open = vi.fn(() => dialogRef(false));
+    const open = vi.fn<OpenDialog<ExpenseReportDialogData>>(() =>
+      dialogRef(false),
+    );
     const { button } = setup({
       open,
       flush: { ...RESPONSE, ticketStorageFull: true },
