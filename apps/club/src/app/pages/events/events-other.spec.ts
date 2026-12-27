@@ -180,13 +180,13 @@ describe('Mois — évènement « Autre »', () => {
   it('une seule vignette, avec une seconde ligne « Autre · équipes »', () => {
     const el = month([SHARED]);
     expect(el.querySelectorAll('[data-testid="pill"]')).toHaveLength(1);
-    expect(text(el, '.month__pill-title')).toContain('18:00 Titre shared');
-    expect(text(el, '.month__pill-sub')).toBe('Autre · U11, U13, U15');
+    expect(text(el, '.month__line')).toContain('18:00 Titre shared');
+    expect(text(el, '.month__sub')).toBe('Autre · U11, U13, U15');
     expect(el.querySelector('.month__pill--autre')).not.toBeNull();
   });
 
   it('sans équipe : « Autre » seulement', () => {
-    expect(text(month([ROLES_ONLY]), '.month__pill-sub')).toBe('Autre');
+    expect(text(month([ROLES_ONLY]), '.month__sub')).toBe('Autre');
   });
 
   it('téléphone : point en anneau, badge toujours visible et noms des équipes', () => {

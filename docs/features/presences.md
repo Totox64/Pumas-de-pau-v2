@@ -46,6 +46,24 @@ rejouable) est acté par
   qui n'est ni coach de l'équipe, ni invité, ni parent d'un invité ne lit aucun
   nom, bureau compris.
 
+### Évènement « Autre »
+
+Les règles ci-dessous valent aussi pour un « Autre » (voir
+[`evenements.md`](evenements.md)), avec ces différences :
+
+- **Invités** : joueurs de ses équipes (mode « toute l'équipe » ou sélection,
+  **par équipe**) et comptes de ses rôles ; une personne à plusieurs titres n'a
+  qu'une ligne. La « Sélection » ne porte que sur les joueurs. La règle SQL est
+  unique (`apps/api/src/evenements/event-guests-sql.ts`).
+- **Gestion** : le bureau, et le coach de toutes les équipes si aucun rôle n'est
+  invité, gèrent toute la liste ; le coach d'une partie ne voit, ne compte et ne
+  gère que ses joueurs, sans les invités par rôle.
+- **Lecture** : un invité, ou le parent d'un joueur invité, lit toute la liste,
+  noms des mineurs compris, y compris un officiel invité par son rôle.
+- **Désistement** : coachs des équipes du joueur ; bureau pour un invité par rôle
+  seulement. Au plus un avis par équipe (et un pour le bureau) par dix minutes.
+- Aucune présence d'un « Autre » n'entre dans les taux.
+
 ### Invités d'un évènement
 - Deux modes : **toute l'équipe** (`team`, par défaut) ou **sélection**
   (`selection`, liste cochée par le coach). En mode équipe, la liste est **lue
@@ -390,4 +408,4 @@ manque : les deux comptent) et le lien profond `/evenements?reponse=a-repondre`.
   [`profil.md`](profil.md), [`notifications-push.md`](notifications-push.md).
 
 ## Dernière mise à jour
-2026-12-16
+2026-12-27

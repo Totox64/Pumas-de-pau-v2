@@ -462,6 +462,10 @@ export class FakeStatement {
       return (db.pushSubscriptions.find((r) => r.endpoint === a[0]) ??
         null) as T | null;
     }
+    // The fake holds no « Autre » event: no role is ever invited.
+    if (sql.startsWith('SELECT 1 FROM event_roles WHERE role IN (')) {
+      return null;
+    }
     throw new Error(`FakeD1.first: requête non gérée: ${sql}`);
   }
 

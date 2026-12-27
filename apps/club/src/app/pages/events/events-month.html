@@ -92,13 +92,13 @@
           (click)="pick($event, i)"
         >
           @if (i.event.type === 'autre') {
-          <span class="month__pill-title">
+          <span class="month__line">
             <ng-container
               [ngTemplateOutlet]="pillHead"
               [ngTemplateOutletContext]="{ $implicit: i }"
             />
           </span>
-          <span class="month__pill-sub"
+          <span class="month__sub"
             >{{ typeLabel(i.event.type) }}@if (otherTeamsLine(i.event); as
             teams) { · {{ teams }}}</span
           >
@@ -177,7 +177,7 @@
         </div>
         <div class="month__label">{{ label(i.event) }}</div>
         @if (otherTeamsLine(i.event); as teams) {
-        <div class="month__teams" data-testid="team-names">{{ teams }}</div>
+        <div class="month__sub" data-testid="team-names">{{ teams }}</div>
         }
       </li>
       }

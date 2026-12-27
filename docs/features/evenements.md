@@ -663,4 +663,4 @@ de menu « Évènements » affichée dans les mêmes conditions. Consomme `apps/
   [`presences.md`](presences.md) (convocations, réponses, taux).
 
 ## Dernière mise à jour
-2026-12-16
+2026-12-27
