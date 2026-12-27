@@ -8,10 +8,13 @@
 # The routing table is authoritative; it is documented in docs/team/process.md.
 #
 # Usage:
-#   scripts/review-routing.sh                 # diff vs main (or vs HEAD when on main) + uncommitted
+#   scripts/review-routing.sh                 # diff vs the branch starting point + uncommitted
 #   scripts/review-routing.sh --base <ref>    # diff vs a given ref + uncommitted
 #   scripts/review-routing.sh --staged        # index only
 #   scripts/review-routing.sh --files f1 f2…  # explicit list (tests / manual use)
+#
+# The default starting point is computed from main and origin/main as known
+# locally (no fetch). It is HEAD when on main or when neither of them exists.
 set -euo pipefail
 
 base=""
@@ -23,7 +26,7 @@ while [ $# -gt 0 ]; do
     --base)   base="$2"; shift 2 ;;
     --staged) mode="staged"; shift ;;
     --files)  mode="files"; shift; files=("$@"); break ;;
-    -h|--help) sed -n '2,14p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,17p' "$0"; exit 0 ;;
     *) echo "option inconnue : $1" >&2; exit 2 ;;
   esac
 done

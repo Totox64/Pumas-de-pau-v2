@@ -186,4 +186,45 @@ describe('review-routing — base de comparaison par défaut', () => {
       expect(listed(route())).toEqual(['apps/club/src/app/untracked.ts']);
     });
   });
+
+  describe('options, avec main local en retard', () => {
+    it('--base compare avec la référence donnée', () => {
+      const { stale } = branchFromOriginWithStaleMain();
+      write('apps/club/src/app/untracked.ts');
+
+      expect(listed(route('--base', stale))).toEqual([
+        'apps/club/src/app/merged.ts',
+        'apps/club/src/app/untracked.ts',
+        'libs/theme/src/merged.ts',
+      ]);
+    });
+
+    it('--staged ne liste que l’index', () => {
+      branchFromOriginWithStaleMain();
+      write('apps/club/src/app/staged.ts');
+      git('add', 'apps/club/src/app/staged.ts');
+      write('apps/club/src/app/existing.ts', 'changed\n');
+
+      expect(listed(route('--staged'))).toEqual([
+        'apps/club/src/app/staged.ts',
+      ]);
+    });
+
+    it('--files ne liste que les fichiers donnés', () => {
+      branchFromOriginWithStaleMain();
+
+      expect(listed(route('--files', VITE_CONFIG, 'README.md'))).toEqual([
+        'README.md',
+        VITE_CONFIG,
+      ]);
+    });
+  });
+
+  it('--help décrit la base de comparaison par défaut', () => {
+    const output = route('--help');
+
+    expect(output).toContain('origin/main');
+    expect(output).toContain('--files');
+    expect(output).not.toContain('set -euo pipefail');
+  });
 });
