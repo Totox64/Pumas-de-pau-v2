@@ -177,7 +177,7 @@ partenaires : DF-019.
     une seule case dans l'ordre de tabulation.
   - **Liste du jour** (`DayList`) : les événements du jour sélectionné (horaire
     début – fin, titre, équipe si absente du titre, lieu, type en libellé précédé d'un point doré
-    pour un match ou noir pour un entraînement) ou « Aucun événement ce jour ».
+    pour un match ou noir pour un entraînement) ou « Aucun évènement ce jour ».
     Le jour sélectionné par défaut est aujourd'hui dans le mois courant ; dans
     un autre mois, le premier jour avec événement, à défaut le 1er du mois. La
     liste est affichée pendant le chargement (squelettes) et **masquée**
@@ -199,8 +199,8 @@ partenaires : DF-019.
     sans paramètre) ; la page suit l'URL, sélectionne de nouveau le jour par
     défaut et garde le mois affiché, absent de l'URL. Sans filtre, l'URL ne
     change pas et le clic reste sans effet.
-  - **États** : un bandeau « Aucun événement public en <mois> » si le mois est
-    vide ; « Aucun événement pour <équipe> en <mois> » avec un bouton « Toutes
+  - **États** : un bandeau « Aucun évènement public en <mois> » si le mois est
+    vide ; « Aucun évènement pour <équipe> en <mois> » avec un bouton « Toutes
     les équipes » si seul le filtre masque tout ; « Le calendrier est
     indisponible pour le moment. » en cas d'erreur de l'API. La grille est
     marquée `aria-busy` pendant le chargement.

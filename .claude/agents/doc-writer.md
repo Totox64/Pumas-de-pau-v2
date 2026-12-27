@@ -32,6 +32,10 @@ valeur), les fichiers touchés et la base de diff. Tu **lis le code livré**
 - Tenir à jour l'**index** `docs/features/README.md` (une ligne par feature).
 - Si la feature **modifie** une feature existante, **édite sa page en place**
   (pas de doublon, pas de section « historique » : git fait foi).
+- Décrire l'**état courant** : ce qui a disparu se retire de la page, sans
+  mention (« il n'y a plus », « supprimé », « anciennement »).
+- Garder la mise en forme du Markdown à la main : jamais Prettier sur un `.md`
+  (DT-036).
 
 ## Tu ne fais PAS
 - Écrire ou modifier du code.
