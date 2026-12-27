@@ -9,7 +9,7 @@ import type {
   InviteesMode,
 } from '@pumas/shared-contracts';
 import {
-  UNFROZEN_OTHER_EVENTS,
+  DELETE_UNINVITED_GUESTS,
   guestsCte,
 } from '../evenements/event-guests-sql';
 import { TeamRosterRepository } from '../referentiel/team-roster';
@@ -224,15 +224,6 @@ WHERE event_id = ?1 AND user_id IN (SELECT value FROM json_each(?2))
     SELECT 1 FROM event_roles er
     JOIN user_roles ur ON ur.role = er.role
     WHERE er.event_id = ?1 AND ur.user_id = event_invitees.user_id)`;
-/** Unfrozen list: the rows of accounts that are not guests any more go. */
-const DELETE_UNINVITED = `
-WITH ${guestsCte(UNFROZEN_OTHER_EVENTS)}
-DELETE FROM event_invitees
-WHERE event_id IN (SELECT id FROM live_other)
-  AND NOT EXISTS (
-    SELECT 1 FROM guests g
-    WHERE g.event_id = event_invitees.event_id AND g.user_id = event_invitees.user_id)`;
-
 /** What a choice of guests changes on the players of the managed teams. */
 export interface OtherPlayersWrite {
   readonly mode: InviteesMode;
@@ -366,7 +357,9 @@ export class AttendanceRepository {
     statements.push(
       frozen
         ? on(DELETE_UNSELECTED_FROZEN, dropped)
-        : this.db.prepare(DELETE_UNINVITED).bind(JSON.stringify([eventId])),
+        : this.db
+            .prepare(DELETE_UNINVITED_GUESTS)
+            .bind(JSON.stringify([eventId])),
     );
     await this.db.batch(statements);
   }

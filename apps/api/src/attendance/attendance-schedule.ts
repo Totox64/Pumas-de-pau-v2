@@ -2,6 +2,7 @@ import { clubNow, reminderAt } from '@pumas/shared-contracts';
 import type { EventType } from '@pumas/shared-contracts';
 import type { Bindings } from '../bindings';
 import {
+  DELETE_UNINVITED_GUESTS,
   UNFROZEN_OTHER_EVENTS,
   guestsCte,
 } from '../evenements/event-guests-sql';
@@ -67,15 +68,6 @@ WITH ${guestsCte(UNFROZEN_OTHER_EVENTS)}
 INSERT INTO event_invitees (event_id, user_id, as_player)
 SELECT event_id, user_id, as_player FROM guests WHERE true
 ON CONFLICT (event_id, user_id) DO UPDATE SET as_player = excluded.as_player`;
-
-/** « Autre » events: rows of accounts that are not guests any more. */
-const FREEZE_DELETE_UNINVITED = `
-WITH ${guestsCte(UNFROZEN_OTHER_EVENTS)}
-DELETE FROM event_invitees
-WHERE event_id IN (SELECT id FROM live_other)
-  AND NOT EXISTS (
-    SELECT 1 FROM guests g
-    WHERE g.event_id = event_invitees.event_id AND g.user_id = event_invitees.user_id)`;
 
 const FREEZE_STAMP = `
 UPDATE events SET invitees_frozen_at = ?
@@ -167,7 +159,7 @@ export async function freezeEvents(
     db.prepare(FREEZE_INSERT_LIVE).bind(ids),
     db.prepare(FREEZE_DELETE_FORMER).bind(ids),
     db.prepare(FREEZE_WRITE_GUESTS).bind(ids),
-    db.prepare(FREEZE_DELETE_UNINVITED).bind(ids),
+    db.prepare(DELETE_UNINVITED_GUESTS).bind(ids),
     db.prepare(FREEZE_STAMP).bind(nowLocal, ids),
   ]);
 }

@@ -38,6 +38,18 @@ guests AS (
   GROUP BY event_id, user_id
 )`;
 
+/**
+ * Unfrozen lists among one JSON array of ids: the rows of accounts that are not
+ * guests any more go.
+ */
+export const DELETE_UNINVITED_GUESTS = `
+WITH ${guestsCte(UNFROZEN_OTHER_EVENTS)}
+DELETE FROM event_invitees
+WHERE event_id IN (SELECT id FROM live_other)
+  AND NOT EXISTS (
+    SELECT 1 FROM guests g
+    WHERE g.event_id = event_invitees.event_id AND g.user_id = event_invitees.user_id)`;
+
 /** An « Autre » event of the row whose list still follows the accounts: unfrozen or upcoming. Binds `?2` = now (club time). */
 const OPEN_OTHER_EVENT = `
     SELECT 1 FROM events e

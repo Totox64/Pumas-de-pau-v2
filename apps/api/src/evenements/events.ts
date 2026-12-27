@@ -22,7 +22,6 @@ import type {
   OtherEventDto,
   OtherEventTeamDto,
   SeriesOccurrence,
-  TeamEventInput,
   TrainingEventDto,
   TrainingEventInput,
 } from '@pumas/shared-contracts';
@@ -36,6 +35,7 @@ import {
   nextInvitation,
   scheduleChanged,
 } from '../attendance/event-attendance';
+import { otherUpdateStatements } from './other-event-update';
 
 /**
  * D1 access to the `events` table (events spec 2026-09-21) and to its 1:1
@@ -734,18 +734,20 @@ export class EventRepository {
    */
   async update(
     id: string,
-    input: TeamEventInput,
+    input: EventInput,
     proposal: OfficialsRequirement | null,
     attendance: AttendanceUpdate,
   ): Promise<EventDto | null> {
     const existing = await this.findById(id);
-    if (!existing || existing.type === 'autre') return null;
+    if (!existing) return null;
+    // Starting or ending as « Autre »: teams and roles are handled one by one,
+    // never as « the team changed ».
+    const other = existing.type === 'autre' || input.type === 'autre';
+    const teamId = input.type === 'autre' ? null : input.teamId;
+    const teamChanged = !other && eventTeamIds(existing)[0] !== teamId;
     // A session changing team or type leaves its series (DF-016).
     const seriesId =
-      existing.teamId === input.teamId && existing.type === input.type
-        ? existing.seriesId
-        : null;
-    const teamChanged = existing.teamId !== input.teamId;
+      !teamChanged && existing.type === input.type ? existing.seriesId : null;
     const next = nextInvitation(
       existing.invitation,
       input.startsAt,
@@ -761,11 +763,19 @@ export class EventRepository {
     const unfreeze =
       teamChanged ||
       (existing.invitation.frozenAt !== null && next.frozenAt === null);
+    // « Autre » carries its modes per team; a team it keeps brings its own.
+    const mode: InviteesMode =
+      input.type === 'autre'
+        ? 'team'
+        : existing.type === 'autre'
+          ? (existing.teams.find((t) => t.id === teamId)?.inviteesMode ??
+            'team')
+          : next.mode;
     const statements = [
       this.db
         .prepare(UPDATE_EVENT)
         .bind(
-          input.teamId,
+          teamId,
           input.type,
           input.title,
           input.startsAt,
@@ -781,7 +791,7 @@ export class EventRepository {
           next.reminderAt,
           existing.invitation.launchedAt,
           next.reminderSentAt,
-          next.mode,
+          mode,
           unfreeze ? 1 : 0,
           id,
         ),
@@ -800,8 +810,17 @@ export class EventRepository {
           )
           .bind(id),
       );
+    if (other)
+      statements.push(
+        ...otherUpdateStatements(this.db, existing, input, {
+          frozen: existing.invitation.frozenAt !== null && !unfreeze,
+          upcoming: input.startsAt > attendance.nowLocal,
+          teamMode: mode,
+        }),
+      );
     // A frozen event moved ahead: its list designates current players again.
     if (
+      !other &&
       !teamChanged &&
       existing.invitation.frozenAt !== null &&
       input.startsAt > attendance.nowLocal
