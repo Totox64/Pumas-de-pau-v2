@@ -5,5 +5,7 @@
   "projectType": "library",
   "prefix": "pumas",
   "tags": ["scope:shared", "type:lib", "platform:angular"],
-  "targets": {}
+  "targets": {
+    "typecheck-specs": {}
+  }
 }

@@ -5,6 +5,7 @@
   "projectType": "application",
   "tags": ["scope:api", "type:app"],
   "targets": {
+    "typecheck-specs": {},
     "build": {
       "executor": "@nx/esbuild:esbuild",
       "outputs": ["{options.outputPath}"],

@@ -14,6 +14,11 @@
     "sharedGlobals": []
   },
   "targetDefaults": {
+    "typecheck-specs": {
+      "command": "tsc -p {projectRoot}/tsconfig.spec.json --noEmit",
+      "cache": true,
+      "inputs": ["default", "^default", "{workspaceRoot}/tsconfig.base.json"]
+    },
     "@angular/build:application": {
       "cache": true,
       "dependsOn": ["^build"],
