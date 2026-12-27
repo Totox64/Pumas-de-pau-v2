@@ -46,7 +46,7 @@ describe('PageMeta', () => {
     const harness = await setup();
     await harness.navigateByUrl('/calendrier');
     expect(description()).toBe(
-      'Matchs, entraînements et événements à venir des Pumas de Pau, club de baseball et softball.',
+      'Matchs, entraînements et évènements à venir des Pumas de Pau, club de baseball et softball.',
     );
     expect(canonicals()).toEqual(['https://pumasdepau.com/calendrier']);
   });
