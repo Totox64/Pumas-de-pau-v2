@@ -80,6 +80,7 @@ export const PRIVACY_POLICY: LegalDocument = {
             'Officiels : diplômes et disponibilités.',
             'Abonnements aux notifications.',
             'Présences aux entraînements et aux matchs : réponse présent ou absent de chaque joueur convoqué, donnée par lui-même ou par son parent, ou saisie par le coach de son équipe.',
+            'Présences aux autres évènements du club : réponse présent ou absent de chaque personne invitée, joueur d’une équipe ou titulaire d’un rôle, donnée par elle-même ou par son parent, ou saisie par un coach ou par le bureau.',
             "Notes de frais : nom de la personne à rembourser, de la personne qui dépose la note et de celle qui la marque payée, déplacement, motif en texte libre d'une note du club, dépenses et tickets de caisse joints.",
             "Statistiques de match : lien entre le compte d'un joueur et sa ligne dans l'effectif d'un championnat publié sur le site de la fédération, et copie des chiffres que ce site publie.",
           ],
@@ -204,6 +205,12 @@ export const PRIVACY_POLICY: LegalDocument = {
           kind: 'paragraph',
           segments: [
             "Les présences d'un évènement sont lues par les coachs de l'équipe, par les joueurs convoqués et par leurs parents. Elles sont supprimées avec le compte du joueur et avec l'évènement.",
+          ],
+        },
+        {
+          kind: 'paragraph',
+          segments: [
+            'La liste nominative d’un autre évènement est lue par le bureau, par les personnes invitées, à un titre d’équipe ou de rôle, et par les parents des joueurs invités, noms des mineurs compris. Un coach ne lit que les joueurs de ses équipes, sauf s’il est lui-même invité sans coacher aucune des équipes de l’évènement.',
           ],
         },
         {

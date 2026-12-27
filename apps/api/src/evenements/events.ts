@@ -338,9 +338,12 @@ function followingSchedule(
   };
 }
 
-/** Public showcase listing (DT-051): non-private events of the window, with the team name. */
+/**
+ * Public showcase listing (DT-051): non-private events of the window, with the
+ * team name, or the team names of an « Autre » event (which has no `team_id`).
+ */
 const SELECT_PUBLIC_EVENTS =
-  'SELECT e.id, e.type, e.title, e.starts_at, e.ends_at, e.location, t.name AS team_name FROM events e JOIN teams t ON t.id = e.team_id WHERE e.is_private = 0 AND e.starts_at >= ? AND e.starts_at <= ? ORDER BY e.starts_at, t.name, e.id';
+  'SELECT e.id, e.type, e.title, e.starts_at, e.ends_at, e.location, t.name AS team_name, (SELECT json_group_array(ot.name) FROM event_teams et JOIN teams ot ON ot.id = et.team_id WHERE et.event_id = e.id) AS other_team_names FROM events e LEFT JOIN teams t ON t.id = e.team_id WHERE e.is_private = 0 AND e.starts_at >= ? AND e.starts_at <= ? ORDER BY e.starts_at, t.name, e.id';
 
 export interface PublicEventRow {
   id: string;
@@ -349,17 +352,31 @@ export interface PublicEventRow {
   starts_at: string;
   ends_at: string;
   location: string | null;
-  team_name: string;
+  /** `null` on an « Autre » event. */
+  team_name: string | null;
+  /** JSON array, read on an « Autre » event only. */
+  other_team_names?: string;
 }
 
-/** Anonymous projection: exactly the seven `PublicEventDto` fields. */
+/**
+ * Anonymous projection: exactly the seven `PublicEventDto` fields, plus
+ * `teamNames` on an « Autre » event. Invited roles are never read.
+ */
 export function toPublicEventDto(row: PublicEventRow): PublicEventDto {
   const type = eventTypeOf(row.type);
+  const teamNames =
+    type === 'autre'
+      ? (JSON.parse(row.other_team_names ?? '[]') as string[]).sort((a, b) =>
+          a.localeCompare(b, 'fr'),
+        )
+      : null;
+  const teamName = teamNames?.join(', ') ?? (row.team_name as string);
   return {
     id: row.id,
     type,
-    title: eventLabel({ type, title: row.title }, row.team_name),
-    teamName: row.team_name,
+    title: eventLabel({ type, title: row.title }, teamName),
+    teamName,
+    ...(teamNames ? { teamNames } : {}),
     startsAt: row.starts_at,
     endsAt: row.ends_at,
     location: row.location,
