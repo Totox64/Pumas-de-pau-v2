@@ -175,10 +175,12 @@ export class TeamRepository {
     return row?.n ?? 0;
   }
 
-  /** Number of attached events (deletion guard, events spec). */
+  /** Number of attached events, « Autre » ones included (deletion guard). */
   async countEvents(id: string): Promise<number> {
     const row = await this.db
-      .prepare('SELECT COUNT(*) AS n FROM events WHERE team_id = ?')
+      .prepare(
+        'SELECT COUNT(*) AS n FROM events WHERE team_id = ?1 OR id IN (SELECT event_id FROM event_teams WHERE team_id = ?1)',
+      )
       .bind(id)
       .first<{ n: number }>();
     return row?.n ?? 0;

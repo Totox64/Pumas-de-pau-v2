@@ -107,8 +107,8 @@ describe('contenus légaux', () => {
     expect(list?.items[1]).toContain('navigateur');
   });
 
-  it('la date de mise à jour de la politique est le 11 décembre 2026', () => {
-    expect(PRIVACY_POLICY.updatedOn).toBe('11 décembre 2026');
+  it('la date de mise à jour de la politique est le 27 décembre 2026', () => {
+    expect(PRIVACY_POLICY.updatedOn).toBe('27 décembre 2026');
   });
 
   it('la politique de confidentialité couvre les statistiques lues sur le site de la fédération', () => {

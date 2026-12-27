@@ -39,6 +39,13 @@ export type ReplyCard = AttendanceCard | OfficialCard;
 
 const PRESENT_PREFIX = 'present:';
 
+/** Until when an attendance answer can change, by event type. */
+const ANSWER_UNTIL: Readonly<Record<EventType, string>> = {
+  match: 'Modifiable jusqu’au début du match',
+  entrainement: 'Modifiable jusqu’au début de l’entraînement',
+  autre: 'Modifiable jusqu’au début de l’évènement',
+};
+
 type Answer = EventAttendanceSummaryDto['answers'][number];
 
 function attendanceRow(answer: Answer): AttendanceRow {
@@ -83,11 +90,7 @@ function attendanceCard(
     kind: 'attendance',
     key: 'attendance',
     title: rows.length > 1 ? 'Présences' : rows[0].label,
-    until: open
-      ? type === 'match'
-        ? 'Modifiable jusqu’au début du match'
-        : 'Modifiable jusqu’au début de l’entraînement'
-      : null,
+    until: open ? ANSWER_UNTIL[type] : null,
     rows,
   };
 }

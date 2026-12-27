@@ -1,4 +1,4 @@
-# Présences aux entraînements et aux matchs
+# Présences aux évènements
 
 ## Résumé
 Le coach planifie un entraînement ou un match ; les joueurs de l'équipe (rôle
@@ -14,7 +14,7 @@ Brique « convocations » du cap fixé par
 [DF-001](../decisions/decisions-fonctionnelles.md) : remplacer SportEasy par un
 outil que les bénévoles s'approprient chaque semaine. Le coach doit savoir qui
 vient sans relancer chacun
-([DF-022](../decisions/decisions-fonctionnelles.md#df-022-présences-aux-entraînements-et-aux-matchs)).
+([DF-022](../decisions/decisions-fonctionnelles.md#df-022-présences-aux-évènements)).
 Le modèle (invitation portée par l'évènement, liste figée au début, passe unique
 rejouable) est acté par
 [DT-064](../decisions/decisions-techniques.md#dt-064-présences--invitation-portée-par-lévènement-liste-figée-au-début).
@@ -44,7 +44,33 @@ rejouable) est acté par
 - Les noms sortent **uniquement** des projections pures d'`attendance-access.ts`
   (`buildAttendance`, `buildAttendanceSummary`), jamais d'une route : un compte
   qui n'est ni coach de l'équipe, ni invité, ni parent d'un invité ne lit aucun
-  nom, bureau compris.
+  nom, bureau compris (sauf sur un « Autre », ci-dessous).
+
+### Évènement « Autre »
+
+Les règles ci-dessous valent aussi pour un « Autre » (voir
+[`evenements.md`](evenements.md)), avec ces différences :
+
+- **Invités** : joueurs de ses équipes (mode « toute l'équipe » ou sélection,
+  **par équipe**) et comptes de ses rôles ; une personne à plusieurs titres n'a
+  qu'une ligne. La « Sélection » ne porte que sur les joueurs. La règle SQL est
+  unique (`apps/api/src/evenements/event-guests-sql.ts`).
+- **Gestion** : le bureau, et le coach de toutes les équipes si aucun rôle n'est
+  invité, gèrent toute la liste ; le coach d'une partie ne voit, ne compte et ne
+  gère que ses joueurs, sans les invités par rôle.
+- **Joueur commun à deux équipes** : la sélection d'un joueur vaut pour
+  l'évènement. Le coach d'une partie des équipes ne peut donc pas le décocher si
+  une équipe qu'il ne gère pas est en sélection (ou si la liste est figée) : il
+  reste invité. Le bureau, ou le coach de toutes les équipes, le peut.
+- **Effectif pour composer la sélection** (`GET /events/autre/joueurs`) : le
+  bureau lit les joueurs des équipes demandées, quelles qu'elles soient et avant
+  même la création ([DF-006](../decisions/decisions-fonctionnelles.md)) ; un
+  coach seulement s'il les coache toutes (`404` sinon).
+- **Lecture** : un invité, ou le parent d'un joueur invité, lit toute la liste,
+  noms des mineurs compris, y compris un officiel invité par son rôle.
+- **Désistement** : coachs des équipes du joueur ; bureau pour un invité par rôle
+  seulement. Au plus un avis par équipe (et un pour le bureau) par dix minutes.
+- Aucune présence d'un « Autre » n'entre dans les taux.
 
 ### Invités d'un évènement
 - Deux modes : **toute l'équipe** (`team`, par défaut) ou **sélection**
@@ -132,10 +158,10 @@ temps** (avant le lancement, jusqu'au début, et après : pointage). La ligne po
 coach »). Une saisie du coach ne notifie pas.
 
 ### Choix des invités
-`PUT /events/:id/presences/invites` (`{ mode, inviteeIds }`, coach de l'équipe,
-module `attendance/set-invitees.ts`) applique un mode ou une sélection.
+`PUT /events/:id/presences/invites` (`{ mode, inviteeIds }`, coach de l'équipe ;
+sur un « Autre », aussi le bureau et le coach d'une partie des équipes, module `attendance/set-invitees.ts`) applique un mode ou une sélection.
 - Un id doit être joueur de l'équipe ou invité actuel, sinon `400
-  VALIDATION_ERROR` (« Invités hors de l'équipe ») ; au plus 200 invités.
+  VALIDATION_ERROR` (« Invités hors de l'équipe ») ; au plus 500 invités.
 - **Le mode « toute l'équipe » est refusé (`400`) sur un évènement commencé ou
   figé** : une fois commencé, la liste ne s'édite qu'à la main, en sélection, pour
   que l'historique ne suive jamais l'équipe après coup. Sur un évènement commencé
@@ -327,10 +353,11 @@ sa seule ligne par équipe jouée, un parent les lignes de ses enfants joueurs.
 | Route | Lecteurs | Effet |
 |-------|----------|-------|
 | `GET /events/teams/:id/joueurs` | coach de l'équipe (`404` sinon) | `{ players }` invitables de l'équipe (projection pure : id, prénom, nom) |
+| `GET /events/autre/joueurs?teamId=…` | bureau, ou coach de toutes les équipes demandées (`404` sinon) | `{ players }` des équipes (projection pure : id, prénom, nom, `teamIds`) |
 | `GET /events/:id/presences` | qui a l'onglet (`404` sinon, comme un évènement invisible) | `AttendanceResponse` : `attendance` + `summary` |
 | `PUT /events/:id/presences/reponse` | invité ou parent | `{ userId, status }` |
-| `PUT /events/:id/presences/invites` | coach de l'équipe | `{ mode, inviteeIds }` |
-| `PUT /events/:id/presences/:userId` | coach de l'équipe | `{ status: 'present' \| 'absent' \| null }` |
+| `PUT /events/:id/presences/invites` | coach de l'équipe ; « Autre » : aussi le bureau et le coach d'une partie | `{ mode, inviteeIds }` |
+| `PUT /events/:id/presences/:userId` | coach de l'équipe ; « Autre » : aussi le bureau et le coach d'une partie (ses joueurs) | `{ status: 'present' \| 'absent' \| null }` |
 | `GET /presences/taux` | tout compte (le périmètre décide) | `{ teams }` |
 
 `GET /events` et `GET /events/:id` portent en plus `attendance`
@@ -361,7 +388,7 @@ manque : les deux comptent) et le lien profond `/evenements?reponse=a-repondre`.
   (`testing/sqlite-harness.ts`), le faux D1 n'étant pas étendu (DT-028).
 
 ## Références
-- Décisions : [DF-022](../decisions/decisions-fonctionnelles.md#df-022-présences-aux-entraînements-et-aux-matchs),
+- Décisions : [DF-022](../decisions/decisions-fonctionnelles.md#df-022-présences-aux-évènements),
   [DT-065](../decisions/decisions-techniques.md#dt-065-réponse-depuis-la-notification--lien-signé-sans-état),
   [DT-064](../decisions/decisions-techniques.md#dt-064-présences--invitation-portée-par-lévènement-liste-figée-au-début),
   et révisées DF-003, DF-006, DF-008, DF-012, DF-013, DF-016, DF-021, DT-032, DT-034,
@@ -390,4 +417,4 @@ manque : les deux comptent) et le lien profond `/evenements?reponse=a-repondre`.
   [`profil.md`](profil.md), [`notifications-push.md`](notifications-push.md).
 
 ## Dernière mise à jour
-2026-12-16
+2026-12-27

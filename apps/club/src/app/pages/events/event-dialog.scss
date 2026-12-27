@@ -29,6 +29,12 @@
   font-weight: 600;
   color: var(--grey-700);
 }
+.dlg__note {
+  margin: 0;
+  + .dlg__note {
+    margin-top: var(--space-1);
+  }
+}
 .dlg__recap {
   margin: 0;
   padding: var(--space-3) var(--space-4);

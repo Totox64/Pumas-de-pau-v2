@@ -13,6 +13,10 @@ import {
   contactDetailsOfRow,
   type ContactDetailsRow,
 } from '../contact-details/contact-details-sql';
+import {
+  PURGE_FORMER_GUEST_OF_OTHER_EVENTS,
+  UNSELECT_FORMER_PLAYER_OF_OTHER_EVENTS,
+} from '../evenements/event-guests-sql';
 import type { StoredPassword } from './password';
 import { UPDATED_AT } from './updated-at';
 
@@ -441,7 +445,8 @@ export class UserRepository {
    * Replaces every editable field. Written as a D1 `batch` (atomic): the
    * `users` row, then a full resync of `user_roles`, `user_teams` and
    * `user_played_teams`, then the purge of the answers of the unfrozen or
-   * upcoming events of a team no longer played. With
+   * upcoming events of a team no longer played (on an « Autre » event, of an
+   * account left without any title to be invited). With
    * `revokeSessions`, the account's session generation is bumped in the same
    * `UPDATE`, invalidating every session issued before. Throws {@link LicenceAlreadyUsedError} on conflict.
    */
@@ -494,9 +499,14 @@ export class UserRepository {
       // always designate current players; a past frozen list is history.
       this.db
         .prepare(
-          'DELETE FROM event_invitees WHERE user_id = ? AND event_id IN (SELECT id FROM events WHERE (invitees_frozen_at IS NULL OR starts_at > ?) AND team_id NOT IN (SELECT value FROM json_each(?)))',
+          'DELETE FROM event_invitees WHERE user_id = ? AND event_id IN (SELECT id FROM events WHERE (invitees_frozen_at IS NULL OR starts_at > ?) AND team_id IS NOT NULL AND team_id NOT IN (SELECT value FROM json_each(?)))',
         )
         .bind(id, clubNow(), JSON.stringify(playedTeamIds)),
+      // Same for « Autre » events, where teams and roles both invite.
+      this.db
+        .prepare(UNSELECT_FORMER_PLAYER_OF_OTHER_EVENTS)
+        .bind(id, clubNow()),
+      this.db.prepare(PURGE_FORMER_GUEST_OF_OTHER_EVENTS).bind(id, clubNow()),
     ];
     try {
       await this.db.batch(statements);

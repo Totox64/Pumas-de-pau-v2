@@ -6,13 +6,17 @@
 } @if (attendance(); as att) { @if (att.coach) {
 <section class="att__section" data-testid="guests">
   <div class="att__row">
-    <h3 class="att__h">Invités · {{ att.invitees.length }}</h3>
+    <h3 class="att__h">
+      Invités @if (scopeTeams()) { {{ scopeTeams() }} } · {{ att.invitees.length
+      }}
+    </h3>
     @if (started()) {
     <span class="att__head">
       <span class="att__frozen" data-testid="frozen">
         <mat-icon aria-hidden="true">lock</mat-icon>
         Liste figée
       </span>
+      @if (picksPlayers()) {
       <button
         mat-button
         type="button"
@@ -22,8 +26,9 @@
         <mat-icon>person_add</mat-icon>
         Modifier les invités
       </button>
+      }
     </span>
-    } @else {
+    } @else if (picksPlayers()) {
     <div class="att__seg" role="group" aria-label="Invités">
       <button
         type="button"
@@ -31,7 +36,7 @@
         [disabled]="busy()"
         (click)="chooseMode('team')"
       >
-        Toute l’équipe
+        {{ wholeTeamLabel() }}
       </button>
       <button
         type="button"
@@ -56,6 +61,8 @@
   <app-invitees-picker
     [players]="pickerPlayers()"
     [teamName]="teamName()"
+    [teams]="pickerTeams()"
+    [withFormer]="true"
     [(selected)]="selection"
   />
   <button
@@ -95,12 +102,18 @@
     <ul class="att__people" [class.att__people--coach]="!!att.coach">
       @for (person of people; track person.userId) {
       <li [attr.data-testid]="'person-' + person.userId">
-        <span class="att__name" data-testid="name"
-          >{{ person.firstName }} {{ person.lastName }}</span
-        >
-        @if (tagOf(person.userId); as tag) {
-        <span class="att__tag" data-testid="tag">{{ tag }}</span>
-        } @if (att.coach) { @if (person.setByCoach) {
+        @let origin = originOf(person);
+        <span class="att__who" [class.att__who--origin]="!!origin">
+          <span class="att__name" data-testid="name"
+            >{{ person.firstName }} {{ person.lastName }}</span
+          >
+          @if (tagOf(person.userId); as tag) {
+          <span class="att__tag" data-testid="tag">{{ tag }}</span>
+          } @if (origin) {
+          <span class="att__origin">{{ origin }}</span>
+          }
+        </span>
+        @if (att.coach) { @if (person.setByCoach) {
         <span
           class="att__by-coach"
           data-testid="by-coach"

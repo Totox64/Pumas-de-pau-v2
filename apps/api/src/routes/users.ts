@@ -32,6 +32,7 @@ import {
 import {
   convenePlayerOfGainedTeams,
   gainedTeamIds,
+  otherEventsInviting,
 } from '../attendance/team-joined-convocation';
 import { runInBackground } from '../http/background-task';
 import { contactDetailsByUser } from '../contact-details/emergency-contacts';
@@ -231,6 +232,19 @@ export const usersRoute = new Hono<AppEnv>()
         return error(c, 404, AUTH_ERROR_CODES.NOT_FOUND, 'Équipe introuvable.');
     }
 
+    // Effective played teams = role `joueur` and team; only the gained ones
+    // convene (losing a role or a team notifies nobody).
+    const gained = gainedTeamIds(
+      hasRole(existing.roles, 'joueur') ? existing.playedTeamIds : [],
+      input.playedTeamIds,
+    );
+    // Read before the write: the « Autre » events the account is already a
+    // guest of are not convened again.
+    const invitedBefore =
+      gained.length > 0 || input.roles.some((r) => !hasRole(existing.roles, r))
+        ? await otherEventsInviting(c.env.DB, id)
+        : null;
+
     try {
       // Roles are frozen at login (DT-005): a role change would only take
       // effect on the next login, so it bumps the session generation in the
@@ -254,15 +268,15 @@ export const usersRoute = new Hono<AppEnv>()
           AUTH_ERROR_CODES.USER_NOT_FOUND,
           'Compte introuvable.',
         );
-      // Effective played teams = role `joueur` and team; only the gained
-      // ones convene (losing a role or a team notifies nobody).
-      const gained = gainedTeamIds(
-        hasRole(existing.roles, 'joueur') ? existing.playedTeamIds : [],
-        input.playedTeamIds,
-      );
       runInBackground(
         c,
-        convenePlayerOfGainedTeams(c.env, id, gained, session.userId),
+        convenePlayerOfGainedTeams(
+          c.env,
+          id,
+          gained,
+          session.userId,
+          invitedBefore,
+        ),
       );
       return c.json({ account }, 200);
     } catch (err) {

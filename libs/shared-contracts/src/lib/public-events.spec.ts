@@ -5,6 +5,7 @@ import {
   publicCalendarMonths,
   publicEventsWindow,
   publicMonthWindow,
+  publicTeamNames,
 } from './public-events';
 
 describe('publicEventsWindow', () => {
@@ -67,5 +68,18 @@ describe('parsePublicMonth', () => {
     ]) {
       expect(parsePublicMonth(raw, today)).toBeNull();
     }
+  });
+});
+
+describe('publicTeamNames', () => {
+  it('rend les équipes d’un « Autre », aucune s’il n’en a pas', () => {
+    expect(
+      publicTeamNames({ teamName: 'U11, U13', teamNames: ['U11', 'U13'] }),
+    ).toEqual(['U11', 'U13']);
+    expect(publicTeamNames({ teamName: '', teamNames: [] })).toEqual([]);
+  });
+
+  it('rend l’équipe unique d’un match ou d’un entraînement', () => {
+    expect(publicTeamNames({ teamName: 'U13' })).toEqual(['U13']);
   });
 });

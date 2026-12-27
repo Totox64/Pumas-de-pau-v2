@@ -107,25 +107,24 @@ pas l'historique du raisonnement.
 - **Écarté** : rejeter le socle (figerait l'incrément) ; considérer l'écran
   implicitement inclus.
 
-### [DF-006] Aucun joueur nominatif en public — le nominatif réservé aux coachs de l'équipe (et au bureau pour le rapprochement)
-- 2026-09-04 · actée (révisée 2026-12-12) · liens : DF-001, DF-004, DF-022, DF-023, DF-025, DT-006, US-002, US-010
+### [DF-006] Aucun joueur nominatif en public — le nominatif réservé aux coachs de l'équipe (et au bureau pour le rapprochement et les « Autre »)
+- 2026-09-04 · actée (révisée 2026-12-27) · liens : DF-001, DF-004, DF-022, DF-023, DF-025, DT-006, US-002, US-010 · arbitrage humain
 - **Décision** : aucune donnée nominative de joueur (mineur **ou majeur**) en public ; l'effectif nominatif
-  d'une équipe n'est servi, **côté API**, qu'après le contrôle « coach de l'équipe » (ou `bureau-admin`, avec
-  les noms des lignes du site, dans le seul outil de rapprochement, DF-025). Reste permise une forme publique
-  **non-nominative** : structure d'équipe + effectifs agrégés, sans individu nommé. Hors public, les noms des
-  invités d'un évènement (DF-022) sont lus par les coachs de l'équipe, les autres invités et les parents d'un
-  invité ; les stats nominatives des joueurs rapprochés d'une équipe (DF-025), par ses joueurs, ses coachs et
-  les parents de ses joueurs ; le bureau non coach n'en lit aucun. Le coach d'une équipe lit les noms des
-  parents reliés à ses joueurs pour désigner la personne à rembourser d'une note de frais (DF-023).
-- **Pourquoi** : trancher le point E5 du gate archi d'US-002 (cloisonnement RGPD
-  du référentiel) ; aucun nom en public évite base légale et consentement.
-- **Écarté** : exposer le nominatif des majeurs (base légale, consentement,
-  frontière mineur/majeur à maintenir : disproportionné) ; interdire toute vue publique de la structure (la vue
-  non-nominative a une valeur vitrine et ne porte pas de donnée personnelle).
-- **Impact** : critère d'acceptation ajouté à US-002 et US-010 (aucun nom de joueur sur une surface
-  publique, back ET front) ; étend DF-001 ; DF-004 inchangé et complémentaire ; un `bureau-admin` sans
-  rôle `coach` ne voit le nominatif ni de l'effectif (hors rapprochement), ni des présences, ni des stats ;
-  l'identité des *comptes* (page comptes) est un jeu distinct et reste visible.
+  d'une équipe n'est servi, **côté API**, qu'au coach de l'équipe (ou au `bureau-admin`, dans le seul
+  rapprochement, DF-025, et pour les « Autre »). Reste permise une forme publique **non-nominative** (structure, effectifs
+  agrégés). Hors public, les noms des invités d'un évènement (DF-022) sont lus par les coachs de l'équipe,
+  les invités (dont ceux invités par rôle à un « Autre ») et les parents d'un invité ; sur un « Autre »,
+  aussi par le bureau, et un coach d'une partie des équipes ne lit que ses joueurs. Pour composer la
+  sélection d'un « Autre », le bureau lit aussi l'effectif de toute équipe, même avant sa création.
+  Les stats nominatives (DF-025) sont lues par les joueurs, coachs et parents de l'équipe. Hors « Autre »
+  et rapprochement, le bureau non coach n'en lit aucun. Le coach lit les noms des parents de ses joueurs
+  (DF-023).
+- **Pourquoi** : aucun nom en public évite base légale et consentement ; un « Autre » n'a pas forcément de coach.
+- **Écarté** : exposer le nominatif des majeurs (disproportionné) ; interdire toute vue publique de la
+  structure (aucune donnée personnelle, valeur vitrine).
+- **Impact** : aucun nom de joueur sur une surface publique, back ET front ; un officiel invité par rôle lit
+  des noms de mineurs ; un `bureau-admin` non coach ne voit ni effectif (hors rapprochement et « Autre »),
+  ni présences des matchs et entraînements, ni stats ; l'identité des *comptes* reste visible.
 
 ### [DF-007] Officiels : éligibilité par diplôme, réponse sur un poste, verrouillage par l'admin
 - 2026-09-22 · actée (révisée 2026-12-12) · liens : DF-001, DF-003, DF-006, DF-010, DF-011, DT-032, DT-034, DT-035 · arbitrage humain
@@ -407,25 +406,23 @@ pas l'historique du raisonnement.
 - **Impact** : risque accepté : le parent connaît le mot de passe qu'il a fixé tant que l'enfant ne l'a
   pas changé, même après ses 18 ans, et peut se connecter avec les rôles du compte.
 
-### [DF-022] Présences aux entraînements et aux matchs
-- 2026-11-21 · actée (révisée 2026-12-12) · liens : DF-006, DF-008, DF-013, DF-016, DF-021, DT-064, DT-065 · arbitrage humain
-- **Décision** : les joueurs d'une équipe sont invités à chaque entraînement et à chaque match, par
-  défaut N jours avant, à la même heure (1 à 365, 7 par défaut), ou tout de suite par une case, sauf
-  pour une série d'entraînements (création répétée ou modification groupée : le serveur refuse 0) ; une relance unique part à mi-intervalle, aucune sous 24 h. Le
-  joueur, ou ses parents s'il n'a pas d'accès (DF-021), répond présent ou absent jusqu'au début, et
-  peut changer d'avis, aussi d'un geste depuis la convocation ou la relance quand le destinataire ne
-  répond que pour un invité (DT-065). Le coach saisit ou efface l'état de n'importe quel invité,
-  sans limite de temps, et peut limiter l'invitation à une sélection. La liste est figée au début de
-  l'évènement : un joueur qui quitte l'équipe ensuite n'y change rien, sauf si l'évènement est
-  reporté à venir. Le taux de présence se lit par joueur, par type d'évènement et par période
-  (depuis le 1er septembre le plus récent par défaut).
-- **Pourquoi** : le coach doit savoir qui vient sans relancer chacun, et le club remplace SportEasy
-  (DF-001).
-- **Écarté** : motif d'absence ; état « peut-être » ; rôle `parent` stocké (déduit du lien, DF-021) ;
-  réponse après le début (le coach saisit) ; case « tout de suite » sur une série (une convocation
-  par séance d'un coup).
-- **Impact** : les noms des invités suivent DF-006 ; six notifications sans nom (DF-008) ; la durée de
-  conservation des états de présence reste à arbitrer (PO-T12).
+### [DF-022] Présences aux évènements
+- 2026-11-21 · actée (révisée 2026-12-27) · liens : DF-006, DF-008, DF-013, DF-016, DF-021, DT-064, DT-065 · arbitrage humain
+- **Décision** : les joueurs d'une équipe sont invités à ses évènements, et un « Autre » invite les joueurs
+  de plusieurs équipes et les comptes de rôles choisis par le bureau (coach, officiel, officiel-admin,
+  bureau), une seule fois chacun. Convocation N jours avant à la même heure (1 à 365, 7 par défaut), ou
+  tout de suite par une case, sauf pour une série ; une relance unique à mi-intervalle, aucune sous 24 h.
+  L'invité, ou ses parents s'il n'a pas d'accès (DF-021), répond jusqu'au début, aussi depuis la
+  notification (DT-065). Le coach saisit ou efface l'état sans limite de temps et peut limiter
+  l'invitation à une sélection ; sur un « Autre », le bureau aussi, et un coach d'une partie des équipes
+  n'en retire pas un joueur commun que retient une autre équipe. La liste est figée au début, sauf
+  report à venir. Le désistement prévient les coachs, ou le bureau pour un invité par rôle seul. Le taux
+  de présence se lit par joueur, matchs et entraînements seuls, depuis le 1er septembre par défaut.
+- **Pourquoi** : le club doit savoir qui vient sans relancer chacun, et remplace SportEasy (DF-001).
+- **Écarté** : motif d'absence ; « peut-être » ; rôle `parent` stocké ; réponse après le début ; « tout
+  de suite » sur une série ; taux des « Autre » ; choix nom par nom dans un rôle ; comptes sans rôle.
+- **Impact** : les noms suivent DF-006 ; notifications sans nom (DF-008) ; durée de conservation des
+  états à arbitrer (PO-T12).
 
 ### [DF-023] Notes de frais
 - 2026-11-30 · actée (révisée 2026-12-16) · liens : DF-001, DF-006, DF-008, DT-068 · arbitrage humain

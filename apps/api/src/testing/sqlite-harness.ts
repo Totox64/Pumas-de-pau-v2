@@ -6,6 +6,7 @@ import type {
   EventType,
   ExpenseLineDto,
   ExpenseTicketFormat,
+  InvitableRole,
   InviteesMode,
   Role,
 } from '@pumas/shared-contracts';
@@ -53,7 +54,11 @@ export interface SqliteHarness {
     link(childId: string, parentId: string): void;
     event(e: {
       id: string;
-      teamId: string;
+      teamId?: string;
+      /** Teams of an « Autre » event; `teams` or `roles` makes it one. */
+      teams?: (string | { id: string; mode: InviteesMode })[];
+      /** Invited roles of an « Autre » event. */
+      roles?: InvitableRole[];
       type?: EventType;
       startsAt: string;
       leadDays?: number;
@@ -69,6 +74,7 @@ export interface SqliteHarness {
       userId: string,
       status?: AttendanceStatus | null,
       setByCoach?: boolean,
+      asPlayer?: boolean,
     ): void;
     /** One report with its lines; `total_cents` is computed from the lines. */
     expenseReport(r: {
@@ -241,14 +247,15 @@ export async function sqliteHarness(): Promise<SqliteHarness> {
       },
       event(e) {
         const leadDays = e.leadDays ?? 7;
+        const other = e.teams !== undefined || e.roles !== undefined;
         db.prepare(
           `INSERT INTO events (id, team_id, type, starts_at, ends_at, location, invite_lead_days, invite_at,
                                launched_at, reminder_at, invitees_mode, invitees_frozen_at, series_id)
            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         ).run(
           e.id,
-          e.teamId,
-          e.type ?? 'entrainement',
+          other ? null : (e.teamId ?? null),
+          other ? 'autre' : (e.type ?? 'entrainement'),
           e.startsAt,
           hourAfter(e.startsAt),
           e.location ?? null,
@@ -260,11 +267,31 @@ export async function sqliteHarness(): Promise<SqliteHarness> {
           e.frozenAt ?? null,
           e.seriesId ?? null,
         );
+        for (const team of e.teams ?? []) {
+          const { id, mode } =
+            typeof team === 'string'
+              ? { id: team, mode: 'team' as const }
+              : team;
+          db.prepare(
+            'INSERT INTO event_teams (event_id, team_id, invitees_mode) VALUES (?, ?, ?)',
+          ).run(e.id, id, mode);
+        }
+        for (const role of e.roles ?? []) {
+          db.prepare(
+            'INSERT INTO event_roles (event_id, role) VALUES (?, ?)',
+          ).run(e.id, role);
+        }
       },
-      invitee(eventId, userId, status = null, setByCoach = false) {
+      invitee(
+        eventId,
+        userId,
+        status = null,
+        setByCoach = false,
+        asPlayer = false,
+      ) {
         db.prepare(
-          'INSERT INTO event_invitees (event_id, user_id, status, set_by_coach) VALUES (?, ?, ?, ?)',
-        ).run(eventId, userId, status, setByCoach ? 1 : 0);
+          'INSERT INTO event_invitees (event_id, user_id, status, set_by_coach, as_player) VALUES (?, ?, ?, ?, ?)',
+        ).run(eventId, userId, status, setByCoach ? 1 : 0, asPlayer ? 1 : 0);
       },
       expenseReport(r) {
         const lines = (r.lines ?? [{}]).map((l) => ({
