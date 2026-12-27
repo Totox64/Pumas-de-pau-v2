@@ -495,3 +495,18 @@ pas l'historique du raisonnement.
 - **Écarté** : « événement », pourtant majoritaire (arbitrage humain) ; contrôle automatique de l'orthographe.
 - **Impact** : la vitrine garde « événement » ; adresses, commentaires et prose de la documentation ne
   sont pas concernés.
+
+### [DF-027] Textes d'interface : libellés et faits
+- 2026-12-27 · actée · liens : DF-014, DT-030, DT-040 · arbitrage humain
+- **Décision** : un écran (club ou vitrine) porte des libellés, des données, des messages d'erreur
+  et la raison d'une action bloquée (infobulle). Une phrase d'aide ou de description (sous-titre,
+  intro de carte, hint sous un champ, bandeau explicatif) n'y entre que si la spec ou une décision
+  actée l'exige, ou si son absence fait commettre une erreur. La vitrine ne porte ni slogan ni
+  phrase d'accroche. Les disciplines du club sont le baseball et le softball, aucune autre.
+- **Pourquoi** : ces phrases alourdissent l'affichage ; aucun texte de marque n'est validé.
+- **Écarté** : aide en ligne systématique ; nettoyage en masse des écrans existants ; ne bloquer
+  que les phrases ajoutées (les anciennes ne partiraient jamais).
+- **Impact** : un gabarit créé ou modifié (fichier `.html` ou `template` du composant) perd toutes
+  ses phrases d'aide dans le même changement, comme un fichier touché passe en anglais (DT-040) ;
+  un déplacement ou un renommage ne compte pas. Une phrase gardée au titre de l'exception est
+  signalée au reviewer. Les explications vont dans les notes de la maquette.

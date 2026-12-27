@@ -496,26 +496,25 @@ courant**, pas l'historique du raisonnement.
   Worker doit tourner pour l'auth en dev (sinon 502 diagnosticable) ; specs front
   asserant l'URL nue à passer à `/api`.
 
-### [DT-030] Police d'icônes Material auto-hébergée (RGPD DT-006)
-- 2026-09-04 · actée (révisée 2026-10-26) · liens : DT-006, DT-022, DT-031, US-BUG-001
-- **Décision** : charger **Material Icons « classique »** (font-set défaut de
-  `<mat-icon>`, aucun câblage TS requis), **auto-hébergée** en woff2 sous
-  `libs/theme/assets/theme/fonts/material-icons/` (comme Archivo, zéro CDN). Entrée
-  `@font-face` ajoutée à `$club-font-faces` (`_typography.scss`) ; règle CSS
-  `.material-icons` dans un fichier dédié `libs/theme/src/_icons.scss`. Binaire
-  obtenu hors-ligne (source Apache-2.0), LICENSE vendue avec. Les **logos de
-  marque** absents de la police (Facebook, Instagram) sont des SVG
-  **auto-hébergés**, enregistrés dans `MatIconRegistry` par
-  `addSvgIconLiteral` et rendus par `<mat-icon svgIcon>` ; la police reste la
-  règle pour toute icône générique.
-- **Pourquoi** : les `<mat-icon>` rendaient leur ligature en texte (aucune police
-  d'icône chargée, aucun CDN autorisé par DT-006).
-- **Écarté** : Material Symbols Outlined (non défaut de `<mat-icon>`, câblage
-  `fontSet` global, fonte plus lourde) ; SVG icons *pour les icônes génériques* (refonte de tous les usages) ;
-  CDN Google (interdit DT-006, fuite d'IP hors UE).
-- **Impact** : glyphes rendus, auto-hébergés et RGPD-conformes via le pipeline
-  existant ; ~128 kB woff2 en asset statique (hors bundle JS) ; `fonts/README.md`
-  mentionne binaire + licence.
+### [DT-030] Icônes : police Material auto-hébergée, jamais un caractère
+- 2026-09-04 · actée (révisée 2026-12-27) · liens : DF-027, DT-006, DT-022, DT-031, US-BUG-001 · arbitrage humain
+- **Décision** : toute icône de l'interface est un `<mat-icon>` ; aucun caractère
+  typographique (« + », « × », « ⋮ ») n'en tient lieu. Police **Material Icons
+  « classique »** (font-set par défaut, aucun câblage TS), **auto-hébergée** en woff2
+  sous `libs/theme/assets/theme/fonts/material-icons/` : `@font-face` dans
+  `$club-font-faces` (`_typography.scss`), règle `.material-icons` dans
+  `libs/theme/src/_icons.scss`. Les **logos de marque** absents de la police (Facebook,
+  Instagram) sont des SVG **auto-hébergés**, enregistrés par `addSvgIconLiteral`
+  (`MatIconRegistry`) et rendus par `<mat-icon svgIcon>`.
+- **Pourquoi** : sans police chargée, `<mat-icon>` affiche sa ligature en texte, et DT-006
+  interdit les CDN ; un caractère ne s'aligne pas, ne se met pas à l'échelle et se lit mal
+  au lecteur d'écran.
+- **Écarté** : Material Symbols Outlined (câblage `fontSet` global, fonte plus lourde) ;
+  SVG pour les icônes génériques (refonte de tous les usages) ; CDN Google (DT-006, fuite
+  d'IP hors UE).
+- **Impact** : un gabarit modifié (au sens de DF-027) remplace dans le même changement les
+  caractères employés comme icônes ; ~128 kB de woff2 en asset statique, hors bundle JS ;
+  binaire (source Apache-2.0) et licence décrits par `fonts/README.md`.
 
 ### [DT-031] Thème club (identité visuelle) — mapping Angular Material
 - 2026-09-04 · actée (révisée 2026-11-01) · liens : DT-006, DT-010, DT-030, US-002 · résout PO-T5 · arbitrage humain
