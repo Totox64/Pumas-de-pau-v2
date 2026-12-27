@@ -37,7 +37,7 @@ describe('migration 0021 — SQL réel sur une base peuplée', () => {
       >[]
     ).map((row) => {
       const rest = { ...row };
-      delete rest.player_id;
+      delete rest['player_id'];
       return rest;
     });
 

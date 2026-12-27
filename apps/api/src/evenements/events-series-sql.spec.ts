@@ -581,7 +581,12 @@ describe('séries d’entraînements — requêtes réelles sur les migrations r
           id,
           { ...INPUT, teamId: 't2' },
           null,
-          { leadDays: undefined, resetResponses: false },
+          {
+            leadDays: undefined,
+            resetResponses: false,
+            notifiedAt: null,
+            nowLocal: '2026-08-20T10:00',
+          },
         );
 
         expect(statuses()).toEqual([]);
@@ -594,6 +599,8 @@ describe('séries d’entraînements — requêtes réelles sur les migrations r
         await events.update(id, INPUT, null, {
           leadDays: undefined,
           resetResponses: true,
+          notifiedAt: null,
+          nowLocal: '2026-08-20T10:00',
         });
 
         expect(statuses()).toEqual([
@@ -624,7 +631,12 @@ describe('séries d’entraînements — requêtes réelles sur les migrations r
             endsAt: '2026-09-09T19:00',
           },
           null,
-          { leadDays: 5, resetResponses: false },
+          {
+            leadDays: 5,
+            resetResponses: false,
+            notifiedAt: null,
+            nowLocal: '2026-08-20T10:00',
+          },
         );
 
         expect(updated?.invitation).toMatchObject({
@@ -679,7 +691,12 @@ describe('séries d’entraînements — requêtes réelles sur les migrations r
             endsAt: '2026-09-09T19:00',
           },
           null,
-          { leadDays: 5, resetResponses: false },
+          {
+            leadDays: 5,
+            resetResponses: false,
+            notifiedAt: null,
+            nowLocal: '2026-08-20T10:00',
+          },
         );
 
         expect(statuses().every((r) => r.status === 'present')).toBe(true);

@@ -355,6 +355,9 @@ describe('buildSummary / buildMine — validated', () => {
     teamScope: new Set(),
     officialsAdmin: true,
     official: { arbitre: 2, scoreur: null },
+    coachedTeamIds: new Set(),
+    playedTeamIds: new Set(),
+    children: [],
   };
   it('validated reflète le volet ; canRespond est faux tant que non validé', () => {
     const pending = buildSummary(both, PENDING, [], officials, NOW);

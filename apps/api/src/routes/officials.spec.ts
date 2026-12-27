@@ -55,6 +55,7 @@ async function seed(
     birthDate: '1987-07-02',
     licenceNumber: null,
     teamIds: [],
+    playedTeamIds: [],
     roles,
   });
   return u.id;

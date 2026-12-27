@@ -2,6 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import {
   HttpTestingController,
   provideHttpClientTesting,
+  type TestRequest,
 } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { AttendanceService } from './attendance.service';
@@ -23,7 +24,7 @@ describe('AttendanceService', () => {
       url: string,
       method: string,
       body: unknown,
-      flush: unknown = {},
+      flush: Parameters<TestRequest['flush']>[0] = {},
     ) => {
       const req = http.expectOne(url);
       expect(req.request.method).toBe(method);

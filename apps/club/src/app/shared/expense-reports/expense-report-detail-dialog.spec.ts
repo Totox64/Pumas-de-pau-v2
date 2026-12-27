@@ -82,9 +82,11 @@ function setup(
   const backdrop = new Subject<MouseEvent>();
   const keydown = new Subject<KeyboardEvent>();
   const full = state === 'paid' ? PAID : REPORT;
-  const listed: ExpenseReportDto = { ...full };
-  delete (listed as Partial<ExpenseReportDetailDto>).lines;
-  delete (listed as Partial<ExpenseReportDetailDto>).tickets;
+  const listed: ExpenseReportDto & { lines?: unknown; tickets?: unknown } = {
+    ...full,
+  };
+  delete listed.lines;
+  delete listed.tickets;
   TestBed.configureTestingModule({
     imports: [ExpenseDetailDialog],
     providers: [

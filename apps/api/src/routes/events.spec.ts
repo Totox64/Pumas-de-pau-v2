@@ -23,6 +23,7 @@ import type {
   MatchOfficialsDetailDto,
   OfficialsRequirement,
   Role,
+  TeamEventInput,
 } from '@pumas/shared-contracts';
 
 vi.mock('../evenements/pending-match-notification', () => ({
@@ -150,6 +151,7 @@ export async function loginAs(
     birthDate: '1990-01-01',
     licenceNumber: null,
     teamIds,
+    playedTeamIds: [],
     roles,
   });
   const cli = h.client();
@@ -160,7 +162,7 @@ export async function loginAs(
   return cli;
 }
 
-export const INPUT: EventInput = {
+export const INPUT: TeamEventInput = {
   teamId: 't1',
   type: 'entrainement',
   title: null,
@@ -179,6 +181,12 @@ const FUTURE = {
 
 async function body<T>(res: Response): Promise<T> {
   return (await res.json()) as T;
+}
+
+/** Team of a stored event; only a match or a training carries one. */
+async function teamIdOf(h: ReturnType<typeof harness>, id: string) {
+  const event = await h.events.findById(id);
+  return event && 'teamId' in event ? event.teamId : undefined;
 }
 
 /** Creates an official account with its diplomas and returns its logged-in client. */
@@ -202,6 +210,7 @@ async function loginOfficial(
     birthDate: '1990-01-01',
     licenceNumber: null,
     teamIds,
+    playedTeamIds: [],
     roles: ['officiel', ...extraRoles],
   });
   await h.users.replaceDiplomas(
@@ -663,7 +672,7 @@ describe('PUT /events/:id', () => {
         )
       ).status,
     ).toBe(404);
-    expect((await h.events.findById(other.id))?.teamId).toBe('t1'); // unchanged
+    expect(await teamIdOf(h, other.id)).toBe('t1'); // unchanged
     // In-scope event moved to an out-of-scope team: 403.
     expect(
       (
@@ -681,7 +690,7 @@ describe('PUT /events/:id', () => {
         )
       ).status,
     ).toBe(200);
-    expect((await h.events.findById(mine.id))?.teamId).toBe('t3');
+    expect(await teamIdOf(h, mine.id)).toBe('t3');
   });
 
   it('400 sur règle temporelle violée, la ligne reste inchangée', async () => {

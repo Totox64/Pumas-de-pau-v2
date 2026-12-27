@@ -1401,6 +1401,20 @@ courant**, pas l'historique du raisonnement.
   du dossier, dans l'historique de la PR #92, sont des captures réelles pseudonymisées (mineurs compris),
   rattachables via le site : risque accepté.
 
+### [DT-075] Types des specs : vérifiés par `tsc` dans le job requis de la CI
+- 2026-12-27 · actée · liens : DT-054 · arbitrage humain
+- **Décision** : une cible Nx `typecheck-specs` (défaut dans `nx.json`, déclarée par chaque projet) lance
+  `tsc --noEmit` sur `tsconfig.spec.json`. La CI l'exécute en `nx affected` dans le job requis
+  `Lint · Test · Build (nx affected)` ; en local, `pnpm typecheck:specs` vérifie tous les projets.
+- **Pourquoi** : Vitest ne vérifie pas les types et les builds excluent les specs, dont les données de test
+  prenaient du retard sur le code sans alerte.
+- **Écarté** : vérification dans Vitest (ne couvre pas tout le programme des specs) ; job de CI séparé
+  (obligerait à modifier la règle de `main`) ; nom `typecheck` (déjà pris par le plugin `@nx/vite`).
+- **Impact** : **un nouveau projet avec des specs TypeScript doit déclarer la cible**, sinon il n'est pas
+  vérifié ; les templates Angular des composants de test restent hors contrôle ; ni `cd.yml`, ni
+  `deploy-prod.yml`, ni le pre-commit ne la lancent : deux PR vertes séparément peuvent laisser sur
+  `main` une erreur que la PR suivante affectant le projet devra corriger.
+
 ---
 
 ## Points ouverts / différés

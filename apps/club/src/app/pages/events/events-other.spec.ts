@@ -3,6 +3,7 @@ import { BreakpointObserver } from '@angular/cdk/layout';
 import { provideHttpClient } from '@angular/common/http';
 import {
   HttpTestingController,
+  TestRequest,
   provideHttpClientTesting,
 } from '@angular/common/http/testing';
 import { Component, signal } from '@angular/core';
@@ -244,7 +245,7 @@ describe('Fenêtre de filtres — type « Autre »', () => {
   });
 });
 
-function page(roles: string[], teamsBody: unknown) {
+function page(roles: string[], teamsBody: Parameters<TestRequest['flush']>[0]) {
   vi.useFakeTimers({
     now: new Date('2026-09-21T10:00:00+02:00'),
     toFake: ['Date'],

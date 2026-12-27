@@ -52,7 +52,7 @@ describe('replaceDocumentConfirmation', () => {
   it('porte l’action et nomme le type du nouveau fichier en cas de contenu refusé', () => {
     const action = vi.fn(() => of(null));
     const data = replaceDocumentConfirmation(DOCUMENT, newFile(), action);
-    data.action?.();
+    data.action?.('');
     expect(action).toHaveBeenCalledOnce();
     expect(
       data.failureMessage?.(
@@ -82,7 +82,7 @@ describe('deleteDocumentConfirmation', () => {
   it('porte l’action ; un document déjà supprimé satisfait l’intention', () => {
     const action = vi.fn(() => of(null));
     const data = deleteDocumentConfirmation(DOCUMENT, action);
-    data.action?.();
+    data.action?.('');
     expect(action).toHaveBeenCalledOnce();
     expect(
       data.failureMessage?.(

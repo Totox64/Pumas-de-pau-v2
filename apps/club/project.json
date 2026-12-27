@@ -7,6 +7,7 @@
   "tags": ["scope:club", "type:app"],
   "implicitDependencies": ["theme"],
   "targets": {
+    "typecheck-specs": {},
     "build": {
       "executor": "@angular/build:application",
       "outputs": ["{options.outputPath}"],

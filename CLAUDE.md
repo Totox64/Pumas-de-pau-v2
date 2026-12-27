@@ -10,9 +10,9 @@ en fin de développement**.
 
 Tu pilotes le repo : tu dispatches les sous-agents (implémenteurs, reviewers,
 doc-writer). Que tu implémentes toi-même ou via des sous-agents, le TDD et les
-tests + lint au vert sont requis avant de te déclarer terminé ; puis tu
-déclenches les gates et la doc selon les règles ci-dessous. Tu remontes les
-décisions structurantes à l'humain.
+tests + lint + types des specs (`pnpm typecheck:specs`) au vert sont requis
+avant de te déclarer terminé ; puis tu déclenches les gates et la doc selon
+les règles ci-dessous. Tu remontes les décisions structurantes à l'humain.
 
 ## Conformité aux décisions actées (non négociable)
 

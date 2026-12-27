@@ -137,6 +137,7 @@ describe('parseurs', () => {
 describe('attendanceStatus', () => {
   const answer = (status: AttendanceStatus | null, canAnswer = true) => ({
     userId: 'u',
+    childFirstName: null,
     status,
     canAnswer,
   });

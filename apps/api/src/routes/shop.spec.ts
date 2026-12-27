@@ -84,6 +84,7 @@ describe('GET /api/shop (boutique de l’espace club)', () => {
       birthDate: '1990-01-01',
       licenceNumber: null,
       teamIds: [],
+      playedTeamIds: [],
       roles,
     });
     const cli = client();

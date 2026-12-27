@@ -26,7 +26,8 @@ function builder(): NonNullableFormBuilder {
 }
 
 describe('phoneValidator', () => {
-  const check = (value: string) => phoneValidator(new FormControl(value));
+  const check = (value: string) =>
+    phoneValidator(new FormControl(value, { nonNullable: true }));
 
   it('accepte un numéro français groupé, un numéro international et un champ vide', () => {
     expect(check('06 45 21 78 90')).toBeNull();
@@ -45,7 +46,8 @@ describe('phoneValidator', () => {
 });
 
 describe('postalCodeValidator', () => {
-  const check = (value: string) => postalCodeValidator(new FormControl(value));
+  const check = (value: string) =>
+    postalCodeValidator(new FormControl(value, { nonNullable: true }));
 
   it('accepte 5 chiffres ou un champ vide, refuse le reste', () => {
     expect(check('64000')).toBeNull();

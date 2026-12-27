@@ -4,5 +4,7 @@
   "sourceRoot": "libs/theme/src",
   "projectType": "library",
   "tags": ["scope:shared", "type:lib"],
-  "targets": {}
+  "targets": {
+    "typecheck-specs": {}
+  }
 }

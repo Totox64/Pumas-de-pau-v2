@@ -56,6 +56,7 @@ describe('administration du dossier de partenariat (bureau-admin)', () => {
       birthDate: '1990-01-01',
       licenceNumber: null,
       teamIds: [],
+      playedTeamIds: [],
       roles: ['bureau-admin'],
     });
     cookie = '';

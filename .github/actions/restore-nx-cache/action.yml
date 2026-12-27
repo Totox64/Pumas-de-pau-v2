@@ -2,8 +2,8 @@ name: Restore Nx cache
 description: >
   Restores the local Nx task cache (`.nx/cache`) and its index
   (`.nx/workspace-data`, whose database is named after the machine id) saved by
-  a previous run, so that lint, test and build only replay the projects whose
-  inputs changed. Restore only: the writer jobs save with the save action of
+  a previous run, so that lint, spec type check, test and build only replay the
+  projects whose inputs changed. Restore only: the writer jobs save with the save action of
   `actions/cache`, the same paths and the `key` output.
 
   Writers are `affected` (ci.yml) and `verify` on main (cd.yml) only (DT-066).

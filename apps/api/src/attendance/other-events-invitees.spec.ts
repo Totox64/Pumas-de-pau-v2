@@ -76,15 +76,15 @@ const rows = () =>
       `SELECT user_id, as_player, status FROM event_invitees WHERE event_id = 'e1' ORDER BY user_id`,
     )
     .all()
-    .map((r) => `${r.user_id}:${r.as_player}:${r.status ?? '-'}`);
+    .map((r) => `${r['user_id']}:${r['as_player']}:${r['status'] ?? '-'}`);
 
 const sent = () =>
   h.db
     .prepare('SELECT user_id, payload FROM sent')
     .all()
     .map((r) => ({
-      userId: r.user_id as string,
-      body: (JSON.parse(r.payload as string) as { body: string }).body,
+      userId: r['user_id'] as string,
+      body: (JSON.parse(r['payload'] as string) as { body: string }).body,
     }));
 
 const notified = () =>

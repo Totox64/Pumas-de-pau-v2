@@ -11,6 +11,8 @@ import { By } from '@angular/platform-browser';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { of } from 'rxjs';
 import { vi } from 'vitest';
+import type { ExpenseReportDialogData } from '../../shared/expense-reports/expense-report-dialog';
+import { dialogRef, type OpenDialog } from '../../shared/dialog/testing';
 import { SnackService } from '../../shared/snack-bar/snack.service';
 import type {
   ExpenseReportDetailDto,
@@ -133,8 +135,6 @@ function setup({
     el: fixture.nativeElement as HTMLElement,
   };
 }
-
-const dialogRef = (result: unknown) => ({ afterClosed: () => of(result) });
 
 describe('Notes de frais (page du coach)', () => {
   it('liste les notes en tableau', () => {
@@ -260,7 +260,9 @@ describe('Notes de frais (page du coach)', () => {
   });
 
   it('« Nouvelle note » ouvre le formulaire en portée coach avec les équipes et l’état du stockage reçus', () => {
-    const open = vi.fn(() => dialogRef(false));
+    const open = vi.fn<OpenDialog<ExpenseReportDialogData>>(() =>
+      dialogRef(false),
+    );
     const { el } = setup({
       open,
       flush: { ...RESPONSE, ticketStorageFull: true },

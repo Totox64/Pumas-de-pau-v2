@@ -2,13 +2,13 @@ name: CI
 
 # PR gates only (pull_request): the merged commit on main is verified by the
 # `verify` job of cd.yml, so no CI run on push.
-# CI pipeline (SOCLE-T05): lint + test + build via Nx affected, the tests of the
-# CI's own shell scripts, two offline FORMAT gates: Prettier (`prettier
-# --check`, code, DT-036) and Terraform (`fmt -check`, followed by the offline
-# `terraform test` plan tests, simulated provider).
+# CI pipeline (SOCLE-T05): lint + spec type check (DT-075) + test + build via Nx
+# affected, the tests of the CI's own shell scripts, two offline FORMAT gates:
+# Prettier (`prettier --check`, code, DT-036) and Terraform (`fmt -check`,
+# followed by the offline `terraform test` plan tests, simulated provider).
 # Must stay runnable WITHOUT ANY secret (no deployment step here, see cd.yml).
 # DT-003 boundary: this workflow performs NO infra apply nor deployment
-# (wrangler) — only build/lint/test and format checks (read-only, no
+# (wrangler) — only build/lint/typecheck/test and format checks (read-only, no
 # credentials). The `fmt -check` lives here (PR gate) rather than in the apply
 # path of _terraform.yml, so that a format drift does not block a staging
 # delivery (DT-025: automatic apply, blocking path).
@@ -53,6 +53,10 @@ jobs:
 
       - name: Lint (nx affected)
         run: pnpm exec nx affected -t lint --parallel=3
+
+      # Vitest does not check types: this step is what does, for the specs (DT-075).
+      - name: Typecheck specs (nx affected)
+        run: pnpm exec nx affected -t typecheck-specs --parallel=3
 
       - name: Test (nx affected)
         run: pnpm exec nx affected -t test --parallel=3

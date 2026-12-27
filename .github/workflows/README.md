@@ -1,7 +1,7 @@
 # .github/workflows — CI/CD (frontière de module)
 
-**Rôle (DT-001/003)** : GitHub Actions exécute **build + lint + test** (via
-`nx affected`) et pilote le **déploiement** :
+**Rôle (DT-001/003)** : GitHub Actions exécute **build + lint + test** et la
+**vérification des types des specs** (via `nx affected`) et pilote le **déploiement** :
 
 - **Cloudflare Pages** pour les deux fronts (`apps/club` → `pumas-club-<env>`,
   `apps/web` → `pumas-web-<env>`) ;
@@ -75,6 +75,8 @@ PR d'un autre compte ; conversations résolues ; checks
 requis verts : les 4 jobs de `ci.yml` (`Lint · Test · Build (nx affected)`,
 `CI scripts tests`, `Prettier --check`, `Terraform fmt -check`, ce dernier
 lançant aussi les tests de plan hors ligne `terraform test`)).
+Le premier de ces jobs vérifie aussi les types des specs
+(`nx affected -t typecheck-specs`, DT-075).
 L'approbation de Claude est définie par `.github/scripts/claude-verdict.sh`, lu
 sur `main`. Le YAML d'un workflow vient de la PR : `.github/CODEOWNERS` réserve
 `.github/` au propriétaire (revue des propriétaires requise), pour qu'aucune PR

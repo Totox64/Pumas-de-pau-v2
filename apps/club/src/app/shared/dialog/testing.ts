@@ -1,6 +1,18 @@
 import { TestBed } from '@angular/core/testing';
 import type { ComponentFixture } from '@angular/core/testing';
 import { OverlayContainer } from '@angular/cdk/overlay';
+import { of } from 'rxjs';
+
+/** The part of a `MatDialogRef` its opener reads: the dialog closes at once. */
+export const dialogRef = (result: unknown) => ({
+  afterClosed: () => of(result),
+});
+
+/** Signature of `MatDialog.open`, for the mocks whose calls are read back. */
+export type OpenDialog<D> = (
+  component: unknown,
+  config: { data: D },
+) => ReturnType<typeof dialogRef>;
 
 /** Opens the "Autres actions" menu of a dialog frame and waits for it. */
 export async function openDialogMenu(
