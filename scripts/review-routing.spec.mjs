@@ -117,4 +117,73 @@ describe('review-routing — base de comparaison par défaut', () => {
       ]);
     });
   });
+
+  // One committed, one modified and one untracked file on the ticket branch.
+  function addOwnChanges() {
+    commit('apps/club/src/app/committed.ts');
+    write('apps/club/src/app/existing.ts', 'changed\n');
+    write('apps/club/src/app/untracked.ts');
+    return [
+      'apps/club/src/app/committed.ts',
+      'apps/club/src/app/existing.ts',
+      'apps/club/src/app/untracked.ts',
+    ];
+  }
+
+  describe('autres situations de branche', () => {
+    it.each([
+      ['en retard', false],
+      ['à jour', true],
+    ])(
+      'liste commits, modifications et fichiers non suivis avec main %s',
+      (_, upToDate) => {
+        const { tip } = branchFromOriginWithStaleMain();
+        if (upToDate) git('branch', '-f', 'main', tip);
+        const own = addOwnChanges();
+
+        expect(listed(route())).toEqual(own);
+      },
+    );
+
+    it('ignore les fichiers changés seulement sur origin/main après le départ', () => {
+      git('checkout', '-q', '-b', 'ticket');
+      commit('apps/club/src/app/own.ts');
+      git('checkout', '-q', '-b', 'other', 'main');
+      setOriginMain(commit('apps/club/src/app/later.ts'));
+      git('checkout', '-q', 'ticket');
+
+      expect(listed(route())).toEqual(['apps/club/src/app/own.ts']);
+    });
+
+    it('ignore les commits du main local en avance dont part la branche', () => {
+      commit('apps/club/src/app/unpushed.ts');
+      git('checkout', '-q', '-b', 'ticket');
+      commit('apps/club/src/app/own.ts');
+
+      expect(listed(route())).toEqual(['apps/club/src/app/own.ts']);
+    });
+
+    it('compare avec main local quand origin/main n’existe pas', () => {
+      git('update-ref', '-d', 'refs/remotes/origin/main');
+      git('checkout', '-q', '-b', 'ticket');
+      commit('apps/club/src/app/own.ts');
+
+      expect(listed(route())).toEqual(['apps/club/src/app/own.ts']);
+    });
+
+    it('liste les commits de la branche quand main local n’existe pas', () => {
+      git('checkout', '-q', '-b', 'ticket');
+      git('branch', '-q', '-D', 'main');
+      commit('apps/club/src/app/own.ts');
+
+      expect(listed(route())).toEqual(['apps/club/src/app/own.ts']);
+    });
+
+    it('ne liste que le non commité sur la branche main', () => {
+      commit('apps/club/src/app/unpushed.ts');
+      write('apps/club/src/app/untracked.ts');
+
+      expect(listed(route())).toEqual(['apps/club/src/app/untracked.ts']);
+    });
+  });
 });
