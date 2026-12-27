@@ -22,6 +22,7 @@ import {
   parseEuroAmount,
   parseExpenseReportInput,
   storageLevel,
+  type ExpenseLineDto,
 } from './expense-reports';
 
 const plain = (s: string) => s.replace(/\s/g, ' ');
@@ -41,7 +42,7 @@ const validBody = () => ({
   eventId: null,
   payeeUserId: 'u1',
   payeeName: null,
-  lines: MOCKUP_LINES.map((l) => ({ ...l })),
+  lines: MOCKUP_LINES.map((l): ExpenseLineDto => ({ ...l })),
 });
 
 describe('constantes', () => {
