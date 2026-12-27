@@ -1,17 +1,18 @@
 # Processus de développement — Pumas-de-pau-v2
 
-Le développement est fait **directement par la session principale Claude**, en
-dialogue avec le stakeholder humain. Les sous-agents ne servent qu'à deux
-choses : **valider** (gates de review) et **documenter** (doc de feature). Ils
-sont lancés **automatiquement en fin de développement**, selon les zones de
-l'application touchées.
+Le développement est piloté par la **session principale Claude**, en dialogue
+avec le stakeholder humain. Elle implémente elle-même ou délègue à des
+**sous-agents implémenteurs**. Les sous-agents qui **valident** (gates de
+review) et **documentent** (doc de feature) sont lancés **automatiquement en fin
+de développement**, selon les zones de l'application touchées.
 
 ## Les rôles
 
 | Acteur                         | Rôle                                                    | Modèle |
 |--------------------------------|---------------------------------------------------------|--------|
 | Stakeholder (humain)           | Vision, besoins, arbitrages, décisions structurantes    | —      |
-| Session principale Claude      | **Développeur** + orchestrateur des gates et de la doc  | —      |
+| Session principale Claude      | **Développeur** + orchestrateur des implémenteurs, des gates et de la doc | — |
+| Sous-agent implémenteur        | Code une tâche déléguée par la session (TDD, tests + lint au vert) | — |
 | `reviewer-code-quality`        | Gate qualité de code                                    | opus   |
 | `reviewer-architecture`        | Gate architecture (escalade les choix structurants)     | opus   |
 | `reviewer-documentation`       | Gate documentation                                      | sonnet |
@@ -29,7 +30,7 @@ Stakeholder (humain) ──► besoin, contexte, arbitrages
    ▼
 Session principale
    1. lit docs/decisions/ (DF-xxx, DT-xxx) pour la zone concernée
-   2. implémente en TDD, tests + lint au vert
+   2. implémente ou délègue l'implémentation, en TDD, tests + lint au vert
    3. exécute scripts/review-routing.sh  ──►  « ROUTING: … »
    ▼
 doc-writer  (si feature nouvelle/modifiée)          → docs/features/<feature>.md
@@ -42,6 +43,29 @@ Reviewers désignés par le routage, en parallèle     → findings + verdict en
    ▼
 Bloquants corrigés → gates bloqués relancés → tous verts → commit / merge
 ```
+
+## Design et maquettes
+
+Ces règles visent la **production d'une maquette** : un écran, une page ou un
+composant visuel à faire valider. Pour coder ou retoucher un écran, la charte
+versionnée fait foi : [`docs/features/theme-club.md`](../features/theme-club.md)
+et les tokens de `libs/theme` (DT-031).
+
+- **Partir de la charte, publier dans le canvas.** Toute maquette consulte
+  d'abord la charte du canvas « Charte graphique Pumas de Pau », puis s'y ajoute
+  comme page, jamais dans un artifact séparé.
+- **Fichier de design local demandé à part** (à publier ailleurs que dans le
+  canvas) : tenir ce fichier à jour, publier la page dans le canvas, et signaler
+  l'écart avant de publier.
+- **Sans accès au canvas** (CI, sous-agent, autre machine) : écrire une maquette
+  locale de repli à partir de la charte versionnée, à l'emplacement des
+  maquettes que fixe la skill ou à celui que la demande impose, et signaler
+  qu'elle reste à publier dans le canvas.
+- **Textes et icônes** : DF-027 et DT-030 valent aussi pour une maquette.
+
+Lien du canvas, format des pages, appel de publication et emplacement local :
+skill
+[`feature-spec-design-plan`](../../.claude/skills/feature-spec-design-plan/SKILL.md).
 
 ## Ouverture d'une PR
 
@@ -136,6 +160,10 @@ Règles complémentaires :
   intercepteurs ; `index.html` : aucun appel réseau tiers, DT-006) le
   déclenchent, via `wiring`. La sanitisation des pages (XSS) est **hors gate
   sécurité**, assumé : couverte par `code-quality` et la review CI (DT-033).
+- **Périmètre transmis aux reviewers** : fichiers touchés, base de diff,
+  intention du changement. La spec n'est pas dans le dépôt : quand elle exige une
+  phrase d'aide à l'écran (exception de DF-027), la session le dit dans ce
+  périmètre et cite la phrase.
 - Tout fichier hors table (zone `autre`) ne déclenche **aucun** gate, assumé.
 - Le routage est **exhaustif et exclusif** : on lance exactement les reviewers
   listés, pas plus, pas moins. Pour changer la politique, on modifie le script
@@ -171,6 +199,7 @@ en suivant le **template concis en tête de chaque fichier** (Décision / Pourqu
 |-----------------------------|:-------------------:|:---------------:|
 | Stakeholder (humain)        | L+É                 | L+É             |
 | Session principale Claude   | L+É                 | L+É             |
+| Sous-agent implémenteur     | L                   | L               |
 | `doc-writer`                | L                   | L               |
 | `reviewer-code-quality`     | L                   | L               |
 | `reviewer-architecture`     | L                   | L (influence via findings / escalade) |
