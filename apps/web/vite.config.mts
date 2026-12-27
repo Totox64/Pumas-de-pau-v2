@@ -34,7 +34,8 @@ export default defineConfig(() => ({
     maxWorkers: 2,
     vmMemoryLimit: '400MB',
     // In a run from the repository root, Vitest rejects projects that share a
-    // group but differ in `maxWorkers`.
+    // group but differ in `maxWorkers`. `web` shares group 1 with `club`: keep
+    // `maxWorkers` equal in both configs.
     sequence: { groupOrder: 1 },
     env: { TZ: 'Pacific/Kiritimati' },
     reporters: ['default'],
