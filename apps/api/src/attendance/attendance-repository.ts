@@ -172,6 +172,14 @@ UPDATE event_invitees
 SET status = NULL, set_by_coach = 0, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
 WHERE event_id IN (SELECT value FROM json_each(?))`;
 
+/** Launched upcoming « Autre » events where `?1` is a guest, at most `?3`. */
+const LAUNCHED_OTHER_INVITATIONS = `
+WITH ${guestsCte("SELECT id FROM events WHERE type = 'autre' AND invitees_frozen_at IS NULL AND launched_at IS NOT NULL AND starts_at > ?2")}
+SELECT e.id, e.starts_at FROM guests g
+JOIN events e ON e.id = g.event_id
+WHERE g.user_id = ?1
+ORDER BY e.starts_at, e.id LIMIT ?3`;
+
 const LAUNCHED_UPCOMING = `
 SELECT id, team_id, type, starts_at FROM events
 WHERE team_id IN (SELECT value FROM json_each(?))
@@ -377,6 +385,24 @@ export class AttendanceRepository {
   ): D1PreparedStatement | null {
     if (eventIds.length === 0) return null;
     return this.db.prepare(RESET_STATUSES).bind(JSON.stringify(eventIds));
+  }
+
+  /** Launched, upcoming, unfrozen « Autre » events inviting the account, at most `limit`. */
+  async launchedOtherInvitations(
+    userId: string,
+    nowLocal: string,
+    limit: number,
+  ): Promise<DueEvent[]> {
+    const { results } = await this.db
+      .prepare(LAUNCHED_OTHER_INVITATIONS)
+      .bind(userId, nowLocal, limit)
+      .all<{ id: string; starts_at: string }>();
+    return results.map((r) => ({
+      id: r.id,
+      teamId: null,
+      type: 'autre',
+      startsAt: r.starts_at,
+    }));
   }
 
   /** Launched, upcoming, `team` mode, unfrozen events of the given teams, at most `limit`. */

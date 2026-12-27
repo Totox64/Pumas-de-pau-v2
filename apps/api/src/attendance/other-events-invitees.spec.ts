@@ -350,6 +350,113 @@ describe('compte modifié', () => {
     expect((await update('ref', ['officiel'])).status).toBe(200);
 
     expect(rows()).toEqual(['ref:0:present']);
+    expect(notified()).toEqual([]);
+  });
+
+  it('un rôle invité gagné : convoqué une fois', async () => {
+    seed({ roles: ['officiel'] });
+
+    await update('nobody', ['officiel']);
+
+    expect(await inviteeIds()).toContain('nobody');
+    expect(notified()).toEqual(['nobody']);
+  });
+
+  it('une équipe gagnée : convoqué une fois', async () => {
+    seed();
+
+    await update('nobody', ['joueur'], ['t-u11', 't-u13']);
+
+    expect(notified()).toEqual(['nobody']);
+    expect(sent()[0].body).toBe(
+      `Évènement U11, U13 · ${DATE} — répondez présent ou absent.`,
+    );
+  });
+
+  it('déjà invité à un autre titre : pas reconvoqué', async () => {
+    seed({ roles: ['officiel'] });
+
+    await update('p11', ['joueur', 'officiel'], ['t-u11', 't-u13']);
+    await update('ref', ['officiel', 'joueur'], ['t-u11']);
+
+    expect(notified()).toEqual([]);
+  });
+
+  it('une équipe en sélection ne convoque pas l’arrivant', async () => {
+    seed({ teams: [{ id: 't-u11', mode: 'selection' }] });
+
+    await update('nobody', ['joueur'], ['t-u11']);
+
+    expect(await inviteeIds()).toEqual([]);
+    expect(notified()).toEqual([]);
+  });
+
+  it('rôle perdu : sorti, sa réponse avec', async () => {
+    seed({ roles: ['officiel'] });
+    await answer('ref', 'ref', 'present');
+
+    await update('ref', []);
+
+    expect(rows()).toEqual([]);
+    expect(await inviteeIds()).not.toContain('ref');
+  });
+
+  it('rôle perdu mais encore joueur : gardé avec sa réponse', async () => {
+    seed({ roles: ['officiel'] });
+    await answer('player-ref', 'player-ref', 'present');
+
+    await update('player-ref', ['joueur'], ['t-u13']);
+
+    expect(rows()).toEqual(['player-ref:0:present']);
+  });
+
+  it('équipe perdue sans autre titre : la réponse part', async () => {
+    seed();
+    await answer('p11', 'p11', 'present');
+
+    await update('p11', ['joueur'], []);
+
+    expect(rows()).toEqual([]);
+  });
+
+  it('une équipe sur deux perdue : la réponse reste', async () => {
+    seed();
+    await answer('both', 'both', 'present');
+
+    await update('both', ['joueur'], ['t-u13']);
+
+    expect(rows()).toEqual(['both:0:present']);
+  });
+
+  it('retiré puis revenu dans une équipe en sélection : plus retenu', async () => {
+    seed({
+      teams: [{ id: 't-u13', mode: 'selection' }],
+      roles: ['officiel'],
+    });
+    h.seed.invitee('e1', 'player-ref', 'present', false, true);
+
+    await update('player-ref', ['officiel']);
+    expect(rows()).toEqual(['player-ref:0:present']);
+    await update('player-ref', ['joueur'], ['t-u13']);
+
+    expect(await inviteeIds()).toEqual(['ref']);
+    expect(rows()).toEqual([]);
+  });
+
+  it('après le début, rien ne bouge', async () => {
+    seed({ roles: ['officiel'] });
+    await answer('ref', 'ref', 'present');
+    await passAt('2027-01-30T10:00:00Z');
+    vi.setSystemTime(new Date('2027-02-05T10:00:00Z'));
+    const frozen = rows();
+    h.db.exec('DELETE FROM sent');
+
+    await update('ref', []);
+    await update('p11', ['joueur'], []);
+    await update('nobody', ['officiel']);
+
+    expect(rows()).toEqual(frozen);
+    expect(notified()).toEqual([]);
   });
 });
 

@@ -37,3 +37,40 @@ guests AS (
   )
   GROUP BY event_id, user_id
 )`;
+
+/** An « Autre » event of the row whose list still follows the accounts: unfrozen or upcoming. Binds `?2` = now (club time). */
+const OPEN_OTHER_EVENT = `
+    SELECT 1 FROM events e
+    WHERE e.id = event_invitees.event_id AND e.type = 'autre'
+      AND (e.invitees_frozen_at IS NULL OR e.starts_at > ?2)`;
+
+/** `?1` plays in a team of the event of the row. */
+const PLAYS_IN_EVENT = `
+    SELECT 1 FROM event_teams et
+    JOIN user_played_teams upt ON upt.team_id = et.team_id AND upt.user_id = ?1
+    JOIN user_roles r ON r.user_id = upt.user_id AND r.role = 'joueur'
+    WHERE et.event_id = event_invitees.event_id`;
+
+/**
+ * After the teams or roles of account `?1` changed, in this order. A row of an
+ * account that plays in none of the teams no longer invites them as a player
+ * (back in one later, they are not selected again).
+ */
+export const UNSELECT_FORMER_PLAYER_OF_OTHER_EVENTS = `
+UPDATE event_invitees SET as_player = 0
+WHERE user_id = ?1 AND as_player = 1
+  AND EXISTS (${OPEN_OTHER_EVENT})
+  AND NOT EXISTS (${PLAYS_IN_EVENT})`;
+
+/** Then the rows of the events where no title is left go, answers included. */
+export const PURGE_FORMER_GUEST_OF_OTHER_EVENTS = `
+DELETE FROM event_invitees
+WHERE user_id = ?1
+  AND EXISTS (${OPEN_OTHER_EVENT})
+  AND NOT EXISTS (
+    SELECT 1 FROM event_roles er
+    JOIN user_roles ur ON ur.role = er.role AND ur.user_id = ?1
+    WHERE er.event_id = event_invitees.event_id)
+  AND NOT EXISTS (${PLAYS_IN_EVENT}
+      AND (event_invitees.as_player = 1 OR (et.invitees_mode = 'team' AND EXISTS (
+        SELECT 1 FROM events e WHERE e.id = et.event_id AND e.invitees_frozen_at IS NULL))))`;

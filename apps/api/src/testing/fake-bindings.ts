@@ -966,6 +966,10 @@ export class FakeStatement {
         .map((r) => ({ user_id: r.user_id, expires_at: r.expires_at }));
       return { results: rows as T[] };
     }
+    // The fake holds no « Autre » event, so nobody is a guest of one.
+    if (sql.startsWith('WITH live_other AS')) {
+      return { results: [] as T[] };
+    }
     throw new Error(`FakeD1.all: requête non gérée: ${sql}`);
   }
 
@@ -1551,6 +1555,14 @@ export class FakeStatement {
         db.eventInvitees,
         (r) => r.user_id === a[0] && doomed.has(r.event_id),
       );
+      return { success: true };
+    }
+    // The fake holds no « Autre » event: nothing to unselect or purge.
+    if (
+      sql.startsWith('UPDATE event_invitees SET as_player = 0 WHERE user_id') ||
+      (sql.startsWith('DELETE FROM event_invitees WHERE user_id = ?1') &&
+        sql.includes("e.type = 'autre'"))
+    ) {
       return { success: true };
     }
     // ── categories / teams : INSERT/UPDATE/DELETE of the reference data ──
