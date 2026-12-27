@@ -13,7 +13,7 @@ import { WeekSection } from './week-section';
 
 const URL = '/api/public/events';
 const EMPTY_TEXT =
-  "Aucun événement public n'est prévu dans les 7 prochains jours.";
+  "Aucun évènement public n'est prévu dans les 7 prochains jours.";
 const ERROR_TEXT = "L'agenda est indisponible pour le moment.";
 
 function event(
