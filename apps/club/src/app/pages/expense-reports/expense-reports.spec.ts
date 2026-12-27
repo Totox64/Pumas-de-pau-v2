@@ -12,6 +12,7 @@ import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { of } from 'rxjs';
 import { vi } from 'vitest';
 import type { ExpenseReportDialogData } from '../../shared/expense-reports/expense-report-dialog';
+import { dialogRef, type OpenDialog } from '../../shared/dialog/testing';
 import { SnackService } from '../../shared/snack-bar/snack.service';
 import type {
   ExpenseReportDetailDto,
@@ -134,14 +135,6 @@ function setup({
     el: fixture.nativeElement as HTMLElement,
   };
 }
-
-const dialogRef = (result: unknown) => ({ afterClosed: () => of(result) });
-
-/** Signature of `MatDialog.open`, for the mocks whose calls are read back. */
-type OpenDialog<D> = (
-  component: unknown,
-  config: { data: D },
-) => ReturnType<typeof dialogRef>;
 
 describe('Notes de frais (page du coach)', () => {
   it('liste les notes en tableau', () => {

@@ -1411,8 +1411,9 @@ courant**, pas l'historique du raisonnement.
 - **Écarté** : vérification dans Vitest (ne couvre pas tout le programme des specs) ; job de CI séparé
   (obligerait à modifier la règle de `main`) ; nom `typecheck` (déjà pris par le plugin `@nx/vite`).
 - **Impact** : **un nouveau projet avec des specs TypeScript doit déclarer la cible**, sinon il n'est pas
-  vérifié ; les templates Angular des composants de test restent hors contrôle ; ni `cd.yml` ni le
-  pre-commit ne la lancent.
+  vérifié ; les templates Angular des composants de test restent hors contrôle ; ni `cd.yml`, ni
+  `deploy-prod.yml`, ni le pre-commit ne la lancent : deux PR vertes séparément peuvent laisser sur
+  `main` une erreur que la PR suivante affectant le projet devra corriger.
 
 ---
 

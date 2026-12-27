@@ -20,6 +20,7 @@ import type {
 import type { ConfirmDialogData } from '../../shared/dialog/confirm-dialog';
 import type { ExpenseDetailDialogData } from '../../shared/expense-reports/expense-report-detail-dialog';
 import type { ExpenseReportDialogData } from '../../shared/expense-reports/expense-report-dialog';
+import { dialogRef, type OpenDialog } from '../../shared/dialog/testing';
 import { SnackService } from '../../shared/snack-bar/snack.service';
 import {
   MOCKUP_REPORT,
@@ -207,13 +208,6 @@ function setup({
   };
 }
 
-const dialogRef = (result: unknown) => ({ afterClosed: () => of(result) });
-
-/** Signature of `MatDialog.open`, for the mocks whose calls are read back. */
-type OpenDialog<D> = (
-  component: unknown,
-  config: { data: D },
-) => ReturnType<typeof dialogRef>;
 const itemText = (item: HTMLElement) =>
   item.getAttribute('role') === 'separator'
     ? '—'
