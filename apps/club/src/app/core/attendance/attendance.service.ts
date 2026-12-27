@@ -4,6 +4,7 @@ import { map, type Observable } from 'rxjs';
 import type {
   AttendanceAnswerRequest,
   AttendancePersonDto,
+  AttendancePlayerDto,
   AttendanceRateTeamDto,
   AttendanceRatesResponse,
   AttendanceResponse,
@@ -72,6 +73,19 @@ export class AttendanceService {
       .get<{ players: AttendancePersonDto[] }>(
         `${this.baseUrl}/events/teams/${encodeURIComponent(teamId)}/joueurs`,
         { withCredentials: true },
+      )
+      .pipe(map((r) => r.players));
+  }
+
+  /** Players of the teams of an « Autre » event, each one once. */
+  otherPlayers(teamIds: readonly string[]): Observable<AttendancePlayerDto[]> {
+    return this.http
+      .get<{ players: AttendancePlayerDto[] }>(
+        `${this.baseUrl}/events/autre/joueurs`,
+        {
+          params: new HttpParams({ fromObject: { teamId: [...teamIds] } }),
+          withCredentials: true,
+        },
       )
       .pipe(map((r) => r.players));
   }
