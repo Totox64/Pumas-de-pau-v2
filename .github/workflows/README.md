@@ -1,7 +1,7 @@
 # .github/workflows — CI/CD (frontière de module)
 
-**Rôle (DT-001/003)** : GitHub Actions exécute **build + lint + test** (via
-`nx affected`) et pilote le **déploiement** :
+**Rôle (DT-001/003)** : GitHub Actions exécute **build + lint + test** et la
+**vérification des types des specs** (via `nx affected`) et pilote le **déploiement** :
 
 - **Cloudflare Pages** pour les deux fronts (`apps/club` → `pumas-club-<env>`,
   `apps/web` → `pumas-web-<env>`) ;
@@ -73,6 +73,8 @@ sur le dernier commit, de n'importe quel compte en écriture : celle de Claude
 pour une PR du propriétaire, celle du propriétaire, demandé en review, pour une
 PR d'un autre compte ; conversations résolues ; checks
 requis verts : les 4 jobs de `ci.yml` (`Lint · Test · Build (nx affected)`,
+qui vérifie aussi les types des specs par `nx affected -t typecheck-specs`
+(DT-075),
 `CI scripts tests`, `Prettier --check`, `Terraform fmt -check`, ce dernier
 lançant aussi les tests de plan hors ligne `terraform test`)).
 L'approbation de Claude est définie par `.github/scripts/claude-verdict.sh`, lu

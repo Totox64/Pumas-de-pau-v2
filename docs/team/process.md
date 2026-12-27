@@ -215,6 +215,8 @@ Une décision structurante est escaladée à l'humain avant d'être actée.
 - Développement conforme aux décisions actées (`docs/decisions/`), décisions
   nouvelles consignées.
 - Tests écrits (TDD), tests et lint au vert.
+- Types des specs au vert avant de pousser : `pnpm typecheck:specs` (tous les
+  projets, DT-075).
 - `scripts/review-routing.sh` exécuté ; **tous les gates désignés sont verts**.
   Un gate `⛔ BLOQUÉ` se traite avant toute autre action ; si le contexte a été
   compacté depuis un verdict, le gate est relancé (aucun rapport ne survit à
