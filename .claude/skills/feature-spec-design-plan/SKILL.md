@@ -127,8 +127,9 @@ scratchpad, `url`, `root`, `file_path` = `<root>/project/compat.json`
 chemin « Maquette » du tableau des livrables, et la donner à l'arrêt 2 comme
 **restant à publier** dans le canvas (règle :
 [« Design et maquettes »](../../../docs/team/process.md#design-et-maquettes)).
-Ce fichier fait foi pour les révisions et pour le plan ; l'import attend la
-publication, pour ne pas l'écraser avec une page plus ancienne du canvas.
+Ce fichier fait foi pour les révisions et pour le plan : l'étape 1 de l'import
+attend la publication, pour ne pas l'écraser avec une page plus ancienne du
+canvas ; les étapes 2 et 3 s'appliquent à lui.
 
 **Arrêt 2.** Donner le lien du canvas, le nom de la page et ses réglages, puis
 demander la validation. Avant chaque révision, **relire la page depuis le
