@@ -24,6 +24,12 @@ export default defineConfig(() => ({
     // vmThreads default: thread pools do not apply env.TZ to ICU; vmForks
     // does. Guarded by src/test-environment.spec.ts.
     pool: 'vmForks',
+    // Keep the suite within a capped memory budget. Vitest sizes its defaults
+    // on total RAM (ignoring cgroup limits) and vm workers grow file after
+    // file. Keep both settings together: capping the workers alone would raise
+    // the default recycle threshold, recycling alone would keep too many.
+    maxWorkers: 2,
+    vmMemoryLimit: '400MB',
     env: { TZ: 'Pacific/Kiritimati' },
     reporters: ['default'],
     coverage: {
