@@ -63,7 +63,7 @@ pas l'historique du raisonnement.
 - **Décision** : les deux chantiers officiels (liste + validité ; affectation aux
   matchs) entrent au **MVP**. Le chantier calendriers inter-catégories est
   scindé : l'**entité Matchs** entre au MVP, réalisée par les **événements de
-  type `match`** de l'écran Événements (DT-034 ; un événement = équipe, type
+  type `match`** de l'écran Évènements (DT-034 ; un événement = équipe, type
   match/entraînement, début, fin, rendez-vous), prérequis de l'affectation des
   officiels et support de la sélection match ; la visibilité inter-catégories et
   l'export public restent hors MVP. Le MVP a **3 composantes** : (A) vitrine,
@@ -74,7 +74,7 @@ pas l'historique du raisonnement.
   officiels hors MVP (DF-002).
 - **Impact** : effort accru assumé ; la boucle cœur (vitrine + coach) reste prioritaire, la
   composante C est livrable mais non bloquante pour la démo ; périmètre candidat à un découpage
-  en deux incréments ; l'écran Événements (tout compte avec un rôle, périmètre par équipes ; lu en lecture
+  en deux incréments ; l'écran Évènements (tout compte avec un rôle, périmètre par équipes ; lu en lecture
   seule par les joueurs et par les parents d'un enfant joueur) est livré ; les deux chantiers officiels sont livrés (rôles, diplômes, besoin par
   match, réponse, verrouillage — DF-007) ; les champs adversaire / score restent à venir.
 
@@ -251,14 +251,14 @@ pas l'historique du raisonnement.
   DF-021) ; pas de photo du membre ; un
   majeur qui se rend mineur confirme d'abord (retour à majeur réservé au bureau).
 
-### [DF-013] Pas d'accueil : atterrissage sur Événements
+### [DF-013] Pas d'accueil : atterrissage sur Évènements
 - 2026-10-23 · actée (révisée 2026-11-27) · liens : DF-001, DF-010, DF-012, DF-022, DT-032, DT-034 · arbitrage humain
 - **Décision** : la racine `/` de l'espace club n'affiche aucune page et redirige : le visiteur
   vers `/login`, tout compte portant au moins un rôle **ou** parent d'un enfant joueur vers
   `/evenements`, le compte sans rôle ni enfant joueur vers `/en-attente` (page réservée, bandeau
   d'attente des accès). Aucune entrée de menu « Accueil » ; les entrées de la navigation sont
   triées par ordre alphabétique français, accents ignorés. Cinq rôles attribuables, `joueur`
-  compris : il ouvre l'écran Événements en lecture seule et les présences (DF-022).
+  compris : il ouvre l'écran Évènements en lecture seule et les présences (DF-022).
 - **Pourquoi** : une page d'accueil n'apporte rien à l'espace club ; les événements sont l'écran
   utile de chacun ; le compte sans rôle n'a accès à aucun écran métier et doit savoir qu'il attend le
   bureau ; un joueur et le parent d'un joueur doivent répondre à leurs convocations ; l'ordre
@@ -266,7 +266,7 @@ pas l'historique du raisonnement.
 - **Écarté** : envoyer le compte sans rôle sur `/evenements` (accès refusé, bandeau perdu) ou sur
   `/profil` (bandeau mêlé au profil) ; un écran d'accueil propre au joueur (second écran à
   maintenir) ; un rôle `parent` stocké (déduit du lien, DF-021) ; un menu par usage,
-  Événements en tête (ordre à re-trancher à chaque nouvelle entrée).
+  Évènements en tête (ordre à re-trancher à chaque nouvelle entrée).
 - **Impact** : la connexion, la déconnexion et `retour` par défaut passent par `/` ; le
   bureau attribue `joueur` (et les équipes jouées) depuis `/comptes` ; les routes d'évènements sont
   ouvertes à tout compte connecté, le périmètre faisant foi.
@@ -334,7 +334,7 @@ pas l'historique du raisonnement.
 ### [DF-018] Boutique de l'espace club : relais de la boutique HelloAsso en cours
 - 2026-11-11 · actée (révisée 2026-11-27) · liens : DF-001, DF-017, DT-006, DT-055, DT-057, DT-063 · arbitrage humain
 - **Décision** : la page `/boutique` de l'espace club, ouverte à tout compte portant au
-  moins un rôle (comme Événements), affiche intégrée dès l'ouverture la boutique en ligne
+  moins un rôle (comme Évènements), affiche intégrée dès l'ouverture la boutique en ligne
   HelloAsso publique et ouverte du club, détectée automatiquement ; si plusieurs sont
   ouvertes, la plus récente seule. Autour : son titre HelloAsso, la date de fin des ventes
   si elle est saisie, un lien de secours vers HelloAsso et un lien vers la politique de
@@ -400,7 +400,7 @@ pas l'historique du raisonnement.
   majorité d'un enfant avec accès. Le bureau voit une alerte sur chaque mineur non relié et reçoit une
   notification dédiée à l'inscription d'un mineur seul. Règle « qui répond » (construite, DF-022) :
   un compte avec accès répond lui-même, pour un compte sans accès ses parents répondent. Un enfant
-  peut porter `joueur` ; l'accès du parent à l'écran Événements vient du lien, sans rôle.
+  peut porter `joueur` ; l'accès du parent à l'écran Évènements vient du lien, sans rôle.
 - **Pourquoi** : les jeunes joueurs n'ont ni email ni téléphone ; un parent suit la vie du club pour eux.
 - **Écarté** : écran dédié à l'enfant ; envoi d'email ou vérification de l'adresse ;
   rattachement d'un compte existant par le parent ; création d'un enfant par le bureau.
@@ -487,3 +487,13 @@ pas l'historique du raisonnement.
 - **Impact** : non-buts : situations, classement et meilleurs du championnat, stats sur la vitrine ou en
   notification, saisie ou calcul par le club, export, bouton « Actualiser » ; un joueur du site sans
   compte n'est jamais montré à un membre ; politique de confidentialité mise à jour.
+
+---
+
+### [DF-026] Orthographe « évènement » dans l'espace club
+- 2026-12-27 · actée · liens : DF-013 · arbitrage humain
+- **Décision** : l'espace club et les messages de l'API écrivent « évènement ».
+- **Pourquoi** : les deux orthographes se côtoyaient dans un même parcours.
+- **Écarté** : « événement », pourtant majoritaire (arbitrage humain) ; contrôle automatique de l'orthographe.
+- **Impact** : la vitrine garde « événement » ; adresses, commentaires et prose de la documentation ne
+  sont pas concernés.
