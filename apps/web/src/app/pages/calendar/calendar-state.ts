@@ -25,7 +25,7 @@ export function filterByTeam(
   events: readonly PublicEventDto[],
   selected: TeamFilter,
 ): readonly PublicEventDto[] {
-  if (selected === ALL_TEAMS) return events;
+  if (selected === null) return events;
   return events.filter((e) => publicTeamNames(e).includes(selected));
 }
 
