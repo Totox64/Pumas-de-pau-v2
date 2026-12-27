@@ -488,10 +488,9 @@ pas l'historique du raisonnement.
   notification, saisie ou calcul par le club, export, bouton « Actualiser » ; un joueur du site sans
   compte n'est jamais montré à un membre ; politique de confidentialité mise à jour.
 
-### [DF-026] Orthographe « évènement » dans l'espace club
+### [DF-026] Orthographe « évènement » sur la vitrine, dans l'espace club et l'API
 - 2026-12-27 · actée · liens : DF-013 · arbitrage humain
-- **Décision** : l'espace club et les messages de l'API écrivent « évènement ».
+- **Décision** : la vitrine, l'espace club et les messages de l'API écrivent « évènement ».
 - **Pourquoi** : les deux orthographes se côtoyaient dans un même parcours.
 - **Écarté** : « événement », pourtant majoritaire (arbitrage humain) ; contrôle automatique de l'orthographe.
-- **Impact** : la vitrine garde « événement » ; adresses, commentaires et prose de la documentation ne
-  sont pas concernés.
+- **Impact** : adresses, commentaires et prose de la documentation ne sont pas concernés.
