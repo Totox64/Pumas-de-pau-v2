@@ -168,7 +168,7 @@ function officialAnswerRefused(
         c,
         404,
         EVENT_ERROR_CODES.EVENT_NOT_FOUND,
-        'Événement introuvable.',
+        'Évènement introuvable.',
       );
     case 'NOT_A_MATCH':
       return error(
@@ -558,14 +558,14 @@ async function loadSeriesSession(c: Context<AppEnv>): Promise<
       c,
       404,
       EVENT_ERROR_CODES.EVENT_NOT_FOUND,
-      'Événement introuvable.',
+      'Évènement introuvable.',
     );
   if (session.seriesId === null)
     return error(
       c,
       409,
       EVENT_ERROR_CODES.NOT_IN_SERIES,
-      'Cet événement ne fait pas partie d’une série.',
+      'Cet évènement ne fait pas partie d’une série.',
     );
   return { events, session, seriesId: session.seriesId, access };
 }
@@ -701,7 +701,7 @@ export const eventsRoute = new Hono<AppEnv>()
         c,
         404,
         EVENT_ERROR_CODES.EVENT_NOT_FOUND,
-        'Événement introuvable.',
+        'Évènement introuvable.',
       );
     }
     if (event.type !== 'match')
@@ -742,7 +742,7 @@ export const eventsRoute = new Hono<AppEnv>()
         c,
         404,
         EVENT_ERROR_CODES.EVENT_NOT_FOUND,
-        'Événement introuvable.',
+        'Évènement introuvable.',
       );
     if (event.type !== 'match')
       return error(
@@ -779,7 +779,7 @@ export const eventsRoute = new Hono<AppEnv>()
         c,
         404,
         EVENT_ERROR_CODES.EVENT_NOT_FOUND,
-        'Événement introuvable.',
+        'Évènement introuvable.',
       );
     if (outcome === 'first') {
       const team = await new TeamRepository(c.env.DB).findById(updated.teamId);
@@ -831,7 +831,7 @@ export const eventsRoute = new Hono<AppEnv>()
         c,
         404,
         EVENT_ERROR_CODES.EVENT_NOT_FOUND,
-        'Événement introuvable.',
+        'Évènement introuvable.',
       );
     const mine = own.find((r) => r.user_id === access.userId);
     const now = clubNow();
@@ -1077,7 +1077,7 @@ export const eventsRoute = new Hono<AppEnv>()
         c,
         404,
         EVENT_ERROR_CODES.EVENT_NOT_FOUND,
-        'Événement introuvable.',
+        'Évènement introuvable.',
       );
     return c.json({ event, count }, 200);
   })
@@ -1126,7 +1126,7 @@ export const eventsRoute = new Hono<AppEnv>()
         c,
         404,
         EVENT_ERROR_CODES.EVENT_NOT_FOUND,
-        'Événement introuvable.',
+        'Évènement introuvable.',
       );
     }
     const input = parseInput(await readJson(c), { allowOfficials: false });
@@ -1207,7 +1207,7 @@ export const eventsRoute = new Hono<AppEnv>()
         c,
         404,
         EVENT_ERROR_CODES.EVENT_NOT_FOUND,
-        'Événement introuvable.',
+        'Évènement introuvable.',
       );
     let deliveries: AttendanceDelivery[] = [];
     if (notifiable) {
@@ -1265,7 +1265,7 @@ export const eventsRoute = new Hono<AppEnv>()
         c,
         404,
         EVENT_ERROR_CODES.EVENT_NOT_FOUND,
-        'Événement introuvable.',
+        'Évènement introuvable.',
       );
     }
     if (existing.type === 'match' && existing.locked) {
@@ -1344,7 +1344,7 @@ export const eventsRoute = new Hono<AppEnv>()
         c,
         404,
         EVENT_ERROR_CODES.EVENT_NOT_FOUND,
-        'Événement introuvable.',
+        'Évènement introuvable.',
       );
     if (event.type !== 'match')
       return error(
@@ -1437,7 +1437,7 @@ export const eventsRoute = new Hono<AppEnv>()
         c,
         404,
         EVENT_ERROR_CODES.EVENT_NOT_FOUND,
-        'Événement introuvable.',
+        'Évènement introuvable.',
       );
     if (event.type !== 'match')
       return error(

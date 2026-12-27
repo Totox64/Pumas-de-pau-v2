@@ -54,7 +54,7 @@ import { EffectiveDiplomas } from '../officials/effective-diplomas';
  */
 
 const notFound = (c: Context<AppEnv>): Response =>
-  error(c, 404, EVENT_ERROR_CODES.EVENT_NOT_FOUND, 'Événement introuvable.');
+  error(c, 404, EVENT_ERROR_CODES.EVENT_NOT_FOUND, 'Évènement introuvable.');
 
 const notInvited = (c: Context<AppEnv>): Response =>
   error(c, 409, EVENT_ERROR_CODES.NOT_INVITED, 'Ce compte n’est pas invité.');
