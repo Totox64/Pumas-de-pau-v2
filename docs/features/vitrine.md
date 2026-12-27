@@ -89,10 +89,10 @@ partenaires : DF-019.
     « Aujourd'hui », « Demain », puis le jour de la semaine), dans une piste
     défilante avec deux boutons « Jours précédents / suivants », affichés
     seulement quand les jours dépassent de la piste. Chaque
-    événement montre l'horaire, le titre, le type (Match / Entraînement),
+    événement montre l'horaire, le titre, le type (Match / Entraînement / Autre),
     l'équipe si elle n'est pas déjà dans le titre, et le lieu. La période
     (ex. « 31 octobre – 6 novembre ») s'affiche en en-tête. Trois états : squelettes
-    au chargement, « Aucun événement public n'est prévu dans les
+    au chargement, « Aucun évènement public n'est prévu dans les
     7 prochains jours. » si la liste est vide, « L'agenda est indisponible pour
     le moment. » en cas d'erreur. Les dates sont formatées à partir de la date
     du club, jamais du fuseau de l'appareil. Un lien « Voir le calendrier »

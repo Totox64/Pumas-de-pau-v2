@@ -107,22 +107,24 @@ pas l'historique du raisonnement.
 - **Écarté** : rejeter le socle (figerait l'incrément) ; considérer l'écran
   implicitement inclus.
 
-### [DF-006] Aucun joueur nominatif en public — le nominatif réservé aux coachs de l'équipe (et au bureau pour le rapprochement)
+### [DF-006] Aucun joueur nominatif en public — le nominatif réservé aux coachs de l'équipe (et au bureau pour le rapprochement et les « Autre »)
 - 2026-09-04 · actée (révisée 2026-12-27) · liens : DF-001, DF-004, DF-022, DF-023, DF-025, DT-006, US-002, US-010 · arbitrage humain
 - **Décision** : aucune donnée nominative de joueur (mineur **ou majeur**) en public ; l'effectif nominatif
   d'une équipe n'est servi, **côté API**, qu'au coach de l'équipe (ou au `bureau-admin`, dans le seul
-  rapprochement, DF-025). Reste permise une forme publique **non-nominative** (structure, effectifs
+  rapprochement, DF-025, et pour les « Autre »). Reste permise une forme publique **non-nominative** (structure, effectifs
   agrégés). Hors public, les noms des invités d'un évènement (DF-022) sont lus par les coachs de l'équipe,
   les invités (dont ceux invités par rôle à un « Autre ») et les parents d'un invité ; sur un « Autre »,
-  aussi par le bureau, et un coach d'une partie des équipes ne lit que ses joueurs. Les stats nominatives
-  (DF-025) sont lues par les joueurs, coachs et parents de l'équipe. Hors « Autre » et rapprochement, le
-  bureau non coach n'en lit aucun. Le coach lit les noms des parents de ses joueurs (DF-023).
+  aussi par le bureau, et un coach d'une partie des équipes ne lit que ses joueurs. Pour composer la
+  sélection d'un « Autre », le bureau lit aussi l'effectif de toute équipe, même avant sa création.
+  Les stats nominatives (DF-025) sont lues par les joueurs, coachs et parents de l'équipe. Hors « Autre »
+  et rapprochement, le bureau non coach n'en lit aucun. Le coach lit les noms des parents de ses joueurs
+  (DF-023).
 - **Pourquoi** : aucun nom en public évite base légale et consentement ; un « Autre » n'a pas forcément de coach.
 - **Écarté** : exposer le nominatif des majeurs (disproportionné) ; interdire toute vue publique de la
   structure (aucune donnée personnelle, valeur vitrine).
 - **Impact** : aucun nom de joueur sur une surface publique, back ET front ; un officiel invité par rôle lit
-  des noms de mineurs ; un `bureau-admin` non coach ne voit ni effectif (hors rapprochement), ni présences
-  des matchs et entraînements, ni stats ; l'identité des *comptes* reste visible.
+  des noms de mineurs ; un `bureau-admin` non coach ne voit ni effectif (hors rapprochement et « Autre »),
+  ni présences des matchs et entraînements, ni stats ; l'identité des *comptes* reste visible.
 
 ### [DF-007] Officiels : éligibilité par diplôme, réponse sur un poste, verrouillage par l'admin
 - 2026-09-22 · actée (révisée 2026-12-12) · liens : DF-001, DF-003, DF-006, DF-010, DF-011, DT-032, DT-034, DT-035 · arbitrage humain
@@ -412,7 +414,8 @@ pas l'historique du raisonnement.
   tout de suite par une case, sauf pour une série ; une relance unique à mi-intervalle, aucune sous 24 h.
   L'invité, ou ses parents s'il n'a pas d'accès (DF-021), répond jusqu'au début, aussi depuis la
   notification (DT-065). Le coach saisit ou efface l'état sans limite de temps et peut limiter
-  l'invitation à une sélection ; sur un « Autre », le bureau aussi. La liste est figée au début, sauf
+  l'invitation à une sélection ; sur un « Autre », le bureau aussi, et un coach d'une partie des équipes
+  n'en retire pas un joueur commun que retient une autre équipe. La liste est figée au début, sauf
   report à venir. Le désistement prévient les coachs, ou le bureau pour un invité par rôle seul. Le taux
   de présence se lit par joueur, matchs et entraînements seuls, depuis le 1er septembre par défaut.
 - **Pourquoi** : le club doit savoir qui vient sans relancer chacun, et remplace SportEasy (DF-001).

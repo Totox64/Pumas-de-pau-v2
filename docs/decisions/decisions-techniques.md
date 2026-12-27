@@ -1190,8 +1190,9 @@ courant**, pas l'historique du raisonnement.
   rôles, tant qu'elle n'est pas figée, puis sur les lignes. Le mode `team`/`selection` d'un « Autre »
   est **par équipe** ; `as_player` dit si sa ligne invite la personne comme joueur ou par rôle seul ;
   un seul fragment SQL porte cette règle. Présences gérées par le coach ; sur un « Autre », aussi par
-  le bureau, et un coach d'une partie des équipes ne voit et n'écrit que ses joueurs. Une passe
-  unique, `runAttendancePass`, lance, relance et fige, rejouable, par le Cron et les routes. Les
+  le bureau, et un coach d'une partie des équipes ne voit et n'écrit que ses joueurs. `as_player` vaut
+  pour l'évènement : ce coach ne décoche pas un joueur d'une équipe non gérée en sélection (ou
+  figée). Une passe unique, `runAttendancePass`, lance, relance et fige, rejouable, par le Cron et les routes. Les
   notifications d'un destinataire tiennent en une instruction (DT-002). Les noms ne sortent que de
   projections pures (DF-006). `attendance/` est testé sur SQLite réel (faux D1 : DT-028).
 - **Pourquoi** : « aussitôt » ne doit pas dépendre du Cron ; deux passes concurrentes ne convoquent
