@@ -157,25 +157,31 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  background: var(--pumas-gold-pale);
-  color: var(--pumas-gold-text);
-  border: 1px solid var(--pumas-gold-light);
   &--match {
-    background: var(--black);
-    color: var(--pumas-gold);
-    border-color: var(--black);
     font-weight: 600;
-  }
-  &[data-status] {
-    border-color: var(--pumas-gold);
   }
   &:focus-visible {
     outline: var(--focus-ring);
   }
 }
+// Lines of an « Autre » pill (title cut) and teams of its day card.
+.month__line,
+.month__sub {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.month__sub {
+  white-space: normal;
+  font-size: 11.5px;
+  color: var(--grey-700);
+}
 // Fixed-size square glyph (not `inline`: `.mat-icon-inline` inherits the
 // pill's height/width and clipped the icon in its `overflow: hidden`).
-.month__state {
+// The private icon comes before the time: the pill truncates its end with an
+// ellipsis, so an icon after the label would be cut off.
+.month__state,
+.month__pill-private {
   font-size: 14px;
   width: 14px;
   height: 14px;
@@ -221,6 +227,11 @@
   &--match {
     background: var(--black);
   }
+  // Ring of an « Autre » event; a personal status fills it like the others.
+  &--autre:not([data-status]) {
+    background: none;
+    box-shadow: inset 0 0 0 1.5px var(--ink);
+  }
   // Black background of the current day (not selected): dots without status
   // in gold to stay visible; when selected, the pale gold background keeps the
   // normal colours. Status dots keep their colour (outline below).
@@ -239,11 +250,15 @@
     box-shadow: 0 0 0 1px var(--white);
   }
 }
-.month__detail {
-  padding: var(--space-4);
+.month__detail,
+.month__cards,
+.month__card {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
+}
+.month__detail {
+  padding: var(--space-4);
   border-top: 1px solid var(--grey-200);
 }
 .month__detail-title {
@@ -260,17 +275,12 @@
   list-style: none;
   margin: 0;
   padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
 }
 .month__card {
   background: var(--white);
   border: 1px solid var(--grey-200);
   border-radius: var(--radius-card);
   padding: var(--space-4);
-  display: flex;
-  flex-direction: column;
   gap: 5px;
   cursor: pointer;
   &--match {
@@ -315,14 +325,29 @@
   font-weight: 700;
   letter-spacing: 0.1em;
   text-transform: uppercase;
+}
+// Pale gold, unless a match or « Autre » overrides it below.
+.month__pill,
+.month__badge {
   background: var(--pumas-gold-pale);
   color: var(--pumas-gold-text);
   border: 1px solid var(--pumas-gold-light);
-  &--match {
-    background: var(--black);
-    color: var(--pumas-gold);
-    border-color: var(--black);
-  }
+}
+.month__pill--match,
+.month__badge--match {
+  background: var(--black);
+  color: var(--pumas-gold);
+  border-color: var(--black);
+}
+// « Autre »: ink on white, pill and badge alike.
+.month__pill--autre,
+.month__badge--autre {
+  background: none;
+  color: var(--ink);
+  border-color: var(--ink);
+}
+.month__pill[data-status] {
+  border-color: var(--pumas-gold);
 }
 .month__private {
   font-size: 18px;
@@ -331,15 +356,4 @@
   color: var(--grey-400);
   vertical-align: -4px;
   margin-left: var(--space-2);
-}
-// Before the time, like `.month__state`: the pill truncates its end with an
-// ellipsis, so an icon after the label would be cut off.
-.month__pill-private {
-  font-size: 14px;
-  width: 14px;
-  height: 14px;
-  line-height: 1;
-  vertical-align: -3px;
-  margin-right: 4px;
-  color: inherit;
 }

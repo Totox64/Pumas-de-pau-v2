@@ -2,7 +2,7 @@
  * Contract of `GET /public/events` (DT-051, DF-014, DF-015): the club's public
  * events of the week shown on the showcase home page (default window) or of a
  * whole month for the showcase calendar (`month=`). Anonymous projection:
- * exactly the seven fields of `PublicEventDto`, nothing else (no team id,
+ * exactly the fields of `PublicEventDto`, nothing else (no team id, role,
  * notes, meeting time, officials or private flag). Private events are never
  * served.
  */
@@ -19,11 +19,23 @@ export interface PublicEventDto {
   readonly type: EventType;
   readonly title: string;
   readonly teamName: string;
+  /**
+   * « Autre » events only: the team names, empty without a team (`teamName`
+   * joins them with commas). Invited roles are never served.
+   */
+  readonly teamNames?: readonly string[];
   /** `YYYY-MM-DDTHH:mm`, club time. */
   readonly startsAt: string;
   /** `YYYY-MM-DDTHH:mm`, club time. */
   readonly endsAt: string;
   readonly location: string | null;
+}
+
+/** Team names of a public event, whatever its type. */
+export function publicTeamNames(
+  event: Pick<PublicEventDto, 'teamName' | 'teamNames'>,
+): readonly string[] {
+  return event.teamNames ?? [event.teamName];
 }
 
 export interface PublicEventsResponse {

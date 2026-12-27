@@ -2,6 +2,7 @@ import {
   addMonths,
   monthOf,
   publicCalendarMonths,
+  publicTeamNames,
   type PublicEventDto,
 } from '@pumas/shared-contracts';
 
@@ -15,7 +16,7 @@ export function teamOptions(
   events: readonly PublicEventDto[],
   selected: TeamFilter,
 ): readonly string[] {
-  const names = new Set(events.map((e) => e.teamName));
+  const names = new Set(events.flatMap((e) => publicTeamNames(e)));
   if (selected !== null) names.add(selected);
   return [...names].sort((a, b) => a.localeCompare(b, 'fr'));
 }
@@ -24,8 +25,8 @@ export function filterByTeam(
   events: readonly PublicEventDto[],
   selected: TeamFilter,
 ): readonly PublicEventDto[] {
-  if (selected === ALL_TEAMS) return events;
-  return events.filter((e) => e.teamName === selected);
+  if (selected === null) return events;
+  return events.filter((e) => publicTeamNames(e).includes(selected));
 }
 
 /** Today when it is in the month, else the first day with an event, else the 1st. */

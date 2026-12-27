@@ -14,6 +14,11 @@
     color: var(--pumas-gold);
     border-color: var(--black);
   }
+  &--autre {
+    background: var(--white);
+    color: var(--ink);
+    border-color: var(--ink);
+  }
 }
 // Locked / pending: icon and label, in ink, beside the team.
 .cons__state {

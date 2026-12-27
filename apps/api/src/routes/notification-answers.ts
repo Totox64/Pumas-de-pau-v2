@@ -64,7 +64,12 @@ async function answerPresence(
   if (outcome.withdrew)
     runInBackground(
       c,
-      notifyWithdrawalOfEvent(c.env, visible.event, access.userId),
+      notifyWithdrawalOfEvent(
+        c.env,
+        visible.event,
+        access.userId,
+        visible.invitees.find((i) => i.userId === claim.inviteeId),
+      ),
     );
   return 204;
 }

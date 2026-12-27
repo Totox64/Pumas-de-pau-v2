@@ -1,4 +1,4 @@
-import { addDays, type EventType } from '@pumas/shared-contracts';
+import { addDays, typeLabel, type EventType } from '@pumas/shared-contracts';
 
 /**
  * Club-only helpers of the Events screen (windows and labels). Same
@@ -45,7 +45,7 @@ export function pastWindow(today: string): { from: string; to: string } {
 }
 
 export function typeLabelShort(type: EventType): string {
-  return type === 'match' ? 'Match' : 'Entraîn.';
+  return type === 'entrainement' ? 'Entraîn.' : typeLabel(type);
 }
 
 export function groupByDay<T>(

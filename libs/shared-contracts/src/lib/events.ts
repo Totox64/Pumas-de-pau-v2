@@ -1,5 +1,5 @@
 /**
- * API contract for sports **events** (matches / trainings) — spec 2026-09-21,
+ * API contract for club **events** (matches / trainings / other) — spec 2026-09-21,
  * DF-003 (Matches entity = event of type `match`); officials requirement on
  * matches, spec 2026-09-22; facets validated by role, spec 2026-10-11.
  * Published in `libs/shared-contracts` (boundary DT-013).
@@ -18,6 +18,7 @@ import type {
   InviteesMode,
   ResponsesChoice,
 } from './attendance';
+import { ROLES, type Role } from './auth';
 import {
   parseRequirement,
   type MatchOfficialsSummaryDto,
@@ -25,7 +26,7 @@ import {
 } from './officials';
 import type { TeamDto } from './referentiel';
 
-export const EVENT_TYPES = ['match', 'entrainement'] as const;
+export const EVENT_TYPES = ['match', 'entrainement', 'autre'] as const;
 
 export type EventType = (typeof EVENT_TYPES)[number];
 
@@ -35,6 +36,13 @@ export function isEventType(value: unknown): value is EventType {
     (EVENT_TYPES as readonly string[]).includes(value)
   );
 }
+
+/** A role an « Autre » event can invite: every role but the player one. */
+export type InvitableRole = Exclude<Role, 'joueur'>;
+
+export const INVITABLE_ROLES: readonly InvitableRole[] = ROLES.filter(
+  (role): role is InvitableRole => role !== 'joueur',
+);
 
 /**
  * Facets of an event (spec 2026-10-11, DT-042): a group of fields owned by one
@@ -48,8 +56,6 @@ export type EventFacet = (typeof EVENT_FACETS)[number];
 
 interface EventBase {
   readonly id: string;
-  readonly teamId: string;
-  readonly title: string | null;
   /** `YYYY-MM-DDTHH:mm`, local time. */
   readonly startsAt: string;
   /** `YYYY-MM-DDTHH:mm`, local time, strictly after `startsAt`. */
@@ -68,8 +74,14 @@ interface EventBase {
   readonly updatedAt: string;
 }
 
+/** A match or a training belongs to exactly one team. */
+interface TeamEventBase extends EventBase {
+  readonly teamId: string;
+  readonly title: string | null;
+}
+
 /** Match. The officials requirement lives in the `match_officials` satellite (DT-034 revised). */
-export interface MatchEventDto extends EventBase {
+export interface MatchEventDto extends TeamEventBase {
   readonly type: 'match';
   readonly officials: OfficialsRequirement;
   readonly locked: boolean;
@@ -80,15 +92,57 @@ export interface MatchEventDto extends EventBase {
 }
 
 /** Training. */
-export interface TrainingEventDto extends EventBase {
+export interface TrainingEventDto extends TeamEventBase {
   readonly type: 'entrainement';
 }
 
+/** A team of an « Autre » event, named even for a caller who does not follow it. */
+export interface OtherEventTeamDto {
+  readonly id: string;
+  readonly name: string;
+  /** Who of the team is invited. */
+  readonly inviteesMode: InviteesMode;
+}
+
+/**
+ * Neither a match nor a training: shared by any number of teams and invited
+ * roles (at least one of the two), with no officials. It has no `teamId`:
+ * read its teams through `eventTeamIds`.
+ */
+export interface OtherEventDto extends EventBase {
+  readonly type: 'autre';
+  /** Sorted by name; empty when only roles are invited. */
+  readonly teams: readonly OtherEventTeamDto[];
+  readonly roles: readonly InvitableRole[];
+  readonly title: string;
+}
+
+/** An event of exactly one team. */
+export type TeamEventDto = MatchEventDto | TrainingEventDto;
+
 /** Event, discriminated by `type`. */
-export type EventDto = MatchEventDto | TrainingEventDto;
+export type EventDto = MatchEventDto | TrainingEventDto | OtherEventDto;
+
+/** Teams of an event, whatever its type. */
+export function eventTeamIds(
+  event:
+    | Pick<MatchEventDto, 'type' | 'teamId'>
+    | Pick<TrainingEventDto, 'type' | 'teamId'>
+    | Pick<OtherEventDto, 'type' | 'teams'>,
+): readonly string[] {
+  return event.type === 'autre'
+    ? event.teams.map((team) => team.id)
+    : [event.teamId];
+}
+
+const TYPE_LABELS: Record<EventType, string> = {
+  match: 'Match',
+  entrainement: 'Entraînement',
+  autre: 'Autre',
+};
 
 export function typeLabel(type: EventType): string {
-  return type === 'match' ? 'Match' : 'Entraînement';
+  return TYPE_LABELS[type];
 }
 
 export function eventLabel(
@@ -143,8 +197,6 @@ export function windowDays(from: string, to: string): number {
 }
 
 interface EventInputBase {
-  readonly teamId: string;
-  readonly title: string | null;
   readonly startsAt: string;
   readonly endsAt: string;
   readonly meetingAt: string | null;
@@ -165,24 +217,39 @@ interface EventInputBase {
   readonly responses?: ResponsesChoice;
 }
 
+interface TeamEventInputBase extends EventInputBase {
+  readonly teamId: string;
+  readonly title: string | null;
+}
+
 /**
  * Match. `officials` is optional: present, it is reserved to an `officiel-admin`
  * caller and the match is born validated; absent, the server copies the team
  * default as a proposal and the facet is pending. Never accepted by
  * `PUT /events/:id` (the requirement goes through `PUT /events/:id/officiels/besoin`).
  */
-export interface MatchEventInput extends EventInputBase {
+export interface MatchEventInput extends TeamEventInputBase {
   readonly type: 'match';
   readonly officials?: OfficialsRequirement;
 }
 
 /** Training: no officials requirement (an `officials` field is refused). */
-export interface TrainingEventInput extends EventInputBase {
+export interface TrainingEventInput extends TeamEventInputBase {
   readonly type: 'entrainement';
 }
 
+/** « Autre »: at least one team or one role, and a title. */
+export interface OtherEventInput extends EventInputBase {
+  readonly type: 'autre';
+  readonly teamIds: readonly string[];
+  readonly roles: readonly InvitableRole[];
+  readonly title: string;
+}
+
 /** Create / update body (full replacement, explicit nullables), discriminated by `type`. */
-export type EventInput = MatchEventInput | TrainingEventInput;
+export type TeamEventInput = MatchEventInput | TrainingEventInput;
+
+export type EventInput = TeamEventInput | OtherEventInput;
 
 /** Body of `PUT /events/:id/officiels/besoin` (validation or later edit of the requirement). */
 export interface OfficialsRequirementInput {
@@ -208,6 +275,16 @@ export type EventTeamDto = TeamDto & {
   readonly editable: boolean;
   readonly coached: boolean;
 };
+
+/** Body of `GET /events/teams`. */
+export interface EventTeamsResponse {
+  readonly teams: readonly EventTeamDto[];
+  /**
+   * Set only for a caller without any team whom a role invites to an « Autre »
+   * event: they still have events to read.
+   */
+  readonly invitedByRole?: true;
+}
 
 /** Row of `GET /events`: the event, what the caller can do with it, and the officials summary (matches only). */
 export interface EventListItemDto {

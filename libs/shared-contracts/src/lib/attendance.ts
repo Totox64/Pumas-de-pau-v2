@@ -1,4 +1,5 @@
 import { addDays } from './club-time';
+import type { InvitableRole } from './events';
 import type { NamedRefDto } from './refs';
 
 export const ATTENDANCE_STATUSES = ['present', 'absent'] as const;
@@ -11,7 +12,7 @@ export const INVITE_LEAD_DAYS = { min: 0, max: 365, default: 7 } as const;
 export const SERIES_LEAD_DAYS_MIN = 1;
 export const REMINDER_MIN_INTERVAL_MINUTES = 24 * 60;
 export type ResponsesChoice = 'keep' | 'reset';
-export const MAX_INVITEES = 200;
+export const MAX_INVITEES = 500;
 
 /** Invitation state of an event; every instant is club local time. */
 export interface EventInvitationDto {
@@ -82,7 +83,13 @@ export interface AttendancePersonDto {
   readonly firstName: string;
   readonly lastName: string;
 }
-export interface AttendanceInviteeDto extends AttendancePersonDto {
+export interface AttendancePlayerDto extends AttendancePersonDto {
+  /** « Autre » events only: the teams of the event the account plays in. */
+  readonly teamIds?: readonly string[];
+}
+export interface AttendanceInviteeDto extends AttendancePlayerDto {
+  /** « Autre » events only: the invited roles the account holds. */
+  readonly roles?: readonly InvitableRole[];
   readonly status: AttendanceStatus | null;
   /** Served to the team coaches only. */
   readonly setByCoach?: boolean;
@@ -98,7 +105,9 @@ export interface EventAttendanceDto {
   readonly answers: readonly AttendanceAnswerDto[];
   /** Team coaches only: the players that can be invited. */
   readonly coach: {
-    readonly teamPlayers: readonly AttendancePersonDto[];
+    readonly teamPlayers: readonly AttendancePlayerDto[];
+    /** Set when the caller manages some teams of an « Autre » event only. */
+    readonly managedTeamIds?: readonly string[];
   } | null;
 }
 export interface EventAttendanceSummaryDto {

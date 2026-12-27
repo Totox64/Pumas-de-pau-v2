@@ -625,6 +625,10 @@ touche au socle :
 - Les envois ne rejettent jamais et ne loggent que la classe de l'erreur, jamais
   un identifiant de compte ou d'évènement.
 
+Pour un évènement « Autre », les textes disent « Évènement » suivi des noms des
+équipes (ou de rien sans équipe), jamais le titre ni un rôle ; le désistement
+suit la règle de [`presences.md`](presences.md#évènement--autre-).
+
 ### Émetteurs des notes de frais (DF-023, DT-068)
 Deux émetteurs dans `apps/api/src/expense-reports/expense-notifications.ts`,
 lancés via `runInBackground`, jamais rejetés, **sans fenêtre anti-rafale**,
@@ -889,7 +893,7 @@ DT-003, au même titre que `SESSION_SECRET`).
 ## Références
 - Décision technique : [DT-065](../decisions/decisions-techniques.md#dt-065-réponse-depuis-la-notification--lien-signé-sans-état) (réponse depuis la notification).
 - Décisions fonctionnelles :
-  [DF-022](../decisions/decisions-fonctionnelles.md#df-022-présences-aux-entraînements-et-aux-matchs)
+  [DF-022](../decisions/decisions-fonctionnelles.md#df-022-présences-aux-évènements)
   (présences : six émetteurs) et
   [DT-064](../decisions/decisions-techniques.md#dt-064-présences--invitation-portée-par-lévènement-liste-figée-au-début)
   (passe des présences, avant le vidage du Cron),
@@ -990,4 +994,4 @@ DT-003, au même titre que `SESSION_SECRET`).
   `ios-not-installed` et le guide de déblocage).
 
 ## Dernière mise à jour
-2026-12-16
+2026-12-27

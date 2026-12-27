@@ -1,4 +1,4 @@
-# Écran Évènements (matchs et entraînements)
+# Écran Évènements
 
 ## Résumé
 Un écran `/evenements`, ouvert à tout compte portant au moins un rôle (et au
@@ -9,6 +9,8 @@ et `officiel-admin` consultent les matchs et gèrent les officiels. Un match
 est découpé en **volets** validés par leur rôle propriétaire : le volet
 officiels, validé par l'`officiel-admin`, garde le match « à valider » tant
 qu'il ne l'a pas validé. Le détail est dans [`officiels.md`](officiels.md).
+Un troisième type, **« Autre »**, n'est ni un match ni un entraînement : il réunit
+plusieurs équipes et/ou des rôles, sans officiels (voir « Évènements « Autre » »).
 Un `joueur`, ou le parent d'un enfant joueur, y lit **en lecture seule** les
 évènements de ses équipes et répond à ses **convocations** (voir
 [`presences.md`](presences.md)) ; la fenêtre de consultation est découpée en
@@ -48,7 +50,7 @@ actés par
 et [DT-051](../decisions/decisions-techniques.md#dt-051-endpoint-public-des-événements) ;
 la vue mois publique par [DF-015](../decisions/decisions-fonctionnelles.md#df-015-calendrier-de-la-vitrine--vue-mois-des-événements-publics).
 Les **présences** (convocation, relance, réponse, taux) sont actées par
-[DF-022](../decisions/decisions-fonctionnelles.md#df-022-présences-aux-entraînements-et-aux-matchs)
+[DF-022](../decisions/decisions-fonctionnelles.md#df-022-présences-aux-évènements)
 et [DT-064](../decisions/decisions-techniques.md#dt-064-présences--invitation-portée-par-lévènement-liste-figée-au-début) ;
 l'accès du `joueur` et du parent est arbitré par DF-013.
 Les **séries d'entraînements** viennent de
@@ -67,8 +69,8 @@ point d'accroche des champs propres aux matchs :
 | Champ | Type | Règle |
 |-------|------|-------|
 | `id` | `string` | UUID v4. |
-| `teamId` | `string` | Équipe rattachée (`teams.id`). |
-| `type` | `'match' \| 'entrainement'` | Discriminant de l'union (`MatchEventDto` / `TrainingEventDto`). |
+| `teamId` | `string` | Équipe rattachée (`teams.id`) ; absent d'un « Autre », qui porte `teams` et `roles`. |
+| `type` | `'match' \| 'entrainement' \| 'autre'` | Discriminant de l'union (`MatchEventDto` / `TrainingEventDto` / `OtherEventDto`). |
 | `title` | `string \| null` | Titre libre (≤ 200 caractères, `EVENT_TEXT_MAX`) ; à défaut, libellé dérivé (`eventLabel` : « Match <équipe> » / « Entraînement <équipe> »). |
 | `startsAt` | `string` | `YYYY-MM-DDTHH:mm`, **heure locale du club, sans fuseau** (Europe/Paris implicite). |
 | `endsAt` | `string` | Idem, strictement après `startsAt`. |
@@ -105,6 +107,35 @@ rejettent les dates calendaires impossibles ;
 temporelles (`END_NOT_AFTER_START`, `MEETING_AFTER_START`), réutilisée à
 l'identique côté API (validation serveur) et côté front (validateurs de
 formulaire).
+
+## Évènements « Autre »
+
+Rendez-vous du club (assemblée, photo, réunion, formation) partagé : **un seul
+évènement**, une seule liste de présences, une modification et une suppression
+valables pour tous.
+
+- **Participants** : au moins une équipe **ou** un rôle (`coach`, `officiel`,
+  `officiel-admin`, `bureau-admin`). `eventTeamIds(event)` donne les équipes
+  quel que soit le type. Titre obligatoire ; ni officiels ni série.
+- **Qui crée et modifie** : le bureau, tous les « Autre » ; un coach seulement si
+  l'évènement n'invite aucun rôle, a au moins une équipe et qu'il les coache
+  toutes. Seul le bureau choisit des rôles.
+- **Qui voit** : joueurs et coachs des équipes, parents des joueurs, comptes
+  portant un rôle invité, bureau.
+- **Présences** : voir [`presences.md`](presences.md). Exclus des taux.
+- **Changement de type** : vers match ou entraînement seulement avec exactement
+  une équipe et aucun rôle ; match ou entraînement vers « Autre » : titre
+  obligatoire, officiels effacés, séance sortie de sa série, match verrouillé
+  refusé.
+- **Stockage** (migration `0027`) : `events.team_id` vide (`CHECK` :
+  `(type = 'autre') = (team_id IS NULL)`), tables `event_teams` (mode
+  d'invitation par équipe) et `event_roles`, colonne `event_invitees.as_player`.
+- **Écrans** : champ « Équipes et rôles » (« Tous » coche tout) dans le dialogue ;
+  badge « Autre » toujours affiché, « N équipes » et noms en liste et mois ;
+  filtre Type « Autre » ; lignes « Équipes » et « Rôles » en consultation.
+  Quand Match et Entraînement sont grisés, la raison est en infobulle.
+  `GET /events/teams` ajoute `invitedByRole` pour un compte sans équipe invité
+  par son rôle, afin que l'écran charge ses évènements.
 
 ## Contrat d'API
 Défini dans `libs/shared-contracts/src/lib/events.ts`, implémenté dans
@@ -272,8 +303,11 @@ de menu « Évènements » affichée dans les mêmes conditions. Consomme `apps/
 | `events.ts` / `.html` | Page conteneur (composant `Events`, en-tête `app-page` : h1 « Évènements », résumé et actions projetés, voir [`theme-club.md`](theme-club.md)) : bascule vue mois/liste, filtres (dont Statut/Effectif pour les officiels), fenêtre chargée, ouverture des dialogues, lecture des liens profonds, gestion des états (chargement, erreur, aucune équipe, aucun événement à afficher, mois vide, officiel sans diplôme effectif). |
 | `events-month.ts` / `.html` | Grille mensuelle **maison** (CSS grid, lundi → dimanche), sans bibliothèque calendrier externe (DT-022, DT-034). Semaines, état des jours, règle « +N » et comportement des cases viennent de `libs/event-calendar` (DT-052) ; le HTML et le SCSS restent dans l'écran. Les cases ont le rôle `gridcell`, se sélectionnent au clic, à Entrée et à Espace, se parcourent aux flèches dans le mois et n'occupent qu'un arrêt dans l'ordre de tabulation. |
 | `events-list.ts` / `.html` | Liste chronologique groupée par jour, présentationnelle. |
+| `event-participants-field.ts` | Champ unique « Équipes et rôles » d'un « Autre » (« Équipes » pour un coach), avec la case « Tous ». |
+| `event-change-notes.ts` | Fonction pure : ce que l'enregistrement d'une modification fait aux invités et aux officiels (encadré du dialogue). |
+| `event-teams.ts` | Libellés des équipes d'un évènement en liste, grille et consultation. |
 | `event-consultation-dialog.ts` / `.html` | Fenêtre **unique de consultation** d'un événement (tous rôles), en **trois onglets** (`shared/tabs/tab-bar.ts`) : **Détail** (en tête les cartes de réponse (présence, puis « Mon officiat ») via `event-detail-replies.ts`, puis date, horaires, rendez-vous, lieu, notes ; tout lecteur, onglet d'ouverture, porte la pastille « à répondre »), **Présences** (`event-attendance-tab.ts`, qui a l'onglet : coach de l'équipe, invité ou parent d'un invité ; invités et listes, sans bloc de réponse ; voir [`presences.md`](presences.md)) et **Officiels** (`event-officials-tab.ts`, matchs seulement, lecteurs des officiels : bannières, besoin et compteurs, affectation, verrouillage ; règles de [`officiels.md`](officiels.md) ; pastille réservée à l'`officiel-admin` quand le volet est à valider). L'en-tête (type, équipe, privé ; « Verrouillé » et « À valider » seulement pour un lecteur des officiels) est commun. « Modifier » et « Supprimer » restent sur tous les onglets ; « Verrouiller la liste », « Déverrouiller » et « Modifier le besoin » ne s'affichent que sous Officiels. Pour un match au besoin validé vide (0 arbitre, 0 scoreur), l'onglet Officiels n'existe que pour l'`officiel-admin`. Une réponse donnée dans Détail met à jour badges et pastilles, l'onglet déjà ouvert (`sync`) et la liste à la fermeture (`changed`) ; les refus s'affichent en bandeau en tête de Détail et la fenêtre relit l'évènement. Un clic de notification ouvre Détail. |
-| `event-dialog.ts` / `.html` | Dialogue création/édition (`EventInput`), formulaire réactif, validateurs alignés sur `checkEventTimes`/`validLocalDateTime`, ouvert depuis la consultation (« Modifier ») ou directement à la création. Le panneau « Officiels » de la **création** d'un match n'est proposé qu'à l'`officiel-admin` (le match naît validé) ; les autres rôles n'y voient pas de panneau. Le besoin n'est jamais modifiable depuis ce dialogue en édition. La case à cocher « Évènement privé » (`isPrivate`, décochée par défaut) se place entre le titre et les dates : un événement privé n'apparaît pas sur le site public. Un panneau « Présences » règle « Inviter N jours avant le début » (1 à 365, 7 par défaut, ou case « Envoyer les convocations maintenant » = délai 0, absente pour une série) et, pour un coach de l'équipe, les invités (toute l'équipe ou sélection) ; quand un évènement lancé change de date, d'heure ou de lieu et porte déjà des états, une confirmation propose « Garder les réponses » ou « Remettre à zéro » (`attendance-reset-choice.ts`). |
+| `event-dialog.ts` / `.html` | Dialogue création/édition (`EventInput`), formulaire réactif, validateurs alignés sur `checkEventTimes`/`validLocalDateTime`, ouvert depuis la consultation (« Modifier ») ou directement à la création. Le panneau « Officiels » de la **création** d'un match n'est proposé qu'à l'`officiel-admin` (le match naît validé) ; les autres rôles n'y voient pas de panneau. Le besoin n'est jamais modifiable depuis ce dialogue en édition. La case à cocher « Évènement privé » (`isPrivate`, décochée par défaut) se place entre le titre et les dates : un événement privé n'apparaît pas sur le site public. Un panneau « Présences » règle « Inviter N jours avant le début » (1 à 365, 7 par défaut, ou case « Envoyer les convocations maintenant » = délai 0, absente pour une série) et, pour un coach de l'équipe, les invités (toute l'équipe ou sélection) ; quand un évènement lancé change de date, d'heure ou de lieu et porte déjà des états, une confirmation propose « Garder les réponses » ou « Remettre à zéro » (`attendance-reset-choice.ts`). Pour un « Autre », le champ « Équipe » laisse place à `event-participants-field.ts`, les joueurs de la sélection sont groupés par équipe et un encadré (`event-change-notes.ts`) annonce les effets d'une modification sur les invités. |
 | `event-repeat-fields.ts` | Bloc « Répéter chaque semaine » du dialogue de création, juste au-dessus des notes : jours (boutons L M M J V S D, lundi d'abord), « Jusqu'au » (obligatoire) et compteur en direct calculé avec le même `seriesDates` que l'API. |
 | `event-delete-confirmation.ts` | Données de la confirmation de suppression (`eventDeleteConfirmation`) passées au dialogue partagé `ConfirmDialog` ([DT-047](../decisions/decisions-techniques.md)) : carte de l'événement, `DELETE` exécuté par le dialogue, `EVENT_NOT_FOUND` traité comme un succès, `MATCH_LOCKED` expliqué (déverrouiller la liste des officiels), message générique sinon. Accessible depuis la consultation ou le dialogue d'édition, par la ligne « Supprimer » du menu « Autres actions ». Pour une séance de série, le dialogue propose le choix de portée (voir « Comportements clés ») ; en « Cette séance et les suivantes », `EVENT_NOT_FOUND` affiche un message invitant à recharger, car les suivantes existent peut-être encore. |
 | `events-filters-dialog.ts` / `.html` | Dialogue de filtres ouvert par le bouton ⋮ : plein écran avec **Équipe**/**Type**/**Statut**/**Effectif** en compact ; sur desktop, réservé à un `officiel`/`officiel-admin` (ou à un compte qui répond à des présences, pour **Statut**) et réduit à **Statut**/**Effectif** (équipe et type restent en chips inline) — voir [`officiels.md`](officiels.md). Application en direct. |
@@ -570,7 +604,7 @@ de menu « Évènements » affichée dans les mêmes conditions. Consomme `apps/
 - Décisions fonctionnelles : [DF-003](../decisions/decisions-fonctionnelles.md#df-003-mvp-élargi-à-la-gestion-sportive-officiels--entité-matchs)
   (entité Matchs = événements de type `match`), [DF-007](../decisions/decisions-fonctionnelles.md#df-007-officiels--éligibilité-par-diplôme-réponse-sur-un-poste-verrouillage-par-ladmin)
   (officiels, détail dans [`officiels.md`](officiels.md)), [DF-010](../decisions/decisions-fonctionnelles.md#df-010-évènements--volets-validés-par-leur-rôle-propriétaire-volet-officiels)
-  (volets validés par leur rôle propriétaire), [DF-022](../decisions/decisions-fonctionnelles.md#df-022-présences-aux-entraînements-et-aux-matchs)
+  (volets validés par leur rôle propriétaire), [DF-022](../decisions/decisions-fonctionnelles.md#df-022-présences-aux-évènements)
   (présences, voir [`presences.md`](presences.md)), [DF-008](../decisions/decisions-fonctionnelles.md#df-008-notifications-push-activées-à-la-connexion)
   (push, contenu sans titre libre), [DF-013](../decisions/decisions-fonctionnelles.md#df-013-pas-daccueil--atterrissage-sur-évènements)
   (événements ouverts à tout rôle, atterrissage sur `/evenements`),
@@ -633,4 +667,4 @@ de menu « Évènements » affichée dans les mêmes conditions. Consomme `apps/
   [`presences.md`](presences.md) (convocations, réponses, taux).
 
 ## Dernière mise à jour
-2026-12-16
+2026-12-27

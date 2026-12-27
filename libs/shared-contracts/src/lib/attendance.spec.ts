@@ -124,9 +124,12 @@ describe('parseurs', () => {
     ).toEqual({ mode: 'selection', inviteeIds: ['a', 'b'] });
     expect(parseInviteesRequest({ mode: 'selection' })).toBeNull();
     expect(parseInviteesRequest({ mode: 'other' })).toBeNull();
-    const many = Array.from({ length: 201 }, (_, i) => `u${i}`);
+    const ids = (length: number) => Array.from({ length }, (_, i) => `u${i}`);
     expect(
-      parseInviteesRequest({ mode: 'selection', inviteeIds: many }),
+      parseInviteesRequest({ mode: 'selection', inviteeIds: ids(500) }),
+    ).not.toBeNull();
+    expect(
+      parseInviteesRequest({ mode: 'selection', inviteeIds: ids(501) }),
     ).toBeNull();
   });
 });

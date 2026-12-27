@@ -4,8 +4,10 @@ import {
   EVENT_WINDOW_MAX_DAYS,
   EVENTS_QUERY_PARAMS,
   EVENT_TYPES,
+  INVITABLE_ROLES,
   checkEventTimes,
   eventLabel,
+  eventTeamIds,
   eventsUrl,
   isEventType,
   parseOfficialsRequirementInput,
@@ -15,13 +17,15 @@ import {
   validLocalDateTime,
   windowDays,
   type MatchEventDto,
+  type OtherEventDto,
   type TrainingEventDto,
 } from './events';
 import { REFERENTIEL_ERROR_CODES } from './referentiel';
 
 describe('EVENT_TYPES / isEventType', () => {
-  it('connaît exactement match et entrainement', () => {
-    expect(EVENT_TYPES).toEqual(['match', 'entrainement']);
+  it('connaît exactement match, entrainement et autre', () => {
+    expect(EVENT_TYPES).toEqual(['match', 'entrainement', 'autre']);
+    expect(isEventType('autre')).toBe(true);
     expect(isEventType('match')).toBe(true);
     expect(isEventType('entrainement')).toBe(true);
     expect(isEventType('tournoi')).toBe(false);
@@ -234,5 +238,54 @@ describe('windowDays', () => {
     expect(windowDays('2026-03-28', '2026-03-30')).toBe(3);
     expect(windowDays('2028-02-28', '2028-03-01')).toBe(3);
     expect(windowDays('2026-01-01', '2027-02-04')).toBe(EVENT_WINDOW_MAX_DAYS);
+  });
+});
+
+describe('évènement « Autre »', () => {
+  const other = (teamIds: string[]): OtherEventDto => ({
+    id: 'e1',
+    type: 'autre',
+    teams: teamIds.map((id) => ({ id, name: id, inviteesMode: 'team' })),
+    roles: [],
+    title: 'Photo d’équipe',
+    startsAt: '2027-01-30T10:00',
+    endsAt: '2027-01-30T12:00',
+    meetingAt: null,
+    location: null,
+    notes: null,
+    isPrivate: false,
+    seriesId: null,
+    invitation: plannedInvitation('2027-01-30T10:00'),
+    createdAt: '2027-01-01T00:00:00.000Z',
+    updatedAt: '2027-01-01T00:00:00.000Z',
+  });
+
+  it('se nomme « Autre » et s’affiche sous son titre', () => {
+    expect(typeLabel('autre')).toBe('Autre');
+    expect(eventLabel(other(['U11']), 'U11')).toBe('Photo d’équipe');
+  });
+
+  it('eventTeamIds : zéro, une ou trois équipes', () => {
+    expect(eventTeamIds(other([]))).toEqual([]);
+    expect(eventTeamIds(other(['a']))).toEqual(['a']);
+    expect(eventTeamIds(other(['a', 'b', 'c']))).toEqual(['a', 'b', 'c']);
+  });
+
+  it('eventTeamIds : l’équipe unique d’un match ou d’un entraînement', () => {
+    for (const type of ['match', 'entrainement'] as const)
+      expect(eventTeamIds({ type, teamId: 't1' })).toEqual(['t1']);
+  });
+
+  it('n’a aucun volet à valider', () => {
+    expect(pendingFacets(other(['a']))).toEqual([]);
+  });
+
+  it('les rôles invitables sont tous les rôles sauf joueur', () => {
+    expect(INVITABLE_ROLES).toEqual([
+      'coach',
+      'officiel',
+      'officiel-admin',
+      'bureau-admin',
+    ]);
   });
 });

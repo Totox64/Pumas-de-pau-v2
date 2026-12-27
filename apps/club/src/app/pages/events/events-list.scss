@@ -175,6 +175,11 @@
     color: var(--pumas-gold);
     border-color: var(--black);
   }
+  &--autre {
+    background: var(--white);
+    color: var(--ink);
+    border-color: var(--ink);
+  }
 }
 // Status pills (officials, attendance) or type badge, grouped in a single
 // grid cell (row) or flex slot (card head): right-aligned, they stack when

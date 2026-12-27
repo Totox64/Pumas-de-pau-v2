@@ -1,6 +1,7 @@
 import {
   computeStaffing,
   eligiblePosts,
+  eventTeamIds,
   heldLevels,
   isEligible,
 } from '@pumas/shared-contracts';
@@ -16,9 +17,16 @@ import type {
   OfficialPersonDto,
   OfficialPost,
   OfficialsCounts,
+  OtherEventDto,
 } from '@pumas/shared-contracts';
 import type { OfficialResponseRow } from './official-responses';
-import { inScope, relatedTeamIds, type CallerAccess } from './scope';
+import {
+  holdsRole,
+  inScope,
+  managesWholeOtherEvent,
+  relatedTeamIds,
+  type CallerAccess,
+} from './scope';
 
 /**
  * **Pure** projections of access to events and officials (spec § 5, facet
@@ -45,7 +53,27 @@ export function indexOfficials(
 }
 
 export function isEditable(access: CallerAccess, event: EventDto): boolean {
-  return inScope(access.teamScope, event.teamId);
+  return event.type === 'autre'
+    ? managesWholeOtherEvent(access, event)
+    : inScope(access.teamScope, event.teamId);
+}
+
+/**
+ * Tied to an « Autre » event: coaches, plays or has a child playing in one of
+ * its teams, or holds (or a player child holds) an invited role.
+ */
+function concernedByOther(access: CallerAccess, event: OtherEventDto): boolean {
+  const related = relatedTeamIds(access);
+  return (
+    eventTeamIds(event).some(
+      (id) => access.coachedTeamIds.has(id) || related.has(id),
+    ) ||
+    event.roles.some(
+      (role) =>
+        holdsRole(access, role) ||
+        access.children.some((child) => child.invitableRoles?.includes(role)),
+    )
+  );
 }
 
 export function callerEligiblePosts(
@@ -79,6 +107,7 @@ export function seesOfficials(
 /**
  * Editable, or sees the officials, or the team is one the caller plays in or
  * one of their player children plays in (read-only, private events included).
+ * An « Autre » event: editable, or concerned by it (`concernedByOther`).
  */
 export function canSee(
   access: CallerAccess,
@@ -88,7 +117,9 @@ export function canSee(
   return (
     isEditable(access, event) ||
     seesOfficials(access, event, myResponse) ||
-    relatedTeamIds(access).has(event.teamId)
+    (event.type === 'autre'
+      ? concernedByOther(access, event)
+      : relatedTeamIds(access).has(event.teamId))
   );
 }
 
