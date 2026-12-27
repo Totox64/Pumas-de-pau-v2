@@ -99,6 +99,7 @@ import {
   relatedTeamIds,
   resolveAccess,
   type CallerAccess,
+  holdsRole,
 } from '../evenements/scope';
 import {
   EffectiveDiplomas,
@@ -163,6 +164,26 @@ async function loadOfficials(
 /** An officiel / officiel-admin account sees every club team (names are not personal data). */
 function seesAllTeams(access: CallerAccess): boolean {
   return access.officialsAdmin || access.official !== null;
+}
+
+/** A role of the caller, or of a child they answer for, invites to an event. */
+async function invitedByRole(
+  db: D1Database,
+  access: CallerAccess,
+): Promise<boolean> {
+  const roles = INVITABLE_ROLES.filter(
+    (role) =>
+      holdsRole(access, role) ||
+      access.children.some((child) => child.invitableRoles?.includes(role)),
+  );
+  if (roles.length === 0) return false;
+  const row = await db
+    .prepare(
+      `SELECT 1 FROM event_roles WHERE role IN (${roles.map(() => '?').join(', ')}) LIMIT 1`,
+    )
+    .bind(...roles)
+    .first();
+  return row !== null;
 }
 
 const NOT_A_MATCH_MESSAGE = 'Seul un match porte des officiels.';
@@ -779,6 +800,8 @@ export const eventsRoute = new Hono<AppEnv>()
         editable: inScope(access.teamScope, t.id),
         coached: access.coachedTeamIds.has(t.id),
       }));
+    if (teams.length === 0 && (await invitedByRole(c.env.DB, access)))
+      return c.json({ teams, invitedByRole: true }, 200);
     return c.json({ teams }, 200);
   })
   .get('/events', signedIn, async (c) => {

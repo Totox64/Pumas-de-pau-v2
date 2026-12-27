@@ -21,7 +21,7 @@ import { OfficialStatus } from '../../shared/officials/official-status';
 import { AttendanceStatus } from '../../shared/attendance/attendance-status';
 import { badgeQualifiers, readerStatuses } from './reader-statuses';
 import { groupByDay, typeLabelShort } from './calendar';
-import { eventTeamNames } from './event-teams';
+import { eventTeamColumn, eventTeamNames, otherTeamsLine } from './event-teams';
 
 /**
  * Chronological list grouped by day (design screens 02 / 05), headed by the
@@ -49,7 +49,8 @@ export class EventsList {
   );
   protected readonly typeLabel = typeLabel;
   protected readonly typeLabelShort = typeLabelShort;
-  protected readonly eventTeamNames = eventTeamNames;
+  protected readonly eventTeamColumn = eventTeamColumn;
+  protected readonly otherTeamsLine = otherTeamsLine;
   protected readonly timeOf = timeOf;
   protected readonly formatDayLong = formatDayLong;
   protected readonly formatDayShort = formatDayShort;

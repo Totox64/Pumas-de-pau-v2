@@ -208,8 +208,12 @@ export class Events {
       ? this.filtersActive()
       : this.filterStatus() !== null || this.filterStaffing() !== null,
   );
+  /** Without any team, a role can still invite the reader to events. */
+  private readonly invitedByRole = signal(false);
+  /** Nothing to load: no team, and no role invites the reader. */
   protected readonly noTeams = computed(
-    () => this.teamsLoaded() && this.teams().length === 0,
+    () =>
+      this.teamsLoaded() && this.teams().length === 0 && !this.invitedByRole(),
   );
   protected readonly teamName = (id: string): string =>
     this.teams().find((t) => t.id === id)?.name ?? id;
@@ -357,9 +361,10 @@ export class Events {
   );
 
   constructor() {
-    this.eventsApi.listTeams().subscribe({
-      next: (teams) => {
-        this.teams.set(teams);
+    this.eventsApi.teamScope().subscribe({
+      next: ({ teams, invitedByRole }) => {
+        this.teams.set([...teams]);
+        this.invitedByRole.set(invitedByRole ?? false);
         this.teamsLoaded.set(true);
       },
       error: () => {
@@ -379,7 +384,8 @@ export class Events {
     // Reload on every window change (view, period, month) once the scope is known and non-empty.
     effect(() => {
       const w = this.window();
-      const ready = this.teamsLoaded() && this.teams().length > 0;
+      const ready =
+        this.teamsLoaded() && (this.teams().length > 0 || this.invitedByRole());
       untracked(() => {
         if (ready) this.load(w);
       });

@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   Component,
   computed,
@@ -16,6 +17,7 @@ import {
 import {
   attendanceStatus,
   eventLabel,
+  typeLabel,
   type EventDto,
   type EventListItemDto,
   WEEKDAYS_LONG,
@@ -39,7 +41,7 @@ import type {
 import { OfficialStatus } from '../../shared/officials/official-status';
 import { AttendanceStatus } from '../../shared/attendance/attendance-status';
 import { typeLabelShort } from './calendar';
-import { eventTeamNames } from './event-teams';
+import { eventTeamNames, otherTeamsLine } from './event-teams';
 import { badgeQualifiers, readerStatuses } from './reader-statuses';
 
 /** Dots shown for a day in compact mode and the number of events without a dot. */
@@ -57,6 +59,7 @@ const NO_DOTS: DayDots = { shown: [], more: 0 };
 @Component({
   selector: 'app-events-month',
   imports: [
+    NgTemplateOutlet,
     MatIconButton,
     MatIconModule,
     MonthDayCell,
@@ -82,6 +85,8 @@ export class EventsMonth {
   protected readonly weekdaysShort = WEEKDAYS_SHORT;
   protected readonly timeOf = timeOf;
   protected readonly typeLabelShort = typeLabelShort;
+  protected readonly typeLabel = typeLabel;
+  protected readonly otherTeamsLine = otherTeamsLine;
   protected readonly formatDayLong = formatDayLong;
 
   /**

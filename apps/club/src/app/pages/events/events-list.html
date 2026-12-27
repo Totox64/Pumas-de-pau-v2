@@ -89,10 +89,11 @@
             [summary]="i.attendance"
             [qualifier]="q.attendance"
           />
-          @if (!hasStatus(i)) {
+          @if (!hasStatus(i) || i.event.type === 'autre') {
           <span
             class="list__badge"
             [class.list__badge--match]="i.event.type === 'match'"
+            [class.list__badge--autre]="i.event.type === 'autre'"
             >{{ typeLabelShort(i.event.type) }}</span
           >
           }
@@ -101,6 +102,8 @@
       <div class="list__label">{{ label(i.event) }}</div>
       @if (details(i.event)) {
       <div class="list__details">{{ details(i.event) }}</div>
+      } @if (otherTeamsLine(i.event); as teams) {
+      <div class="list__details" data-testid="team-names">{{ teams }}</div>
       } @if (officialsLine(i)) {
       <div class="list__officials">Officiels : {{ officialsLine(i) }}</div>
       }
@@ -151,11 +154,17 @@
           }</span
         >@if (details(i.event)) {
         <span class="list__details">{{ details(i.event) }}</span> }@if
-        (officialsLine(i)) {
+        (otherTeamsLine(i.event, 2); as teams) {
+        <span class="list__details" data-testid="team-names">{{ teams }}</span>
+        }@if (officialsLine(i)) {
         <span class="list__officials">Officiels : {{ officialsLine(i) }}</span>
         }</span
       >
-      <span class="list__team">{{ eventTeamNames(i.event, teamName()) }}</span>
+      @if (eventTeamColumn(i.event, teamName()); as team) {
+      <span class="list__team">{{ team }}</span>
+      } @else {
+      <span></span>
+      }
       <span class="list__statuses" data-testid="statuses">
         @let q = qualifiers(i); @if (statusOf(i) && i.officials; as o) {
         <app-official-status
@@ -169,10 +178,11 @@
           [summary]="i.attendance"
           [qualifier]="q.attendance"
         />
-        @if (!hasStatus(i)) {
+        @if (!hasStatus(i) || i.event.type === 'autre') {
         <span
           class="list__badge"
           [class.list__badge--match]="i.event.type === 'match'"
+          [class.list__badge--autre]="i.event.type === 'autre'"
           >{{ typeLabel(i.event.type) }}</span
         >
         }

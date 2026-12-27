@@ -276,6 +276,16 @@ export type EventTeamDto = TeamDto & {
   readonly coached: boolean;
 };
 
+/** Body of `GET /events/teams`. */
+export interface EventTeamsResponse {
+  readonly teams: readonly EventTeamDto[];
+  /**
+   * Set only for a caller without any team whom a role invites to an « Autre »
+   * event: they still have events to read.
+   */
+  readonly invitedByRole?: true;
+}
+
 /** Row of `GET /events`: the event, what the caller can do with it, and the officials summary (matches only). */
 export interface EventListItemDto {
   readonly event: EventDto;
