@@ -29,6 +29,11 @@ direct.
 - **Conformité aux décisions** : le code respecte
   `docs/decisions/decisions-techniques.md` et `decisions-fonctionnelles.md`
   (une contradiction avec une décision actée est **bloquante**).
+- **UI** : aucun caractère employé comme icône (DT-030), ni phrase d'aide ni
+  slogan (DF-027). Exception au périmètre : ce point porte sur **tout le gabarit
+  modifié**, lignes hors diff comprises. Ne sont pas des findings : une phrase
+  d'aide que la session annonce comme exigée par la spec, une phrase voulue par
+  une décision, un message d'erreur, la raison d'une action bloquée.
 
 ## Règles
 - Tu **ne modifies jamais** le code. Tu décris le problème et proposes une piste.
