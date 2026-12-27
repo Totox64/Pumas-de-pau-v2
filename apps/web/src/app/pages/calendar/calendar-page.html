@@ -61,12 +61,12 @@
     <div class="calendar__main">
       @switch (banner()) { @case ('month') {
       <p class="calendar__banner" role="status">
-        Aucun événement public en {{ monthPhrase() }}.
+        Aucun évènement public en {{ monthPhrase() }}.
       </p>
       } @case ('team') {
       <div class="calendar__banner calendar__banner--action" role="status">
         <p class="calendar__banner-text">
-          Aucun événement pour {{ team() }} en {{ monthPhrase() }}.
+          Aucun évènement pour {{ team() }} en {{ monthPhrase() }}.
         </p>
         <button
           type="button"
