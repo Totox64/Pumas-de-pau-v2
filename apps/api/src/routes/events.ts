@@ -5,6 +5,7 @@ import {
   EVENT_ERROR_CODES,
   EVENT_TEXT_MAX,
   EVENT_WINDOW_MAX_DAYS,
+  INVITABLE_ROLES,
   INVITE_LEAD_DAYS,
   validSeriesLeadDays,
   OFFICIAL_POSTS,
@@ -26,12 +27,15 @@ import {
 import type {
   AttendanceStatus,
   EventDto,
+  EventInput,
   EventListItemDto,
   EventTeamDto,
   EventsQuery,
+  InvitableRole,
   InviteesRequest,
   MatchEventDto,
   OfficialsRequirement,
+  OtherEventInput,
   SeriesOccurrence,
   TeamDto,
   TeamEventDto,
@@ -233,7 +237,7 @@ function hasEditableScope(access: CallerAccess): boolean {
 }
 
 /** The invitees part of a body; `null` without `inviteesMode` (kept as is). */
-function inviteesRequest(input: TeamEventInput): InviteesRequest | null {
+function inviteesRequest(input: EventInput): InviteesRequest | null {
   if (input.inviteesMode === undefined) return null;
   return {
     mode: input.inviteesMode,
@@ -302,6 +306,65 @@ async function currentInviteeIds(
     ),
   );
   return invitees.filter((id) => players.has(id));
+}
+
+/** The invitees of an « Autre » selection are players of its teams. */
+async function arePlayersOf(
+  db: D1Database,
+  teamIds: readonly string[],
+  userIds: readonly string[],
+): Promise<boolean> {
+  if (userIds.length === 0) return true;
+  const repository = new AttendanceRepository(db);
+  const teams = await Promise.all(
+    teamIds.map((id) => repository.teamPlayers(id)),
+  );
+  const players = new Set(teams.flat().map((p) => p.userId));
+  return userIds.every((id) => players.has(id));
+}
+
+/**
+ * Creation of an « Autre » event: the board invites any team and any role, a
+ * coach only the teams they coach. Whoever may create it chooses its invitees.
+ */
+async function createOtherEvent(
+  c: Context<AppEnv>,
+  access: CallerAccess,
+  input: OtherEventInput,
+): Promise<Response> {
+  if (input.roles.length > 0 && access.teamScope !== 'all')
+    return error(
+      c,
+      403,
+      AUTH_ERROR_CODES.FORBIDDEN,
+      'Seul le bureau invite des rôles.',
+    );
+  if (!input.teamIds.every((id) => inScope(access.teamScope, id)))
+    return error(
+      c,
+      403,
+      EVENT_ERROR_CODES.TEAM_FORBIDDEN,
+      'Équipe hors de votre périmètre.',
+    );
+  const teams = await new TeamRepository(c.env.DB).list();
+  if (!input.teamIds.every((id) => teams.some((t) => t.id === id)))
+    return error(c, 404, EVENT_ERROR_CODES.NOT_FOUND, 'Équipe introuvable.');
+  const invitees = inviteesRequest(input);
+  if (
+    invitees &&
+    !(await arePlayersOf(c.env.DB, input.teamIds, invitees.inviteeIds))
+  )
+    return invalidInvitees(c);
+  const event = await new EventRepository(c.env.DB).create(input, null, {
+    leadDays: input.inviteLeadDays ?? INVITE_LEAD_DAYS.default,
+    mode: invitees?.mode ?? 'team',
+    inviteeIds: invitees?.inviteeIds ?? [],
+  });
+  runInBackground(
+    c,
+    settleAttendance(c.env, access.userId, { eventIds: [event.id] }),
+  );
+  return c.json({ event }, 201);
 }
 
 /** Events a route wrote: these ids, or the sessions of a series from a date on. */
@@ -433,30 +496,61 @@ function optionalText(value: unknown, max: number): string | null | undefined {
   return t.length <= max ? t : undefined;
 }
 
+/** Non-empty strings without duplicates; `null` when it is not such a list. */
+function uniqueIds(value: unknown): string[] | null {
+  return Array.isArray(value) &&
+    value.every((id) => typeof id === 'string' && id !== '')
+    ? [...new Set(value as string[])]
+    : null;
+}
+
+/** Invited roles without duplicates; `null` when one cannot be invited. */
+function invitedRoles(value: unknown): InvitableRole[] | null {
+  const roles = uniqueIds(value);
+  return roles?.every((r) => (INVITABLE_ROLES as readonly string[]).includes(r))
+    ? (roles as InvitableRole[])
+    : null;
+}
+
+/** The message of a refused body: the two rules of « Autre » are named. */
+function inputRefusal(body: unknown): string {
+  const b = (typeof body === 'object' && body !== null ? body : {}) as Record<
+    string,
+    unknown
+  >;
+  if (b['type'] !== 'autre') return 'Champs invalides.';
+  if (
+    uniqueIds(b['teamIds'])?.length === 0 &&
+    uniqueIds(b['roles'])?.length === 0
+  )
+    return 'Choisissez au moins une équipe ou un rôle.';
+  const title = b['title'];
+  return typeof title === 'string' && title.trim() !== ''
+    ? 'Champs invalides.'
+    : 'Le titre est obligatoire.';
+}
+
 /**
  * Validates a full `EventInput` (format + time rules); `null` when invalid.
- * `officials` is only accepted on a match and when `allowOfficials` (creation);
- * on update the requirement goes through `/officiels/besoin`.
+ * A match or a training names one team; « Autre » names teams and roles (at
+ * least one) and needs a title. `officials` is only accepted on a match and
+ * when `allowOfficials` (creation); on update the requirement goes through
+ * `/officiels/besoin`.
  */
 function parseInput(
   body: unknown,
   options: { allowOfficials: boolean },
-): TeamEventInput | null {
+): EventInput | null {
   if (typeof body !== 'object' || body === null) return null;
   const b = body as Record<string, unknown>;
-  const teamId =
-    typeof b['teamId'] === 'string' && b['teamId'].length > 0
-      ? b['teamId']
-      : null;
-  const type =
-    isEventType(b['type']) && b['type'] !== 'autre' ? b['type'] : null;
+  const type = isEventType(b['type']) ? b['type'] : null;
   const startsAt = validLocalDateTime(b['startsAt']);
   const endsAt = validLocalDateTime(b['endsAt']);
   const meetingAt =
     b['meetingAt'] === null || b['meetingAt'] === undefined
       ? null
       : validLocalDateTime(b['meetingAt']);
-  if (!teamId || !type || !startsAt || !endsAt) return null;
+  if (!type || !startsAt || !endsAt) return null;
   if (
     b['meetingAt'] !== null &&
     b['meetingAt'] !== undefined &&
@@ -473,9 +567,7 @@ function parseInput(
   if (isPrivate !== undefined && typeof isPrivate !== 'boolean') return null;
   const invitation = parseInvitationInput(body);
   if (!invitation) return null;
-  const base = {
-    teamId,
-    title,
+  const common = {
     startsAt,
     endsAt,
     meetingAt,
@@ -487,6 +579,19 @@ function parseInput(
     inviteeIds: invitation.inviteeIds,
     responses: invitation.responses,
   };
+  if (type === 'autre') {
+    const teamIds = uniqueIds(b['teamIds']);
+    const roles = invitedRoles(b['roles']);
+    if (!teamIds || !roles || teamIds.length + roles.length === 0) return null;
+    if (title === null || b['officials'] !== undefined) return null;
+    return { ...common, type, title, teamIds, roles };
+  }
+  const teamId =
+    typeof b['teamId'] === 'string' && b['teamId'].length > 0
+      ? b['teamId']
+      : null;
+  if (!teamId) return null;
+  const base = { ...common, teamId, title };
   if (type === 'match') {
     if (b['officials'] === undefined) return { ...base, type: 'match' };
     if (!options.allowOfficials) return null;
@@ -875,15 +980,17 @@ export const eventsRoute = new Hono<AppEnv>()
     return c.json(item, 200);
   })
   .post('/events', signedIn, async (c) => {
-    const input = parseInput(await readJson(c), { allowOfficials: true });
+    const body = await readJson(c);
+    const input = parseInput(body, { allowOfficials: true });
     if (!input)
       return error(
         c,
         400,
         EVENT_ERROR_CODES.VALIDATION_ERROR,
-        'Champs invalides.',
+        inputRefusal(body),
       );
     const { access } = await resolveRequest(c);
+    if (input.type === 'autre') return createOtherEvent(c, access, input);
     if (!inScope(access.teamScope, input.teamId))
       return error(
         c,
@@ -1142,7 +1249,8 @@ export const eventsRoute = new Hono<AppEnv>()
       );
     }
     const input = parseInput(await readJson(c), { allowOfficials: false });
-    if (!input)
+    // Nor can an event be turned into « Autre » by this route yet.
+    if (!input || input.type === 'autre')
       return error(
         c,
         400,

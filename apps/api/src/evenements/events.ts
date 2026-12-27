@@ -1,5 +1,6 @@
 import {
   EMPTY_REQUIREMENT,
+  INVITABLE_ROLES,
   addDays,
   dayOffset,
   eventLabel,
@@ -8,13 +9,17 @@ import {
 import type {
   PublicEventDto,
   EventDto,
+  EventInput,
   EventSeriesDto,
   EventType,
   EventsQuery,
   FollowingSessionsDto,
+  InvitableRole,
   InviteesMode,
   MatchEventDto,
   OfficialsRequirement,
+  OtherEventDto,
+  OtherEventTeamDto,
   SeriesOccurrence,
   TeamEventInput,
   TrainingEventDto,
@@ -44,7 +49,8 @@ export type TeamScope = 'all' | ReadonlySet<string>;
 
 interface EventRow {
   id: string;
-  team_id: string;
+  /** `null` exactly for an « Autre » event. */
+  team_id: string | null;
   type: string;
   title: string | null;
   starts_at: string;
@@ -129,17 +135,47 @@ const WRITE_MATCH_OFFICIALS_REQUIREMENT =
 export type ValidateOfficialsOutcome =
   'first' | 'updated' | 'locked' | 'missing';
 
-/** A match without a satellite row reads as 0 x 0, unlocked, pending. */
+/** Teams and invited roles of an « Autre » event. */
+export interface OtherEventLinks {
+  readonly teams: readonly OtherEventTeamDto[];
+  readonly roles: readonly InvitableRole[];
+}
+
+const NO_LINKS: OtherEventLinks = { teams: [], roles: [] };
+
+/** The teams and roles of several events, one statement each (ids as one JSON parameter). */
+const SELECT_EVENT_TEAMS =
+  'SELECT et.event_id, et.team_id, et.invitees_mode, t.name FROM event_teams et JOIN teams t ON t.id = et.team_id WHERE et.event_id IN (SELECT value FROM json_each(?))';
+const SELECT_EVENT_ROLES =
+  'SELECT event_id, role FROM event_roles WHERE event_id IN (SELECT value FROM json_each(?))';
+
+const INSERT_EVENT_TEAMS =
+  'INSERT INTO event_teams (event_id, team_id, invitees_mode) SELECT ?, value, ? FROM json_each(?)';
+const INSERT_EVENT_ROLES =
+  'INSERT INTO event_roles (event_id, role) SELECT ?, value FROM json_each(?)';
+/** The selected players of an « Autre » event. */
+const INSERT_PLAYER_INVITEES =
+  'INSERT INTO event_invitees (event_id, user_id, as_player) SELECT ?, value, 1 FROM json_each(?)';
+
+const byTeamName = new Intl.Collator('fr', { numeric: true });
+
+/**
+ * A match without a satellite row reads as 0 x 0, unlocked, pending. `links`
+ * only matters to an « Autre » event.
+ */
 export function toEventDto(
   row: EventRow,
   officials: MatchOfficialsRow | null,
+  links: OtherEventLinks = NO_LINKS,
 ): EventDto {
-  const mode: InviteesMode =
-    row.invitees_mode === 'selection' ? 'selection' : 'team';
+  // An « Autre » event carries a mode per team: `selection` as soon as one is.
+  const selection =
+    row.type === 'autre'
+      ? links.teams.some((team) => team.inviteesMode === 'selection')
+      : row.invitees_mode === 'selection';
+  const mode: InviteesMode = selection ? 'selection' : 'team';
   const base = {
     id: row.id,
-    teamId: row.team_id,
-    title: row.title,
     startsAt: row.starts_at,
     endsAt: row.ends_at,
     meetingAt: row.meeting_at,
@@ -159,9 +195,22 @@ export function toEventDto(
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
+  if (row.type === 'autre') {
+    const other: OtherEventDto = {
+      ...base,
+      type: 'autre',
+      title: row.title ?? '',
+      teams: links.teams,
+      roles: links.roles,
+    };
+    return other;
+  }
+  // The schema gives every match and training a team.
+  const team = { teamId: row.team_id as string, title: row.title };
   if (row.type === 'match') {
     const match: MatchEventDto = {
       ...base,
+      ...team,
       type: 'match',
       officials: officials ? toRequirement(officials) : EMPTY_REQUIREMENT,
       locked: officials?.locked_at != null,
@@ -170,7 +219,11 @@ export function toEventDto(
     };
     return match;
   }
-  const training: TrainingEventDto = { ...base, type: 'entrainement' };
+  const training: TrainingEventDto = {
+    ...base,
+    ...team,
+    type: 'entrainement',
+  };
   return training;
 }
 
@@ -222,7 +275,7 @@ WHERE event_id = ?
 
 /** The type stored in `events.type`. */
 function eventTypeOf(type: string): EventType {
-  return type === 'match' ? 'match' : 'entrainement';
+  return type === 'match' || type === 'autre' ? type : 'entrainement';
 }
 
 /** SQLite date modifier moving a date by `days`. */
@@ -326,13 +379,14 @@ export class EventRepository {
   }
 
   async create(
-    input: TeamEventInput,
+    input: EventInput,
     seed: MatchOfficialsSeed | null,
     invitation: InvitationSeed,
   ): Promise<EventDto> {
     if (input.type === 'match' && !seed)
       throw new Error('A match needs an officials seed');
     const id = crypto.randomUUID();
+    const other = input.type === 'autre';
     const statements = [
       this.db
         .prepare(
@@ -340,7 +394,7 @@ export class EventRepository {
         )
         .bind(
           id,
-          input.teamId,
+          other ? null : input.teamId,
           input.type,
           input.title,
           input.startsAt,
@@ -351,13 +405,22 @@ export class EventRepository {
           (input.isPrivate ?? false) ? 1 : 0,
           invitation.leadDays,
           inviteAt(input.startsAt, invitation.leadDays),
-          invitation.mode,
+          other ? 'team' : invitation.mode,
         ),
     ];
+    if (other)
+      statements.push(
+        this.db
+          .prepare(INSERT_EVENT_TEAMS)
+          .bind(id, invitation.mode, JSON.stringify(input.teamIds)),
+        this.db
+          .prepare(INSERT_EVENT_ROLES)
+          .bind(id, JSON.stringify(input.roles)),
+      );
     if (invitation.mode === 'selection' && invitation.inviteeIds.length > 0)
       statements.push(
         this.db
-          .prepare(INSERT_EVENT_INVITEES)
+          .prepare(other ? INSERT_PLAYER_INVITEES : INSERT_EVENT_INVITEES)
           .bind(id, JSON.stringify(invitation.inviteeIds)),
       );
     if (input.type === 'match' && seed)
@@ -571,6 +634,46 @@ export class EventRepository {
     return meta.changes;
   }
 
+  /** Teams and roles of the « Autre » events among `rows`; no read without one. */
+  private async linksOf(
+    rows: readonly EventRow[],
+  ): Promise<ReadonlyMap<string, OtherEventLinks>> {
+    const ids = rows.filter((r) => r.type === 'autre').map((r) => r.id);
+    if (ids.length === 0) return new Map();
+    const [{ results: teams }, { results: roles }] = await Promise.all([
+      this.db.prepare(SELECT_EVENT_TEAMS).bind(JSON.stringify(ids)).all<{
+        event_id: string;
+        team_id: string;
+        invitees_mode: string;
+        name: string;
+      }>(),
+      this.db
+        .prepare(SELECT_EVENT_ROLES)
+        .bind(JSON.stringify(ids))
+        .all<{ event_id: string; role: string }>(),
+    ]);
+    return new Map(
+      ids.map((id) => [
+        id,
+        {
+          teams: teams
+            .filter((t) => t.event_id === id)
+            .map((t): OtherEventTeamDto => ({
+              id: t.team_id,
+              name: t.name,
+              inviteesMode:
+                t.invitees_mode === 'selection' ? 'selection' : 'team',
+            }))
+            .sort((a, b) => byTeamName.compare(a.name, b.name)),
+          // In the order of the contract, whatever the order of the rows.
+          roles: INVITABLE_ROLES.filter((role) =>
+            roles.some((r) => r.event_id === id && r.role === role),
+          ),
+        },
+      ]),
+    );
+  }
+
   async findById(id: string): Promise<EventDto | null> {
     const row = await this.db
       .prepare('SELECT * FROM events WHERE id = ?')
@@ -584,7 +687,7 @@ export class EventRepository {
             .bind(id)
             .first<MatchOfficialsRow>()
         : null;
-    return toEventDto(row, officials);
+    return toEventDto(row, officials, (await this.linksOf([row])).get(id));
   }
 
   /** Window `[from 00:00, to 23:59]`, then team / type filters. The scope is applied by the caller (`access.ts`). */
@@ -599,10 +702,13 @@ export class EventRepository {
       this.db.prepare('SELECT * FROM match_officials').all<MatchOfficialsRow>(),
     ]);
     const officialsBy = new Map(officialsRows.map((r) => [r.event_id, r]));
-    return results
+    const rows = results
       .filter((r) => !query.teamId || r.team_id === query.teamId)
-      .filter((r) => !query.type || r.type === query.type)
-      .map((r) => toEventDto(r, officialsBy.get(r.id) ?? null));
+      .filter((r) => !query.type || r.type === query.type);
+    const links = await this.linksOf(rows);
+    return rows.map((r) =>
+      toEventDto(r, officialsBy.get(r.id) ?? null, links.get(r.id)),
+    );
   }
 
   /** Public events starting in `[from, to]` (club time), sorted by start then team name. */
