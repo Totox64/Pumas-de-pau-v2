@@ -124,8 +124,8 @@ scratchpad, `url`, `root`, `file_path` = `<root>/project/compat.json`
 `project/`. Aucune vérification à l'écran, aucun screenshot.
 
 **Sans accès au canvas** : écrire la page à partir de la charte versionnée, au
-chemin « Maquette » du tableau des livrables, et la donner à l'arrêt 2 comme
-**restant à publier** dans le canvas (règle :
+chemin « Maquette » du tableau des livrables, et la donner à l'arrêt 2 et à la
+fin comme **restant à publier** dans le canvas (règle :
 [« Design et maquettes »](../../../docs/team/process.md#design-et-maquettes)).
 Ce fichier fait foi pour les révisions et pour le plan : l'étape 1 de l'import
 attend la publication, pour ne pas l'écraser avec une page plus ancienne du
@@ -133,7 +133,8 @@ canvas ; les étapes 2 et 3 s'appliquent à lui.
 
 **Arrêt 2.** Donner le lien du canvas, le nom de la page et ses réglages, puis
 demander la validation. Avant chaque révision, **relire la page depuis le
-canvas** : le stakeholder l'édite aussi.
+canvas** : le stakeholder l'édite aussi. Sans accès au canvas, donner à la place
+du lien le chemin du fichier local, et réviser ce fichier.
 
 **Importer**, une fois la maquette validée :
 
@@ -163,8 +164,8 @@ validée et de la copie locale de la maquette, avec ces règles du projet :
   décisions qui s'appliquent : code en anglais (DT-040), TDD, styles par
   tokens (DT-031), `<mat-icon>` pour toute icône (DT-030), ni phrase d'aide ni
   slogan (DF-027), décisions à créer ou éditer en place, textes UI figés. Elles
-  disent qu'une tâche qui modifie un gabarit existant en retire les phrases
-  d'aide (hors exceptions de DF-027) et les caractères employés comme icônes, et
+  disent qu'une tâche qui modifie un gabarit (au sens de DF-027) en retire les
+  phrases d'aide, hors exceptions, et les caractères employés comme icônes, et
   que la branche et le worktree sont créés à l'exécution, à partir de `main`.
 - La fin de développement n'est **pas** une `### Task` (ni brief, ni revue
   de tâche). Le plan la décrit dans une section
@@ -186,4 +187,7 @@ validée et de la copie locale de la maquette, avec ces règles du projet :
 - Un plan long dans une seule PR est acceptable.
 
 **Fin.** Donner les chemins des livrables et le lien de la page du canvas,
-puis s'arrêter : ne proposer ni mode d'exécution, ni worktree, ni commit.
+puis s'arrêter : ne proposer ni mode d'exécution, ni worktree, ni commit. Si la
+maquette n'est pas publiée, dire à la place du lien ce qui reste à faire au
+stakeholder ou à une session qui a accès au canvas : publier la page, puis
+l'importer (étape 1 de l'import).

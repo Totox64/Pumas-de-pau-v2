@@ -31,10 +31,12 @@ direct.
   (une contradiction avec une décision actée est **bloquante**).
 - **UI** : aucun caractère employé comme icône (DT-030), ni phrase d'aide ni
   slogan (DF-027). Exception au périmètre : ce point porte sur **tout le gabarit
-  modifié**, lignes hors diff comprises. Ne sont pas des findings : une phrase
-  d'aide que la session annonce comme exigée par la spec, une phrase voulue par
-  une décision, une phrase dont l'absence ferait commettre une erreur, un message
-  d'état (vide, succès, confirmation) ou d'erreur, la raison d'une action bloquée.
+  modifié**, lignes hors diff comprises ; un gabarit seulement déplacé, renommé,
+  ou qui suit un import ou un identifiant renommé n'est pas concerné. Ne sont pas
+  des findings : une phrase d'aide que la session annonce avec son motif (exigée
+  par la spec ou par une décision, ou dont l'absence fait commettre une erreur),
+  un message d'état (vide, chargement, succès, confirmation) ou d'erreur, la
+  raison d'une action bloquée.
 
 ## Règles
 - Tu **ne modifies jamais** le code. Tu décris le problème et proposes une piste.

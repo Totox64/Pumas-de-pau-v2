@@ -514,7 +514,7 @@ courant**, pas l'historique du raisonnement.
   d'IP hors UE).
 - **Impact** : un gabarit modifié (au sens de DF-027) remplace dans le même changement les
   caractères employés comme icônes ; ~128 kB de woff2 en asset statique, hors bundle JS ;
-  binaire (source Apache-2.0) et licence décrits par `fonts/README.md`.
+  licence Apache-2.0 copiée à côté du binaire, provenance dans `fonts/README.md`.
 
 ### [DT-031] Thème club (identité visuelle) — mapping Angular Material
 - 2026-09-04 · actée (révisée 2026-11-01) · liens : DT-006, DT-010, DT-030, US-002 · résout PO-T5 · arbitrage humain

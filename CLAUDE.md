@@ -90,7 +90,7 @@ Ouvrir une PR = activer l'auto-merge natif juste après `gh pr create` : voir
 - **UI** : toute icône est un `<mat-icon>`, jamais un caractère
   ([DT-030](docs/decisions/decisions-techniques.md)) ; ni slogan ni phrase d'aide,
   hors exceptions de [DF-027](docs/decisions/decisions-fonctionnelles.md) ; un
-  gabarit touché s'aligne en entier.
+  gabarit modifié, déplacement et renommage exclus, s'aligne en entier.
 - **Maquettes** : toute maquette part de la charte du canvas et s'y ajoute comme
   page ([« Design et maquettes »](docs/team/process.md#design-et-maquettes)).
 - **Routage des reviewers = sortie du script**, pas ton jugement.
