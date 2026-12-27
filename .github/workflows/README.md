@@ -73,10 +73,10 @@ sur le dernier commit, de n'importe quel compte en écriture : celle de Claude
 pour une PR du propriétaire, celle du propriétaire, demandé en review, pour une
 PR d'un autre compte ; conversations résolues ; checks
 requis verts : les 4 jobs de `ci.yml` (`Lint · Test · Build (nx affected)`,
-qui vérifie aussi les types des specs par `nx affected -t typecheck-specs`
-(DT-075),
 `CI scripts tests`, `Prettier --check`, `Terraform fmt -check`, ce dernier
 lançant aussi les tests de plan hors ligne `terraform test`)).
+Le premier de ces jobs vérifie aussi les types des specs
+(`nx affected -t typecheck-specs`, DT-075).
 L'approbation de Claude est définie par `.github/scripts/claude-verdict.sh`, lu
 sur `main`. Le YAML d'un workflow vient de la PR : `.github/CODEOWNERS` réserve
 `.github/` au propriétaire (revue des propriétaires requise), pour qu'aucune PR

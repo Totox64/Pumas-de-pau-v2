@@ -101,7 +101,7 @@ const answers = () =>
       `SELECT user_id, status FROM event_invitees WHERE event_id = 'e1' ORDER BY user_id`,
     )
     .all()
-    .map((r) => `${r.user_id}:${r.status ?? '-'}`);
+    .map((r) => `${r['user_id']}:${r['status'] ?? '-'}`);
 
 /** `user: body`, sorted. */
 const sent = () =>
@@ -110,7 +110,7 @@ const sent = () =>
     .all()
     .map(
       (r) =>
-        `${r.user_id}: ${(JSON.parse(r.payload as string) as { body: string }).body.split(' · ')[0]} ${(JSON.parse(r.payload as string) as { title: string }).title}`,
+        `${r['user_id']}: ${(JSON.parse(r['payload'] as string) as { body: string }).body.split(' · ')[0]} ${(JSON.parse(r['payload'] as string) as { title: string }).title}`,
     )
     .sort();
 

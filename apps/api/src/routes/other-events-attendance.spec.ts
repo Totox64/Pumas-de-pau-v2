@@ -112,7 +112,7 @@ const modes = () =>
       `SELECT team_id, invitees_mode FROM event_teams WHERE event_id = 'e1' ORDER BY team_id`,
     )
     .all()
-    .map((r) => `${r.team_id}:${r.invitees_mode}`);
+    .map((r) => `${r['team_id']}:${r['invitees_mode']}`);
 
 const rows = () =>
   h.db
@@ -120,7 +120,7 @@ const rows = () =>
       `SELECT user_id, as_player, status FROM event_invitees WHERE event_id = 'e1' ORDER BY user_id`,
     )
     .all()
-    .map((r) => `${r.user_id}:${r.as_player}:${r.status ?? '-'}`);
+    .map((r) => `${r['user_id']}:${r['as_player']}:${r['status'] ?? '-'}`);
 
 const sent = () =>
   h.db
@@ -128,7 +128,7 @@ const sent = () =>
     .all()
     .map(
       (r) =>
-        `${r.user_id}:${(JSON.parse(r.payload as string) as { type: string }).type}`,
+        `${r['user_id']}:${(JSON.parse(r['payload'] as string) as { type: string }).type}`,
     );
 
 describe('lire les présences d’un « Autre »', () => {
