@@ -52,7 +52,7 @@ export class CalendarGrid {
   protected dayLabel(date: string, count: number): string {
     const label = formatDayLong(date);
     if (count === 0) return label;
-    return `${label}, ${count} événement${count > 1 ? 's' : ''}`;
+    return `${label}, ${count} évènement${count > 1 ? 's' : ''}`;
   }
 
   protected eventLabel(event: PublicEventDto): string {
