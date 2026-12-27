@@ -3,7 +3,11 @@ import {
   hasRole,
   heldLevels,
 } from '@pumas/shared-contracts';
-import type { HeldLevels } from '@pumas/shared-contracts';
+import type {
+  EventDto,
+  HeldLevels,
+  TeamEventDto,
+} from '@pumas/shared-contracts';
 import type { SessionData } from '../auth/session';
 import { UserRepository } from '../auth/users';
 import type { EffectiveDiplomasLoader } from '../officials/effective-diplomas';
@@ -154,6 +158,16 @@ export async function loadPlayerChildren(
 /** The caller coaches the team (`coachedTeamIds`, empty without the `coach` role). */
 export function isTeamCoach(access: CallerAccess, teamId: string): boolean {
   return access.coachedTeamIds.has(teamId);
+}
+
+/** The event when it has a team the caller coaches; `null` otherwise. */
+export function coachedTeamEvent(
+  access: CallerAccess,
+  event: EventDto,
+): TeamEventDto | null {
+  return event.type !== 'autre' && isTeamCoach(access, event.teamId)
+    ? event
+    : null;
 }
 
 /** Teams whose events the caller may read as a player or as a parent of a player. */

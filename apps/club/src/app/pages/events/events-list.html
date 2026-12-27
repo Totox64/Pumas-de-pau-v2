@@ -155,7 +155,7 @@
         <span class="list__officials">Officiels : {{ officialsLine(i) }}</span>
         }</span
       >
-      <span class="list__team">{{ teamName()(i.event.teamId) }}</span>
+      <span class="list__team">{{ eventTeamNames(i.event, teamName()) }}</span>
       <span class="list__statuses" data-testid="statuses">
         @let q = qualifiers(i); @if (statusOf(i) && i.officials; as o) {
         <app-official-status

@@ -38,7 +38,7 @@ import { setInvitees } from '../attendance/set-invitees';
 import { isEditable } from '../evenements/access';
 import { EventRepository } from '../evenements/events';
 import {
-  isTeamCoach,
+  coachedTeamEvent,
   resolveAccess,
   type CallerAccess,
 } from '../evenements/scope';
@@ -112,8 +112,9 @@ async function respond(
   nowLocal: string,
 ): Promise<Response> {
   const { invitees, rows } = await loadInvitees(c.env.DB, event.id);
-  const teamPlayers: AttendancePersonDto[] = isTeamCoach(access, event.teamId)
-    ? await new AttendanceRepository(c.env.DB).teamPlayers(event.teamId)
+  const coached = coachedTeamEvent(access, event);
+  const teamPlayers: AttendancePersonDto[] = coached
+    ? await new AttendanceRepository(c.env.DB).teamPlayers(coached.teamId)
     : [];
   const hasStatuses =
     event.invitation.launchedAt !== null &&
@@ -188,8 +189,8 @@ export const attendanceRoute = new Hono<AppEnv>()
     const loaded = await loadVisible(c);
     if (loaded instanceof Response) return loaded;
     const { event, access } = loaded;
-    if (!isTeamCoach(access, event.teamId))
-      return forbidden(c, 'Réservé aux coachs de l’équipe.');
+    const coached = coachedTeamEvent(access, event);
+    if (!coached) return forbidden(c, 'Réservé aux coachs de l’équipe.');
     const input = parseInviteesRequest(await readJson(c));
     if (!input)
       return error(
@@ -199,10 +200,10 @@ export const attendanceRoute = new Hono<AppEnv>()
         'Invités invalides.',
       );
     const nowLocal = clubNow();
-    const [ref] = await eventRefs(c.env.DB, [event]);
+    const [ref] = await eventRefs(c.env.DB, [coached]);
     const outcome = await setInvitees(
       c.env,
-      event,
+      coached,
       ref.teamName,
       input,
       access.userId,
@@ -224,7 +225,7 @@ export const attendanceRoute = new Hono<AppEnv>()
     const loaded = await loadVisible(c);
     if (loaded instanceof Response) return loaded;
     const { event, access, invitees, rows } = loaded;
-    if (!isTeamCoach(access, event.teamId))
+    if (!coachedTeamEvent(access, event))
       return forbidden(c, 'Réservé aux coachs de l’équipe.');
     const input = parseCoachStatus(await readJson(c));
     if (!input)

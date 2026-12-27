@@ -26,7 +26,6 @@ import {
 import type {
   AttendanceStatus,
   EventDto,
-  EventInput,
   EventListItemDto,
   EventTeamDto,
   EventsQuery,
@@ -35,6 +34,8 @@ import type {
   OfficialsRequirement,
   SeriesOccurrence,
   TeamDto,
+  TeamEventDto,
+  TeamEventInput,
   TrainingEventInput,
 } from '@pumas/shared-contracts';
 import type { AppEnv, Bindings } from '../bindings';
@@ -232,7 +233,7 @@ function hasEditableScope(access: CallerAccess): boolean {
 }
 
 /** The invitees part of a body; `null` without `inviteesMode` (kept as is). */
-function inviteesRequest(input: EventInput): InviteesRequest | null {
+function inviteesRequest(input: TeamEventInput): InviteesRequest | null {
   if (input.inviteesMode === undefined) return null;
   return {
     mode: input.inviteesMode,
@@ -291,7 +292,7 @@ async function inviteeIdsOf(
  */
 async function currentInviteeIds(
   db: D1Database,
-  event: EventDto,
+  event: TeamEventDto,
 ): Promise<string[]> {
   const invitees = (await inviteeIdsOf(db, [event.id])).get(event.id) ?? [];
   if (event.invitation.frozenAt === null) return invitees;
@@ -440,14 +441,15 @@ function optionalText(value: unknown, max: number): string | null | undefined {
 function parseInput(
   body: unknown,
   options: { allowOfficials: boolean },
-): EventInput | null {
+): TeamEventInput | null {
   if (typeof body !== 'object' || body === null) return null;
   const b = body as Record<string, unknown>;
   const teamId =
     typeof b['teamId'] === 'string' && b['teamId'].length > 0
       ? b['teamId']
       : null;
-  const type = isEventType(b['type']) ? b['type'] : null;
+  const type =
+    isEventType(b['type']) && b['type'] !== 'autre' ? b['type'] : null;
   const startsAt = validLocalDateTime(b['startsAt']);
   const endsAt = validLocalDateTime(b['endsAt']);
   const meetingAt =
@@ -545,7 +547,7 @@ async function loadSeriesSession(c: Context<AppEnv>): Promise<
   | Response
   | {
       events: EventRepository;
-      session: EventDto;
+      session: TeamEventDto;
       seriesId: string;
       access: CallerAccess;
     }
@@ -553,7 +555,12 @@ async function loadSeriesSession(c: Context<AppEnv>): Promise<
   const events = new EventRepository(c.env.DB);
   const session = await events.findById(c.req.param('id') ?? '');
   const { access } = await resolveRequest(c);
-  if (!session || !inScope(access.teamScope, session.teamId))
+  // An « Autre » event is never part of a series.
+  if (
+    !session ||
+    session.type === 'autre' ||
+    !inScope(access.teamScope, session.teamId)
+  )
     return error(
       c,
       404,
@@ -577,7 +584,7 @@ async function loadSeriesSession(c: Context<AppEnv>): Promise<
  */
 function parseFollowingInput(
   body: unknown,
-  session: EventDto,
+  session: TeamEventDto,
 ): (TrainingEventInput & { readonly isPrivate: boolean }) | null {
   const input = parseInput(body, { allowOfficials: false });
   if (
@@ -1121,7 +1128,12 @@ export const eventsRoute = new Hono<AppEnv>()
     const { access } = await resolveRequest(c);
     // Missing OR out of scope → same 404, before any body parsing: never reveal
     // that another team's event exists (oracle).
-    if (!existing || !inScope(access.teamScope, existing.teamId)) {
+    // « Autre » events cannot be rewritten by this route yet.
+    if (
+      !existing ||
+      existing.type === 'autre' ||
+      !inScope(access.teamScope, existing.teamId)
+    ) {
       return error(
         c,
         404,
@@ -1202,7 +1214,7 @@ export const eventsRoute = new Hono<AppEnv>()
       notifiedAt: notifiable && scheduleMoved ? nowLocal : null,
       nowLocal,
     });
-    if (!event)
+    if (!event || event.type === 'autre')
       return error(
         c,
         404,
@@ -1260,7 +1272,12 @@ export const eventsRoute = new Hono<AppEnv>()
     const existing = await events.findById(id);
     const { access } = await resolveRequest(c);
     // Missing OR out of scope → same 404 (existence oracle, see PUT).
-    if (!existing || !inScope(access.teamScope, existing.teamId)) {
+    // Nor can they be deleted by this one yet.
+    if (
+      !existing ||
+      existing.type === 'autre' ||
+      !inScope(access.teamScope, existing.teamId)
+    ) {
       return error(
         c,
         404,

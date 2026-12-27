@@ -21,6 +21,7 @@ import { OfficialStatus } from '../../shared/officials/official-status';
 import { AttendanceStatus } from '../../shared/attendance/attendance-status';
 import { badgeQualifiers, readerStatuses } from './reader-statuses';
 import { groupByDay, typeLabelShort } from './calendar';
+import { eventTeamNames } from './event-teams';
 
 /**
  * Chronological list grouped by day (design screens 02 / 05), headed by the
@@ -48,12 +49,13 @@ export class EventsList {
   );
   protected readonly typeLabel = typeLabel;
   protected readonly typeLabelShort = typeLabelShort;
+  protected readonly eventTeamNames = eventTeamNames;
   protected readonly timeOf = timeOf;
   protected readonly formatDayLong = formatDayLong;
   protected readonly formatDayShort = formatDayShort;
 
   protected label(e: EventDto): string {
-    return eventLabel(e, this.teamName()(e.teamId));
+    return eventLabel(e, eventTeamNames(e, this.teamName()));
   }
 
   /** "Lieu · RDV 18:40", each part only if provided. */

@@ -27,6 +27,7 @@ import {
   type EventSeriesDto,
   type EventTeamDto,
   type EventType,
+  eventTeamIds,
   dateOf,
   formatDayMonthYear,
   formatMonthName,
@@ -49,6 +50,7 @@ import {
   readerStatuses,
 } from './reader-statuses';
 import { groupByDay, pastWindow, upcomingWindow } from './calendar';
+import { eventTeamNames } from './event-teams';
 import {
   EventConsultationDialog,
   type EventConsultationData,
@@ -303,7 +305,7 @@ export class Events {
     const staffing = this.filterStaffing();
     const list = this.events().filter(
       (i) =>
-        (!team || i.event.teamId === team) &&
+        (!team || eventTeamIds(i.event).includes(team)) &&
         (!type || i.event.type === type) &&
         (!status || readerStatuses(i).includes(status)) &&
         (!staffing ||
@@ -553,7 +555,7 @@ export class Events {
     const compact = this.isCompact();
     const data: EventConsultationData = {
       item,
-      teamName: this.teamName(item.event.teamId),
+      teamName: eventTeamNames(item.event, this.teamName),
     };
     this.dialog
       .open<

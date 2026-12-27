@@ -8,7 +8,6 @@ import {
 import type {
   PublicEventDto,
   EventDto,
-  EventInput,
   EventSeriesDto,
   EventType,
   EventsQuery,
@@ -17,6 +16,7 @@ import type {
   MatchEventDto,
   OfficialsRequirement,
   SeriesOccurrence,
+  TeamEventInput,
   TrainingEventDto,
   TrainingEventInput,
 } from '@pumas/shared-contracts';
@@ -326,7 +326,7 @@ export class EventRepository {
   }
 
   async create(
-    input: EventInput,
+    input: TeamEventInput,
     seed: MatchOfficialsSeed | null,
     invitation: InvitationSeed,
   ): Promise<EventDto> {
@@ -622,12 +622,12 @@ export class EventRepository {
    */
   async update(
     id: string,
-    input: EventInput,
+    input: TeamEventInput,
     proposal: OfficialsRequirement | null,
     attendance: AttendanceUpdate,
   ): Promise<EventDto | null> {
     const existing = await this.findById(id);
-    if (!existing) return null;
+    if (!existing || existing.type === 'autre') return null;
     // A session changing team or type leaves its series (DF-016).
     const seriesId =
       existing.teamId === input.teamId && existing.type === input.type

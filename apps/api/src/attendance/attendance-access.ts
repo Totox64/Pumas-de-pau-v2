@@ -7,7 +7,11 @@ import type {
   EventAttendanceSummaryDto,
   EventDto,
 } from '@pumas/shared-contracts';
-import { isTeamCoach, type CallerAccess } from '../evenements/scope';
+import {
+  coachedTeamEvent,
+  isTeamCoach,
+  type CallerAccess,
+} from '../evenements/scope';
 import { isInvited } from './invitees';
 import type { InviteeRecord } from './invitees';
 
@@ -86,7 +90,7 @@ export function seesAttendance(
   subjects: readonly AttendanceSubject[],
   nowLocal: string,
 ): boolean {
-  if (isTeamCoach(access, event.teamId)) return true;
+  if (coachedTeamEvent(access, event)) return true;
   const open =
     event.invitation.launchedAt !== null || event.startsAt <= nowLocal;
   return open && subjects.some((s) => s.invited);
@@ -169,7 +173,7 @@ export function buildAttendance(
   teamPlayers: readonly AttendancePersonDto[],
   nowLocal: string,
 ): EventAttendanceDto {
-  const coach = isTeamCoach(access, event.teamId);
+  const coach = coachedTeamEvent(access, event) !== null;
   const sorted = [...invitees].sort(
     (a, b) =>
       byName.compare(a.firstName, b.firstName) ||

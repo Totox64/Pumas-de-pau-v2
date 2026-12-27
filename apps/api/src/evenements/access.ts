@@ -45,7 +45,9 @@ export function indexOfficials(
 }
 
 export function isEditable(access: CallerAccess, event: EventDto): boolean {
-  return inScope(access.teamScope, event.teamId);
+  return event.type === 'autre'
+    ? access.teamScope === 'all'
+    : inScope(access.teamScope, event.teamId);
 }
 
 export function callerEligiblePosts(
@@ -88,7 +90,7 @@ export function canSee(
   return (
     isEditable(access, event) ||
     seesOfficials(access, event, myResponse) ||
-    relatedTeamIds(access).has(event.teamId)
+    (event.type !== 'autre' && relatedTeamIds(access).has(event.teamId))
   );
 }
 

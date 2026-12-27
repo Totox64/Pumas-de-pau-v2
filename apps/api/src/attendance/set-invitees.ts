@@ -1,4 +1,4 @@
-import type { EventDto, InviteesRequest } from '@pumas/shared-contracts';
+import type { InviteesRequest, TeamEventDto } from '@pumas/shared-contracts';
 import type { Bindings } from '../bindings';
 import { AttendanceRepository } from './attendance-repository';
 import {
@@ -22,7 +22,7 @@ import { inviteesDiff } from './invitees';
  */
 export async function setInvitees(
   env: Bindings,
-  event: EventDto,
+  event: TeamEventDto,
   teamName: string,
   request: InviteesRequest,
   actorId: string,

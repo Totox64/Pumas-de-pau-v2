@@ -1,4 +1,7 @@
-import type { AttendanceStatus, EventDto } from '@pumas/shared-contracts';
+import type {
+  AttendanceStatus,
+  EventInvitationDto,
+} from '@pumas/shared-contracts';
 
 /** One invitee of an event, as read from the repository. */
 export interface InviteeRecord {
@@ -10,7 +13,11 @@ export interface InviteeRecord {
   readonly setByCoach: boolean;
 }
 
-type InvitationState = Pick<EventDto, 'teamId' | 'invitation'>;
+/** `teamId` is absent from an « Autre » event. */
+interface InvitationState {
+  readonly teamId?: string;
+  readonly invitation: EventInvitationDto;
+}
 
 /** Live team list while in `team` mode and not frozen, else the stored rows. */
 export function isInvited(
@@ -20,7 +27,8 @@ export function isInvited(
 ): boolean {
   const live =
     event.invitation.mode === 'team' && event.invitation.frozenAt === null;
-  return live ? playedTeamIds.has(event.teamId) : hasRow;
+  if (!live) return hasRow;
+  return event.teamId !== undefined && playedTeamIds.has(event.teamId);
 }
 
 /** Who entered and who left between two lists of user ids. */

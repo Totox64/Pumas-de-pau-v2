@@ -39,6 +39,7 @@ import type {
 import { OfficialStatus } from '../../shared/officials/official-status';
 import { AttendanceStatus } from '../../shared/attendance/attendance-status';
 import { typeLabelShort } from './calendar';
+import { eventTeamNames } from './event-teams';
 import { badgeQualifiers, readerStatuses } from './reader-statuses';
 
 /** Dots shown for a day in compact mode and the number of events without a dot. */
@@ -138,7 +139,7 @@ export class EventsMonth {
   }
 
   protected label(e: EventDto): string {
-    return eventLabel(e, this.teamName()(e.teamId));
+    return eventLabel(e, eventTeamNames(e, this.teamName()));
   }
 
   protected prev(): void {

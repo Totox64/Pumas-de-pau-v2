@@ -54,6 +54,8 @@ import {
   type EventSeriesDto,
   type EventTeamDto,
   type EventType,
+  type TeamEventInput,
+  eventTeamIds,
   type FollowingSessionsDto,
   type InviteesMode,
   type OfficialsRequirement,
@@ -79,6 +81,7 @@ import { InviteesPicker } from '../../shared/attendance/invitees-picker';
 import { OfficialsNeedFields } from '../../shared/officials/officials-need-fields';
 import { requirementSummary } from '../../shared/officials/officials-display';
 import { addMinutes } from './calendar';
+import { eventTeamNames } from './event-teams';
 import { ChoiceCards, type ChoiceCard } from '../../shared/dialog/choice-cards';
 import type {
   DialogAction,
@@ -204,7 +207,7 @@ function scheduleChanged(before: Schedule, after: Schedule): boolean {
 }
 
 /** « Match U15 · désormais dimanche 29 novembre, 10:00 ». */
-function changeMeta(input: EventInput, teamName: string): string {
+function changeMeta(input: TeamEventInput, teamName: string): string {
   const day = formatDayLong(dateOf(input.startsAt));
   const lowered = day.charAt(0).toLowerCase() + day.slice(1);
   return `${typeLabel(input.type)} ${teamName} · désormais ${lowered}, ${timeOf(input.startsAt)}`;
@@ -309,7 +312,8 @@ export class EventDialog {
 
   protected readonly kicker =
     this.data.mode === 'edit' ? "Modifier l'évènement" : 'Nouvel évènement';
-  protected readonly types = EVENT_TYPES;
+  /** « Autre » needs its own fields, which this dialog does not have yet. */
+  protected readonly types = EVENT_TYPES.filter((type) => type !== 'autre');
   protected readonly typeLabel = typeLabel;
   protected readonly saving = signal(false);
   protected readonly banner = signal<{ text: string; reload?: boolean } | null>(
@@ -338,7 +342,9 @@ export class EventDialog {
 
   protected readonly form = this.fb.group({
     teamId: [
-      this.data.event?.teamId ?? this.editableTeams[0]?.id ?? '',
+      (this.data.event
+        ? eventTeamIds(this.data.event)[0]
+        : this.editableTeams[0]?.id) ?? '',
       [Validators.required],
     ],
     type: this.fb.control<EventType>(this.data.event?.type ?? 'entrainement', [
@@ -723,7 +729,7 @@ export class EventDialog {
         meetingAt: meetingAt.value,
       };
       this.form.patchValue({
-        teamId: event.teamId,
+        teamId: eventTeamIds(event)[0],
         type: event.type,
         startsAt: event.startsAt,
         endsAt: event.endsAt,
@@ -767,7 +773,7 @@ export class EventDialog {
     if (
       event &&
       event.invitation.mode === 'selection' &&
-      this.coaches(event.teamId) &&
+      this.coaches(eventTeamIds(event)[0]) &&
       (this.launchedAt === null || this.inSeries)
     ) {
       this.selectionLoaded = false;
@@ -780,7 +786,7 @@ export class EventDialog {
    * keeps the planned selection instead of receiving an empty one.
    */
   private prefillSelection(event: EventDto): void {
-    this.playersTeamId = event.teamId;
+    this.playersTeamId = eventTeamIds(event)[0];
     this.playersRequest = this.attendanceApi.get(event.id).subscribe({
       next: ({ attendance }) => {
         this.form.controls.inviteeIds.setValue(
@@ -803,7 +809,7 @@ export class EventDialog {
     )
       return;
     const event = this.data.event;
-    if (!this.selectionLoaded && event?.teamId === teamId) {
+    if (!this.selectionLoaded && event && eventTeamIds(event)[0] === teamId) {
       this.prefillSelection(event);
       return;
     }
@@ -863,7 +869,7 @@ export class EventDialog {
     return validLocalDateTime(v) ? formatDayFull(dateOf(v)) : 'Date à définir';
   }
 
-  private toInput(): EventInput {
+  private toInput(): TeamEventInput {
     const raw = this.form.getRawValue();
     const text = (v: string): string | null =>
       v.trim().length > 0 ? v.trim() : null;
@@ -968,7 +974,7 @@ export class EventDialog {
    * them anyway). "This session and the following ones" asks once for every
    * session concerned.
    */
-  private asksResponses(input: EventInput): boolean {
+  private asksResponses(input: TeamEventInput): boolean {
     const event = this.data.mode === 'edit' ? this.data.event : undefined;
     if (!event || !scheduleChanged(event, input)) return false;
     if (this.following()) return this.followingSessions()?.hasStatuses ?? false;
@@ -977,12 +983,12 @@ export class EventDialog {
       this.data.hasStatuses === true &&
       this.launchedAt !== null &&
       input.startsAt > now &&
-      input.teamId === event.teamId
+      input.teamId === eventTeamIds(event)[0]
     );
   }
 
   /** The save runs inside the choice dialog; a refusal also shows here, input kept. */
-  private askResponses(input: EventInput): void {
+  private askResponses(input: TeamEventInput): void {
     let saved: EventDto | null = null;
     const save = (responses: ResponsesChoice) =>
       this.write({ ...input, responses }).pipe(
@@ -1067,7 +1073,7 @@ export class EventDialog {
     openEventDelete(
       this.dialog,
       event,
-      this.data.teamName(event.teamId),
+      eventTeamNames(event, this.data.teamName),
       this.eventsApi,
     ).subscribe((deleted) => {
       if (deleted) this.ref.close({ kind: 'deleted' });

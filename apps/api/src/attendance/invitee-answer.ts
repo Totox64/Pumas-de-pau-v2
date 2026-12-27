@@ -99,6 +99,8 @@ export async function notifyWithdrawalOfEvent(
   event: EventDto,
   actorId: string,
 ): Promise<void> {
+  // No team, so no coach to tell.
+  if (event.type === 'autre') return;
   try {
     const [ref] = await eventRefs(env.DB, [event]);
     await notifyWithdrawal(env, ref, actorId);
