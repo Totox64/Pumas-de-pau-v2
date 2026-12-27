@@ -504,7 +504,8 @@ pas l'historique du raisonnement.
   - une phrase d'aide ou de description (sous-titre, intro de carte, hint, bandeau explicatif) n'y
     entre que si la spec ou une décision actée l'exige (ex. le remerciement de DF-019), ou si son
     absence fait commettre une erreur ;
-  - la vitrine ne porte ni slogan ni accroche ; seules disciplines citées : baseball et softball.
+  - la vitrine ne porte ni slogan ni accroche ;
+  - tout écran, club ou vitrine, ne cite que deux disciplines : le baseball et le softball.
 - **Pourquoi** : ces phrases alourdissent l'affichage ; aucun texte de marque n'est validé ; le club
   ne pratique pas d'autre discipline.
 - **Écarté** : aide en ligne systématique ; nettoyage en masse des écrans existants ; ne bloquer
