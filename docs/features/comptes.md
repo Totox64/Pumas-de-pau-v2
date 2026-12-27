@@ -34,13 +34,13 @@ Voir aussi [DF-001](../decisions/decisions-fonctionnelles.md#df-001-but-profond-
 [DT-005](../decisions/decisions-techniques.md#dt-005-authentification-maison-sur-honod1).
 
 ## Les rôles cumulables
-Cinq rôles **indépendants** ([DF-013](../decisions/decisions-fonctionnelles.md#df-013-pas-daccueil--atterrissage-sur-événements)), stockés en table de liaison `user_roles`, **sans
+Cinq rôles **indépendants** ([DF-013](../decisions/decisions-fonctionnelles.md#df-013-pas-daccueil--atterrissage-sur-évènements)), stockés en table de liaison `user_roles`, **sans
 hiérarchie** ; un compte peut n'en porter aucun (liste vide autorisée) :
 
 | Rôle | Accès |
 |------|-------|
 | `coach` | Planifie les événements de ses équipes et voit les effectifs **nominatifs** des équipes (`GET /teams/:id/effectif`, seuil du référentiel — DF-006). |
-| `officiel` | Voit et répond aux matchs où ses diplômes le rendent éligible (écran Événements — voir [`officiels.md`](officiels.md)). |
+| `officiel` | Voit et répond aux matchs où ses diplômes le rendent éligible (écran Évènements — voir [`officiels.md`](officiels.md)). |
 | `officiel-admin` | Consulte l'écran `/officiels`, y saisit les diplômes (`PUT /users/:id/diplomas`) et gère l'affectation des officiels sur les matchs ; n'a pas accès à `/comptes`. |
 | `bureau-admin` | Référentiel, page comptes, attribution des rôles. |
 | `joueur` | Évènements de ses équipes en lecture seule, réponse aux convocations, taux de présence (voir [`presences.md`](presences.md), DF-022). Porte ses **équipes jouées** ; attribuable aussi à un compte enfant sans accès. |

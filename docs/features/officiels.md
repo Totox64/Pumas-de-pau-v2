@@ -131,7 +131,7 @@ que verrouillé, posé/effacé uniquement par le verrouillage/déverrouillage.
 
 ## Le flux : besoin → visibilité → réponse → verrouillage
 1. **Proposition** : un `coach`/`bureau-admin` crée un match (écran
-   Événements) ; le serveur propose le défaut de l'équipe (0 × 0 sinon) et le
+   Évènements) ; le serveur propose le défaut de l'équipe (0 × 0 sinon) et le
    match est « à valider » (`pendingFacets`, `officialsValidatedAt = null`). Les
    `officiel-admin` (hors appelant) reçoivent « Officiels à valider » (seulement si le match est à venir), au plus
    une fois par fenêtre de 10 min.
@@ -388,7 +388,7 @@ Composants partagés (`apps/club/src/app/shared/officials/`) :
   (besoin par poste, `ControlValueAccessor`), utilisé par le dialogue
   d'événement (besoin du match) et l'écran Équipes (défaut d'équipe).
 
-Page Événements (`events.ts`) : filtres **Statut** (à un `officiel`, sur
+Page Évènements (`events.ts`) : filtres **Statut** (à un `officiel`, sur
 son propre statut) et **Effectif** (à l'`officiel-admin`, sur
 `a-valider`/`insufficient`/`complete`/`locked`/`unlocked`) sont portés par le
 dialogue de filtres derrière le bouton ⋮, desktop comme mobile (équipe et
@@ -475,7 +475,7 @@ par défaut » (`app-officials-need-fields`) sur la création/édition d'une
 
 Shell (`app.html`/`app.ts`) : entrée de menu « Officiels » (desktop et mobile)
 visible au seul `officiel-admin`, entrée de menu « Comptes » visible du seul
-`bureau-admin`, entrée « Événements » visible aussi à
+`bureau-admin`, entrée « Évènements » visible aussi à
 `officiel`/`officiel-admin` (`canSeeEvents`).
 
 ## Comment l'utiliser

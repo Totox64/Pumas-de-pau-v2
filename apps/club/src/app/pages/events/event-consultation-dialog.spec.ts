@@ -34,7 +34,7 @@ import {
 } from './event-consultation-dialog';
 
 const DELETE_LOCK_REASON =
-  "Liste verrouillée : déverrouillez-la pour supprimer l'événement.";
+  "Liste verrouillée : déverrouillez-la pour supprimer l'évènement.";
 const REQUIREMENT_LOCK_REASON =
   'Liste verrouillée : déverrouillez-la pour modifier le besoin.';
 

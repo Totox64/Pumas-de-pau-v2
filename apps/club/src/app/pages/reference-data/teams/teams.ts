@@ -240,7 +240,7 @@ export class Teams implements OnInit {
   private messageFor(err: unknown): string {
     const code = apiErrorCode(err);
     if (code === REFERENTIEL_ERROR_CODES.TEAM_HAS_EVENTS) {
-      return "L'équipe porte encore des événements : supprimez-les ou rattachez-les à une autre équipe avant de continuer.";
+      return "L'équipe porte encore des évènements : supprimez-les ou rattachez-les à une autre équipe avant de continuer.";
     }
     if (code === REFERENTIEL_ERROR_CODES.TEAM_HAS_EXPENSE_REPORTS) {
       return "L'équipe porte encore des notes de frais : supprimez-les avant de continuer.";

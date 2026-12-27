@@ -226,7 +226,7 @@ export class EventConsultationDialog {
           testId: 'delete',
           danger: true,
           disabledReason: this.locked()
-            ? "Liste verrouillée : déverrouillez-la pour supprimer l'événement."
+            ? "Liste verrouillée : déverrouillez-la pour supprimer l'évènement."
             : null,
           run: () => this.askDelete(),
         }

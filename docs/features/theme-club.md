@@ -193,7 +193,7 @@ Filtres : chips arrondies, actif en noir/blanc, inactif en `--grey-50` bordé
 par les écrans à chips, hors bundle initial (DT-022) ; barre de filtres
 desktop (libellés gris en capitales, séparateurs verticaux) par le mixin
 `filter-bar(<bloc>)` et pastille « filtres actifs » or par `filter-dot`
-(Événements, Officiels). `TabBar` étire ses onglets sur téléphone par
+(Évènements, Officiels). `TabBar` étire ses onglets sur téléphone par
 défaut ; les tableaux de stats l'utilisent avec l'option `stretch` à `false`.
 
 **Dialogues** — en-tête, mise en page plein écran en compact et barre

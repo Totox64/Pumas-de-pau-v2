@@ -433,7 +433,7 @@ export class EventOfficialsTab implements OnInit {
         this.banner.set({
           tone: 'error',
           title: 'Action impossible',
-          text: 'Cet événement n’est pas un match.',
+          text: 'Cet évènement n’est pas un match.',
           code: 'NOT_A_MATCH · 400',
         });
         break;

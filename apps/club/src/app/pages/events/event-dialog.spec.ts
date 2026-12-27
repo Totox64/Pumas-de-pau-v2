@@ -33,7 +33,7 @@ import { EventDialog, type EventDialogData } from './event-dialog';
 const SERIES_REASON =
   'Aucune séance à créer : ajustez les jours ou la date de fin.';
 const LOCK_REASON =
-  "Liste verrouillée : déverrouillez-la pour supprimer l'événement.";
+  "Liste verrouillée : déverrouillez-la pour supprimer l'évènement.";
 
 const TEAMS: EventTeamDto[] = [
   {
@@ -290,7 +290,7 @@ describe('EventDialog — série à la création', () => {
   it('« Répéter » coché puis type Match : création simple, sans jours ni fin', () => {
     const { fixture, c, http, el } = repeating();
     pickType(fixture, c, 'match');
-    expect(saveButton(el)?.textContent).toContain("Créer l'événement");
+    expect(saveButton(el)?.textContent).toContain("Créer l'évènement");
     saveButton(el)?.click();
     const call = http.expectOne('/api/events');
     expect(call.request.body.type).toBe('match');
@@ -698,7 +698,7 @@ describe('EventDialog — création', () => {
       startsAt: '2026-09-26T18:00',
       endsAt: '2026-09-26T19:30',
     });
-    expect(el.textContent).toContain('Nouvel événement');
+    expect(el.textContent).toContain('Nouvel évènement');
     expect(el.textContent).toContain('Samedi 26 septembre 2026');
   });
 
@@ -819,7 +819,7 @@ describe('EventDialog — création', () => {
 describe('EventDialog — édition', () => {
   it('charge l’événement, ne fait pas suivre la fin, PUT /events/:id puis updated', () => {
     const { c, http, close, el } = setup({ mode: 'edit', event: EVENT });
-    expect(el.textContent).toContain("Modifier l'événement");
+    expect(el.textContent).toContain("Modifier l'évènement");
     expect(c['form'].getRawValue()).toMatchObject({
       teamId: 't2',
       type: 'match',
@@ -969,7 +969,7 @@ describe('EventDialog — événement privé', () => {
   it('la case « Événement privé » est décochée par défaut et envoyée dans le corps', () => {
     const { c, el, http } = setup();
     expect(checkbox(el).checked).toBe(false);
-    expect(el.textContent).toContain('Événement privé');
+    expect(el.textContent).toContain('Évènement privé');
     c['save']();
     expect(http.expectOne('/api/events').request.body.isPrivate).toBe(false);
   });
@@ -1135,7 +1135,7 @@ describe('EventDialog — cadre de modale', () => {
     const creation = setup();
     expect(
       creation.el.querySelector('.app-dialog__kicker')?.textContent?.trim(),
-    ).toBe('Nouvel événement');
+    ).toBe('Nouvel évènement');
     expect(
       creation.el.querySelector('.app-dialog__title')?.textContent?.trim(),
     ).toBe(creation.c['heading']());
@@ -1144,7 +1144,7 @@ describe('EventDialog — cadre de modale', () => {
     const edition = setup({ mode: 'edit', event: EVENT });
     expect(
       edition.el.querySelector('.app-dialog__kicker')?.textContent?.trim(),
-    ).toBe("Modifier l'événement");
+    ).toBe("Modifier l'évènement");
   });
 
   it('la croix ferme sans résultat', () => {
@@ -1162,7 +1162,7 @@ describe('EventDialog — cadre de modale', () => {
     );
     expect(
       bar(el)?.querySelector('[data-testid="save"]')?.textContent?.trim(),
-    ).toBe("Créer l'événement");
+    ).toBe("Créer l'évènement");
     const cancel = Array.from(
       bar(el)?.querySelectorAll<HTMLButtonElement>('button') ?? [],
     ).find((b) => b.textContent?.trim() === 'Annuler');

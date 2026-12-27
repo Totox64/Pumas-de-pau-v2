@@ -1,4 +1,4 @@
-# Écran Événements (matchs et entraînements)
+# Écran Évènements (matchs et entraînements)
 
 ## Résumé
 Un écran `/evenements`, ouvert à tout compte portant au moins un rôle (et au
@@ -113,7 +113,7 @@ routes exigent une **session** (`requireAuth`) ; ce que l'appelant lit et écrit
 est résolu à chaque requête par son périmètre (équipes éditables, équipes jouées,
 équipes des enfants joueurs, officiels), un compte sans aucun lien sur
 l'évènement recevant le même `404` qu'un évènement inexistant
-([DF-013](../decisions/decisions-fonctionnelles.md#df-013-pas-daccueil--atterrissage-sur-événements)) — DT-006 (autorisation côté
+([DF-013](../decisions/decisions-fonctionnelles.md#df-013-pas-daccueil--atterrissage-sur-évènements)) — DT-006 (autorisation côté
 serveur), DT-032 (rôles indépendants) ; les routes propres aux officiels
 (besoin, réponse, verrou) sont documentées dans [`officiels.md`](officiels.md).
 
@@ -264,16 +264,16 @@ vérifié **avant** le garde-fou existant joueurs/comptes rattachés. Voir
 `accessGuard(canSeeEvents)` (un rôle quelconque, ou parent d'un enfant joueur :
 `UserDto.parentOfPlayer`). Le `landingRedirect` de la route `/` y renvoie ces
 comptes (DF-013), y compris après connexion ; entrée
-de menu « Événements » affichée dans les mêmes conditions. Consomme `apps/club/src/app/core/events/events.service.ts`
+de menu « Évènements » affichée dans les mêmes conditions. Consomme `apps/club/src/app/core/events/events.service.ts`
 (`EventsService`, appels HTTP `withCredentials`).
 
 | Composant | Rôle |
 |-----------|------|
-| `events.ts` / `.html` | Page conteneur (composant `Events`, en-tête `app-page` : h1 « Événements », résumé et actions projetés, voir [`theme-club.md`](theme-club.md)) : bascule vue mois/liste, filtres (dont Statut/Effectif pour les officiels), fenêtre chargée, ouverture des dialogues, lecture des liens profonds, gestion des états (chargement, erreur, aucune équipe, aucun événement à afficher, mois vide, officiel sans diplôme effectif). |
+| `events.ts` / `.html` | Page conteneur (composant `Events`, en-tête `app-page` : h1 « Évènements », résumé et actions projetés, voir [`theme-club.md`](theme-club.md)) : bascule vue mois/liste, filtres (dont Statut/Effectif pour les officiels), fenêtre chargée, ouverture des dialogues, lecture des liens profonds, gestion des états (chargement, erreur, aucune équipe, aucun événement à afficher, mois vide, officiel sans diplôme effectif). |
 | `events-month.ts` / `.html` | Grille mensuelle **maison** (CSS grid, lundi → dimanche), sans bibliothèque calendrier externe (DT-022, DT-034). Semaines, état des jours, règle « +N » et comportement des cases viennent de `libs/event-calendar` (DT-052) ; le HTML et le SCSS restent dans l'écran. Les cases ont le rôle `gridcell`, se sélectionnent au clic, à Entrée et à Espace, se parcourent aux flèches dans le mois et n'occupent qu'un arrêt dans l'ordre de tabulation. |
 | `events-list.ts` / `.html` | Liste chronologique groupée par jour, présentationnelle. |
 | `event-consultation-dialog.ts` / `.html` | Fenêtre **unique de consultation** d'un événement (tous rôles), en **trois onglets** (`shared/tabs/tab-bar.ts`) : **Détail** (en tête les cartes de réponse (présence, puis « Mon officiat ») via `event-detail-replies.ts`, puis date, horaires, rendez-vous, lieu, notes ; tout lecteur, onglet d'ouverture, porte la pastille « à répondre »), **Présences** (`event-attendance-tab.ts`, qui a l'onglet : coach de l'équipe, invité ou parent d'un invité ; invités et listes, sans bloc de réponse ; voir [`presences.md`](presences.md)) et **Officiels** (`event-officials-tab.ts`, matchs seulement, lecteurs des officiels : bannières, besoin et compteurs, affectation, verrouillage ; règles de [`officiels.md`](officiels.md) ; pastille réservée à l'`officiel-admin` quand le volet est à valider). L'en-tête (type, équipe, privé ; « Verrouillé » et « À valider » seulement pour un lecteur des officiels) est commun. « Modifier » et « Supprimer » restent sur tous les onglets ; « Verrouiller la liste », « Déverrouiller » et « Modifier le besoin » ne s'affichent que sous Officiels. Pour un match au besoin validé vide (0 arbitre, 0 scoreur), l'onglet Officiels n'existe que pour l'`officiel-admin`. Une réponse donnée dans Détail met à jour badges et pastilles, l'onglet déjà ouvert (`sync`) et la liste à la fermeture (`changed`) ; les refus s'affichent en bandeau en tête de Détail et la fenêtre relit l'évènement. Un clic de notification ouvre Détail. |
-| `event-dialog.ts` / `.html` | Dialogue création/édition (`EventInput`), formulaire réactif, validateurs alignés sur `checkEventTimes`/`validLocalDateTime`, ouvert depuis la consultation (« Modifier ») ou directement à la création. Le panneau « Officiels » de la **création** d'un match n'est proposé qu'à l'`officiel-admin` (le match naît validé) ; les autres rôles n'y voient pas de panneau. Le besoin n'est jamais modifiable depuis ce dialogue en édition. La case à cocher « Événement privé » (`isPrivate`, décochée par défaut) se place entre le titre et les dates : un événement privé n'apparaît pas sur le site public. Un panneau « Présences » règle « Inviter N jours avant le début » (1 à 365, 7 par défaut, ou case « Envoyer les convocations maintenant » = délai 0, absente pour une série) et, pour un coach de l'équipe, les invités (toute l'équipe ou sélection) ; quand un évènement lancé change de date, d'heure ou de lieu et porte déjà des états, une confirmation propose « Garder les réponses » ou « Remettre à zéro » (`attendance-reset-choice.ts`). |
+| `event-dialog.ts` / `.html` | Dialogue création/édition (`EventInput`), formulaire réactif, validateurs alignés sur `checkEventTimes`/`validLocalDateTime`, ouvert depuis la consultation (« Modifier ») ou directement à la création. Le panneau « Officiels » de la **création** d'un match n'est proposé qu'à l'`officiel-admin` (le match naît validé) ; les autres rôles n'y voient pas de panneau. Le besoin n'est jamais modifiable depuis ce dialogue en édition. La case à cocher « Évènement privé » (`isPrivate`, décochée par défaut) se place entre le titre et les dates : un événement privé n'apparaît pas sur le site public. Un panneau « Présences » règle « Inviter N jours avant le début » (1 à 365, 7 par défaut, ou case « Envoyer les convocations maintenant » = délai 0, absente pour une série) et, pour un coach de l'équipe, les invités (toute l'équipe ou sélection) ; quand un évènement lancé change de date, d'heure ou de lieu et porte déjà des états, une confirmation propose « Garder les réponses » ou « Remettre à zéro » (`attendance-reset-choice.ts`). |
 | `event-repeat-fields.ts` | Bloc « Répéter chaque semaine » du dialogue de création, juste au-dessus des notes : jours (boutons L M M J V S D, lundi d'abord), « Jusqu'au » (obligatoire) et compteur en direct calculé avec le même `seriesDates` que l'API. |
 | `event-delete-confirmation.ts` | Données de la confirmation de suppression (`eventDeleteConfirmation`) passées au dialogue partagé `ConfirmDialog` ([DT-047](../decisions/decisions-techniques.md)) : carte de l'événement, `DELETE` exécuté par le dialogue, `EVENT_NOT_FOUND` traité comme un succès, `MATCH_LOCKED` expliqué (déverrouiller la liste des officiels), message générique sinon. Accessible depuis la consultation ou le dialogue d'édition, par la ligne « Supprimer » du menu « Autres actions ». Pour une séance de série, le dialogue propose le choix de portée (voir « Comportements clés ») ; en « Cette séance et les suivantes », `EVENT_NOT_FOUND` affiche un message invitant à recharger, car les suivantes existent peut-être encore. |
 | `events-filters-dialog.ts` / `.html` | Dialogue de filtres ouvert par le bouton ⋮ : plein écran avec **Équipe**/**Type**/**Statut**/**Effectif** en compact ; sur desktop, réservé à un `officiel`/`officiel-admin` (ou à un compte qui répond à des présences, pour **Statut**) et réduit à **Statut**/**Effectif** (équipe et type restent en chips inline) — voir [`officiels.md`](officiels.md). Application en direct. |
@@ -299,7 +299,7 @@ de menu « Événements » affichée dans les mêmes conditions. Consomme `apps/
   sa date ; un évènement du bloc ne figure pas dans son jour, où il revient dès
   qu'il est répondu ou validé. Bloc vide = bloc absent ; les filtres s'y
   appliquent. Rien de tel dans « Passé » ni en vue Mois.
-- **En-tête compact (< 960 px, maquette écran 05)** : le h1 « Événements »
+- **En-tête compact (< 960 px, maquette écran 05)** : le h1 « Évènements »
   de `app-page` est masqué visuellement (déjà porté par la top bar de l'app) ;
   le résumé « Vos équipes » reste visible, les filtres inline
   sont masqués. La barre haute ne garde que la bascule
@@ -330,18 +330,18 @@ de menu « Événements » affichée dans les mêmes conditions. Consomme `apps/
   pastille or (`--pumas-gold`) signale, sur le ⋮, un filtre actif parmi ceux
   qu'il porte (tous en compact, Statut/Effectif seuls sur desktop).
 - **Mois vide vs mois filtré** : en vue Mois, un mois réellement sans
-  événement affiche le bandeau « Aucun événement en <mois> »
+  événement affiche le bandeau « Aucun évènement en <mois> »
   (`empty-month`), avec le bouton « Revenir à aujourd'hui » seulement hors du
   mois courant. Si le mois
   contient des événements mais que le filtre équipe/type actif les masque
-  tous, le bandeau devient « Aucun événement ne correspond au filtre »
+  tous, le bandeau devient « Aucun évènement ne correspond au filtre »
   (`empty-month-filtered`, bouton « Réinitialiser les filtres » qui remet
   équipe et type à « Toutes »/« Tous »). Sans filtre actif, les chips
   « Toutes »/« Tous » apparaissent sélectionnées (valeur sentinelle
   `ALL_CHIP`, `apps/club/src/app/shared/chips/filter-chip.ts` : `mat-chip-listbox` traite
   `null` comme « aucune sélection ») ; un nouveau clic sur « Tous » le
   laisse sélectionné (`keepAllChipSelected`).
-- **Création** : clic sur « Nouvel événement » (icône `add` ; bouton flottant
+- **Création** : clic sur « Nouvel évènement » (icône `add` ; bouton flottant
   fixé en bas à droite de l'écran en compact) ou clic sur un jour de la grille
   en format étendu (pré-remplit la date,
   18 h par défaut, fin = début + 1 h 30 tant que l'utilisateur ne la
@@ -405,14 +405,14 @@ de menu « Événements » affichée dans les mêmes conditions. Consomme `apps/
 
   Sur un match verrouillé, « Modifier le besoin » et « Supprimer » sont grisés
   avec leur raison (« Liste verrouillée : déverrouillez-la pour supprimer
-  l'événement. » pour la suppression). Le résumé de verrouillage est la note de
+  l'évènement. » pour la suppression). Le résumé de verrouillage est la note de
   la barre. Toutes les modales de l'écran reposent sur le cadre commun
   `DialogFrame` ([DT-061](../decisions/decisions-techniques.md), voir
   [`theme-club.md`](theme-club.md)).
 - **Dialogue de création/édition (barre)** : la note « * champs obligatoires »
   est dans la barre. En édition, « Supprimer » est dans le menu « Autres
   actions » ; sur un match verrouillé il est grisé avec « Liste verrouillée :
-  déverrouillez-la pour supprimer l'événement. ». En création d'une série, le
+  déverrouillez-la pour supprimer l'évènement. ». En création d'une série, le
   bouton « Créer les entraînements » reste grisé, avec l'infobulle « Aucune
   séance à créer : ajustez les jours ou la date de fin. », quand la répétition
   ne donne aucune séance.
@@ -457,7 +457,7 @@ de menu « Événements » affichée dans les mêmes conditions. Consomme `apps/
   pour `coach`), création désactivée.
 - **Club sans équipe, compte autre que `coach`/`bureau-admin`**
   (`officiel`/`officiel-admin`) : `GET /events/teams` renvoie une liste vide,
-  la page affiche l'état neutre « Aucun événement à afficher » ; `POST /events`
+  la page affiche l'état neutre « Aucun évènement à afficher » ; `POST /events`
   répond `403 TEAM_FORBIDDEN`.
 - **Erreurs serveur** mappées par code dans le dialogue (`TEAM_FORBIDDEN`,
   `NOT_FOUND`, `VALIDATION_ERROR`, `EVENT_NOT_FOUND` — ce dernier propose de
@@ -470,7 +470,7 @@ de menu « Événements » affichée dans les mêmes conditions. Consomme `apps/
   portant au moins un rôle (ou parent d'un enfant joueur) : il atterrit sur
   `/evenements`.
 - **Convoquer, répondre, pointer** : voir [`presences.md`](presences.md).
-- **Créer un événement** : bouton « Nouvel événement » (icône `add`) ou clic
+- **Créer un événement** : bouton « Nouvel évènement » (icône `add`) ou clic
   sur un jour de la grille (format étendu) → dialogue → `POST /events`
   (`coach`/`bureau-admin` uniquement).
 - **Consulter/modifier/supprimer** : clic sur un événement → fenêtre de
@@ -491,7 +491,7 @@ de menu « Événements » affichée dans les mêmes conditions. Consomme `apps/
   dernières via le dialogue ⋮ en compact). **Par statut/effectif**
   (officiels) : bouton ⋮ → dialogue de filtres, desktop comme compact,
   sélection appliquée immédiatement.
-- **Garder un événement hors du site public** : cocher « Événement privé »
+- **Garder un événement hors du site public** : cocher « Évènement privé »
   dans le dialogue de création ou d'édition (`isPrivate` dans le corps de
   `POST` / `PUT /events`, booléen ; toute autre valeur donne `400
   VALIDATION_ERROR`).
@@ -542,7 +542,7 @@ de menu « Événements » affichée dans les mêmes conditions. Consomme `apps/
   filtres (compact).
 - Page Équipes (référentiel) : le message d'erreur affiché sur
   `409 TEAM_HAS_EVENTS` ne donne ni compteur d'événements, ni raccourci
-  « Voir les événements » de l'équipe — écart de design assumé.
+  « Voir les évènements » de l'équipe — écart de design assumé.
 - `EventRepository.list` charge toute la fenêtre en mémoire avant de
   filtrer (périmètre, équipe, type) : adapté à la volumétrie d'un club, pas
   conçu pour une volumétrie plus large. En défense, `GET /events` rejette
@@ -572,7 +572,7 @@ de menu « Événements » affichée dans les mêmes conditions. Consomme `apps/
   (officiels, détail dans [`officiels.md`](officiels.md)), [DF-010](../decisions/decisions-fonctionnelles.md#df-010-évènements--volets-validés-par-leur-rôle-propriétaire-volet-officiels)
   (volets validés par leur rôle propriétaire), [DF-022](../decisions/decisions-fonctionnelles.md#df-022-présences-aux-entraînements-et-aux-matchs)
   (présences, voir [`presences.md`](presences.md)), [DF-008](../decisions/decisions-fonctionnelles.md#df-008-notifications-push-activées-à-la-connexion)
-  (push, contenu sans titre libre), [DF-013](../decisions/decisions-fonctionnelles.md#df-013-pas-daccueil--atterrissage-sur-événements)
+  (push, contenu sans titre libre), [DF-013](../decisions/decisions-fonctionnelles.md#df-013-pas-daccueil--atterrissage-sur-évènements)
   (événements ouverts à tout rôle, atterrissage sur `/evenements`),
   [DF-014](../decisions/decisions-fonctionnelles.md#df-014-accueil-de-la-vitrine--quatre-zones-agenda-public-sur-sept-jours)
   (agenda public, événements publics par défaut),

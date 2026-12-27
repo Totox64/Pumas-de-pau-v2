@@ -113,7 +113,7 @@
   <section class="month__detail" data-testid="day-detail">
     <h3 class="month__detail-title">{{ formatDayLong(selectedDay()!) }}</h3>
     @if (selectedEvents().length === 0) {
-    <p class="month__empty">Aucun événement ce jour.</p>
+    <p class="month__empty">Aucun évènement ce jour.</p>
     } @else {
     <ul class="month__cards">
       @for (i of selectedEvents(); track i.event.id) {

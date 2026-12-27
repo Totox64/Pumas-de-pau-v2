@@ -1,4 +1,4 @@
-<app-page heading="Événements">
+<app-page heading="Évènements">
   @if (!isBureauAdmin() && teams().length > 0) {
   <p pageSummary class="ev__summary" data-testid="my-teams">
     {{ isRoleless() ? 'Équipes de vos enfants' : 'Vos équipes' }} :
@@ -27,7 +27,7 @@
       [disabled]="noTeams()"
       (click)="openCreate()"
     >
-      <mat-icon>add</mat-icon>Nouvel événement
+      <mat-icon>add</mat-icon>Nouvel évènement
     </button>
     } } @if (showFiltersButton()) { @if (!isCompact()) {
     <ng-container [ngTemplateOutlet]="counters" />
@@ -102,11 +102,11 @@
       </h2>
       <p>
         {{ isBureauAdmin() ? 'Créez une équipe dans le référentiel pour
-        planifier des événements.' : 'Demandez au bureau de vous rattacher à une
-        équipe pour créer et suivre des événements.' }}
+        planifier des évènements.' : 'Demandez au bureau de vous rattacher à une
+        équipe pour créer et suivre des évènements.' }}
       </p>
       } @else {
-      <h2 class="ev__state-title">Aucun événement à afficher</h2>
+      <h2 class="ev__state-title">Aucun évènement à afficher</h2>
       }
     </div>
     } @else {
@@ -160,7 +160,7 @@
       role="alert"
     >
       <span class="ev__kicker ev__kicker--error">Erreur de chargement</span>
-      <h2 class="ev__state-title">Impossible de charger les événements</h2>
+      <h2 class="ev__state-title">Impossible de charger les évènements</h2>
       <button
         mat-flat-button
         type="button"
@@ -185,7 +185,7 @@
     @if (emptyMonth() && !noDiplomas()) { @if (emptyMonthFiltered()) {
     <div class="ev__state" data-testid="empty-month-filtered">
       <span class="ev__kicker">Filtre actif</span>
-      <h2 class="ev__state-title">Aucun événement ne correspond au filtre</h2>
+      <h2 class="ev__state-title">Aucun évènement ne correspond au filtre</h2>
       <button mat-stroked-button type="button" (click)="clearFilters()">
         Réinitialiser les filtres
       </button>
@@ -193,7 +193,7 @@
     } @else {
     <div class="ev__state" data-testid="empty-month">
       <span class="ev__kicker">Mois vide</span>
-      <h2 class="ev__state-title">Aucun événement en {{ monthName() }}</h2>
+      <h2 class="ev__state-title">Aucun évènement en {{ monthName() }}</h2>
       @if (!isCurrentMonth()) {
       <button mat-stroked-button type="button" (click)="goToday()">
         Revenir à aujourd'hui
@@ -250,7 +250,7 @@
         [disabled]="noTeams()"
         (click)="openCreate(selectedDay() ?? undefined)"
       >
-        <mat-icon>add</mat-icon>Nouvel événement
+        <mat-icon>add</mat-icon>Nouvel évènement
       </button>
     </div>
     }
