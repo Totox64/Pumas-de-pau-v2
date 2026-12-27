@@ -34,7 +34,7 @@ direct.
   modifié**, lignes hors diff comprises. Ne sont pas des findings : une phrase
   d'aide que la session annonce comme exigée par la spec, une phrase voulue par
   une décision, une phrase dont l'absence ferait commettre une erreur, un message
-  d'erreur, la raison d'une action bloquée.
+  d'état (vide, succès, confirmation) ou d'erreur, la raison d'une action bloquée.
 
 ## Règles
 - Tu **ne modifies jamais** le code. Tu décris le problème et proposes une piste.
