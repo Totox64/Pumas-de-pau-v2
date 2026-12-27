@@ -88,9 +88,9 @@ Ouvrir une PR = activer l'auto-merge natif juste après `gh pr create` : voir
   des décisions et de la doc, jamais de sections « amendement ». Une doc décrit
   l'**état courant** : ce qui disparaît se retire, sans mention.
 - **UI** : toute icône est un `<mat-icon>`, jamais un caractère
-  ([DT-030](docs/decisions/decisions-techniques.md)) ; ni phrase d'aide ni slogan
-  ([DF-027](docs/decisions/decisions-fonctionnelles.md)) ; un gabarit touché
-  s'aligne en entier.
+  ([DT-030](docs/decisions/decisions-techniques.md)) ; ni slogan ni phrase d'aide,
+  hors exceptions de [DF-027](docs/decisions/decisions-fonctionnelles.md) ; un
+  gabarit touché s'aligne en entier.
 - **Maquettes** : toute maquette part de la charte du canvas et s'y ajoute comme
   page ([« Design et maquettes »](docs/team/process.md#design-et-maquettes)).
 - **Routage des reviewers = sortie du script**, pas ton jugement.

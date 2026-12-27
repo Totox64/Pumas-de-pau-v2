@@ -53,10 +53,11 @@ et les tokens de `libs/theme` (DT-031).
 
 - **Partir de la charte, publier dans le canvas.** Toute maquette consulte
   d'abord la charte du canvas « Charte graphique Pumas de Pau », puis s'y ajoute
-  comme page, jamais dans un artifact séparé.
+  comme page, ou met à jour la page existante de l'écran ; jamais dans un
+  artifact séparé.
 - **Fichier de design local demandé à part** (à publier ailleurs que dans le
-  canvas) : tenir ce fichier à jour, publier la page dans le canvas, et signaler
-  l'écart avant de publier.
+  canvas) : signaler au stakeholder, avant de publier, que la demande s'écarte de
+  la règle du canvas ; tenir ce fichier à jour et publier la page dans le canvas.
 - **Sans accès au canvas** (CI, sous-agent, autre machine) : écrire une maquette
   locale de repli à partir de la charte versionnée, à l'emplacement des
   maquettes que fixe la skill ou à celui que la demande impose, et signaler
@@ -161,9 +162,9 @@ Règles complémentaires :
   déclenchent, via `wiring`. La sanitisation des pages (XSS) est **hors gate
   sécurité**, assumé : couverte par `code-quality` et la review CI (DT-033).
 - **Périmètre transmis aux reviewers** : fichiers touchés, base de diff,
-  intention du changement. La spec n'est pas dans le dépôt : quand elle exige une
-  phrase d'aide à l'écran (exception de DF-027), la session le dit dans ce
-  périmètre et cite la phrase.
+  intention du changement. Quand une phrase d'aide est gardée au titre d'une
+  exception de DF-027, la session la cite dans ce périmètre avec son motif : la
+  spec, qui n'est pas dans le dépôt, une décision, ou l'erreur évitée.
 - Tout fichier hors table (zone `autre`) ne déclenche **aucun** gate, assumé.
 - Le routage est **exhaustif et exclusif** : on lance exactement les reviewers
   listés, pas plus, pas moins. Pour changer la politique, on modifie le script
@@ -199,7 +200,6 @@ en suivant le **template concis en tête de chaque fichier** (Décision / Pourqu
 |-----------------------------|:-------------------:|:---------------:|
 | Stakeholder (humain)        | L+É                 | L+É             |
 | Session principale Claude   | L+É                 | L+É             |
-| Sous-agent implémenteur     | L                   | L               |
 | `doc-writer`                | L                   | L               |
 | `reviewer-code-quality`     | L                   | L               |
 | `reviewer-architecture`     | L                   | L (influence via findings / escalade) |

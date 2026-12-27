@@ -497,12 +497,13 @@ pas l'historique du raisonnement.
   sont pas concernés.
 
 ### [DF-027] Textes d'interface : libellés et faits
-- 2026-12-27 · actée · liens : DF-014, DT-030, DT-040 · arbitrage humain
+- 2026-12-27 · actée · liens : DF-014, DF-019, DT-030, DT-040 · arbitrage humain
 - **Décision** : un écran (club ou vitrine) porte des libellés, des données, des messages d'erreur
   et la raison d'une action bloquée (infobulle). Une phrase d'aide ou de description (sous-titre,
   intro de carte, hint sous un champ, bandeau explicatif) n'y entre que si la spec ou une décision
-  actée l'exige, ou si son absence fait commettre une erreur. La vitrine ne porte ni slogan ni
-  phrase d'accroche. Les disciplines du club sont le baseball et le softball, aucune autre.
+  actée l'exige (ex. le remerciement de DF-019), ou si son absence fait commettre une erreur. La
+  vitrine ne porte ni slogan ni phrase d'accroche. Les disciplines du club sont le baseball et le
+  softball, aucune autre.
 - **Pourquoi** : ces phrases alourdissent l'affichage ; aucun texte de marque n'est validé.
 - **Écarté** : aide en ligne systématique ; nettoyage en masse des écrans existants ; ne bloquer
   que les phrases ajoutées (les anciennes ne partiraient jamais).
