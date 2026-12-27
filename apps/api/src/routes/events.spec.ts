@@ -150,6 +150,7 @@ export async function loginAs(
     birthDate: '1990-01-01',
     licenceNumber: null,
     teamIds,
+    playedTeamIds: [],
     roles,
   });
   const cli = h.client();
@@ -202,6 +203,7 @@ async function loginOfficial(
     birthDate: '1990-01-01',
     licenceNumber: null,
     teamIds,
+    playedTeamIds: [],
     roles: ['officiel', ...extraRoles],
   });
   await h.users.replaceDiplomas(

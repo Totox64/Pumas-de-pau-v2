@@ -694,10 +694,11 @@ describe('accès de l’enfant', () => {
       ['/api/profil/enfants/kid/email', changeEmail('lola@x.fr')],
       ['/api/profil/enfants/kid/acces', removeAccess()],
     ] as const) {
+      const [path, init] = action;
       const h = await withLinkedChild();
       const token = await seedReset(h, 'kid');
 
-      expect((await h.request(...action)).status).toBe(200);
+      expect((await h.request(path, init)).status).toBe(200);
 
       expect(
         h.db.passwordResetRequests.filter((r) => r.user_id === 'kid'),

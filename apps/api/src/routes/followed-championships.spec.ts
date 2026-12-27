@@ -65,7 +65,7 @@ describe('championnats suivis (bureau-admin)', () => {
     const copy = h.db.prepare('SELECT key FROM stats_snapshots').all() as {
       key: string;
     }[];
-    expect(copy.map((r) => r.key)).toEqual([`roster:${championship.id}`]);
+    expect(copy.map((r) => r.key)).toEqual([`roster:${championship['id']}`]);
     // The automatic matching ran on the saved copy (no second site call).
     const links = h.db
       .prepare('SELECT user_id, site_row_id FROM site_player_matches')

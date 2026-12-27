@@ -19,6 +19,7 @@ const KEEP = {
   leadDays: undefined,
   resetResponses: false,
   notifiedAt: null,
+  nowLocal: '2026-08-20T10:00',
 } as const;
 
 const EMPTY_SEED = { requirement: EMPTY_REQUIREMENT, validatedBy: 'u-admin' };

@@ -30,6 +30,7 @@ async function seedUser(
     birthDate: '1990-01-01',
     licenceNumber: null,
     teamIds: [],
+    playedTeamIds: [],
     roles,
   });
   if (!updated || !hasAccess(updated)) throw new Error('seed failed');
@@ -271,6 +272,7 @@ function harness() {
       birthDate: '1990-01-01',
       licenceNumber: null,
       teamIds: [],
+      playedTeamIds: [],
       roles,
     });
     const cli = client();

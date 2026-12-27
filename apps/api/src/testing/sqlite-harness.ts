@@ -176,7 +176,7 @@ export async function sqliteHarness(): Promise<SqliteHarness> {
       const roles = db
         .prepare('SELECT role FROM user_roles WHERE user_id = ?')
         .all(userId)
-        .map((r) => r.role as Role);
+        .map((r) => r['role'] as Role);
       const sessionId = await createSession(
         sessions as unknown as KVNamespace,
         {
@@ -339,8 +339,8 @@ export async function sqliteHarness(): Promise<SqliteHarness> {
         .prepare('SELECT user_id, payload FROM push_outbox ORDER BY id')
         .all()
         .map((r) => ({
-          userId: r.user_id as string,
-          notification: JSON.parse(r.payload as string) as PushNotification,
+          userId: r['user_id'] as string,
+          notification: JSON.parse(r['payload'] as string) as PushNotification,
         }));
     },
   };

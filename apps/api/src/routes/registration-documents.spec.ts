@@ -53,6 +53,7 @@ describe('administration des documents d’inscription (bureau-admin)', () => {
       birthDate: '1990-01-01',
       licenceNumber: null,
       teamIds: [],
+      playedTeamIds: [],
       roles,
     });
     const cli = client();
