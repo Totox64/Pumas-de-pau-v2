@@ -3,12 +3,7 @@
   <strong>{{ b.title }}</strong>
   <span class="att__code">{{ b.code }}</span>
 </div>
-} @if (attendance(); as att) { @if (att.coach) { @if (scopeTeams()) {
-<p class="att__scope" data-testid="scope">
-  Vous voyez et gérez vos joueurs de <b>{{ scopeTeams() }}</b>. Les autres
-  invités sont suivis par leurs coachs et le bureau.
-</p>
-}
+} @if (attendance(); as att) { @if (att.coach) {
 <section class="att__section" data-testid="guests">
   <div class="att__row">
     <h3 class="att__h">
@@ -54,9 +49,6 @@
     </div>
     }
   </div>
-  @if (guestsNote()) {
-  <p class="att__note" data-testid="guests-note">{{ guestsNote() }}</p>
-  }
   <div class="att__launch" data-testid="invitation">
     @for (line of invitationLines(); track line.icon) {
     <span>

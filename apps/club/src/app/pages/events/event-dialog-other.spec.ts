@@ -6,6 +6,8 @@ import {
 import { provideHttpClient } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
+import { MatTooltip } from '@angular/material/tooltip';
+import { By } from '@angular/platform-browser';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { vi } from 'vitest';
 import {
@@ -230,11 +232,17 @@ describe('EventDialog — « Autre »', () => {
     expect(errors(ctx.el)).toEqual([]);
   });
 
-  it('match et entraînement grisés sauf avec une équipe et aucun rôle', async () => {
+  it('match et entraînement grisés sauf avec une équipe et aucun rôle, raison en infobulle', async () => {
     const ctx = await setup();
+    const tooltips = () =>
+      ctx.fixture.debugElement
+        .queryAll(By.css('.dlg__toggle mat-button-toggle'))
+        .map((t) => t.injector.get(MatTooltip).message);
+    const off = (label: string) =>
+      ctx.toggle(label).getAttribute('aria-disabled') === 'true';
     await ctx.set({ type: 'autre' });
-    expect(ctx.toggle('Match').disabled).toBe(false);
-    expect(ctx.q('[data-testid="type-hint"]')).toBeNull();
+    expect(off('Match')).toBe(false);
+    expect(tooltips()).toEqual(['', '', '']);
 
     for (const patch of [
       { teamIds: ['t1', 't2'] },
@@ -242,12 +250,14 @@ describe('EventDialog — « Autre »', () => {
       { teamIds: [], roles: [] },
     ]) {
       await ctx.set(patch);
-      expect(ctx.toggle('Match').disabled).toBe(true);
-      expect(ctx.toggle('Entraînement').disabled).toBe(true);
-      expect(ctx.toggle('Autre').disabled).toBe(false);
-      expect(ctx.text('[data-testid="type-hint"]')).toBe(
-        'Match et Entraînement : une seule équipe et aucun rôle.',
-      );
+      expect(off('Match')).toBe(true);
+      expect(off('Entraînement')).toBe(true);
+      expect(off('Autre')).toBe(false);
+      const why = 'Match et Entraînement : une seule équipe et aucun rôle.';
+      expect(tooltips()).toEqual([why, why, '']);
+      expect(ctx.el.textContent).not.toContain(why);
+      ctx.toggle('Match').click();
+      expect(ctx.c['form'].controls.type.value).toBe('autre');
     }
   });
 
@@ -290,18 +300,14 @@ describe('EventDialog — « Autre »', () => {
     expect(ctx.text('[data-testid="attendance-summary"]')).toBe(
       'Toutes les équipes, Bureau, Coach · 7 jours avant',
     );
-    expect(ctx.text('[data-testid="attendance-panel"]')).toContain(
-      'Les comptes Bureau et Coach sont tous invités, en plus des joueurs.',
-    );
+    expect(ctx.el.textContent).not.toContain('tous invités');
 
     await ctx.set({ teamIds: [], roles: ['coach'] });
     expect(ctx.q('[data-testid="invitees-mode"]')).toBeNull();
     expect(ctx.text('[data-testid="attendance-summary"]')).toBe(
       'Coach · 7 jours avant',
     );
-    expect(ctx.text('[data-testid="attendance-panel"]')).toContain(
-      'Tous les comptes Coach.',
-    );
+    expect(ctx.el.textContent).not.toContain('Tous les comptes');
   });
 
   it('sélection : joueurs des équipes groupés ; une équipe retirée sort les siens', async () => {
@@ -425,6 +431,24 @@ describe('EventDialog — « Autre »', () => {
     );
   });
 
+  it('séance de série : les équipes et les joueurs choisis reviennent avec « Cette séance »', async () => {
+    const ctx = await setup({
+      mode: 'edit',
+      event: { ...TRAINING, seriesId: 's1' } as EventDto,
+    });
+    await ctx.set({ type: 'autre', teamIds: ['t1', 't2', 't3'] });
+    await ctx.set({ inviteeIds: ['p1'] });
+
+    ctx.c['setScope']('following');
+    await ctx.settle();
+    ctx.c['setScope']('one');
+    await ctx.settle();
+
+    expect(ctx.c['form'].controls.type.value).toBe('autre');
+    expect(ctx.c['form'].controls.teamIds.value).toEqual(['t1', 't2', 't3']);
+    expect(ctx.c['form'].controls.inviteeIds.value).toEqual(['p1']);
+  });
+
   describe('sélection d’un entraînement changé en « Autre » par le bureau', () => {
     const event: EventDto = {
       ...TRAINING,
@@ -440,6 +464,13 @@ describe('EventDialog — « Autre »', () => {
       await ctx.set({ type: 'autre', title: 'Photo' });
 
       expect(ctx.text('[data-testid="hidden-selection"]')).toBe(HIDDEN);
+    });
+
+    it('plus rien quand l’équipe d’origine est retirée : sa sélection sort avec elle', async () => {
+      const ctx = await setup({ mode: 'edit', event, teams });
+      await ctx.set({ type: 'autre', title: 'Photo', teamIds: ['t1'] });
+
+      expect(ctx.q('[data-testid="hidden-selection"]')).toBeNull();
     });
 
     it('rien pour un coach de l’équipe, qui la voit', async () => {

@@ -66,7 +66,6 @@ const ROLES: readonly InvitableRole[] = ROLE_DISPLAY_ORDER.filter(
           </mat-optgroup>
           <mat-divider />
           <mat-optgroup label="Rôles">
-            <span class="participants__note">tous les comptes du rôle</span>
             @for (role of roleOptions; track role.value) {
               <mat-option [value]="role.value">{{ role.label }}</mat-option>
             }
@@ -103,11 +102,6 @@ const ROLES: readonly InvitableRole[] = ROLE_DISPLAY_ORDER.filter(
     }
     .participants-panel .mat-divider {
       margin: var(--space-1) 0;
-    }
-    .participants-panel .participants__note {
-      margin-left: var(--space-2);
-      font: var(--mat-sys-body-small);
-      color: var(--grey-400);
     }
     .participants__all--partial .mat-pseudo-checkbox {
       background: var(--black);

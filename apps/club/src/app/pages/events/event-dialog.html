@@ -56,6 +56,8 @@
         <mat-button-toggle
           [value]="t"
           [disabled]="t !== 'autre' && singleTeamOnly()"
+          disabledInteractive
+          [matTooltip]="t === 'autre' ? '' : typeHint()"
           >{{ typeLabel(t) }}</mat-button-toggle
         >
         }
@@ -71,10 +73,6 @@
     } @else if (inSeries) {
     <p class="dlg__span dlg__hint dlg__hint--tight">
       Changer d'équipe ou de type retire cette séance de la série.
-    </p>
-    } @if (typeHint(); as hintText) {
-    <p class="dlg__span dlg__hint dlg__hint--tight" data-testid="type-hint">
-      {{ hintText }}
     </p>
     } @if (changeNotes().length > 0) {
     <div class="dlg__span dlg__recap" data-testid="change-notes">
@@ -339,8 +337,6 @@
             >
             <mat-button-toggle value="selection">Sélection</mat-button-toggle>
           </mat-button-toggle-group>
-          } @if (rolesSentence(); as sentence) {
-          <span class="dlg__hint dlg__hint--flush">{{ sentence }}</span>
           } @if (hiddenSelection()) {
           <span
             class="dlg__hint dlg__hint--flush"

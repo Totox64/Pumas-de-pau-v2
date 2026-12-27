@@ -28,6 +28,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
+import { MatTooltip } from '@angular/material/tooltip';
 import { map, tap, type Observable, type Subscription } from 'rxjs';
 import {
   EMPTY_REQUIREMENT,
@@ -165,13 +166,6 @@ function participantsRequired(
   return control.value.length + roles.length === 0
     ? { participants: true }
     : null;
-}
-
-/** « Bureau, Admin officiels et Coach ». */
-function listed(labels: readonly string[]): string {
-  return labels.length < 2
-    ? labels.join('')
-    : `${labels.slice(0, -1).join(', ')} et ${labels[labels.length - 1]}`;
 }
 
 /** Cross-field validators read from the parent group (re-evaluated when the start changes). */
@@ -332,6 +326,7 @@ function meetingDayGapLabel(event: EventDto): string | null {
     MatIconModule,
     MatInputModule,
     MatSelectModule,
+    MatTooltip,
     OfficialsNeedFields,
   ],
   templateUrl: './event-dialog.html',
@@ -456,9 +451,10 @@ export class EventDialog {
     this.data.mode === 'edit' && Boolean(this.data.event?.seriesId);
   protected readonly scope = signal('one');
   private typedForOneSession: {
+    type: EventType;
     teamId: string;
     teamIds: string[];
-    type: EventType;
+    inviteeIds: string[];
     startsAt: string;
     endsAt: string;
     meetingAt: string;
@@ -551,8 +547,8 @@ export class EventDialog {
       this.isOther() &&
       (this.teamIds().length !== 1 || this.roles().length > 0),
   );
-  protected readonly typeHint = computed((): string | null => {
-    if (!this.singleTeamOnly()) return null;
+  protected readonly typeHint = computed((): string => {
+    if (!this.singleTeamOnly()) return '';
     return this.rolesOffered
       ? 'Match et Entraînement : une seule équipe et aucun rôle.'
       : 'Match et Entraînement : une seule équipe.';
@@ -563,13 +559,6 @@ export class EventDialog {
       (this.roles() as readonly string[]).includes(role),
     ).map(roleLabel),
   );
-  protected readonly rolesSentence = computed((): string | null => {
-    const names = this.roleNames();
-    if (!this.isOther() || names.length === 0) return null;
-    return this.teamIds().length > 0
-      ? `Les comptes ${listed(names)} sont tous invités, en plus des joueurs.`
-      : `Tous les comptes ${listed(names)}.`;
-  });
   /** The chosen teams of an « Autre » event, to group the players. */
   protected readonly pickerTeams = computed(() =>
     this.editableTeams.filter((t) => this.teamIds().includes(t.id)),
@@ -798,7 +787,8 @@ export class EventDialog {
 
   /**
    * The board turning the event of a team it does not coach into « Autre »:
-   * the planned selection is kept, but its names are not read before that.
+   * the planned selection is kept while that team stays, but its names are not
+   * read before that.
    */
   protected readonly hiddenSelection = computed(() => {
     const event = this.data.mode === 'edit' ? this.data.event : undefined;
@@ -808,6 +798,7 @@ export class EventDialog {
       event.invitation.mode === 'selection' &&
       !this.coaches(event.teamId) &&
       this.isOther() &&
+      this.teamIds().includes(event.teamId) &&
       this.inviteesMode() === 'selection'
     );
   });
@@ -898,10 +889,12 @@ export class EventDialog {
     const onlyOne = [teamId, type, startsAt, endsAt, meetingAt];
     if (scope === 'following') {
       // Frozen on the session itself; what was typed comes back with "this session".
+      // Restored in this order: the type resets the teams, which drop players.
       this.typedForOneSession = {
+        type: type.value,
         teamId: teamId.value,
         teamIds: this.form.controls.teamIds.value,
-        type: type.value,
+        inviteeIds: this.form.controls.inviteeIds.value,
         startsAt: startsAt.value,
         endsAt: endsAt.value,
         meetingAt: meetingAt.value,

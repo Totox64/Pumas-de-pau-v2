@@ -183,7 +183,20 @@ describe('Consultation — en-tête et détail d’un « Autre »', () => {
 });
 
 describe('Présences d’un « Autre » — bureau (ou coach de toutes les équipes)', () => {
-  it('nomme chaque invité avec ses équipes et ses rôles, « Toutes les équipes » et rappel des rôles', () => {
+  it('un joueur invité par son seul rôle n’est pas coché dans la sélection', () => {
+    const { el, fixture, http, presences } = open(
+      other(['t1', 't2', 't3'], ['bureau-admin']),
+    );
+    const byRole = { ...INES, teamIds: undefined, roles: PAUL.roles };
+    presences(attendance({ invitees: [byRole, LEO] }));
+    el.querySelectorAll<HTMLButtonElement>('.att__seg button')[1].click();
+    fixture.detectChanges();
+    el.querySelector<HTMLButtonElement>('[data-testid="save-guests"]')?.click();
+    const request = http.expectOne('/api/events/e1/presences/invites');
+    expect(request.request.body.inviteeIds).toEqual(['leo']);
+  });
+
+  it('nomme chaque invité avec ses équipes et ses rôles, « Toutes les équipes », sans phrase d’aide', () => {
     const { el, presences } = open(
       other(['t1', 't2', 't3'], ['coach', 'bureau-admin']),
     );
@@ -192,26 +205,20 @@ describe('Présences d’un « Autre » — bureau (ou coach de toutes les équi
     expect(origin(el, 'paul')).toBe('Bureau, Coach');
     expect(origin(el, 'marc')).toBe('U15, Officiel');
     expect(segments(el)).toEqual(['Toutes les équipes', 'Sélection']);
-    expect(text(el.querySelector('[data-testid="guests-note"]'))).toBe(
-      'Ce choix porte sur les joueurs. Les comptes Bureau et Coach sont tous invités.',
-    );
-    expect(el.querySelector('[data-testid="scope"]')).toBeNull();
+    expect(el.textContent).not.toContain('sont tous invités');
   });
 
-  it('sans rôle invité : une équipe garde « Toute l’équipe », sans rappel', () => {
+  it('sans rôle invité : une équipe garde « Toute l’équipe »', () => {
     const { el, presences } = open(other(['t2']));
     presences(attendance({ invitees: [LEO] }));
     expect(segments(el)).toEqual(['Toute l’équipe', 'Sélection']);
-    expect(el.querySelector('[data-testid="guests-note"]')).toBeNull();
   });
 
-  it('sans équipe : pas de choix des invités, les comptes des rôles sont tous invités', () => {
+  it('sans équipe : pas de choix des invités, ni de phrase d’aide', () => {
     const { el, presences } = open(other([], ['coach']));
     presences(attendance({ invitees: [PAUL], coach: { teamPlayers: [] } }));
     expect(el.querySelector('.att__seg')).toBeNull();
-    expect(text(el.querySelector('[data-testid="guests-note"]'))).toBe(
-      'Tous les comptes Coach sont invités.',
-    );
+    expect(el.textContent).not.toContain('sont invités');
   });
 
   it('sans équipe, liste figée : pas de « Modifier les invités »', () => {
@@ -290,18 +297,15 @@ describe('Présences d’un « Autre » — coach d’une partie des équipes', 
       },
     });
 
-  it('encadré de vue partielle, compteur et choix limités à U13, sans nom d’équipe', () => {
+  it('compteur et choix limités à U13, sans nom d’équipe ni bandeau', () => {
     const { el, presences } = open(other(['t1', 't2', 't3']), false);
     presences(partial(['t2']));
-    expect(text(el.querySelector('[data-testid="scope"]'))).toBe(
-      'Vous voyez et gérez vos joueurs de U13. Les autres invités sont suivis par leurs coachs et le bureau.',
-    );
+    expect(el.textContent).not.toContain('Vous voyez et gérez');
     expect(text(el.querySelector('[data-testid="guests"] h3'))).toBe(
       'Invités U13 · 2',
     );
     expect(segments(el)).toEqual(['Toute l’équipe U13', 'Sélection']);
     expect(el.querySelector('.att__origin')).toBeNull();
-    expect(el.querySelector('[data-testid="guests-note"]')).toBeNull();
   });
 
   it('deux équipes gérées : « Toutes mes équipes » et l’équipe de chacun', () => {

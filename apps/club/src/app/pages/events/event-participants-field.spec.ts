@@ -114,7 +114,7 @@ describe('EventParticipantsField', () => {
     ).map(ctx.text);
     expect(titles[0]).toBe('Équipes');
     expect(titles[1]).toContain('Rôles');
-    expect(titles[1]).toContain('tous les comptes du rôle');
+    expect(ctx.overlay.textContent).not.toContain('tous les comptes du rôle');
     expect(ctx.overlay.querySelectorAll('mat-divider').length).toBe(2);
   });
 

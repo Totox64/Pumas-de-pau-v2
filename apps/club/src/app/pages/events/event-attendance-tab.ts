@@ -145,7 +145,7 @@ export class EventAttendanceTab implements OnInit {
       ? event.teams.filter((team) => managed.includes(team.id))
       : event.teams;
   });
-  /** Shown to the coach of some teams only, with the names of those. */
+  /** For the coach of some teams only: the names of those. */
   protected readonly scopeTeams = computed(() =>
     this.managedTeamIds()
       ? (this.pickerTeams() ?? []).map((team) => team.name).join(', ')
@@ -163,20 +163,6 @@ export class EventAttendanceTab implements OnInit {
         : 'Toutes mes équipes';
     return teams.length > 1 ? 'Toutes les équipes' : 'Toute l’équipe';
   });
-  /** What the roles add to the list, for whoever manages all of it. */
-  protected readonly guestsNote = computed(() => {
-    const roles = orderedRoleLabels(this.otherEvent()?.roles ?? []);
-    if (roles.length === 0 || this.managedTeamIds()) return '';
-    const named =
-      roles.length === 1
-        ? roles[0]
-        : `${roles.slice(0, -1).join(', ')} et ${roles[roles.length - 1]}`;
-    if (!this.picksPlayers()) return `Tous les comptes ${named} sont invités.`;
-    return this.started()
-      ? ''
-      : `Ce choix porte sur les joueurs. Les comptes ${named} sont tous invités.`;
-  });
-
   protected readonly invitationLines = computed(() => {
     const inv = this.attendance()?.invitation;
     if (!inv) return [];
@@ -327,12 +313,16 @@ export class EventAttendanceTab implements OnInit {
     ].sort(byName);
   }
 
-  /** The invitees the selection is about: a role invitation is not picked. */
+  /**
+   * The invitees the selection is about. On « Autre », not a guest by role
+   * alone, even one who plays in a team of the event; former players
+   * (neither teams nor roles) stay.
+   */
   private invitedPlayerIds(a: EventAttendanceDto): readonly string[] {
-    const ids = a.invitees.map((i) => i.userId);
-    if (this.event().type !== 'autre') return ids;
-    const pickable = new Set(this.playersToPick(a).map((p) => p.userId));
-    return ids.filter((id) => pickable.has(id));
+    const other = this.event().type === 'autre';
+    return a.invitees
+      .filter((i) => !other || (i.teamIds?.length ?? 0) > 0 || !i.roles)
+      .map((i) => i.userId);
   }
 
   private saveInvitees(request: InviteesRequest): void {

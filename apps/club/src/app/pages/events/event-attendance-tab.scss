@@ -221,19 +221,6 @@ mat-icon {
     }
   }
 }
-.att__scope {
-  margin: 0;
-  padding: var(--space-3) var(--space-4);
-  background: var(--grey-50);
-  border: 1px solid var(--grey-200);
-  border-radius: var(--radius-card);
-  font-size: 13.5px;
-}
-.att__note {
-  margin: 0;
-  font-size: 13px;
-  color: var(--grey-700);
-}
 .att__name {
   flex: 1;
   min-width: 0;
