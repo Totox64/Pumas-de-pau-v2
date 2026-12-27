@@ -66,6 +66,16 @@ describe('eventChangeNotes', () => {
     ]);
   });
 
+  it('invités choisis en sélection : seuls les joueurs cochés d’une équipe ajoutée', () => {
+    const next = { ...same, teamIds: ['u11', 'u13', 'u9'], selection: true };
+    expect(eventChangeNotes(OTHER, next, teamName, true)).toEqual([
+      'U9 : seuls ses joueurs cochés seront invités et recevront la convocation.',
+    ]);
+    expect(eventChangeNotes(OTHER, next, teamName, false)).toEqual([
+      'U9 : seuls ses joueurs cochés seront invités.',
+    ]);
+  });
+
   it('rôle ajouté et retiré', () => {
     expect(
       eventChangeNotes(OTHER, { ...same, roles: ['officiel'] }, teamName, true),

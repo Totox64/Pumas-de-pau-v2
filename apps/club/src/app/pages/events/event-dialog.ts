@@ -686,7 +686,7 @@ export class EventDialog {
   /** Teams of every player seen, to drop those of a removed team. */
   private readonly playerTeams = new Map<string, readonly string[]>();
   /** Editing an « Autre » event sends its invitees only once touched. */
-  private inviteesTouched = false;
+  private readonly inviteesTouched = signal(false);
   /** `false` while the planned selection of the edited event is not loaded. */
   private selectionLoaded = true;
   private playersRequest: Subscription | null = null;
@@ -796,6 +796,22 @@ export class EventDialog {
     ].join(', ');
   }
 
+  /**
+   * The board turning the event of a team it does not coach into « Autre »:
+   * the planned selection is kept, but its names are not read before that.
+   */
+  protected readonly hiddenSelection = computed(() => {
+    const event = this.data.mode === 'edit' ? this.data.event : undefined;
+    return (
+      !!event &&
+      event.type !== 'autre' &&
+      event.invitation.mode === 'selection' &&
+      !this.coaches(event.teamId) &&
+      this.isOther() &&
+      this.inviteesMode() === 'selection'
+    );
+  });
+
   /** What saving does to the guests and the officials (the gold box). */
   protected readonly changeNotes = computed((): readonly string[] => {
     const event = this.data.mode === 'edit' ? this.data.event : undefined;
@@ -808,6 +824,10 @@ export class EventDialog {
         type: this.type(),
         teamIds: other ? this.teamIds() : [this.teamId()],
         roles: other ? this.roles() : [],
+        selection:
+          this.inviteesTouched() &&
+          this.showInvitees() &&
+          this.inviteesMode() === 'selection',
       },
       (id) =>
         (event.type === 'autre'
@@ -1096,13 +1116,13 @@ export class EventDialog {
   }
 
   protected setInvitees(ids: readonly string[]): void {
-    this.inviteesTouched = true;
+    this.inviteesTouched.set(true);
     this.form.controls.inviteeIds.setValue([...ids]);
   }
 
   /** Called when the user picks a mode (the control itself is already set). */
   protected chooseMode(mode: InviteesMode): void {
-    this.inviteesTouched = true;
+    this.inviteesTouched.set(true);
     this.form.controls.inviteesMode.setValue(mode);
   }
 
@@ -1156,7 +1176,7 @@ export class EventDialog {
     const keepsInvitees =
       this.data.mode === 'edit' &&
       (other || this.data.event?.type === 'autre') &&
-      !this.inviteesTouched;
+      !this.inviteesTouched();
     const common = {
       ...moments,
       location: text(raw.location),

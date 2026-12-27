@@ -367,7 +367,7 @@ export function toPublicEventDto(row: PublicEventRow): PublicEventDto {
   const teamNames =
     type === 'autre'
       ? (JSON.parse(row.other_team_names ?? '[]') as string[]).sort((a, b) =>
-          a.localeCompare(b, 'fr'),
+          byTeamName.compare(a, b),
         )
       : null;
   const teamName = teamNames?.join(', ') ?? (row.team_name as string);

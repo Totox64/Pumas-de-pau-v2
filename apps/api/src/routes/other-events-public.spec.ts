@@ -51,6 +51,18 @@ describe('GET /public/events — « Autre »', () => {
     ]);
   });
 
+  it('trie les noms des équipes comme l’espace club, nombres compris', async () => {
+    h.seed.team('t-u9', 'U9');
+    h.seed.event({
+      id: 'e1',
+      teams: ['t-u11', 't-u9'],
+      startsAt: '2027-01-14T10:00',
+    });
+    const [event] = await published();
+    expect(event.teamNames).toEqual(['U9', 'U11']);
+    expect(event.teamName).toBe('U9, U11');
+  });
+
   it('sans équipe : aucun nom, et aucun rôle dans la réponse', async () => {
     h.seed.event({
       id: 'e1',

@@ -413,4 +413,40 @@ describe('EventDialog — « Autre »', () => {
     expect(body).toMatchObject({ type: 'autre', teamIds: ['t2'], roles: [] });
     expect(body.inviteesMode).toBeUndefined();
   });
+
+  it('équipe ajoutée en sélection : l’encadré n’annonce que les joueurs cochés', async () => {
+    const ctx = await setup({ mode: 'edit', event: OTHER });
+    await ctx.set({ teamIds: ['t1', 't2', 't3'] });
+    ctx.c['chooseMode']('selection');
+    await ctx.settle();
+
+    expect(ctx.text('[data-testid="change-notes"]')).toBe(
+      'U15 : seuls ses joueurs cochés seront invités.',
+    );
+  });
+
+  describe('sélection d’un entraînement changé en « Autre » par le bureau', () => {
+    const event: EventDto = {
+      ...TRAINING,
+      invitation: { ...base.invitation, mode: 'selection' },
+    };
+    const teams = TEAMS.map((t) => ({ ...t, coached: false }));
+    const HIDDEN =
+      'La sélection actuelle n’est pas affichée ici. Elle est conservée si vous ne touchez pas aux invités ; si vous cochez des joueurs, elle est remplacée par eux.';
+
+    it('prévient qu’elle n’est pas affichée', async () => {
+      const ctx = await setup({ mode: 'edit', event, teams });
+      expect(ctx.q('[data-testid="hidden-selection"]')).toBeNull();
+      await ctx.set({ type: 'autre', title: 'Photo' });
+
+      expect(ctx.text('[data-testid="hidden-selection"]')).toBe(HIDDEN);
+    });
+
+    it('rien pour un coach de l’équipe, qui la voit', async () => {
+      const ctx = await setup({ mode: 'edit', event }, ['coach']);
+      await ctx.set({ type: 'autre', title: 'Photo' });
+
+      expect(ctx.q('[data-testid="hidden-selection"]')).toBeNull();
+    });
+  });
 });

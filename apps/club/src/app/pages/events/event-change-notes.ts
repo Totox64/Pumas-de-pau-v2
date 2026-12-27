@@ -11,6 +11,8 @@ export interface EventChange {
   readonly type: EventType;
   readonly teamIds: readonly string[];
   readonly roles: readonly InvitableRole[];
+  /** A selection of players is sent with the edit. */
+  readonly selection?: boolean;
 }
 
 const KEPT = 'Ceux encore invités par une équipe ou un rôle sont gardés.';
@@ -38,6 +40,9 @@ export function eventChangeNotes(
   const invited = notifies
     ? 'seront invités et recevront la convocation.'
     : 'seront invités.';
+  const addedPlayers = next.selection
+    ? 'seuls ses joueurs cochés'
+    : 'ses joueurs';
   const erased = notifies
     ? 'leurs réponses sont effacées et ils sont prévenus.'
     : 'leurs réponses sont effacées.';
@@ -47,7 +52,7 @@ export function eventChangeNotes(
       'Le besoin en officiels et les réponses d’officiat seront effacés.',
     );
   for (const id of added(teams, next.teamIds))
-    notes.push(`${teamName(id)} : ses joueurs ${invited}`);
+    notes.push(`${teamName(id)} : ${addedPlayers} ${invited}`);
   for (const role of byRank(added(roles, next.roles)))
     notes.push(`${roleLabel(role)} : tous les comptes de ce rôle ${invited}`);
   for (const id of added(next.teamIds, teams))

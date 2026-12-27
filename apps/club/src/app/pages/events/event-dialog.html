@@ -341,6 +341,14 @@
           </mat-button-toggle-group>
           } @if (rolesSentence(); as sentence) {
           <span class="dlg__hint dlg__hint--flush">{{ sentence }}</span>
+          } @if (hiddenSelection()) {
+          <span
+            class="dlg__hint dlg__hint--flush"
+            data-testid="hidden-selection"
+            >La sélection actuelle n’est pas affichée ici. Elle est conservée si
+            vous ne touchez pas aux invités ; si vous cochez des joueurs, elle
+            est remplacée par eux.</span
+          >
           } @if (inviteesMode() === 'selection' && (!isOther() ||
           teamIds().length > 0)) { @if (teamPlayers(); as players) {
           <app-invitees-picker
