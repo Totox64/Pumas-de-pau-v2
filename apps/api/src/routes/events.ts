@@ -160,6 +160,8 @@ function seesAllTeams(access: CallerAccess): boolean {
   return access.officialsAdmin || access.official !== null;
 }
 
+const NOT_A_MATCH_MESSAGE = 'Seul un match porte des officiels.';
+
 /** The response to a refused official answer, in the order of the checks. */
 function officialAnswerRefused(
   c: Context<AppEnv>,
@@ -176,12 +178,7 @@ function officialAnswerRefused(
         'Évènement introuvable.',
       );
     case 'NOT_A_MATCH':
-      return error(
-        c,
-        400,
-        EVENT_ERROR_CODES.NOT_A_MATCH,
-        'Un entraînement ne porte pas d’officiels.',
-      );
+      return error(c, 400, EVENT_ERROR_CODES.NOT_A_MATCH, NOT_A_MATCH_MESSAGE);
     case 'OFFICIALS_NOT_VALIDATED':
       return error(
         c,
@@ -817,12 +814,7 @@ export const eventsRoute = new Hono<AppEnv>()
       );
     }
     if (event.type !== 'match')
-      return error(
-        c,
-        400,
-        EVENT_ERROR_CODES.NOT_A_MATCH,
-        'Un entraînement ne porte pas d’officiels.',
-      );
+      return error(c, 400, EVENT_ERROR_CODES.NOT_A_MATCH, NOT_A_MATCH_MESSAGE);
     return c.json(
       {
         officials: buildDetail(
@@ -857,12 +849,7 @@ export const eventsRoute = new Hono<AppEnv>()
         'Évènement introuvable.',
       );
     if (event.type !== 'match')
-      return error(
-        c,
-        400,
-        EVENT_ERROR_CODES.NOT_A_MATCH,
-        'Un entraînement ne porte pas d’officiels.',
-      );
+      return error(c, 400, EVENT_ERROR_CODES.NOT_A_MATCH, NOT_A_MATCH_MESSAGE);
     const input = parseOfficialsRequirementInput(await readJson(c));
     if (!input)
       return error(
@@ -1233,13 +1220,13 @@ export const eventsRoute = new Hono<AppEnv>()
     const events = new EventRepository(c.env.DB);
     const existing = await events.findById(id);
     const { access } = await resolveRequest(c);
-    // Missing OR out of scope → same 404, before any body parsing: never reveal
+    // Missing OR not editable → same 404, before any body parsing: never reveal
     // that another team's event exists (oracle).
     // « Autre » events cannot be rewritten by this route yet.
     if (
       !existing ||
-      existing.type === 'autre' ||
-      !inScope(access.teamScope, existing.teamId)
+      !isEditable(access, existing) ||
+      existing.type === 'autre'
     ) {
       return error(
         c,
@@ -1379,13 +1366,8 @@ export const eventsRoute = new Hono<AppEnv>()
     const events = new EventRepository(c.env.DB);
     const existing = await events.findById(id);
     const { access } = await resolveRequest(c);
-    // Missing OR out of scope → same 404 (existence oracle, see PUT).
-    // Nor can they be deleted by this one yet.
-    if (
-      !existing ||
-      existing.type === 'autre' ||
-      !inScope(access.teamScope, existing.teamId)
-    ) {
+    // Missing OR not editable → same 404 (existence oracle, see PUT).
+    if (!existing || !isEditable(access, existing)) {
       return error(
         c,
         404,
@@ -1404,7 +1386,7 @@ export const eventsRoute = new Hono<AppEnv>()
     // Read before the delete: who was expected, with the team name.
     const nowLocal = clubNow();
     let deliveries: AttendanceDelivery[] = [];
-    if (isNotifiable(existing, nowLocal)) {
+    if (existing.type !== 'autre' && isNotifiable(existing, nowLocal)) {
       const [lists, [event]] = await Promise.all([
         inviteeIdsOf(c.env.DB, [id]),
         eventRefs(c.env.DB, [existing]),
@@ -1472,12 +1454,7 @@ export const eventsRoute = new Hono<AppEnv>()
         'Évènement introuvable.',
       );
     if (event.type !== 'match')
-      return error(
-        c,
-        400,
-        EVENT_ERROR_CODES.NOT_A_MATCH,
-        'Un entraînement ne porte pas d’officiels.',
-      );
+      return error(c, 400, EVENT_ERROR_CODES.NOT_A_MATCH, NOT_A_MATCH_MESSAGE);
     if (event.officialsValidatedAt === null)
       return error(
         c,
@@ -1565,12 +1542,7 @@ export const eventsRoute = new Hono<AppEnv>()
         'Évènement introuvable.',
       );
     if (event.type !== 'match')
-      return error(
-        c,
-        400,
-        EVENT_ERROR_CODES.NOT_A_MATCH,
-        'Un entraînement ne porte pas d’officiels.',
-      );
+      return error(c, 400, EVENT_ERROR_CODES.NOT_A_MATCH, NOT_A_MATCH_MESSAGE);
     await responses.unlock(id);
     const unlocked = (await events.findById(id)) as typeof event;
     return c.json(

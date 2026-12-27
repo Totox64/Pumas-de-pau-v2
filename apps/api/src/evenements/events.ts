@@ -4,6 +4,7 @@ import {
   addDays,
   dayOffset,
   eventLabel,
+  eventTeamIds,
   inviteAt,
 } from '@pumas/shared-contracts';
 import type {
@@ -702,13 +703,18 @@ export class EventRepository {
       this.db.prepare('SELECT * FROM match_officials').all<MatchOfficialsRow>(),
     ]);
     const officialsBy = new Map(officialsRows.map((r) => [r.event_id, r]));
+    const { teamId, type } = query;
+    // The teams of an « Autre » event are only known once its links are read.
     const rows = results
-      .filter((r) => !query.teamId || r.team_id === query.teamId)
-      .filter((r) => !query.type || r.type === query.type);
+      .filter((r) => !teamId || r.type === 'autre' || r.team_id === teamId)
+      .filter((r) => !type || r.type === type);
     const links = await this.linksOf(rows);
-    return rows.map((r) =>
+    const events = rows.map((r) =>
       toEventDto(r, officialsBy.get(r.id) ?? null, links.get(r.id)),
     );
+    return teamId
+      ? events.filter((event) => eventTeamIds(event).includes(teamId))
+      : events;
   }
 
   /** Public events starting in `[from, to]` (club time), sorted by start then team name. */
