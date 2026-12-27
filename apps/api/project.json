@@ -63,6 +63,9 @@
       "dependsOn": ["prune-lockfile", "copy-workspace-modules"],
       "executor": "nx:noop"
     },
+    "test": {
+      "inputs": ["...", "{workspaceRoot}/migrations/*.sql"]
+    },
     "serve": {
       "continuous": true,
       "executor": "@nx/js:node",

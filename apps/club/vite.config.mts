@@ -24,6 +24,18 @@ export default defineConfig(() => ({
     // vmThreads default: thread pools do not apply env.TZ to ICU; vmForks
     // does. Guarded by src/test-environment.spec.ts.
     pool: 'vmForks',
+    // Keep the suite within a capped memory budget. Vitest derives the worker
+    // count from the CPUs and the vm recycle threshold from total RAM (ignoring
+    // cgroup limits), and vm workers grow file after file. Keep both settings
+    // together: capping the workers alone would raise the default recycle
+    // threshold, recycling alone would keep too many.
+    // `vmMemoryLimit` is only read from the root config: it applies to
+    // `nx test club`, not to a run started from the repository root.
+    maxWorkers: 2,
+    vmMemoryLimit: '400MB',
+    // In a run from the repository root, Vitest rejects projects that share a
+    // group but differ in `maxWorkers`.
+    sequence: { groupOrder: 1 },
     env: { TZ: 'Pacific/Kiritimati' },
     reporters: ['default'],
     coverage: {
