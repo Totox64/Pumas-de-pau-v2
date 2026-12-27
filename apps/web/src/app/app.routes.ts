@@ -16,7 +16,7 @@ export const appRoutes: Route[] = [
     path: 'calendrier',
     data: {
       description:
-        'Matchs, entraînements et événements à venir des Pumas de Pau, club de baseball et softball.',
+        'Matchs, entraînements et évènements à venir des Pumas de Pau, club de baseball et softball.',
     },
     title: 'Calendrier',
     loadComponent: () =>

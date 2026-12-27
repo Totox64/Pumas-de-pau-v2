@@ -57,6 +57,14 @@ function setup(
 }
 
 describe('Login (écran connexion — US-001)', () => {
+  it('cadre la page en largeur slim', () => {
+    const { fixture } = setup();
+    const host = (fixture.nativeElement as HTMLElement).querySelector(
+      'app-page',
+    );
+    expect(host?.classList.contains('page--slim')).toBe(true);
+  });
+
   it('affiche un formulaire avec les champs email et mot de passe', () => {
     const { fixture } = setup();
     const compiled = fixture.nativeElement as HTMLElement;

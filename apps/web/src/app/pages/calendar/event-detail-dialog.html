@@ -21,11 +21,12 @@
       ><mat-icon class="event-detail__icon">event</mat-icon
       ><span class="event-detail__line-text">{{ when }}</span></span
     >
+    @if (event.teamName) {
     <span class="event-detail__line"
       ><mat-icon class="event-detail__icon">group</mat-icon
       ><span class="event-detail__line-text">{{ event.teamName }}</span></span
     >
-    @if (event.location) {
+    } @if (event.location) {
     <span class="event-detail__line"
       ><mat-icon class="event-detail__icon">place</mat-icon
       ><span class="event-detail__line-text">{{ event.location }}</span></span

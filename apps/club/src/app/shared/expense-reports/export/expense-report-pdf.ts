@@ -190,7 +190,7 @@ class Painter {
 
 /**
  * The exported note on A4 portrait pages, after the mockup's `#s9`: club
- * band, title and state, the six fields, the expenses (continued on the next
+ * band, title and state, the fields, the expenses (continued on the next
  * pages under a repeated header row, never cutting a line), then the totals
  * per type and the amount to refund, together on the last page. Every page
  * carries the club band and its "Page n / N" footer.
@@ -436,7 +436,7 @@ function drawStateIcon(
   doc.setLineJoin('miter');
 }
 
-/** The six fields, two per row; returns the bottom. */
+/** The fields, two per row; returns the bottom. */
 function drawFields(
   paint: Painter,
   model: ExpensePdfModel,

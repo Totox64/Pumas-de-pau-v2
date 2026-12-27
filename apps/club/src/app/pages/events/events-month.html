@@ -74,6 +74,7 @@
             [attr.data-type]="i.event.type"
             [attr.data-status]="markStatusOf(i)"
             [class.month__dot--match]="i.event.type === 'match'"
+            [class.month__dot--autre]="i.event.type === 'autre'"
           ></span>
           } @if (dots.more) {
           <span class="month__more" data-testid="more">+{{ dots.more }}</span>
@@ -87,20 +88,26 @@
           [attr.data-type]="i.event.type"
           [attr.data-status]="markStatusOf(i)"
           [class.month__pill--match]="i.event.type === 'match'"
+          [class.month__pill--autre]="i.event.type === 'autre'"
           (click)="pick($event, i)"
         >
-          @if (i.event.isPrivate) {
-          <mat-icon
-            class="month__pill-private"
-            data-testid="private"
-            aria-label="Privé"
-            aria-hidden="false"
-            role="img"
-            >visibility_off</mat-icon
+          @if (i.event.type === 'autre') {
+          <span class="month__line">
+            <ng-container
+              [ngTemplateOutlet]="pillHead"
+              [ngTemplateOutletContext]="{ $implicit: i }"
+            />
+          </span>
+          <span class="month__sub"
+            >{{ typeLabel(i.event.type) }}@if (otherTeamsLine(i.event); as
+            teams) { · {{ teams }}}</span
           >
-          } @if (pillIconOf(i); as icon) {
-          <mat-icon class="month__state">{{ icon }}</mat-icon> }{{
-          timeOf(i.event.startsAt) }} {{ label(i.event) }}
+          } @else {
+          <ng-container
+            [ngTemplateOutlet]="pillHead"
+            [ngTemplateOutletContext]="{ $implicit: i }"
+          />
+          }
         </button>
         } } }
       </div>
@@ -113,7 +120,7 @@
   <section class="month__detail" data-testid="day-detail">
     <h3 class="month__detail-title">{{ formatDayLong(selectedDay()!) }}</h3>
     @if (selectedEvents().length === 0) {
-    <p class="month__empty">Aucun événement ce jour.</p>
+    <p class="month__empty">Aucun évènement ce jour.</p>
     } @else {
     <ul class="month__cards">
       @for (i of selectedEvents(); track i.event.id) {
@@ -158,16 +165,20 @@
               [summary]="i.attendance"
               [qualifier]="q.attendance"
             />
-            @if (!hasStatus(i)) {
+            @if (!hasStatus(i) || i.event.type === 'autre') {
             <span
               class="month__badge"
               [class.month__badge--match]="i.event.type === 'match'"
+              [class.month__badge--autre]="i.event.type === 'autre'"
               >{{ typeLabelShort(i.event.type) }}</span
             >
             }
           </span>
         </div>
         <div class="month__label">{{ label(i.event) }}</div>
+        @if (otherTeamsLine(i.event); as teams) {
+        <div class="month__sub" data-testid="team-names">{{ teams }}</div>
+        }
       </li>
       }
     </ul>
@@ -175,3 +186,19 @@
   </section>
   }
 </div>
+
+<!-- Icons, time and label of a desktop pill. -->
+<ng-template #pillHead let-i>
+  @if (i.event.isPrivate) {
+  <mat-icon
+    class="month__pill-private"
+    data-testid="private"
+    aria-label="Privé"
+    aria-hidden="false"
+    role="img"
+    >visibility_off</mat-icon
+  >
+  } @if (pillIconOf(i); as icon) {
+  <mat-icon class="month__state">{{ icon }}</mat-icon> }{{
+  timeOf(i.event.startsAt) }} {{ label(i.event) }}
+</ng-template>

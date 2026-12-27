@@ -496,26 +496,25 @@ courant**, pas l'historique du raisonnement.
   Worker doit tourner pour l'auth en dev (sinon 502 diagnosticable) ; specs front
   asserant l'URL nue à passer à `/api`.
 
-### [DT-030] Police d'icônes Material auto-hébergée (RGPD DT-006)
-- 2026-09-04 · actée (révisée 2026-10-26) · liens : DT-006, DT-022, DT-031, US-BUG-001
-- **Décision** : charger **Material Icons « classique »** (font-set défaut de
-  `<mat-icon>`, aucun câblage TS requis), **auto-hébergée** en woff2 sous
-  `libs/theme/assets/theme/fonts/material-icons/` (comme Archivo, zéro CDN). Entrée
-  `@font-face` ajoutée à `$club-font-faces` (`_typography.scss`) ; règle CSS
-  `.material-icons` dans un fichier dédié `libs/theme/src/_icons.scss`. Binaire
-  obtenu hors-ligne (source Apache-2.0), LICENSE vendue avec. Les **logos de
-  marque** absents de la police (Facebook, Instagram) sont des SVG
-  **auto-hébergés**, enregistrés dans `MatIconRegistry` par
-  `addSvgIconLiteral` et rendus par `<mat-icon svgIcon>` ; la police reste la
-  règle pour toute icône générique.
-- **Pourquoi** : les `<mat-icon>` rendaient leur ligature en texte (aucune police
-  d'icône chargée, aucun CDN autorisé par DT-006).
-- **Écarté** : Material Symbols Outlined (non défaut de `<mat-icon>`, câblage
-  `fontSet` global, fonte plus lourde) ; SVG icons *pour les icônes génériques* (refonte de tous les usages) ;
-  CDN Google (interdit DT-006, fuite d'IP hors UE).
-- **Impact** : glyphes rendus, auto-hébergés et RGPD-conformes via le pipeline
-  existant ; ~128 kB woff2 en asset statique (hors bundle JS) ; `fonts/README.md`
-  mentionne binaire + licence.
+### [DT-030] Icônes : police Material auto-hébergée, jamais un caractère
+- 2026-09-04 · actée (révisée 2026-12-27) · liens : DF-027, DT-006, DT-022, DT-031, US-BUG-001 · arbitrage humain
+- **Décision** : toute icône de l'interface est un `<mat-icon>` ; aucun caractère
+  typographique (« + », « × », « ⋮ ») n'en tient lieu. Police **Material Icons
+  « classique »** (font-set par défaut, aucun câblage TS), **auto-hébergée** en woff2
+  sous `libs/theme/assets/theme/fonts/material-icons/` : `@font-face` dans
+  `$club-font-faces` (`_typography.scss`), règle `.material-icons` dans
+  `libs/theme/src/_icons.scss`. Les **logos de marque** absents de la police (Facebook,
+  Instagram) sont des SVG **auto-hébergés**, enregistrés par `addSvgIconLiteral`
+  (`MatIconRegistry`) et rendus par `<mat-icon svgIcon>`.
+- **Pourquoi** : sans police chargée, `<mat-icon>` affiche sa ligature en texte, et DT-006
+  interdit les CDN ; un caractère ne s'aligne pas, ne se met pas à l'échelle et se lit mal
+  au lecteur d'écran.
+- **Écarté** : Material Symbols Outlined (câblage `fontSet` global, fonte plus lourde) ;
+  SVG pour les icônes génériques (refonte de tous les usages) ; CDN Google (DT-006, fuite
+  d'IP hors UE).
+- **Impact** : un gabarit modifié (au sens de DF-027) remplace dans le même changement les
+  caractères employés comme icônes ; ~128 kB de woff2 en asset statique, hors bundle JS ;
+  licence Apache-2.0 copiée à côté du binaire, provenance dans `fonts/README.md`.
 
 ### [DT-031] Thème club (identité visuelle) — mapping Angular Material
 - 2026-09-04 · actée (révisée 2026-11-01) · liens : DT-006, DT-010, DT-030, US-002 · résout PO-T5 · arbitrage humain
@@ -584,25 +583,24 @@ courant**, pas l'historique du raisonnement.
 ---
 
 ### [DT-034] Événements sportifs : table unique typée, heure locale, périmètre par équipes
-- 2026-09-21 · actée (révisée 2026-11-21) · liens : DF-003, DF-013, DF-022, DT-004, DT-006, DT-013, DT-022, DT-032, DT-042, DT-055 · arbitrage humain
-- **Décision** : table `events` unique (équipe, `type` match/entraînement, début, fin, rendez-vous,
-  titre, lieu, notes), contrat `events.ts` en union discriminée sur `type`, champs de match en
-  colonnes `NULL`, données d'une autre entité en **satellite 1:1** (`match_officials`). Dates en
-  **heure locale du club sans fuseau** (`YYYY-MM-DDTHH:mm`), comparables en texte ; « aujourd'hui »
-  et « maintenant » = date et heure du club (Europe/Paris) partout, API comme web, via les seuls
-  helpers purs du contrat (`club-time.ts`) `clubToday`/`clubNow` et `clubInstant` (heure du club →
-  instant, dates HelloAsso : DT-055) ; les instants UTC affichés (verrouillage) passent par eux, en
-  heure de Paris. Routes en `requireAuth` (atterrissage, DF-013), les écritures gardées par le
-  périmètre ; périmètres résolus à chaque requête (`resolveAccess`) et **unis** : équipes éditables
-  (bureau → toutes, coach → `user_teams`), matchs au volet officiels validé visibles par éligibilité
-  ou réponse (officiel), tous les matchs (officiel-admin), équipes jouées, équipes des enfants joueurs ; fenêtre `from`/`to` obligatoire ; équipe avec événements non supprimable
-  (`409 TEAM_HAS_EVENTS`).
-- **Pourquoi** : un club raisonne en heure locale (18 h reste 18 h au changement d'heure), même sur
-  un navigateur hors fuseau ; un rattachement du bureau prend effet sans reconnexion ; DT-022.
+- 2026-09-21 · actée (révisée 2026-12-27) · liens : DF-003, DF-013, DF-022, DT-004, DT-006, DT-013, DT-022, DT-032, DT-042, DT-055, DT-064 · arbitrage humain
+- **Décision** : table `events` unique, contrat `events.ts` en union discriminée sur `type` (`match`,
+  `entrainement`, `autre`), champs de match en colonnes `NULL`, données d'une autre entité en
+  **satellite 1:1** (`match_officials`). Match et entraînement : une équipe (`team_id`). « Autre » :
+  `team_id` nul, titre obligatoire, équipes et rôles liés (`event_teams`, `event_roles`), au moins un
+  des deux. Dates en **heure locale du club sans fuseau**, comparables en texte ; « aujourd'hui » et
+  « maintenant » = heure de Paris partout, via les seuls helpers de `club-time.ts` (instants
+  HelloAsso : DT-055). Routes en `requireAuth` (DF-013), périmètres résolus à chaque requête et
+  **unis** : équipes éditables (bureau → toutes, coach → `user_teams`), officiels (éligibilité ou
+  réponse), officiel-admin (tous les matchs), équipes jouées (soi ou enfant), rôle invité. Un « Autre »
+  s'écrit par le bureau, ou par le coach de toutes ses équipes s'il n'a aucun rôle et au moins une
+  équipe. Fenêtre `from`/`to` obligatoire ; équipe avec événements non supprimable (`409`).
+- **Pourquoi** : un club raisonne en heure locale ; un rattachement prend effet sans reconnexion.
 - **Écarté** : satellites par type ou JSON (rien à y mettre) ; UTC (pièges DST) ; fuseau du navigateur
-  (diverge de l'API) ; équipes en session (figées au login) ; lib calendrier (grille maison).
-- **Impact** : `evenements/` (api + web), `routes/events.ts`, `migrations/0005_evenements.sql`,
-  `birth-date.ts` (âge, mineur) ; annulation, vue joueur à venir ; officiels : DT-035 ; séries : DT-053.
+  (diverge de l'API) ; équipes en session ; première équipe dans `team_id` (un « Autre » peut n'en
+  avoir aucune) ; lib calendrier (grille maison).
+- **Impact** : `evenements/` (api + web), `routes/events.ts`, migrations `0005` et `0027` ; le `CHECK`
+  lie `type` et `team_id` ; officiels : DT-035 ; séries (entraînements seuls) : DT-053.
 
 ### [DT-035] Modèle officiels : diplômes codés, satellites 1:1, périmètre union
 - 2026-09-22 · actée (révisée 2026-10-11) · liens : DF-007, DF-011, DT-004, DT-006, DT-013, DT-028, DT-032, DT-034, DT-042, DT-044 · arbitrage humain
@@ -723,11 +721,12 @@ courant**, pas l'historique du raisonnement.
 - **Décision** : toute page routée **de l'espace club** se construit dans `<app-page>`
   (`apps/club/src/app/shared/page/`) : contexte (fil d'Ariane déclaré par la page
   pour une page imbriquée, sur-titre sinon), un seul `h1` au style H1 de la
-  charte, résumé et actions projetés, largeur `wide` (1180 px) ou `narrow`
-  (720 px). En compact (< 960 px), le `h1` est masqué visuellement : la barre du
-  shell porte le titre. Aucun `h1`, `max-width` de page ni en-tête maison hors
-  de ce composant ; un titre de carte n'est jamais le titre de la page. La
-  vitrine (DT-013) a sa propre règle : DT-050.
+  charte, résumé et actions projetés, largeur `wide` (1180 px), `narrow`
+  (720 px) ou `slim` (448 px, écrans de compte à carte unique : connexion,
+  inscription, mot de passe). En compact (< 960 px), le `h1` est masqué
+  visuellement : la barre du shell porte le titre. Aucun `h1`, `max-width` de
+  page ni en-tête maison hors de ce composant ; un titre de carte n'est jamais
+  le titre de la page. La vitrine (DT-013) a sa propre règle : DT-050.
 - **Pourquoi** : six motifs d'en-tête, cinq largeurs et quatre retours arrière
   coexistaient ; chaque nouvelle page réinventait le sien.
 - **Écarté** : variante compacte à deux tailles de h1 (charte à rouvrir) ;
@@ -928,24 +927,22 @@ courant**, pas l'historique du raisonnement.
   outlet) ; les gates bloquent une page hors règle.
 
 ### [DT-051] Endpoint public des événements
-- 2026-10-31 · actée (révisée 2026-10-31) · liens : DF-014, DF-015, DT-006, DT-011, DT-013, DT-027, DT-034, DT-040, DT-050 · arbitrage humain
-- **Décision** : `GET /api/public/events` sans authentification renvoie une projection
-  anonyme figée `PublicEventDto` (id, type, title non nul, teamName, startsAt, endsAt,
-  location). Sans paramètre : sept jours (`PUBLIC_EVENTS_WINDOW_DAYS`) depuis minuit du jour
-  (`clubNow()`), événements terminés compris. Paramètre optionnel `month=YYYY-MM` : fenêtre =
-  le mois entier, borné au mois courant → +`PUBLIC_CALENDAR_MONTHS_AHEAD` (12),
-  `400 VALIDATION_ERROR` au-delà ou mal formé. `events.is_private` (défaut 0) retire un
-  événement de la vitrine ; `isPrivate` est optionnel à l'écriture (absent : `false` en
-  création, inchangé en modification, compatibilité PWA). Libellé dérivé calculé côté API
-  (`eventLabel` / `typeLabel`, contrat partagé).
-- **Pourquoi** : la vitrine affiche l'agenda sans exposer les champs internes (mineurs,
-  convocations, notes) ni dépendre d'une session.
+- 2026-10-31 · actée (révisée 2026-12-27) · liens : DF-014, DF-015, DT-006, DT-011, DT-013, DT-027, DT-034, DT-040, DT-050 · arbitrage humain
+- **Décision** : `GET /api/public/events` sans authentification renvoie une projection anonyme figée
+  `PublicEventDto` (id, type, title non nul, teamName, startsAt, endsAt, location), plus `teamNames`
+  sur les seuls « Autre » (liste vide sans équipe ; `teamName` les joint par des virgules). Les rôles
+  invités ne sont jamais servis. Sans paramètre : sept jours (`PUBLIC_EVENTS_WINDOW_DAYS`) depuis
+  minuit du jour, événements terminés compris. `month=YYYY-MM` : le mois entier, du mois courant à
+  +`PUBLIC_CALENDAR_MONTHS_AHEAD`, `400` au-delà ou mal formé. `events.is_private` retire un événement
+  de la vitrine ; `isPrivate` est optionnel à l'écriture (absent : `false` en création, inchangé en
+  modification, compatibilité PWA). Libellé dérivé calculé côté API (contrat partagé).
+- **Pourquoi** : la vitrine affiche l'agenda sans exposer les champs internes (mineurs, convocations,
+  notes) ni dépendre d'une session.
 - **Écarté** : `GET /events` avec un rôle `public` (un oubli de filtre exposerait des données
-  internes) ; second endpoint ; fenêtre `from`/`to` libre ; identifiant d'équipe public et
-  liste publique des équipes ; marqueur « public » opt-in (agenda vide).
-- **Impact** : évolution des champs publics via `PublicEventDto` ; une lecture D1 par appel,
-  cache navigateur 60 s, pas de cache de bord ; migration additive de `events` ; helpers de
-  calendrier purs (`calendar.ts`) dans le contrat partagé, importés par l'API, la vitrine et le club.
+  internes) ; second endpoint ; fenêtre `from`/`to` libre ; identifiant d'équipe public et liste
+  publique des équipes ; marqueur « public » opt-in (agenda vide).
+- **Impact** : champs publics via `PublicEventDto` ; une lecture D1 par appel, cache navigateur 60 s,
+  pas de cache de bord ; helpers de calendrier purs (`calendar.ts`) importés par API, vitrine et club.
 
 ### [DT-052] Calendrier commun aux deux fronts : `libs/event-calendar`, sans gabarit
 - 2026-11-01 · actée · liens : DT-013, DT-022, DT-031, DT-051, DF-015 · arbitrage humain
@@ -1187,25 +1184,24 @@ courant**, pas l'historique du raisonnement.
 ---
 
 ### [DT-064] Présences : invitation portée par l'évènement, liste figée au début
-- 2026-11-21 · actée (révisée 2026-12-12) · liens : DF-006, DF-008, DF-021, DF-022, DT-002, DT-006, DT-028, DT-032, DT-034, DT-043, DT-053 · arbitrage humain
-- **Décision** : l'évènement porte sept colonnes d'invitation (délai, `invite_at`, `launched_at`,
-  `reminder_at`, `reminder_sent_at`, mode `team`/`selection`, `invitees_frozen_at`), toutes en heure
-  locale du club (DT-034), et `event_invitees` (état, saisie par le coach). La liste se lit sur
-  l'équipe (`user_played_teams`) tant qu'elle n'est pas figée, puis sur les lignes. Une passe unique,
-  `runAttendancePass`, lance, relance et fige ; rejouable, elle est appelée par le Cron et par les
-  routes d'évènements. Le dépôt des notifications d'un destinataire tient en une instruction
-  (listes en un paramètre JSON, DT-002) et reste constant pour une série de 367 séances. Dans les présences, les noms
-  ne sortent que de projections pures, jamais d'une route (DF-006). Le module
-  `attendance/` est testé sur SQLite réel ; le faux D1 (DT-028) ne reproduit que les lectures de présences appelées par les
-  specs des routes d'évènements (résumés, états par fenêtre, évènements avec états, séances lancées).
-- **Pourquoi** : « aussitôt » ne doit pas dépendre du Cron ; deux passes concurrentes ne doivent
-  produire qu'une convocation par destinataire ; le free tier borne instructions et CPU (DT-043).
-- **Écarté** : invités écrits à la création (une ligne par joueur et par séance, budget D1) ; liste
-  jamais figée (taux passés modifiés par un départ d'équipe) ; notification déposée d'avance (non
-  annulable si l'évènement change) ; Queues (payant, DT-043).
-- **Impact** : migrations `0019_attendance.sql` et `0025_invite_lead_days.sql` (délai 0 à 365, deux
-  index de lancement) ; contrat `attendance.ts` ; un départ d'équipe purge les lignes non figées ou
-  à venir ; changer l'invitation touche passe et contrat ; Effectif et présences : comptes `joueur`.
+- 2026-11-21 · actée (révisée 2026-12-27) · liens : DF-006, DF-008, DF-021, DF-022, DT-002, DT-006, DT-028, DT-032, DT-034, DT-043, DT-053 · arbitrage humain
+- **Décision** : l'évènement porte ses colonnes d'invitation en heure locale (DT-034) et
+  `event_invitees` l'état de chacun. La liste se lit sur les équipes, et pour un « Autre » sur ses
+  rôles, tant qu'elle n'est pas figée, puis sur les lignes. Le mode `team`/`selection` d'un « Autre »
+  est **par équipe** ; `as_player` dit si sa ligne invite la personne comme joueur ou par rôle seul ;
+  un seul fragment SQL porte cette règle. Présences gérées par le coach ; sur un « Autre », aussi par
+  le bureau, et un coach d'une partie des équipes ne voit et n'écrit que ses joueurs. `as_player` vaut
+  pour l'évènement : ce coach ne décoche pas un joueur d'une équipe non gérée en sélection (ou
+  figée). Une passe unique, `runAttendancePass`, lance, relance et fige, rejouable, par le Cron et les routes. Les
+  notifications d'un destinataire tiennent en une instruction (DT-002). Les noms ne sortent que de
+  projections pures (DF-006). `attendance/` est testé sur SQLite réel (faux D1 : DT-028).
+- **Pourquoi** : « aussitôt » ne doit pas dépendre du Cron ; deux passes concurrentes ne convoquent
+  qu'une fois ; le free tier borne instructions et CPU (DT-043).
+- **Écarté** : invités écrits à la création (budget D1) ; liste jamais figée (taux passés modifiés) ;
+  mode unique par « Autre » (un coach écraserait le choix des autres) ; notification déposée
+  d'avance (non annulable) ; Queues (payant, DT-043).
+- **Impact** : migrations `0019`, `0025`, `0027` ; contrat `attendance.ts` ; perdre son équipe ou son
+  rôle purge les lignes non figées ou à venir sans autre titre ; taux : matchs et entraînements seuls.
 
 ---
 
@@ -1272,26 +1268,26 @@ courant**, pas l'historique du raisonnement.
   approbation sur le même head ne retire pas celle comptée par `main` (`claude-verdict.sh` la tient
   pour retirée) : seuls ses threads bloquent. Échec de la demande de review = job rouge, non requis.
 
-### [DT-068] Notes de frais : tickets privés en R2, plafond de stockage, export dans le navigateur
-- 2026-11-30 · actée (révisée 2026-12-10) · liens : DF-023, DT-002, DT-004, DT-006, DT-014, DT-022, DT-030, DT-043, DT-056 · arbitrage humain
-- **Décision** : tables `expense_reports`, `expense_report_lines`, `expense_report_tickets`. Tickets sous
-  le préfixe `expense-tickets/` du bucket `MEDIA`, nom généré, servis seulement par
+### [DT-068] Notes de frais : rattachement Club, tickets privés en R2, plafond, export dans le navigateur
+- 2026-11-30 · actée (révisée 2026-12-16) · liens : DF-023, DT-002, DT-004, DT-006, DT-014, DT-022, DT-030, DT-043, DT-056 · arbitrage humain
+- **Décision** : tables `expense_reports`, `expense_report_lines`, `expense_report_tickets` ; `team_id` NULL =
+  note Club, motif `purpose`, `CHECK` croisé porté par `purpose` (migration 0026, échange de colonnes) ;
+  périmètre du coach : ses équipes coachées et ses notes Club (`created_by`), résolu à chaque requête.
+  Tickets sous le préfixe `expense-tickets/` du bucket `MEDIA`, nom généré, servis seulement par
   `GET /api/expense-reports/:id/tickets/:ticketId` après contrôle du périmètre, `no-store`, URL sans
-  extension (le service worker du club exclut `/api/**` de ses URLs de navigation, pour qu'un ticket ouvert
-  dans un nouvel onglet atteigne l'API). Taille de chaque ticket en D1 ; plafond `EXPENSE_TICKETS_MAX_BYTES`
-  par environnement, 1 Go dans chacun (production comprise ; absent = 0), ajout
-  refusé s'il ferait dépasser. Photos réduites sur l'appareil (2 000 px, JPEG). Export fabriqué dans le
-  navigateur (`jspdf`, `fflate`, polices Archivo en TTF auto-hébergées), chargé au clic ; son chunk, nommé
-  `expense-report-archive-*` (`namedChunks`), mis en cache à sa première utilisation (groupe `bureau-exports`) ;
-  `fflate`, partagé avec l'export des comptes (DT-070), dans un chunk commun préchargé (~9 kB).
-- **Pourquoi** : 10 ms de calcul et 10 Go en free tier, partagés par tous les environnements et les autres fichiers.
-- **Écarté** : export serveur (10 ms) ; PDF stocké au dépôt (à refaire à chaque modification) ; bucket dédié
-  (infra en plus) ; occupation lue chez Cloudflare (jeton d'API) ; plafond en constante (non réglable).
-- **Impact** : dépôts simultanés pouvant dépasser le plafond de quelques Mo ; suppression en D1 d'abord, un
-  échec R2 laissant des objets orphelins journalisés, hors plafond, retirés à la main ; listes sans pagination
-  (quelques centaines de notes) ; `jspdf` installe des dépendances optionnelles jamais chargées ; renommer le
-  module d'export oblige à mettre à jour `ngsw-config.json` (une spec le garde) ; un poste non rechargé après
-  un déploiement ne peut plus exporter.
+  extension (le service worker exclut `/api/**` de ses URLs de navigation). Taille de chaque ticket en D1 ;
+  plafond `EXPENSE_TICKETS_MAX_BYTES` par environnement, 1 Go dans chacun (absent = 0), ajout refusé s'il
+  ferait dépasser. Photos réduites sur l'appareil (2 000 px, JPEG). Export fait dans le navigateur (`jspdf`,
+  `fflate`, polices Archivo TTF auto-hébergées), chargé au clic ; chunk `expense-report-archive-*` (`namedChunks`) en cache
+  à sa première utilisation (`bureau-exports`) ; `fflate` (aussi export des comptes, DT-070) préchargé (~9 kB).
+- **Pourquoi** : 10 ms de calcul et 10 Go en free tier, partagés par tous les environnements et fichiers.
+- **Écarté** : export serveur (10 ms) ; PDF stocké au dépôt ; bucket dédié ; occupation lue chez Cloudflare ;
+  plafond en constante ; table séparée pour les notes Club (API, tickets, export dupliqués).
+- **Impact** : dépôts simultanés pouvant dépasser le plafond de quelques Mo ; échec R2 après suppression en D1 :
+  objets orphelins journalisés, retirés à la main ; listes sans pagination (quelques centaines de notes) ;
+  `jspdf` installe des dépendances optionnelles jamais chargées ; renommer le module d'export oblige à
+  mettre à jour `ngsw-config.json` (une spec le garde) ; un poste non rechargé après un déploiement ne peut
+  plus exporter ; le `CHECK` de `purpose` bloque tout `DROP` de `team_id`, `place` ou `event_id`.
 
 ### [DT-069] Champs mot de passe : composant partagé `PasswordField`
 - 2026-12-06 · actée · liens : DT-009, DT-010, DT-030, DT-040, DT-047 · arbitrage humain

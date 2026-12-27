@@ -131,7 +131,7 @@ que verrouillé, posé/effacé uniquement par le verrouillage/déverrouillage.
 
 ## Le flux : besoin → visibilité → réponse → verrouillage
 1. **Proposition** : un `coach`/`bureau-admin` crée un match (écran
-   Événements) ; le serveur propose le défaut de l'équipe (0 × 0 sinon) et le
+   Évènements) ; le serveur propose le défaut de l'équipe (0 × 0 sinon) et le
    match est « à valider » (`pendingFacets`, `officialsValidatedAt = null`). Les
    `officiel-admin` (hors appelant) reçoivent « Officiels à valider » (seulement si le match est à venir), au plus
    une fois par fenêtre de 10 min.
@@ -327,24 +327,26 @@ serveur de l'onglet sont mappées par code (`MATCH_LOCKED`, `VALIDATION_ERROR`,
 `OFFICIALS_NOT_VALIDATED`, `NOT_A_MATCH`, `EVENT_NOT_FOUND` → fermeture +
 rechargement de la fenêtre ; `NO_OFFICIALS_REQUIRED` recharge l'onglet).
 
-**Bloc « Mon officiat »** (`event-detail-replies.ts`, `event-replies.ts`,
-`shared/reply/reply-block.ts`), en dernier des réponses de Détail (après « Ma
-présence » et les enfants, voir [`presences.md`](presences.md)), même modèle de
-bloc que les présences : titre, badge `app-official-status` à droite, boutons,
-ligne « Modifiable jusqu’au verrouillage. ». Un bouton par poste éligible :
-« Présent · Arbitre », « Présent · Scoreur » et « Absent », ou « Présent » et
-« Absent » avec un seul poste (sauf si la réponse enregistrée est « Présent » sur
-un poste qui n’est plus éligible : le bouton du poste restant affiche alors
-« Présent · {poste éligible} », sans être plein, et le badge garde le poste
-enregistré) ; la réponse courante est pleine avec une coche.
-Une fois la liste verrouillée ou le match commencé, le badge seul reste (Présent ·
-Arbitre, Retenu · Arbitre, Non retenu…). Pas de bloc quand le volet est à
-valider, qu'aucun poste n'est demandé, que les diplômes ne rendent pas éligible,
-ou que le délai est passé sans réponse. Une réponse met à jour pastilles et
+**Carte « Mon officiat »** (`event-detail-replies.ts`, `event-replies.ts`,
+`shared/reply/reply-block.ts`), en dernier des réponses de Détail (après la carte
+de présence, voir [`presences.md`](presences.md)) : titre, délai « Modifiable
+jusqu’au verrouillage » à droite, puis les boutons. Un bouton par poste éligible :
+« Présent · Arbitre », « Présent · Scoreur » et « Absent » (empilés sur mobile),
+ou « Présent » et « Absent » avec un seul poste (sauf si la réponse enregistrée
+est « Présent » sur un poste qui n’est plus éligible : le bouton du poste restant
+affiche alors « Présent · {poste éligible} », sans être coloré, et la pastille
+garde le poste enregistré) ; le bouton choisi prend la couleur du statut (vert
+avec coche, rouge avec croix). Sans réponse, une pastille orange « Réponse
+attendue » précède le titre. Une fois enregistrée, la zone de statut invisible
+annonce « Mon officiat : présent · arbitre enregistré ». Une fois la liste
+verrouillée ou le match commencé, la pastille `app-official-status` seule reste
+en lecture seule (Présent · Arbitre, Retenu · Arbitre, Non retenu…). Pas de carte
+quand le volet est à valider, qu'aucun poste n'est demandé, que les diplômes ne
+rendent pas éligible, ou que le délai est passé sans réponse. Une réponse met à jour pastilles et
 badges et l'onglet Officiels s'il est ouvert (`sync`), puis la liste à la
 fermeture (`changed`). Les refus (`MATCH_LOCKED`, `MATCH_STARTED`,
 `NOT_ELIGIBLE`, `OFFICIALS_NOT_VALIDATED`, plus ceux des présences) s'affichent
-en bandeau en tête de Détail, la fenêtre relit l'évènement et recharge les
+en bandeau en tête de Détail (le focus y passe), la fenêtre relit l’évènement et recharge les
 onglets ouverts ; une erreur inconnue donne un snack.
 
 Composants partagés (`apps/club/src/app/shared/officials/`) :
@@ -364,7 +366,7 @@ Composants partagés (`apps/club/src/app/shared/officials/`) :
   `--loss`, retenu `--black`/`--pumas-gold`, non retenu `--grey-50`). Entrée `officials` (résumé du
   match) ; partagée à l'identique par la vue Liste des événements (lignes
   desktop et cartes compact), la carte du jour sélectionné de la vue Mois
-  (compact) et le bloc « Mon officiat » de la modale de consultation. Entrée
+  (compact) et la carte « Mon officiat » de la modale de consultation. Entrée
   optionnelle `qualifier` : quand l'événement porte aussi un badge de présence
   pour le lecteur (liste, carte du jour de la vue Mois compacte), la pastille
   n'affiche que l'icône et le rôle (le poste une fois présent ou retenu :
@@ -386,7 +388,7 @@ Composants partagés (`apps/club/src/app/shared/officials/`) :
   (besoin par poste, `ControlValueAccessor`), utilisé par le dialogue
   d'événement (besoin du match) et l'écran Équipes (défaut d'équipe).
 
-Page Événements (`events.ts`) : filtres **Statut** (à un `officiel`, sur
+Page Évènements (`events.ts`) : filtres **Statut** (à un `officiel`, sur
 son propre statut) et **Effectif** (à l'`officiel-admin`, sur
 `a-valider`/`insufficient`/`complete`/`locked`/`unlocked`) sont portés par le
 dialogue de filtres derrière le bouton ⋮, desktop comme mobile (équipe et
@@ -473,7 +475,7 @@ par défaut » (`app-officials-need-fields`) sur la création/édition d'une
 
 Shell (`app.html`/`app.ts`) : entrée de menu « Officiels » (desktop et mobile)
 visible au seul `officiel-admin`, entrée de menu « Comptes » visible du seul
-`bureau-admin`, entrée « Événements » visible aussi à
+`bureau-admin`, entrée « Évènements » visible aussi à
 `officiel`/`officiel-admin` (`canSeeEvents`).
 
 ## Comment l'utiliser
@@ -626,4 +628,4 @@ visible au seul `officiel-admin`, entrée de menu « Comptes » visible du seul
   (rôles indépendants, `requireAnyRole`/`roleGuard` en liste).
 
 ## Dernière mise à jour
-2026-12-12
+2026-12-16

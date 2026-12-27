@@ -8,7 +8,7 @@
   @if (loading()) {
   <div class="day-list-skeleton"></div>
   } @else if (events().length === 0) {
-  <p class="day-list-empty">Aucun événement ce jour</p>
+  <p class="day-list-empty">Aucun évènement ce jour</p>
   } @else {
   <ul class="day-list-items" role="list">
     @for (event of events(); track event.id) {

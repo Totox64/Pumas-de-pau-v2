@@ -76,9 +76,11 @@ appel à un CDN tiers** (RGPD, DT-006 — pas de `<link>` vers Google Fonts) :
 les blocs de texte.
 
 ## D. Grille et espacements
-- Grille **12 colonnes**, gouttière 24 px, deux largeurs de contenu : 1180 px
-  (`wide`, listes, calendrier, tableaux de bord) et 720 px (`narrow`, lecture,
-  formulaires, réglages), portées par `app-page` (DT-041).
+- Grille **12 colonnes**, gouttière 24 px, trois largeurs de contenu : 1180 px
+  (`wide`, listes, calendrier, tableaux de bord), 720 px (`narrow`, lecture,
+  formulaires, réglages) et 448 px (`slim`, écrans de compte à carte unique :
+  connexion, inscription, mot de passe ; bloc centré, en-tête aligné sur la
+  carte), portées par `app-page` (DT-041).
   Mobile : 4 colonnes, gouttière 16 px.
 - **Échelle d'espacement 4 px** : `4 · 8 · 12 · 16 · 24 · 32 · 48 · 64 · 96`.
   Aucune valeur hors échelle.
@@ -191,7 +193,7 @@ Filtres : chips arrondies, actif en noir/blanc, inactif en `--grey-50` bordé
 par les écrans à chips, hors bundle initial (DT-022) ; barre de filtres
 desktop (libellés gris en capitales, séparateurs verticaux) par le mixin
 `filter-bar(<bloc>)` et pastille « filtres actifs » or par `filter-dot`
-(Événements, Officiels). `TabBar` étire ses onglets sur téléphone par
+(Évènements, Officiels). `TabBar` étire ses onglets sur téléphone par
 défaut ; les tableaux de stats l'utilisent avec l'option `stretch` à `false`.
 
 **Dialogues** — en-tête, mise en page plein écran en compact et barre

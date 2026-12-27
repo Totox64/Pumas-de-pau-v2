@@ -27,6 +27,7 @@ import {
   type EventSeriesDto,
   type EventTeamDto,
   type EventType,
+  eventTeamIds,
   dateOf,
   formatDayMonthYear,
   formatMonthName,
@@ -49,6 +50,7 @@ import {
   readerStatuses,
 } from './reader-statuses';
 import { groupByDay, pastWindow, upcomingWindow } from './calendar';
+import { eventTeamNames } from './event-teams';
 import {
   EventConsultationDialog,
   type EventConsultationData,
@@ -206,8 +208,12 @@ export class Events {
       ? this.filtersActive()
       : this.filterStatus() !== null || this.filterStaffing() !== null,
   );
+  /** Without any team, a role can still invite the reader to events. */
+  private readonly invitedByRole = signal(false);
+  /** Nothing to load: no team, and no role invites the reader. */
   protected readonly noTeams = computed(
-    () => this.teamsLoaded() && this.teams().length === 0,
+    () =>
+      this.teamsLoaded() && this.teams().length === 0 && !this.invitedByRole(),
   );
   protected readonly teamName = (id: string): string =>
     this.teams().find((t) => t.id === id)?.name ?? id;
@@ -303,7 +309,7 @@ export class Events {
     const staffing = this.filterStaffing();
     const list = this.events().filter(
       (i) =>
-        (!team || i.event.teamId === team) &&
+        (!team || eventTeamIds(i.event).includes(team)) &&
         (!type || i.event.type === type) &&
         (!status || readerStatuses(i).includes(status)) &&
         (!staffing ||
@@ -355,9 +361,10 @@ export class Events {
   );
 
   constructor() {
-    this.eventsApi.listTeams().subscribe({
-      next: (teams) => {
-        this.teams.set(teams);
+    this.eventsApi.teamScope().subscribe({
+      next: ({ teams, invitedByRole }) => {
+        this.teams.set([...teams]);
+        this.invitedByRole.set(invitedByRole ?? false);
         this.teamsLoaded.set(true);
       },
       error: () => {
@@ -377,7 +384,8 @@ export class Events {
     // Reload on every window change (view, period, month) once the scope is known and non-empty.
     effect(() => {
       const w = this.window();
-      const ready = this.teamsLoaded() && this.teams().length > 0;
+      const ready =
+        this.teamsLoaded() && (this.teams().length > 0 || this.invitedByRole());
       untracked(() => {
         if (ready) this.load(w);
       });
@@ -553,7 +561,7 @@ export class Events {
     const compact = this.isCompact();
     const data: EventConsultationData = {
       item,
-      teamName: this.teamName(item.event.teamId),
+      teamName: eventTeamNames(item.event, this.teamName),
     };
     this.dialog
       .open<
@@ -669,7 +677,7 @@ export class Events {
     this.events.update((list) => list.filter((i) => i.event.id !== event.id));
     this.snack.show({
       kind: 'success',
-      message: 'Événement supprimé.',
+      message: 'Évènement supprimé.',
       closable: true,
       duration: 4000,
     });

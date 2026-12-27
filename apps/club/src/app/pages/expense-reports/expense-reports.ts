@@ -15,6 +15,7 @@ import { MatTooltip } from '@angular/material/tooltip';
 import { filter, map, type Subscription } from 'rxjs';
 import {
   expenseReportLabel,
+  expenseTeamName,
   formatEuros,
   type ExpenseReportDetailDto,
   type ExpenseReportDto,
@@ -28,14 +29,16 @@ import { ExpenseStatePill } from '../../shared/expense-reports/expense-state';
 import {
   formatDay,
   formatShortDay,
+  placeOrPurpose,
 } from '../../shared/expense-reports/expense-display';
 import { TicketCount } from '../../shared/expense-reports/ticket-count';
 import { Page } from '../../shared/page/page';
 
 /**
- * Expense reports of the coach's teams, the most recent first (API order):
- * a fixed-column table, cards below 960 px. A row opens the detail, where the
- * coach can edit or delete the report; the list reloads after a change.
+ * Expense reports of the coach's teams and the coach's own Club reports, the
+ * most recent first (API order): a fixed-column table, cards below 960 px.
+ * A row opens the detail, where the coach can edit or delete the report; the
+ * list reloads after a change.
  */
 @Component({
   selector: 'app-expense-reports',
@@ -66,6 +69,8 @@ export class ExpenseReports {
     (this.response()?.reports ?? []).map((r) => ({
       report: r,
       label: expenseReportLabel(r),
+      teamName: expenseTeamName(r),
+      placeOrPurpose: placeOrPurpose(r),
       day: formatDay(r.tripDate),
       shortDay: formatShortDay(r.tripDate),
       total: formatEuros(r.totalCents),

@@ -34,13 +34,13 @@ Voir aussi [DF-001](../decisions/decisions-fonctionnelles.md#df-001-but-profond-
 [DT-005](../decisions/decisions-techniques.md#dt-005-authentification-maison-sur-honod1).
 
 ## Les rôles cumulables
-Cinq rôles **indépendants** ([DF-013](../decisions/decisions-fonctionnelles.md#df-013-pas-daccueil--atterrissage-sur-événements)), stockés en table de liaison `user_roles`, **sans
+Cinq rôles **indépendants** ([DF-013](../decisions/decisions-fonctionnelles.md#df-013-pas-daccueil--atterrissage-sur-évènements)), stockés en table de liaison `user_roles`, **sans
 hiérarchie** ; un compte peut n'en porter aucun (liste vide autorisée) :
 
 | Rôle | Accès |
 |------|-------|
 | `coach` | Planifie les événements de ses équipes et voit les effectifs **nominatifs** des équipes (`GET /teams/:id/effectif`, seuil du référentiel — DF-006). |
-| `officiel` | Voit et répond aux matchs où ses diplômes le rendent éligible (écran Événements — voir [`officiels.md`](officiels.md)). |
+| `officiel` | Voit et répond aux matchs où ses diplômes le rendent éligible (écran Évènements — voir [`officiels.md`](officiels.md)). |
 | `officiel-admin` | Consulte l'écran `/officiels`, y saisit les diplômes (`PUT /users/:id/diplomas`) et gère l'affectation des officiels sur les matchs ; n'a pas accès à `/comptes`. |
 | `bureau-admin` | Référentiel, page comptes, attribution des rôles. |
 | `joueur` | Évènements de ses équipes en lecture seule, réponse aux convocations, taux de présence (voir [`presences.md`](presences.md), DF-022). Porte ses **équipes jouées** ; attribuable aussi à un compte enfant sans accès. |
@@ -175,8 +175,8 @@ suppression en cascade des deux côtés ; voir [`profil.md`](profil.md).
   pastilles inutilisées restent rendues, hors flux et invisibles, pour rester
   mesurables). La zone des rôles suit la largeur de sa colonne (184 px, soit 160 px de
   contenu). L'en-tête
-  est un `app-page` (DT-041, voir [`theme-club.md`](theme-club.md)) : fil
-  d'Ariane « Bureau admin », recherche dans les actions de l'en-tête. Le paramètre d'URL
+  est un `app-page` (DT-041, voir [`theme-club.md`](theme-club.md)) :
+  recherche dans les actions de l'en-tête. Le paramètre d'URL
   `?filtre=` présélectionne le chip de filtre : lu **une seule fois** au
   chargement, nom du paramètre `ACCOUNT_FILTER_QUERY_PARAM` (`'filtre'`),
   valeur validée par la garde `isAccountFilter` de `@pumas/shared-contracts`
@@ -279,7 +279,7 @@ suppression en cascade des deux côtés ; voir [`profil.md`](profil.md).
   côté back ; le message de succès est « Inscription réussie ! Le bureau est
   informé de votre inscription et vous attribuera vos accès. Vous pouvez vous
   connecter. ». Le formulaire est sous un titre de page `app-page`
-  (sur-titre « Mon compte », largeur `narrow`).
+  (sur-titre « Mon compte », largeur `slim`).
 - `pages/awaiting-access/` : page `/en-attente` (titre d'onglet « Accès en
   attente », sur-titre « Bienvenue », en-tête « Bonjour <prénom> ») réservée au
   compte connecté sans aucun rôle, qui y voit le bandeau d'attente. La route est

@@ -37,6 +37,8 @@ const REPORT: ExpenseReportDetailDto = {
   payeeUserId: 'darrigrand',
   payeeName: 'Marc Darrigrand',
   createdByName: 'Laurent Etcheverry',
+  createdById: 'u1',
+  purpose: null,
   createdAt: '2026-11-23T08:00:00.000Z',
   totalCents: 17630,
   state: 'unpaid',
@@ -200,6 +202,42 @@ describe('ExpenseDetailDialog', () => {
       'Match U15 · Stade municipal, Oloron-Sainte-Marie, dim. 22 nov.',
       'Déposée par Laurent Etcheverry, le 23/11/2026',
     ]);
+  });
+
+  it('une note Club : titre, motif, lieu facultatif, aucun match', async () => {
+    const club: ExpenseReportDetailDto = {
+      ...REPORT,
+      teamId: null,
+      teamName: null,
+      place: null,
+      purpose: 'Formation arbitre N1',
+      match: null,
+    };
+    const { el, load } = setup('bureau');
+    await load(club);
+    expect(text(el.querySelector('h2'))).toBe('Club · Formation arbitre N1');
+    expect(
+      Array.from(el.querySelectorAll('.detail__pair')).map(leaves),
+    ).toEqual([
+      'Personne à rembourser Marc Darrigrand',
+      'Motif Formation arbitre N1',
+      'Déposée par Laurent Etcheverry, le 23/11/2026',
+    ]);
+  });
+
+  it('une note Club avec un lieu l’affiche après le motif', async () => {
+    const { el, load } = setup('bureau');
+    await load({
+      ...REPORT,
+      teamId: null,
+      teamName: null,
+      place: 'Pau',
+      purpose: 'AG de ligue',
+      match: null,
+    });
+    expect(
+      Array.from(el.querySelectorAll('.detail__pair')).map(leaves),
+    ).toContain('Lieu Pau');
   });
 
   it('une note payée indique la date et la personne', async () => {

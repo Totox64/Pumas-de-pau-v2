@@ -53,6 +53,14 @@ describe('ExpenseReportsService', () => {
     expect(got).toEqual(detail);
   });
 
+  it('charge les options du formulaire du Club sans paramètre', () => {
+    service.formOptions(null).subscribe();
+    const req = http.expectOne('/api/expense-reports/form-options');
+    expect(req.request.method).toBe('GET');
+    expect(req.request.withCredentials).toBe(true);
+    req.flush({});
+  });
+
   it('charge les options du formulaire d’une équipe', () => {
     service.formOptions('t/1').subscribe();
     const req = http.expectOne(

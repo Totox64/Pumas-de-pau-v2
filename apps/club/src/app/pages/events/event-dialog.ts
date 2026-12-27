@@ -28,7 +28,8 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
-import { tap, type Observable, type Subscription } from 'rxjs';
+import { MatTooltip } from '@angular/material/tooltip';
+import { map, tap, type Observable, type Subscription } from 'rxjs';
 import {
   EMPTY_REQUIREMENT,
   EVENT_ERROR_CODES,
@@ -48,12 +49,14 @@ import {
   validLeadDays,
   validLocalDate,
   validLocalDateTime,
-  type AttendancePersonDto,
+  type AttendancePlayerDto,
+  type InvitableRole,
   type EventDto,
   type EventInput,
   type EventSeriesDto,
   type EventTeamDto,
   type EventType,
+  eventTeamIds,
   type FollowingSessionsDto,
   type InviteesMode,
   type OfficialsRequirement,
@@ -79,6 +82,7 @@ import { InviteesPicker } from '../../shared/attendance/invitees-picker';
 import { OfficialsNeedFields } from '../../shared/officials/officials-need-fields';
 import { requirementSummary } from '../../shared/officials/officials-display';
 import { addMinutes } from './calendar';
+import { eventTeamNames } from './event-teams';
 import { ChoiceCards, type ChoiceCard } from '../../shared/dialog/choice-cards';
 import type {
   DialogAction,
@@ -89,6 +93,9 @@ import { openConfirmDialog } from '../../shared/dialog/confirm-dialog';
 import { attendanceResetChoice } from './attendance-reset-choice';
 import { openEventDelete } from './event-delete-confirmation';
 import { EventRepeatFields } from './event-repeat-fields';
+import { eventChangeNotes } from './event-change-notes';
+import { EventParticipantsField } from './event-participants-field';
+import { ROLE_DISPLAY_ORDER, roleLabel } from '../../core/auth/role-label';
 
 export interface EventDialogData {
   readonly mode: 'create' | 'edit';
@@ -134,6 +141,31 @@ function maxLengthTrimmed(max: number) {
       ? { maxlength: { requiredLength: max, actualLength: length } }
       : null;
   };
+}
+
+const NO_PARTICIPANT = 'Choisissez au moins une équipe ou un rôle.';
+const NO_TEAM = 'Choisissez au moins une équipe.';
+const NO_TITLE = 'Le titre est obligatoire pour un évènement « Autre ».';
+
+/** « Autre » only: a title, spaces aside. */
+function titleRequired(
+  control: AbstractControl<string>,
+): ValidationErrors | null {
+  return control.parent?.get('type')?.value === 'autre' && !control.value.trim()
+    ? { titleRequired: true }
+    : null;
+}
+
+/** « Autre » only: at least one team or one role (read from the parent). */
+function participantsRequired(
+  control: AbstractControl<string[]>,
+): ValidationErrors | null {
+  const group = control.parent;
+  if (group?.get('type')?.value !== 'autre') return null;
+  const roles = (group.get('roles')?.value ?? []) as readonly string[];
+  return control.value.length + roles.length === 0
+    ? { participants: true }
+    : null;
 }
 
 /** Cross-field validators read from the parent group (re-evaluated when the start changes). */
@@ -205,9 +237,10 @@ function scheduleChanged(before: Schedule, after: Schedule): boolean {
 
 /** « Match U15 · désormais dimanche 29 novembre, 10:00 ». */
 function changeMeta(input: EventInput, teamName: string): string {
+  const word = input.type === 'autre' ? 'Évènement' : typeLabel(input.type);
   const day = formatDayLong(dateOf(input.startsAt));
   const lowered = day.charAt(0).toLowerCase() + day.slice(1);
-  return `${typeLabel(input.type)} ${teamName} · désormais ${lowered}, ${timeOf(input.startsAt)}`;
+  return `${[word, teamName].filter(Boolean).join(' ')} · désormais ${lowered}, ${timeOf(input.startsAt)}`;
 }
 
 interface SessionTimes {
@@ -287,11 +320,13 @@ function meetingDayGapLabel(event: EventDto): string | null {
     MatCheckboxModule,
     DialogFrame,
     DialogNote,
+    EventParticipantsField,
     MatExpansionModule,
     MatFormFieldModule,
     MatIconModule,
     MatInputModule,
     MatSelectModule,
+    MatTooltip,
     OfficialsNeedFields,
   ],
   templateUrl: './event-dialog.html',
@@ -308,7 +343,7 @@ export class EventDialog {
   private readonly auth = inject(AuthService);
 
   protected readonly kicker =
-    this.data.mode === 'edit' ? "Modifier l'événement" : 'Nouvel événement';
+    this.data.mode === 'edit' ? "Modifier l'évènement" : 'Nouvel évènement';
   protected readonly types = EVENT_TYPES;
   protected readonly typeLabel = typeLabel;
   protected readonly saving = signal(false);
@@ -324,6 +359,8 @@ export class EventDialog {
   /** Create mode: changing team re-copies the default until the section has been touched. */
   private officialsTouched = this.data.mode === 'edit';
   protected readonly expanded = signal(false);
+  /** Only the board invites roles to an « Autre » event. */
+  protected readonly rolesOffered = hasRole(this.auth.roles(), 'bureau-admin');
   /** Only an `officiel-admin` sets the officials requirement, and only at creation (DF-010). */
   private readonly isOfficialsAdmin = hasRole(
     this.auth.roles(),
@@ -338,7 +375,9 @@ export class EventDialog {
 
   protected readonly form = this.fb.group({
     teamId: [
-      this.data.event?.teamId ?? this.editableTeams[0]?.id ?? '',
+      (this.data.event
+        ? eventTeamIds(this.data.event)[0]
+        : this.editableTeams[0]?.id) ?? '',
       [Validators.required],
     ],
     type: this.fb.control<EventType>(this.data.event?.type ?? 'entrainement', [
@@ -346,8 +385,18 @@ export class EventDialog {
     ]),
     title: [
       this.data.event?.title ?? '',
-      [maxLengthTrimmed(EVENT_TEXT_MAX.title)],
+      [maxLengthTrimmed(EVENT_TEXT_MAX.title), titleRequired],
     ],
+    /** Participants of an « Autre » event; `teamId` serves the two other types. */
+    teamIds: this.fb.control<string[]>(
+      this.data.event?.type === 'autre'
+        ? [...eventTeamIds(this.data.event)]
+        : [],
+      [participantsRequired],
+    ),
+    roles: this.fb.control<InvitableRole[]>(
+      this.data.event?.type === 'autre' ? [...this.data.event.roles] : [],
+    ),
     startsAt: [
       this.data.event?.startsAt ??
         `${this.data.initialDate ?? clubToday()}T18:00`,
@@ -402,8 +451,10 @@ export class EventDialog {
     this.data.mode === 'edit' && Boolean(this.data.event?.seriesId);
   protected readonly scope = signal('one');
   private typedForOneSession: {
-    teamId: string;
     type: EventType;
+    teamId: string;
+    teamIds: string[];
+    inviteeIds: string[];
     startsAt: string;
     endsAt: string;
     meetingAt: string;
@@ -465,6 +516,54 @@ export class EventDialog {
     initialValue: this.form.controls.teamId.value,
   });
 
+  protected readonly teamIds = toSignal(
+    this.form.controls.teamIds.valueChanges,
+    { initialValue: this.form.controls.teamIds.value },
+  );
+  protected readonly roles = toSignal(this.form.controls.roles.valueChanges, {
+    initialValue: this.form.controls.roles.value,
+  });
+  private readonly title = toSignal(this.form.controls.title.valueChanges, {
+    initialValue: this.form.controls.title.value,
+  });
+  protected readonly isOther = computed(() => this.type() === 'autre');
+  protected readonly participantsError = computed((): string | null => {
+    if (!this.isOther() || this.teamIds().length + this.roles().length > 0)
+      return null;
+    return this.rolesOffered ? NO_PARTICIPANT : NO_TEAM;
+  });
+  private readonly titleError = computed((): string | null =>
+    this.isOther() && !this.title().trim() ? NO_TITLE : null,
+  );
+  protected readonly noTitle = NO_TITLE;
+  /** What an « Autre » event lacks shows at once, without waiting for a touch. */
+  protected readonly titleErrors: ErrorStateMatcher = {
+    isErrorState: (control) =>
+      !!control?.invalid && (this.isOther() || control.touched),
+  };
+  /** A match or a training takes one team and no role. */
+  protected readonly singleTeamOnly = computed(
+    () =>
+      this.isOther() &&
+      (this.teamIds().length !== 1 || this.roles().length > 0),
+  );
+  protected readonly typeHint = computed((): string => {
+    if (!this.singleTeamOnly()) return '';
+    return this.rolesOffered
+      ? 'Match et Entraînement : une seule équipe et aucun rôle.'
+      : 'Match et Entraînement : une seule équipe.';
+  });
+  /** The invited roles, by their labels in display order. */
+  private readonly roleNames = computed(() =>
+    ROLE_DISPLAY_ORDER.filter((role) =>
+      (this.roles() as readonly string[]).includes(role),
+    ).map(roleLabel),
+  );
+  /** The chosen teams of an « Autre » event, to group the players. */
+  protected readonly pickerTeams = computed(() =>
+    this.editableTeams.filter((t) => this.teamIds().includes(t.id)),
+  );
+
   private readonly startsAt = toSignal(
     this.form.controls.startsAt.valueChanges,
     { initialValue: this.form.controls.startsAt.value },
@@ -495,7 +594,7 @@ export class EventDialog {
     () => this.repeating() && this.seriesCount() === 0,
   );
   protected readonly createLabel = computed(() => {
-    if (!this.repeating()) return "Créer l'événement";
+    if (!this.repeating()) return "Créer l'évènement";
     const count = this.seriesCount();
     if (count === 0) return 'Créer les entraînements';
     return count > 1 ? `Créer ${count} entraînements` : 'Créer 1 entraînement';
@@ -556,15 +655,27 @@ export class EventDialog {
   protected readonly leadDaysEditable = computed(
     () => this.launchedAt === null || this.following(),
   );
-  /** Only a coach of the chosen team picks the invitees (a `bureau-admin` sets the delay only). */
+  /**
+   * Only a coach of the chosen team picks the invitees (a `bureau-admin` sets
+   * the delay only); on an « Autre » event, whoever writes it.
+   */
   protected readonly showInvitees = computed(
-    () => this.coaches(this.teamId()) && this.leadDaysEditable(),
+    () =>
+      this.leadDaysEditable() &&
+      (this.isOther()
+        ? this.teamIds().length + this.roles().length > 0
+        : this.coaches(this.teamId())),
   );
-  /** Players of the chosen team, `null` until loaded. */
+  /** Players of the chosen team(s), `null` until loaded. */
   protected readonly teamPlayers = signal<
-    readonly AttendancePersonDto[] | null
+    readonly AttendancePlayerDto[] | null
   >(null);
-  private playersTeamId: string | null = null;
+  /** Teams the players were asked for. */
+  private playersKey: string | null = null;
+  /** Teams of every player seen, to drop those of a removed team. */
+  private readonly playerTeams = new Map<string, readonly string[]>();
+  /** Editing an « Autre » event sends its invitees only once touched. */
+  private readonly inviteesTouched = signal(false);
   /** `false` while the planned selection of the edited event is not loaded. */
   private selectionLoaded = true;
   private playersRequest: Subscription | null = null;
@@ -599,7 +710,9 @@ export class EventDialog {
         ? 0
         : this.stepperDays();
     const parts: string[] = [];
-    if (this.showInvitees())
+    if (this.showInvitees() && this.isOther())
+      parts.push(this.otherInviteesSummary());
+    else if (this.showInvitees())
       parts.push(
         this.inviteesMode() === 'selection'
           ? `Sélection de ${this.inviteeIds().length}`
@@ -635,9 +748,12 @@ export class EventDialog {
     label: this.data.mode === 'edit' ? this.editLabel() : this.createLabel(),
     testId: 'save',
     disabled: this.formStatus() === 'INVALID' || this.saving(),
-    disabledReason: this.seriesBlocked()
-      ? 'Aucune séance à créer : ajustez les jours ou la date de fin.'
-      : null,
+    disabledReason:
+      this.participantsError() ??
+      this.titleError() ??
+      (this.seriesBlocked()
+        ? 'Aucune séance à créer : ajustez les jours ou la date de fin.'
+        : null),
     run: () => this.save(),
   }));
   protected readonly menuActions: readonly DialogAction[] =
@@ -648,12 +764,69 @@ export class EventDialog {
             testId: 'delete',
             danger: true,
             disabledReason: this.locked
-              ? "Liste verrouillée : déverrouillez-la pour supprimer l'événement."
+              ? "Liste verrouillée : déverrouillez-la pour supprimer l'évènement."
               : null,
             run: () => this.askDelete(),
           },
         ]
       : [];
+
+  private otherInviteesSummary(): string {
+    const players =
+      this.inviteesMode() === 'selection'
+        ? `Sélection de ${this.inviteeIds().length} joueur${this.inviteeIds().length > 1 ? 's' : ''}`
+        : 'Toutes les équipes';
+    const roles = this.roleNames();
+    return [
+      ...(this.teamIds().length > 0 ? [players] : []),
+      ...(roles.length === ROLE_DISPLAY_ORDER.length - 1
+        ? ['tous les rôles']
+        : roles),
+    ].join(', ');
+  }
+
+  /**
+   * The board turning the event of a team it does not coach into « Autre »:
+   * the planned selection is kept while that team stays, but its names are not
+   * read before that.
+   */
+  protected readonly hiddenSelection = computed(() => {
+    const event = this.data.mode === 'edit' ? this.data.event : undefined;
+    return (
+      !!event &&
+      event.type !== 'autre' &&
+      event.invitation.mode === 'selection' &&
+      !this.coaches(event.teamId) &&
+      this.isOther() &&
+      this.teamIds().includes(event.teamId) &&
+      this.inviteesMode() === 'selection'
+    );
+  });
+
+  /** What saving does to the guests and the officials (the gold box). */
+  protected readonly changeNotes = computed((): readonly string[] => {
+    const event = this.data.mode === 'edit' ? this.data.event : undefined;
+    if (!event) return [];
+    const other = this.isOther();
+    const startsAt = validLocalDateTime(this.startsAt());
+    return eventChangeNotes(
+      event,
+      {
+        type: this.type(),
+        teamIds: other ? this.teamIds() : [this.teamId()],
+        roles: other ? this.roles() : [],
+        selection:
+          this.inviteesTouched() &&
+          this.showInvitees() &&
+          this.inviteesMode() === 'selection',
+      },
+      (id) =>
+        (event.type === 'autre'
+          ? event.teams.find((t) => t.id === id)?.name
+          : undefined) ?? this.data.teamName(id),
+      this.launchedAt !== null && startsAt !== null && startsAt > clubNow(),
+    );
+  });
 
   constructor() {
     const { startsAt, endsAt, meetingAt, teamId, type } = this.form.controls;
@@ -677,6 +850,7 @@ export class EventDialog {
     }
     if (this.locked) type.disable();
     this.watchInvitees();
+    this.watchType();
     // The delay control only counts (validity, body) while it is editable
     // and not replaced by "send the invitations now".
     effect(() => {
@@ -715,15 +889,18 @@ export class EventDialog {
     const onlyOne = [teamId, type, startsAt, endsAt, meetingAt];
     if (scope === 'following') {
       // Frozen on the session itself; what was typed comes back with "this session".
+      // Restored in this order: the type resets the teams, which drop players.
       this.typedForOneSession = {
-        teamId: teamId.value,
         type: type.value,
+        teamId: teamId.value,
+        teamIds: this.form.controls.teamIds.value,
+        inviteeIds: this.form.controls.inviteeIds.value,
         startsAt: startsAt.value,
         endsAt: endsAt.value,
         meetingAt: meetingAt.value,
       };
       this.form.patchValue({
-        teamId: event.teamId,
+        teamId: eventTeamIds(event)[0],
         type: event.type,
         startsAt: event.startsAt,
         endsAt: event.endsAt,
@@ -744,30 +921,77 @@ export class EventDialog {
   }
 
   /**
-   * Changing team empties the selection and reloads the players; the players
-   * load when the selection mode is first picked. In edit mode, a coach finds
-   * back the selection of the event (`GET …/presences`).
+   * « Autre » has its own participants field: the team of a match or a training
+   * comes checked there, and the single one left goes back.
+   */
+  private watchType(): void {
+    const { type, teamId, teamIds, roles, title } = this.form.controls;
+    const revalidate = () => {
+      teamIds.updateValueAndValidity();
+      title.updateValueAndValidity();
+    };
+    let wasOther = type.value === 'autre';
+    if (wasOther) teamId.disable();
+    revalidate();
+    type.valueChanges.subscribe((next) => {
+      const other = next === 'autre';
+      if (other === wasOther) return revalidate();
+      wasOther = other;
+      if (other) {
+        teamIds.setValue(teamId.value ? [teamId.value] : []);
+        teamId.disable();
+      } else if (!this.following()) {
+        teamId.enable();
+        const only = teamIds.value[0];
+        // The same choice carried over: not a change of team.
+        this.currentTeam = only ?? teamId.value;
+        if (only) teamId.setValue(only);
+      }
+      revalidate();
+      this.teamsChanged();
+    });
+    roles.valueChanges.subscribe(() => teamIds.updateValueAndValidity());
+  }
+
+  private currentTeam = '';
+
+  private chosenTeamIds(): readonly string[] {
+    const { type, teamId, teamIds } = this.form.controls;
+    return type.value === 'autre' ? teamIds.value : [teamId.value];
+  }
+
+  /**
+   * Changing the team of a match or a training empties the selection; on
+   * « Autre », only the players of a removed team leave it. The players load
+   * when the selection mode is first picked. In edit mode, the selection of the
+   * event is read back (`GET …/presences`).
    */
   private watchInvitees(): void {
-    const { teamId, inviteesMode, inviteeIds } = this.form.controls;
-    let currentTeam = teamId.value;
+    const { type, teamId, teamIds, inviteesMode, inviteeIds } =
+      this.form.controls;
+    this.currentTeam = teamId.value;
     teamId.valueChanges.subscribe((id) => {
-      if (id === currentTeam) return;
-      currentTeam = id;
+      if (id === this.currentTeam || type.value === 'autre') return;
+      this.currentTeam = id;
       inviteeIds.setValue([]);
       this.playersRequest?.unsubscribe();
-      this.playersTeamId = null;
+      this.playersKey = null;
       this.teamPlayers.set(null);
       // A new team starts from an empty selection, sent as such.
       this.selectionLoaded = true;
       this.loadPlayersIfNeeded();
+    });
+    teamIds.valueChanges.subscribe(() => {
+      if (type.value === 'autre') this.teamsChanged();
     });
     inviteesMode.valueChanges.subscribe(() => this.loadPlayersIfNeeded());
     const event = this.data.event;
     if (
       event &&
       event.invitation.mode === 'selection' &&
-      this.coaches(event.teamId) &&
+      (event.type === 'autre'
+        ? event.teams.length > 0
+        : this.coaches(event.teamId)) &&
       (this.launchedAt === null || this.inSeries)
     ) {
       this.selectionLoaded = false;
@@ -775,42 +999,92 @@ export class EventDialog {
     }
   }
 
+  /** The teams of an « Autre » event moved: drop the players who left with them. */
+  private teamsChanged(): void {
+    const { inviteeIds } = this.form.controls;
+    const chosen = this.chosenTeamIds();
+    const kept = inviteeIds.value.filter(
+      (id) =>
+        this.playerTeams.get(id)?.some((team) => chosen.includes(team)) ?? true,
+    );
+    if (kept.length !== inviteeIds.value.length) inviteeIds.setValue(kept);
+    this.loadPlayersIfNeeded();
+  }
+
+  private playersKeyOf(other: boolean, teamIds: readonly string[]): string {
+    return other ? `autre:${teamIds.join()}` : (teamIds[0] ?? '');
+  }
+
+  private showPlayers(players: readonly AttendancePlayerDto[]): void {
+    for (const player of players)
+      this.playerTeams.set(player.userId, player.teamIds ?? []);
+    this.teamPlayers.set(players);
+  }
+
   /**
    * Until it arrives, the invitee fields stay out of the body: the server
    * keeps the planned selection instead of receiving an empty one.
    */
   private prefillSelection(event: EventDto): void {
-    this.playersTeamId = event.teamId;
+    const other = event.type === 'autre';
+    const key = this.playersKeyOf(other, eventTeamIds(event));
+    this.playersKey = key;
     this.playersRequest = this.attendanceApi.get(event.id).subscribe({
       next: ({ attendance }) => {
+        const players = attendance.coach?.teamPlayers ?? [];
         this.form.controls.inviteeIds.setValue(
-          attendance.invitees.map((i) => i.userId),
+          attendance.invitees
+            // On « Autre », a guest by role alone is not a selected player.
+            .filter((i) => !other || (i.teamIds?.length ?? 0) > 0)
+            .map((i) => i.userId),
         );
-        this.teamPlayers.set(attendance.coach?.teamPlayers ?? []);
+        this.showPlayers(
+          other
+            ? players
+            : players.map((p) => ({ ...p, teamIds: [event.teamId] })),
+        );
         this.selectionLoaded = true;
+        // The teams may have changed while it was on its way.
+        this.teamsChanged();
       },
       // Retried by the next pick of the selection mode.
-      error: () => (this.playersTeamId = null),
+      error: () => (this.playersKey = null),
     });
   }
 
   private loadPlayersIfNeeded(): void {
-    const teamId = this.form.controls.teamId.value;
+    const { type, inviteesMode } = this.form.controls;
+    const other = type.value === 'autre';
+    const teamIds = this.chosenTeamIds();
     if (
-      this.form.controls.inviteesMode.value !== 'selection' ||
-      !this.coaches(teamId) ||
-      this.playersTeamId === teamId
+      inviteesMode.value !== 'selection' ||
+      (other ? teamIds.length === 0 : !this.coaches(teamIds[0]))
     )
       return;
+    const key = this.playersKeyOf(other, teamIds);
+    if (this.playersKey === key) return;
+    // The planned selection is on its way: it comes first.
+    if (!this.selectionLoaded && this.playersKey !== null) return;
     const event = this.data.event;
-    if (!this.selectionLoaded && event?.teamId === teamId) {
+    if (
+      !this.selectionLoaded &&
+      event &&
+      this.playersKeyOf(event.type === 'autre', eventTeamIds(event)) === key
+    ) {
       this.prefillSelection(event);
       return;
     }
-    this.playersTeamId = teamId;
-    this.playersRequest = this.attendanceApi.teamPlayers(teamId).subscribe({
-      next: (players) => this.teamPlayers.set(players),
-      error: () => (this.playersTeamId = null),
+    this.playersRequest?.unsubscribe();
+    this.playersKey = key;
+    this.teamPlayers.set(null);
+    const players$: Observable<readonly AttendancePlayerDto[]> = other
+      ? this.attendanceApi.otherPlayers(teamIds)
+      : this.attendanceApi
+          .teamPlayers(teamIds[0])
+          .pipe(map((players) => players.map((p) => ({ ...p, teamIds }))));
+    this.playersRequest = players$.subscribe({
+      next: (players) => this.showPlayers(players),
+      error: () => (this.playersKey = null),
     });
   }
 
@@ -835,7 +1109,22 @@ export class EventDialog {
   }
 
   protected setInvitees(ids: readonly string[]): void {
+    this.inviteesTouched.set(true);
     this.form.controls.inviteeIds.setValue([...ids]);
+  }
+
+  /** Called when the user picks a mode (the control itself is already set). */
+  protected chooseMode(mode: InviteesMode): void {
+    this.inviteesTouched.set(true);
+    this.form.controls.inviteesMode.setValue(mode);
+  }
+
+  protected setTeamIds(ids: readonly string[]): void {
+    this.form.controls.teamIds.setValue([...ids]);
+  }
+
+  protected setRoles(roles: readonly InvitableRole[]): void {
+    this.form.controls.roles.setValue([...roles]);
   }
 
   private applyTeamDefault(teamId: string): void {
@@ -875,9 +1164,13 @@ export class EventDialog {
             endsAt: raw.endsAt,
             meetingAt: raw.meetingAt ? raw.meetingAt : null,
           };
-    const base = {
-      teamId: raw.teamId,
-      title: text(raw.title),
+    const other = raw.type === 'autre';
+    // Untouched on an « Autre » event: each team keeps its own mode.
+    const keepsInvitees =
+      this.data.mode === 'edit' &&
+      (other || this.data.event?.type === 'autre') &&
+      !this.inviteesTouched();
+    const common = {
       ...moments,
       location: text(raw.location),
       notes: text(raw.notes),
@@ -887,13 +1180,25 @@ export class EventDialog {
         : {}),
       // While the planned selection is unknown, only an explicit switch to
       // the whole team is sent.
-      ...(!this.showInvitees() ||
+      ...(keepsInvitees ||
+      !this.showInvitees() ||
+      (other && raw.teamIds.length === 0) ||
       (!this.selectionLoaded && raw.inviteesMode !== 'team')
         ? {}
         : raw.inviteesMode === 'selection'
           ? { inviteesMode: raw.inviteesMode, inviteeIds: raw.inviteeIds }
           : { inviteesMode: raw.inviteesMode }),
     };
+    if (raw.type === 'autre') {
+      return {
+        ...common,
+        type: 'autre',
+        title: raw.title.trim(),
+        teamIds: raw.teamIds,
+        roles: raw.roles,
+      };
+    }
+    const base = { ...common, teamId: raw.teamId, title: text(raw.title) };
     if (raw.type === 'match') {
       return this.showOfficials()
         ? { ...base, type: 'match', officials: raw.officials }
@@ -977,7 +1282,9 @@ export class EventDialog {
       this.data.hasStatuses === true &&
       this.launchedAt !== null &&
       input.startsAt > now &&
-      input.teamId === event.teamId
+      (input.type === 'autre' ||
+        event.type === 'autre' ||
+        input.teamId === event.teamId)
     );
   }
 
@@ -994,7 +1301,12 @@ export class EventDialog {
       );
     openConfirmDialog(this.dialog, {
       ...attendanceResetChoice(
-        changeMeta(input, this.data.teamName(input.teamId)),
+        changeMeta(
+          input,
+          (input.type === 'autre' ? input.teamIds : [input.teamId])
+            .map((id) => this.data.teamName(id))
+            .join(', '),
+        ),
         save,
       ),
       failureMessage: (err) => this.bannerFor(apiErrorCode(err)).text,
@@ -1038,7 +1350,7 @@ export class EventDialog {
       case EVENT_ERROR_CODES.VALIDATION_ERROR:
         return { text: 'Le serveur a refusé la saisie. Vérifiez les dates.' };
       case EVENT_ERROR_CODES.EVENT_NOT_FOUND:
-        return { text: "Cet événement n'existe plus.", reload: true };
+        return { text: "Cet évènement n'existe plus.", reload: true };
       case EVENT_ERROR_CODES.NOT_IN_SERIES:
         return {
           text: "Cette séance ne fait plus partie d'une série. Rechargez pour la modifier seule.",
@@ -1067,7 +1379,7 @@ export class EventDialog {
     openEventDelete(
       this.dialog,
       event,
-      this.data.teamName(event.teamId),
+      eventTeamNames(event, this.data.teamName),
       this.eventsApi,
     ).subscribe((deleted) => {
       if (deleted) this.ref.close({ kind: 'deleted' });

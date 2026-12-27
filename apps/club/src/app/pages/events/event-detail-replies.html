@@ -1,24 +1,41 @@
+<p
+  class="replies__sr"
+  role="status"
+  aria-atomic="true"
+  data-testid="replies-status"
+>
+  {{ announcement() }}
+</p>
 @if (banner(); as b) {
-<div class="replies__banner" role="alert" data-testid="replies-banner">
+<div
+  #banner
+  class="replies__banner"
+  role="alert"
+  tabindex="-1"
+  data-testid="replies-banner"
+>
   <strong>{{ b.title }}</strong>
   @if (b.text) {
   <span>{{ b.text }}</span>
   }
   <span class="replies__code">{{ b.code }}</span>
 </div>
-} @for (r of replies(); track r.key) {
+} @for (card of replies(); track card.key) {
 <app-reply-block
-  [attr.data-testid]="'reply-' + r.key"
-  [title]="r.title"
-  [choices]="r.choices"
-  [note]="r.note"
+  [attr.data-testid]="'card-' + card.key"
+  [title]="card.title"
+  [until]="card.until"
+  [rows]="card.rows"
   [disabled]="busy()"
-  (choose)="choose(r, $event)"
+  [pending]="pending()"
+  (choose)="choose(card, $event)"
 >
-  @if (r.kind === 'attendance') {
-  <app-attendance-status appReplyBadge [summary]="r.badge" />
-  } @else {
-  <app-official-status appReplyBadge [officials]="r.badge" />
-  }
+  <ng-template appReplyBadge let-key>
+    @if (card.kind === 'attendance') {
+    <app-attendance-status [summary]="attendanceBadge(card, key)" />
+    } @else {
+    <app-official-status [officials]="card.badge" />
+    }
+  </ng-template>
 </app-reply-block>
 }

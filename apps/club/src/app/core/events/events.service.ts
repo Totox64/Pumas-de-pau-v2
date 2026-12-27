@@ -8,6 +8,7 @@ import type {
   EventSeriesDto,
   EventSeriesInput,
   EventTeamDto,
+  EventTeamsResponse,
   EventsQuery,
   FollowingSessionsDto,
   LockRequest,
@@ -47,6 +48,13 @@ export class EventsService {
         withCredentials: true,
       })
       .pipe(map((r) => r.teams));
+  }
+
+  /** Same call as `listTeams`, with what a caller without any team can still read. */
+  teamScope(): Observable<EventTeamsResponse> {
+    return this.http.get<EventTeamsResponse>(`${this.baseUrl}/events/teams`, {
+      withCredentials: true,
+    });
   }
 
   list(query: EventsQuery): Observable<EventListItemDto[]> {

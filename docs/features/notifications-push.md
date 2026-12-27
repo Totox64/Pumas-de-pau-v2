@@ -625,11 +625,16 @@ touche au socle :
 - Les envois ne rejettent jamais et ne loggent que la classe de l'erreur, jamais
   un identifiant de compte ou d'évènement.
 
+Pour un évènement « Autre », les textes disent « Évènement » suivi des noms des
+équipes (ou de rien sans équipe), jamais le titre ni un rôle ; le désistement
+suit la règle de [`presences.md`](presences.md#évènement--autre-).
+
 ### Émetteurs des notes de frais (DF-023, DT-068)
 Deux émetteurs dans `apps/api/src/expense-reports/expense-notifications.ts`,
 lancés via `runInBackground`, jamais rejetés, **sans fenêtre anti-rafale**,
 déposés par `sendPush`. Le corps cite l'équipe, le lieu et le total
-(`<équipe> · <lieu> · <total> €`), **jamais un nom de personne** ; détail
+(`<équipe> · <lieu> · <total> €`), ou pour une note Club le motif saisi
+(`Club · <motif> · <total> €`), **jamais un nom ajouté par l'application** ; détail
 fonctionnel dans [`notes-de-frais.md`](notes-de-frais.md) :
 - **« Note de frais déposée »** : type `note-de-frais-deposee`, titre « Nouvelle
   note de frais », vers les `bureau-admin` **sauf le déposant** ; `url`
@@ -888,7 +893,7 @@ DT-003, au même titre que `SESSION_SECRET`).
 ## Références
 - Décision technique : [DT-065](../decisions/decisions-techniques.md#dt-065-réponse-depuis-la-notification--lien-signé-sans-état) (réponse depuis la notification).
 - Décisions fonctionnelles :
-  [DF-022](../decisions/decisions-fonctionnelles.md#df-022-présences-aux-entraînements-et-aux-matchs)
+  [DF-022](../decisions/decisions-fonctionnelles.md#df-022-présences-aux-évènements)
   (présences : six émetteurs) et
   [DT-064](../decisions/decisions-techniques.md#dt-064-présences--invitation-portée-par-lévènement-liste-figée-au-début)
   (passe des présences, avant le vidage du Cron),
@@ -898,7 +903,7 @@ DT-003, au même titre que `SESSION_SECRET`).
   (notification du bureau à l'inscription, premier émetteur),
   [DF-020](../decisions/decisions-fonctionnelles.md#df-020-mot-de-passe-oublié--lien-de-réinitialisation-remis-par-le-bureau)
   (notification « mot de passe oublié »),
-  [DF-023](../decisions/decisions-fonctionnelles.md#df-023-notes-de-frais-de-déplacement)
+  [DF-023](../decisions/decisions-fonctionnelles.md#df-023-notes-de-frais)
   (notes de frais : deux émetteurs),
   [DF-006](../decisions/decisions-fonctionnelles.md#df-006-aucun-joueur-nominatif-en-public--le-nominatif-réservé-aux-coachs-de-léquipe)
   (règle de contenu prolongée),
@@ -989,4 +994,4 @@ DT-003, au même titre que `SESSION_SECRET`).
   `ios-not-installed` et le guide de déblocage).
 
 ## Dernière mise à jour
-2026-12-11
+2026-12-27

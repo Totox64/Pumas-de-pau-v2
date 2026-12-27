@@ -37,7 +37,7 @@ import { statsRoute } from './routes/stats';
  * Exposed as a factory so tests can instantiate it cleanly.
  *
  * `basePath('/api')` (DT-024, US018-T02): every route is served under
- * `/api/*` (`/api/health`, `/api/auth/*`, `/api/auth/password-reset*`, `/api/users/*` (accounts and their parent links `/api/users/:id/parents/:parentId`), `/api/events/*` (their attendance: `/api/events/:id/presences*`, `/api/events/teams/:id/joueurs`),
+ * `/api/*` (`/api/health`, `/api/auth/*`, `/api/auth/password-reset*`, `/api/users/*` (accounts and their parent links `/api/users/:id/parents/:parentId`), `/api/events/*` (their attendance: `/api/events/:id/presences*`, `/api/events/teams/:id/joueurs`, `/api/events/autre/joueurs`),
  * `/api/push/*`, `/api/notifications/reponse/:token` (answer from a push
  * notification button, public: the signed token authenticates),
  * `/api/officiels/*`, `/api/profil/*` (the parent's children:

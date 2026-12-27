@@ -20,7 +20,9 @@ import { MatSelectModule } from '@angular/material/select';
 import { MatTooltip } from '@angular/material/tooltip';
 import { filter, map, type Subscription } from 'rxjs';
 import {
+  EXPENSE_CLUB_NAME,
   expenseReportLabel,
+  expenseTeamName,
   formatEuros,
   type ExpenseReportDetailDto,
   type ExpenseReportDto,
@@ -39,12 +41,16 @@ import { ExpenseReportActions } from '../../shared/expense-reports/expense-repor
 import {
   formatDay,
   formatShortDay,
+  placeOrPurpose,
 } from '../../shared/expense-reports/expense-display';
 import { ExpenseStatePill } from '../../shared/expense-reports/expense-state';
 import { TicketCount } from '../../shared/expense-reports/ticket-count';
 import { Page } from '../../shared/page/page';
 import { BUREAU_ADMIN_BREADCRUMB } from '../bureau-admin-hub/bureau-admin-breadcrumb';
 import { StorageMeter } from './storage-meter';
+
+/** Team filter value of the « Club » option (team ids are UUIDs). */
+const CLUB_FILTER = 'club';
 
 /**
  * All the club's expense reports, the most recent first (API order), for the
@@ -84,6 +90,8 @@ export class ExpenseReportsAdmin {
   protected readonly exportingId = this.actions.exportingId;
   protected readonly breadcrumb = BUREAU_ADMIN_BREADCRUMB;
   protected readonly allChip = ALL_CHIP;
+  protected readonly clubFilter = CLUB_FILTER;
+  protected readonly clubName = EXPENSE_CLUB_NAME;
   protected readonly fromChip = fromChip;
   protected readonly keepAllChipSelected = keepAllChipSelected;
 
@@ -107,13 +115,16 @@ export class ExpenseReportsAdmin {
       .filter(
         (r) =>
           (state === null || r.state === state) &&
-          (team === null || r.teamId === team),
+          (team === null ||
+            (team === CLUB_FILTER ? r.teamId === null : r.teamId === team)),
       )
       .map((r) => {
         const label = expenseReportLabel(r);
         return {
           report: r,
           label,
+          teamName: expenseTeamName(r),
+          placeOrPurpose: placeOrPurpose(r),
           day: formatDay(r.tripDate),
           shortDay: formatShortDay(r.tripDate),
           total: formatEuros(r.totalCents),

@@ -45,7 +45,7 @@ import {
 })
 class Host {
   readonly title = signal('Dimanche 15 novembre 2026');
-  readonly kicker = signal<string | undefined>('Nouvel événement');
+  readonly kicker = signal<string | undefined>('Nouvel évènement');
   readonly meta = signal<string | undefined>(undefined);
   readonly tone = signal<DialogTone>('neutral');
   readonly closeDisabled = signal(false);
@@ -143,7 +143,7 @@ describe('DialogFrame', () => {
       'Dimanche 15 novembre 2026',
     );
     expect(el.querySelector('.app-dialog__kicker')?.textContent?.trim()).toBe(
-      'Nouvel événement',
+      'Nouvel évènement',
     );
     expect(el.querySelector('.app-dialog__meta')).toBeNull();
 

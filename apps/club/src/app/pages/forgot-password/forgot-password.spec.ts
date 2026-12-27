@@ -47,6 +47,14 @@ const button = (el: HTMLElement) =>
   el.querySelector('button[type="submit"]') as HTMLButtonElement;
 
 describe('ForgotPassword (page mot de passe oublié — DF-020)', () => {
+  it('cadre la page en largeur slim', () => {
+    const { fixture } = setup();
+    const host = (fixture.nativeElement as HTMLElement).querySelector(
+      'app-page',
+    );
+    expect(host?.classList.contains('page--slim')).toBe(true);
+  });
+
   it('affiche le sur-titre, le titre, le résumé, le champ, le bouton et le lien de retour', () => {
     const { el } = setup();
     expect(el.textContent).toContain('Mon compte');

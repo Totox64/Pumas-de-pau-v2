@@ -225,7 +225,7 @@ describe('Teams (écran CRUD bureau-admin — US-002)', () => {
     fixture.detectChanges();
 
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
-    expect(text).toContain('porte encore des événements');
+    expect(text).toContain('porte encore des évènements');
 
     httpMock.verify();
   });

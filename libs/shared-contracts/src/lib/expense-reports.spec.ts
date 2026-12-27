@@ -8,12 +8,14 @@ import {
   expenseArchiveBaseName,
   expenseLineLabel,
   expenseReportLabel,
+  expenseTeamName,
   expenseTicketFormatOf,
   expenseTotal,
   expenseTypeTotals,
   formatAmount,
   formatEuros,
   formatStorage,
+  isClubReport,
   isExpenseScope,
   isExpenseState,
   normalizeTicketName,
@@ -141,9 +143,51 @@ describe('expenseReportLabel', () => {
     expect(
       expenseReportLabel({
         teamName: 'U15',
+        purpose: null,
+        teamId: 't1',
         place: 'Stade municipal, Oloron-Sainte-Marie',
       }),
     ).toBe('U15 · Stade municipal, Oloron-Sainte-Marie');
+  });
+});
+
+describe('notes Club : libellés', () => {
+  it('libelle une note Club avec son motif', () => {
+    const club = {
+      teamId: null,
+      teamName: null,
+      place: 'CREPS',
+      purpose: 'AG de ligue',
+    };
+    expect(expenseReportLabel(club)).toBe('Club · AG de ligue');
+    expect(isClubReport(club)).toBe(true);
+    expect(isClubReport({ teamId: 't1' })).toBe(false);
+  });
+
+  it('libelle une note d’équipe avec son lieu', () => {
+    expect(
+      expenseReportLabel({
+        teamId: 't1',
+        teamName: 'U15',
+        place: 'Pau',
+        purpose: null,
+      }),
+    ).toBe('U15 · Pau');
+  });
+
+  it('nomme Club une note sans équipe', () => {
+    expect(expenseTeamName({ teamName: null })).toBe('Club');
+    expect(expenseTeamName({ teamName: 'U15' })).toBe('U15');
+  });
+
+  it('nomme l’archive d’une note Club', () => {
+    expect(
+      expenseArchiveBaseName({
+        tripDate: '2026-12-05',
+        teamName: null,
+        payeeName: 'Laurent Etcheverry',
+      }),
+    ).toBe('2026-12-05_Club_Etcheverry-Laurent');
   });
 });
 
@@ -293,6 +337,7 @@ describe('parseExpenseReportInput', () => {
     expect(parsed).toEqual({
       teamId: 't1',
       place: 'Stade municipal',
+      purpose: null,
       tripDate: '2026-11-22',
       eventId: null,
       payeeUserId: 'u1',
@@ -425,4 +470,65 @@ describe('parseExpenseReportInput', () => {
   it.each(refused)('refuse : %s', (_label, body) => {
     expect(parseExpenseReportInput(body)).toBeNull();
   });
+});
+
+describe('parseExpenseReportInput : note Club', () => {
+  const club = () => ({
+    teamId: null,
+    purpose: 'Formation arbitre N1',
+    place: null,
+    tripDate: '2026-12-05',
+    eventId: null,
+    payeeUserId: 'u1',
+    payeeName: null,
+    lines: [{ ...MOCKUP_LINES[1] }],
+  });
+
+  it('accepte une note Club sans lieu', () => {
+    expect(parseExpenseReportInput(club())).toMatchObject({
+      teamId: null,
+      purpose: 'Formation arbitre N1',
+      place: null,
+    });
+  });
+
+  it('normalise le lieu facultatif', () => {
+    expect(
+      parseExpenseReportInput({ ...club(), place: '  CREPS de Talence ' })
+        ?.place,
+    ).toBe('CREPS de Talence');
+    expect(parseExpenseReportInput({ ...club(), place: '' })?.place).toBeNull();
+    const { place: _place, ...withoutPlace } = club();
+    expect(parseExpenseReportInput(withoutPlace)?.place).toBeNull();
+  });
+
+  const refused: [string, unknown][] = [
+    ['sans motif', { ...club(), purpose: undefined }],
+    ['motif d’espaces', { ...club(), purpose: '   ' }],
+    ['motif de 201 caractères', { ...club(), purpose: 'a'.repeat(201) }],
+    ['motif avec caractère de contrôle', { ...club(), purpose: 'a\u0007b' }],
+    ['avec un match', { ...club(), eventId: 'e1' }],
+    ['équipe avec motif', { ...validBody(), purpose: 'AG' }],
+    ['équipe sans lieu', { ...validBody(), place: null }],
+    ['teamId absent', (({ teamId: _t, ...rest }) => rest)(club())],
+    ['teamId numérique', { ...club(), teamId: 42 }],
+  ];
+  it.each(refused)('refuse : %s', (_label, body) => {
+    expect(parseExpenseReportInput(body)).toBeNull();
+  });
+
+  it('accepte 200 caractères de motif', () => {
+    expect(
+      parseExpenseReportInput({ ...club(), purpose: 'a'.repeat(200) }),
+    ).not.toBeNull();
+  });
+
+  it.each([null, '', '  ', undefined])(
+    'une équipe avec motif %j donne purpose null',
+    (purpose) => {
+      expect(
+        parseExpenseReportInput({ ...validBody(), purpose })?.purpose,
+      ).toBeNull();
+    },
+  );
 });

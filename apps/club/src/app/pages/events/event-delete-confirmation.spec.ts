@@ -88,7 +88,7 @@ describe('openEventDelete', () => {
     const { data, following, result } = run({ ...SESSION, seriesId: null });
     expect(following).not.toHaveBeenCalled();
     expect(data.choice).toBeUndefined();
-    expect(data.title).toBe('Supprimer cet événement ?');
+    expect(data.title).toBe('Supprimer cet évènement ?');
     expect(result).toHaveBeenCalledWith(true);
   });
 
@@ -182,7 +182,7 @@ describe('eventDeleteConfirmation', () => {
   it('résume l’événement (type, libellé, date, équipe, lieu)', () => {
     const data = eventDeleteConfirmation(EVENT, 'U13', { remove: vi.fn() });
 
-    expect(data.title).toBe('Supprimer cet événement ?');
+    expect(data.title).toBe('Supprimer cet évènement ?');
     expect(data.confirmLabel).toBe('Supprimer');
     expect(data.detail).toEqual({
       badge: { label: 'Match', strong: true },

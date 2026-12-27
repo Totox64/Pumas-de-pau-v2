@@ -24,7 +24,7 @@ avec la page comptes ([DT-032](../decisions/decisions-techniques.md#dt-032-rôle
 détail dans [`comptes.md`](comptes.md)).
 
 ## Les rôles
-Cinq rôles indépendants ([DF-013](../decisions/decisions-fonctionnelles.md#df-013-pas-daccueil--atterrissage-sur-événements)), **sans hiérarchie**, un compte peut en porter
+Cinq rôles indépendants ([DF-013](../decisions/decisions-fonctionnelles.md#df-013-pas-daccueil--atterrissage-sur-évènements)), **sans hiérarchie**, un compte peut en porter
 plusieurs ou aucun (source de vérité :
 [`libs/shared-contracts/src/lib/auth.ts`](../../libs/shared-contracts/src/lib/auth.ts)) :
 
@@ -32,7 +32,7 @@ plusieurs ou aucun (source de vérité :
 |------|------------|
 | `public` | Visiteur **non authentifié**. État **implicite** : jamais stocké en base, c'est l'absence de session — pas un rôle. |
 | `coach` | Planifie les événements de ses équipes et voit les effectifs nominatifs des équipes. |
-| `officiel` | Voit les matchs où ses diplômes le rendent éligible et y répond (écran Événements — voir [`officiels.md`](officiels.md)). |
+| `officiel` | Voit les matchs où ses diplômes le rendent éligible et y répond (écran Évènements — voir [`officiels.md`](officiels.md)). |
 | `officiel-admin` | Accède à l'écran `/officiels` (vue d'ensemble des diplômes, saisie des diplômes) et gère l'affectation des officiels sur les matchs. |
 | `bureau-admin` | Accède au référentiel, à la page comptes et à l'attribution des rôles. Ne donne **pas** automatiquement accès aux écrans `coach` : un `bureau-admin` sans `coach` reçoit `403` sur l'effectif. |
 | `joueur` | Lit en lecture seule les évènements des équipes où il joue, répond présent ou absent aux convocations et lit ses taux de présence (voir [`presences.md`](presences.md), DF-022). Porte ses propres **équipes jouées**, distinctes des équipes coachées du rôle `coach`. Peut être porté par un compte enfant sans accès. |
@@ -98,7 +98,7 @@ demande par `DELETE /users/:id/password-reset-request` (`bureau-admin`, voir
   interne de l'API passe par un middleware d'autorisation (`requireRole(role)`
   pour un rôle précis, `requireAnyRole(...roles)` pour « au moins un des
   rôles listés » — écran ouvert à plusieurs rôles indépendants, ex. l'écran
-  Événements ouvert à `coach` **ou** `bureau-admin`, voir
+  Évènements ouvert à `coach` **ou** `bureau-admin`, voir
   [`evenements.md`](evenements.md)) **avant** son handler ; le front ne fait
   strictement que refléter cet état pour l'UX (affichage conditionnel,
   redirection). Un contrôle uniquement côté client serait contournable et
@@ -171,7 +171,7 @@ demande par `DELETE /users/:id/password-reset-request` (`bureau-admin`, voir
   parent voit les évènements des équipes de chaque enfant effectif qui porte
   `joueur` (`loadPlayerChildren`, relu à chaque requête, donc sans reconnexion) ;
   `UserDto.parentOfPlayer` l'expose au front, qui l'utilise pour l'atterrissage,
-  le menu « Événements » et `/presences` (`core/auth/access.ts`).
+  le menu « Évènements » et `/presences` (`core/auth/access.ts`).
 - **Risque accepté** : le parent connaît le mot de passe qu'il a fixé tant que
   l'enfant ne l'a pas changé, y compris après ses 18 ans.
 
@@ -292,7 +292,7 @@ compte au plus, supprimées avec le compte).
   route paramétrée, **alignée 1:1** sur `requireRole`/`requireAnyRole` côté
   API (même fonction `hasRole` du contrat partagé). Accepte un rôle unique
   ou une **liste** de rôles (`roleGuard(['coach', 'bureau-admin'])`) : avec
-  une liste, un seul des rôles suffit — c'est ainsi que l'écran Événements
+  une liste, un seul des rôles suffit — c'est ainsi que l'écran Évènements
   s'ouvre à `coach` **ou** `bureau-admin` (voir [`evenements.md`](evenements.md)).
   Hydrate paresseusement la session (couvre un deep-link direct) puis
   redirige :
@@ -364,7 +364,7 @@ compte au plus, supprimées avec le compte).
   pilotées par `AuthService`/`hasRole` — en liens en ligne au format étendu
   (≥ 960 px), en menu latéral superposé au format compact. Les entrées
   sont rangées par ordre alphabétique français, accents ignorés (Boutique,
-  Bureau admin, Comptes, Événements, Officiels, Présences ; chaque compte
+  Bureau admin, Comptes, Évènements, Officiels, Présences ; chaque compte
   voit le sous-ensemble de ses droits, DF-013).
   Badges de rôle affichés dans la barre sur les deux formats, dérivés de
   `core/auth/role-label.ts` (`orderedRoleLabels`, ordre fixe Bureau · Admin

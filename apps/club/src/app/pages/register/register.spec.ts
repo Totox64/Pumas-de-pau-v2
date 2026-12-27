@@ -69,6 +69,14 @@ function submit(compiled: HTMLElement): void {
 }
 
 describe('Register (écran inscription — identité obligatoire, compte sans rôle)', () => {
+  it('cadre la page en largeur slim', () => {
+    const { fixture } = setup();
+    const host = (fixture.nativeElement as HTMLElement).querySelector(
+      'app-page',
+    );
+    expect(host?.classList.contains('page--slim')).toBe(true);
+  });
+
   it('affiche un formulaire avec les champs identité et connexion', () => {
     const { fixture } = setup();
     const compiled = fixture.nativeElement as HTMLElement;

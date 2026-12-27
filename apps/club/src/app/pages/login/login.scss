@@ -1,12 +1,10 @@
 @use '../../shared/styles/components' as charter;
 
-// Login screen (US-001): mobile-first, single column; the card sits under the
-// page header and is capped at 24rem.
+// Login screen (US-001): mobile-first, single column; the card fills the
+// slim page column, aligned with the page header.
 // The card is a flex column (Material): the gap separates the form from the
 // footer link.
 .login__card {
-  width: 100%;
-  max-width: 24rem;
   gap: var(--space-4);
 }
 

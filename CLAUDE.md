@@ -85,7 +85,14 @@ Ouvrir une PR = activer l'auto-merge natif juste après `gh pr create` : voir
   chemins d'API, données, schéma D1 et contrat JSON, logs, titres de tests) :
   [DT-040](docs/decisions/decisions-techniques.md).
 - **Conformité à `docs/decisions/`** (voir plus haut) ; édition **en place**
-  des décisions et de la doc, jamais de sections « amendement ».
+  des décisions et de la doc, jamais de sections « amendement ». Une doc décrit
+  l'**état courant** : ce qui disparaît se retire, sans mention.
+- **UI** : toute icône est un `<mat-icon>`, jamais un caractère
+  ([DT-030](docs/decisions/decisions-techniques.md)) ; ni slogan ni phrase d'aide,
+  hors exceptions de [DF-027](docs/decisions/decisions-fonctionnelles.md) ; un
+  gabarit modifié, déplacement et renommage exclus, s'aligne en entier.
+- **Maquettes** : toute maquette part de la charte du canvas et s'y ajoute comme
+  page ([« Design et maquettes »](docs/team/process.md#design-et-maquettes)).
 - **Routage des reviewers = sortie du script**, pas ton jugement.
 - Les **reviewers ne modifient jamais le code** ; le doc-writer n'en écrit pas.
 - Les **décisions architecturales structurantes** sont escaladées à l'humain.

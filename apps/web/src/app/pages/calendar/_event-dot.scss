@@ -1,4 +1,5 @@
-// Event type dot of the calendar screens: gold for a match, ink for a training.
+// Event type dot of the calendar screens: gold for a match, ink for a training,
+// a ring for « Autre ».
 @mixin event-dot($size: 7px) {
   flex: none;
   width: $size;
@@ -8,5 +9,11 @@
 
   &[data-type='match'] {
     background: var(--pumas-gold);
+  }
+
+  &[data-type='autre'] {
+    box-sizing: border-box;
+    background: var(--white);
+    border: 1.5px solid var(--ink);
   }
 }

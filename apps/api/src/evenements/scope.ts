@@ -3,7 +3,12 @@ import {
   hasRole,
   heldLevels,
 } from '@pumas/shared-contracts';
-import type { HeldLevels } from '@pumas/shared-contracts';
+import type {
+  EventDto,
+  HeldLevels,
+  InvitableRole,
+  OtherEventDto,
+} from '@pumas/shared-contracts';
 import type { SessionData } from '../auth/session';
 import { UserRepository } from '../auth/users';
 import type { EffectiveDiplomasLoader } from '../officials/effective-diplomas';
@@ -45,6 +50,11 @@ export function inScope(scope: TeamScope, teamId: string): boolean {
 export interface CallerAccess {
   readonly userId: string;
   /**
+   * Set for a `coach` without any team: the one role nothing else here tells
+   * (read it through `holdsRole`).
+   */
+  readonly teamlessCoach?: true;
+  /**
    * **Editable** teams: `bureau-admin` → all; `coach` → their `user_teams`;
    * any other account → none. Never use it to mean "coach of the team".
    */
@@ -81,6 +91,9 @@ export async function resolveAccess(
     : null;
   return {
     userId: session.userId,
+    ...(hasRole(session.roles, 'coach') && coachedTeamIds.size === 0
+      ? { teamlessCoach: true as const }
+      : {}),
     teamScope: hasRole(session.roles, 'bureau-admin') ? 'all' : coachedTeamIds,
     coachedTeamIds,
     playedTeamIds,
@@ -97,6 +110,8 @@ export interface ChildAccess {
   /** `false`: the child has no login, the parent answers for them. */
   readonly hasAccess: boolean;
   readonly playedTeamIds: ReadonlySet<string>;
+  /** Roles the child can be invited by (every one but `joueur`); absent if none. */
+  readonly invitableRoles?: readonly InvitableRole[];
 }
 
 /**
@@ -111,7 +126,8 @@ export async function loadPlayerChildren(
 ): Promise<ChildAccess[]> {
   const { results } = await db
     .prepare(
-      `SELECT c.id AS child_id, c.email IS NOT NULL AS has_access, c.first_name AS first_name, t.team_id
+      `SELECT c.id AS child_id, c.email IS NOT NULL AS has_access, c.first_name AS first_name, t.team_id,
+              (SELECT json_group_array(cr.role) FROM user_roles cr WHERE cr.user_id = c.id) AS child_roles
        FROM user_parents p
        JOIN users c ON c.id = p.user_id
        JOIN user_roles r ON r.user_id = c.id AND r.role = 'joueur'
@@ -125,6 +141,7 @@ export async function loadPlayerChildren(
       has_access: number;
       first_name: string;
       team_id: string | null;
+      child_roles?: string;
     }>();
   const byId = new Map<
     string,
@@ -133,6 +150,7 @@ export async function loadPlayerChildren(
       firstName: string;
       hasAccess: boolean;
       playedTeamIds: Set<string>;
+      invitableRoles?: InvitableRole[];
     }
   >();
   for (const row of results) {
@@ -144,6 +162,10 @@ export async function loadPlayerChildren(
         hasAccess: row.has_access === 1,
         playedTeamIds: new Set(),
       };
+      const roles = (JSON.parse(row.child_roles ?? '[]') as string[]).filter(
+        (role): role is InvitableRole => role !== 'joueur',
+      );
+      if (roles.length > 0) child.invitableRoles = roles;
       byId.set(row.child_id, child);
     }
     if (row.team_id !== null) child.playedTeamIds.add(row.team_id);
@@ -154,6 +176,57 @@ export async function loadPlayerChildren(
 /** The caller coaches the team (`coachedTeamIds`, empty without the `coach` role). */
 export function isTeamCoach(access: CallerAccess, teamId: string): boolean {
   return access.coachedTeamIds.has(teamId);
+}
+
+/** The caller holds this role (read from the scopes it gives). */
+export function holdsRole(access: CallerAccess, role: InvitableRole): boolean {
+  switch (role) {
+    case 'bureau-admin':
+      return access.teamScope === 'all';
+    case 'coach':
+      return access.coachedTeamIds.size > 0 || access.teamlessCoach === true;
+    case 'officiel':
+      return access.official !== null;
+    case 'officiel-admin':
+      return access.officialsAdmin;
+  }
+}
+
+/**
+ * Edits an « Autre » event and manages all of its guests: the bureau, or a
+ * coach of **every** team of an event that invites no role. The team count is
+ * tested on purpose: « every team » holds on an empty list.
+ */
+export function managesWholeOtherEvent(
+  access: CallerAccess,
+  event: OtherEventDto,
+): boolean {
+  if (access.teamScope === 'all') return true;
+  const { teamScope } = access;
+  return (
+    event.roles.length === 0 &&
+    event.teams.length > 0 &&
+    event.teams.every((team) => teamScope.has(team.id))
+  );
+}
+
+/**
+ * Whose attendance the caller reads and writes: `'all'` the guests, the players
+ * of the teams of the set only, or `null` (no management). On a match or a
+ * training, the coach of the team alone (the bureau is not one); on an « Autre »
+ * event, whoever edits it manages all, a coach of some of its teams theirs.
+ */
+export function attendanceManager(
+  access: CallerAccess,
+  event: EventDto,
+): 'all' | ReadonlySet<string> | null {
+  if (event.type !== 'autre')
+    return isTeamCoach(access, event.teamId) ? 'all' : null;
+  if (managesWholeOtherEvent(access, event)) return 'all';
+  const coached = event.teams
+    .map((team) => team.id)
+    .filter((id) => isTeamCoach(access, id));
+  return coached.length > 0 ? new Set(coached) : null;
 }
 
 /** Teams whose events the caller may read as a player or as a parent of a player. */

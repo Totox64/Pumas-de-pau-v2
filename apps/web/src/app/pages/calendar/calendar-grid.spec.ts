@@ -90,10 +90,25 @@ describe('CalendarGrid', () => {
   it('nomme chaque jour et son nombre d’événements', () => {
     const { cell } = setup({ byDate: fourEvents() });
     expect(cell('2026-11-05').getAttribute('aria-label')).toBe(
-      'Jeudi 5 novembre, 4 événements',
+      'Jeudi 5 novembre, 4 évènements',
     );
     expect(cell('2026-11-06').getAttribute('aria-label')).toBe(
       'Vendredi 6 novembre',
+    );
+  });
+
+  it('nomme la grille', () => {
+    const { el } = setup();
+    expect(el.querySelector('[role="grid"]')?.getAttribute('aria-label')).toBe(
+      'Évènements du mois',
+    );
+  });
+
+  it('met au singulier le nom d’un jour qui n’a qu’une entrée', () => {
+    const byDate = new Map([['2026-11-05', [event('a', '2026-11-05T18:00')]]]);
+    const { cell } = setup({ byDate });
+    expect(cell('2026-11-05').getAttribute('aria-label')).toBe(
+      'Jeudi 5 novembre, 1 évènement',
     );
   });
 

@@ -105,6 +105,14 @@ function setup(options: Options = {}) {
 }
 
 describe('NewPassword (page nouveau mot de passe — DF-020)', () => {
+  it('cadre la page en largeur slim', () => {
+    const { fixture } = setup();
+    const host = (fixture.nativeElement as HTMLElement).querySelector(
+      'app-page',
+    );
+    expect(host?.classList.contains('page--slim')).toBe(true);
+  });
+
   it("vérifie le jeton une seule fois à l'ouverture", () => {
     const { check } = setup();
     expect(check).toHaveBeenCalledTimes(1);

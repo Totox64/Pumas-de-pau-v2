@@ -18,6 +18,8 @@ export const MOCKUP_REPORT: ExpenseReportDetailDto = {
   payeeUserId: 'u1',
   payeeName: 'Laurent Etcheverry',
   createdByName: 'Laurent Etcheverry',
+  createdById: 'u1',
+  purpose: null,
   createdAt: '2026-11-23T08:00:00.000Z',
   totalCents: 17630,
   state: 'paid',
@@ -57,6 +59,17 @@ export const MOCKUP_REPORT: ExpenseReportDetailDto = {
     { id: 'k2', fileName: 'peage.pdf', format: 'pdf', sizeBytes: 3 },
     { id: 'k3', fileName: 'IMG_2042.jpeg', format: 'jpg', sizeBytes: 3 },
   ],
+};
+
+/** A Club report (no team, no match, no place), dated 2026-12-05. */
+export const CLUB_REPORT: ExpenseReportDetailDto = {
+  ...MOCKUP_REPORT,
+  teamId: null,
+  teamName: null,
+  place: null,
+  match: null,
+  purpose: 'Formation arbitre N1',
+  tripDate: '2026-12-05',
 };
 
 const REPO_ROOT = join(__dirname, '../../../../../../..');

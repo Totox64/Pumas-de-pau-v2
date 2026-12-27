@@ -41,6 +41,7 @@ describe('notes de frais : formulaire, dépôt, modification, suppression', () =
   const input = (over: Record<string, unknown> = {}) => ({
     teamId: 't1',
     place: 'Bayonne',
+    purpose: null,
     tripDate: addDays(today, -3),
     eventId: null,
     payeeUserId: 'coach1',
@@ -241,8 +242,47 @@ describe('notes de frais : formulaire, dépôt, modification, suppression', () =
       expect(await code(res)).toBe('TEAM_FORBIDDEN');
     });
 
-    it('teamId manquant : 400', async () => {
-      expect((await get('coach1', '/form-options')).status).toBe(400);
+    it('sans teamId (Club) : aucun match, entourage des équipes du coach réuni sans doublon et sans mineur', async () => {
+      h.seed.account({
+        id: 'multi',
+        firstName: 'Zed',
+        lastName: 'Zorro',
+        roles: ['coach'],
+        coached: ['t1', 't2'],
+      });
+      const { res, body } = await options('multi', '');
+      expect(res.status).toBe(200);
+      expect(body.matches).toEqual([]);
+      const ids = body.payees.map((p) => p.userId);
+      expect(new Set(ids).size).toBe(ids.length);
+      expect(body.payees.find((p) => p.userId === 'multi')?.group).toBe(
+        'coaches',
+      );
+      for (const id of ['coach1', 'coach2', 'p-adult', 'par1', 'par3']) {
+        expect(ids).toContain(id);
+      }
+      for (const id of ['p-minor', 'minor-coach', 'p-other-minor']) {
+        expect(ids).not.toContain(id);
+      }
+      expect((await options('multi', '?teamId=')).body.matches).toEqual([]);
+    });
+
+    it('sans teamId, un coach sans équipe ne reçoit que lui-même', async () => {
+      h.seed.account({ id: 'coachless', roles: ['coach'] });
+      const { body } = await options('coachless', '');
+      expect(body.payees.map((p) => [p.group, p.userId])).toEqual([
+        ['coaches', 'coachless'],
+      ]);
+    });
+
+    it('sans teamId, le bureau reçoit tous les comptes majeurs', async () => {
+      const { body } = await options('admin', '');
+      expect(body.matches).toEqual([]);
+      expect(new Set(body.payees.map((p) => p.group))).toEqual(
+        new Set(['accounts']),
+      );
+      expect(body.payees.map((p) => p.userId)).toContain('par-other');
+      expect(body.payees.map((p) => p.userId)).not.toContain('p-minor');
     });
   });
 
@@ -272,6 +312,124 @@ describe('notes de frais : formulaire, dépôt, modification, suppression', () =
       });
       expect(report.lines).toHaveLength(2);
       expect((await get('coach1', `/${report.id}`)).status).toBe(200);
+    });
+
+    describe('note Club', () => {
+      it('un joueur seul ne dépose pas de note Club : 403', async () => {
+        const res = await send(
+          'p-adult',
+          'POST',
+          '',
+          input({ teamId: null, place: null, purpose: 'Formation' }),
+        );
+        expect(res.status).toBe(403);
+      });
+
+      it('anonyme : 401', async () => {
+        const res = await h.request('/api/expense-reports', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify(
+            input({ teamId: null, place: null, purpose: 'Formation' }),
+          ),
+        });
+        expect(res.status).toBe(401);
+      });
+
+      const club = (over: Record<string, unknown> = {}) =>
+        input({
+          teamId: null,
+          place: null,
+          purpose: 'Formation arbitre N1',
+          ...over,
+        });
+
+      it('un coach dépose une note Club', async () => {
+        const res = await send('coach1', 'POST', '', club());
+        expect(res.status).toBe(201);
+        const { report } = (await res.json()) as ExpenseReportResponse;
+        expect(report).toMatchObject({
+          teamId: null,
+          teamName: null,
+          purpose: 'Formation arbitre N1',
+          place: null,
+          createdById: 'coach1',
+        });
+        expect((await get('coach1', `/${report.id}`)).status).toBe(200);
+      });
+
+      it('un coach sans équipe dépose une note Club pour lui-même', async () => {
+        h.seed.account({ id: 'coachless', roles: ['coach'] });
+        const res = await send(
+          'coachless',
+          'POST',
+          '',
+          club({ payeeUserId: 'coachless' }),
+        );
+        expect(res.status).toBe(201);
+      });
+
+      it('le bureau dépose une note Club', async () => {
+        const res = await send(
+          'admin',
+          'POST',
+          '',
+          club({ payeeUserId: 'admin' }),
+        );
+        expect(res.status).toBe(201);
+      });
+
+      it('un match sur une note Club : 400', async () => {
+        const res = await send(
+          'coach1',
+          'POST',
+          '',
+          club({ eventId: 'm-recent' }),
+        );
+        expect(res.status).toBe(400);
+        expect(await code(res)).toBe('VALIDATION_ERROR');
+      });
+
+      it('un motif sur une note d’équipe : 400', async () => {
+        const res = await send(
+          'coach1',
+          'POST',
+          '',
+          input({ purpose: 'Motif' }),
+        );
+        expect(res.status).toBe(400);
+        expect(await code(res)).toBe('VALIDATION_ERROR');
+      });
+
+      it('un joueur majeur d’une équipe non coachée : 400', async () => {
+        h.seed.account({
+          id: 'p-t2',
+          roles: ['joueur'],
+          played: ['t2'],
+        });
+        const res = await send(
+          'coach1',
+          'POST',
+          '',
+          club({ payeeUserId: 'p-t2' }),
+        );
+        expect(res.status).toBe(400);
+      });
+
+      it('l’entourage d’une autre de ses équipes est accepté', async () => {
+        h.seed.account({
+          id: 'multi',
+          roles: ['coach'],
+          coached: ['t1', 't2'],
+        });
+        const res = await send(
+          'multi',
+          'POST',
+          '',
+          club({ payeeUserId: 'coach2' }),
+        );
+        expect(res.status).toBe(201);
+      });
     });
 
     it('un payeeName envoyé avec une personne du club est refusé', async () => {
@@ -533,6 +691,140 @@ describe('notes de frais : formulaire, dépôt, modification, suppression', () =
       expect(await code(res)).toBe('TEAM_FORBIDDEN');
     });
 
+    describe('bascule équipe et Club', () => {
+      const club = (over: Record<string, unknown> = {}) => ({
+        ...input({ teamId: null, place: null, purpose: 'Formation' }),
+        ...over,
+      });
+      beforeEach(() => {
+        h.seed.expenseReport({
+          id: 'c1',
+          teamId: null,
+          purpose: 'Formation',
+          payeeUserId: 'coach1',
+          payeeName: 'Anne Etcheverry',
+          createdBy: 'coach1',
+        });
+        h.seed.expenseReport({
+          id: 'by-b',
+          teamId: 't1',
+          createdBy: 'coach1b',
+          payeeUserId: 'coach1b',
+          payeeName: 'Marc Darrigrand',
+        });
+        h.seed.expenseReport({
+          id: 'by-a',
+          teamId: 't1',
+          eventId: 'm-recent',
+          createdBy: 'coach1',
+          payeeUserId: 'coach1',
+          payeeName: 'Anne Etcheverry',
+        });
+      });
+
+      it('le déposant passe sa note Club sur son équipe', async () => {
+        const res = await send('coach1', 'PUT', '/c1', input());
+        expect(res.status).toBe(200);
+        const { report } = (await res.json()) as ExpenseReportResponse;
+        expect(report).toMatchObject({ teamId: 't1', purpose: null });
+      });
+
+      it('le déposant passe sa note d’équipe sur Club : le match est retiré', async () => {
+        const res = await send('coach1', 'PUT', '/by-a', club());
+        expect(res.status).toBe(200);
+        const { report } = (await res.json()) as ExpenseReportResponse;
+        expect(report).toMatchObject({ teamId: null, match: null });
+      });
+
+      it('un coach ne passe pas sur Club la note d’un autre déposant : 403', async () => {
+        const res = await send('coach1', 'PUT', '/by-b', club());
+        expect(res.status).toBe(403);
+        const { error } = (await res.json()) as {
+          error: { code: string; message: string };
+        };
+        expect(error).toMatchObject({
+          code: 'TEAM_FORBIDDEN',
+          message: 'Seul le déposant peut rattacher cette note au Club.',
+        });
+      });
+
+      it('le bureau bascule librement : équipe, Club, autre équipe', async () => {
+        const toClub = await send(
+          'admin',
+          'PUT',
+          '/by-b',
+          club({ payeeUserId: 'admin' }),
+        );
+        expect(toClub.status).toBe(200);
+        const toT2 = await send(
+          'admin',
+          'PUT',
+          '/by-b',
+          input({ teamId: 't2', payeeUserId: 'coach2' }),
+        );
+        expect(toT2.status).toBe(200);
+        expect(
+          ((await toT2.json()) as ExpenseReportResponse).report.teamId,
+        ).toBe('t2');
+      });
+
+      it('la personne d’une ancienne équipe n’est pas gardée vers une autre équipe', async () => {
+        h.seed.account({ id: 'par-t1', roles: [] });
+        h.seed.link('p-minor', 'par-t1');
+        const filed = await send(
+          'coach1',
+          'POST',
+          '',
+          club({ payeeUserId: 'par-t1' }),
+        );
+        expect(filed.status).toBe(201);
+        const { report } = (await filed.json()) as ExpenseReportResponse;
+        h.db.prepare(`DELETE FROM user_teams WHERE user_id = 'coach1'`).run();
+        h.db
+          .prepare(
+            `INSERT INTO user_teams (user_id, team_id) VALUES ('coach1', 't2')`,
+          )
+          .run();
+        const res = await send(
+          'coach1',
+          'PUT',
+          `/${report.id}`,
+          input({ teamId: 't2', payeeUserId: 'par-t1' }),
+        );
+        expect(res.status).toBe(400);
+      });
+
+      it('le déposant ne passe pas sa note Club sur une équipe non coachée : 403', async () => {
+        const res = await send(
+          'coach1',
+          'PUT',
+          '/c1',
+          input({ teamId: 't2', payeeUserId: null, payeeName: 'X' }),
+        );
+        expect(res.status).toBe(403);
+        const { error } = (await res.json()) as {
+          error: { code: string; message: string };
+        };
+        expect(error).toMatchObject({
+          code: 'TEAM_FORBIDDEN',
+          message: 'Équipe hors de votre périmètre.',
+        });
+      });
+
+      it('Club vers une équipe sans lieu : 400', async () => {
+        const res = await send('coach1', 'PUT', '/c1', input({ place: null }));
+        expect(res.status).toBe(400);
+        expect(await code(res)).toBe('VALIDATION_ERROR');
+      });
+
+      it('le déposant modifie sa note Club, un autre coach reçoit 404', async () => {
+        expect((await send('coach1', 'PUT', '/c1', club())).status).toBe(200);
+        const other = await send('coach2', 'PUT', '/c1', club());
+        expect(other.status).toBe(404);
+        expect(await code(other)).toBe('EXPENSE_REPORT_NOT_FOUND');
+      });
+    });
+
     it('coach hors périmètre : 404', async () => {
       const res = await send('coach2', 'PUT', '/r1', input({ teamId: 't2' }));
       expect(res.status).toBe(404);
@@ -582,6 +874,17 @@ describe('notes de frais : formulaire, dépôt, modification, suppression', () =
       expect((await send('admin', 'DELETE', '/paid')).status).toBe(204);
       expect(
         count(`SELECT COUNT(*) AS n FROM expense_reports WHERE id = 'paid'`),
+      ).toBe(0);
+    });
+
+    it('le déposant supprime sa note Club, un autre coach reçoit 404', async () => {
+      h.seed.expenseReport({ id: 'c1', teamId: null, createdBy: 'coach1' });
+      const other = await send('coach2', 'DELETE', '/c1');
+      expect(other.status).toBe(404);
+      expect(await code(other)).toBe('EXPENSE_REPORT_NOT_FOUND');
+      expect((await send('coach1', 'DELETE', '/c1')).status).toBe(204);
+      expect(
+        count(`SELECT COUNT(*) AS n FROM expense_reports WHERE id = 'c1'`),
       ).toBe(0);
     });
 

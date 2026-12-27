@@ -246,7 +246,7 @@ export const referenceDataRoute = new Hono<AppEnv>()
         c,
         409,
         REFERENTIEL_ERROR_CODES.TEAM_HAS_EVENTS,
-        'Équipe encore rattachée à des événements.',
+        'Équipe encore rattachée à des évènements.',
       );
     }
     if ((await repo.countExpenseReports(id)) > 0) {

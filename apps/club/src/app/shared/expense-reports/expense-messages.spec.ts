@@ -49,6 +49,21 @@ describe('expenseFailureMessage', () => {
     expect(expenseFailureMessage(apiError(code))).toBe(message);
   });
 
+  it('TEAM_FORBIDDEN sur une note Club : seul le déposant peut la rattacher au Club', () => {
+    expect(expenseFailureMessage(apiError('TEAM_FORBIDDEN'), {})).toBe(
+      'Vous ne coachez pas cette équipe.',
+    );
+    expect(
+      expenseFailureMessage(apiError('TEAM_FORBIDDEN'), { club: false }),
+    ).toBe('Vous ne coachez pas cette équipe.');
+    expect(
+      expenseFailureMessage(apiError('TEAM_FORBIDDEN'), { club: true }),
+    ).toBe('Seul le déposant peut rattacher cette note au Club.');
+    expect(
+      expenseFailureMessage(apiError('VALIDATION_ERROR'), { club: true }),
+    ).toBe('Note invalide : vérifiez les champs.');
+  });
+
   it('retombe sur le message générique pour un code inconnu ou une erreur réseau', () => {
     expect(expenseFailureMessage(apiError('WHATEVER'))).toBe(GENERIC_FAILURE);
     expect(expenseFailureMessage(new Error('offline'))).toBe(GENERIC_FAILURE);

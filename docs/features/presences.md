@@ -1,4 +1,4 @@
-# Présences aux entraînements et aux matchs
+# Présences aux évènements
 
 ## Résumé
 Le coach planifie un entraînement ou un match ; les joueurs de l'équipe (rôle
@@ -14,7 +14,7 @@ Brique « convocations » du cap fixé par
 [DF-001](../decisions/decisions-fonctionnelles.md) : remplacer SportEasy par un
 outil que les bénévoles s'approprient chaque semaine. Le coach doit savoir qui
 vient sans relancer chacun
-([DF-022](../decisions/decisions-fonctionnelles.md#df-022-présences-aux-entraînements-et-aux-matchs)).
+([DF-022](../decisions/decisions-fonctionnelles.md#df-022-présences-aux-évènements)).
 Le modèle (invitation portée par l'évènement, liste figée au début, passe unique
 rejouable) est acté par
 [DT-064](../decisions/decisions-techniques.md#dt-064-présences--invitation-portée-par-lévènement-liste-figée-au-début).
@@ -44,7 +44,33 @@ rejouable) est acté par
 - Les noms sortent **uniquement** des projections pures d'`attendance-access.ts`
   (`buildAttendance`, `buildAttendanceSummary`), jamais d'une route : un compte
   qui n'est ni coach de l'équipe, ni invité, ni parent d'un invité ne lit aucun
-  nom, bureau compris.
+  nom, bureau compris (sauf sur un « Autre », ci-dessous).
+
+### Évènement « Autre »
+
+Les règles ci-dessous valent aussi pour un « Autre » (voir
+[`evenements.md`](evenements.md)), avec ces différences :
+
+- **Invités** : joueurs de ses équipes (mode « toute l'équipe » ou sélection,
+  **par équipe**) et comptes de ses rôles ; une personne à plusieurs titres n'a
+  qu'une ligne. La « Sélection » ne porte que sur les joueurs. La règle SQL est
+  unique (`apps/api/src/evenements/event-guests-sql.ts`).
+- **Gestion** : le bureau, et le coach de toutes les équipes si aucun rôle n'est
+  invité, gèrent toute la liste ; le coach d'une partie ne voit, ne compte et ne
+  gère que ses joueurs, sans les invités par rôle.
+- **Joueur commun à deux équipes** : la sélection d'un joueur vaut pour
+  l'évènement. Le coach d'une partie des équipes ne peut donc pas le décocher si
+  une équipe qu'il ne gère pas est en sélection (ou si la liste est figée) : il
+  reste invité. Le bureau, ou le coach de toutes les équipes, le peut.
+- **Effectif pour composer la sélection** (`GET /events/autre/joueurs`) : le
+  bureau lit les joueurs des équipes demandées, quelles qu'elles soient et avant
+  même la création ([DF-006](../decisions/decisions-fonctionnelles.md)) ; un
+  coach seulement s'il les coache toutes (`404` sinon).
+- **Lecture** : un invité, ou le parent d'un joueur invité, lit toute la liste,
+  noms des mineurs compris, y compris un officiel invité par son rôle.
+- **Désistement** : coachs des équipes du joueur ; bureau pour un invité par rôle
+  seulement. Au plus un avis par équipe (et un pour le bureau) par dix minutes.
+- Aucune présence d'un « Autre » n'entre dans les taux.
 
 ### Invités d'un évènement
 - Deux modes : **toute l'équipe** (`team`, par défaut) ou **sélection**
@@ -132,10 +158,10 @@ temps** (avant le lancement, jusqu'au début, et après : pointage). La ligne po
 coach »). Une saisie du coach ne notifie pas.
 
 ### Choix des invités
-`PUT /events/:id/presences/invites` (`{ mode, inviteeIds }`, coach de l'équipe,
-module `attendance/set-invitees.ts`) applique un mode ou une sélection.
+`PUT /events/:id/presences/invites` (`{ mode, inviteeIds }`, coach de l'équipe ;
+sur un « Autre », aussi le bureau et le coach d'une partie des équipes, module `attendance/set-invitees.ts`) applique un mode ou une sélection.
 - Un id doit être joueur de l'équipe ou invité actuel, sinon `400
-  VALIDATION_ERROR` (« Invités hors de l'équipe ») ; au plus 200 invités.
+  VALIDATION_ERROR` (« Invités hors de l'équipe ») ; au plus 500 invités.
 - **Le mode « toute l'équipe » est refusé (`400`) sur un évènement commencé ou
   figé** : une fois commencé, la liste ne s'édite qu'à la main, en sélection, pour
   que l'historique ne suive jamais l'équipe après coup. Sur un évènement commencé
@@ -241,25 +267,41 @@ sa seule ligne par équipe jouée, un parent les lignes de ses enfants joueurs.
   répondre » est sur l'onglet Détail ; celle d'Officiels n'est que pour
   l'`officiel-admin` quand le volet est à valider.
 - **Réponses en tête de Détail** (`event-detail-replies.ts`, conteneur ;
-  `event-replies.ts`, projection pure ; `shared/reply/reply-block.ts`, bloc
-  présentatif), avant date, horaires, rendez-vous, lieu et notes. Un seul modèle
-  de bloc pour les présences et les officiels : titre, badge de statut à droite,
-  boutons « Présent » / « Absent » (la réponse courante pleine avec une coche,
-  l'autre en contour) et une ligne « Modifiable jusqu’au début du match. » (ou
-  « … de l’entraînement. »). Une fois la réponse impossible (`canAnswer` faux), le
-  badge seul reste, sans boutons ni phrase. Titres : « Ma présence » (le lecteur
-  est invité), « Présence de {prénom} » (un bloc par enfant sans accès dont il
-  répond ; `answers[].childFirstName`), puis « Mon officiat » en dernier (voir
-  [`officiels.md`](officiels.md)). Un bloc n'apparaît que s'il y a une réponse à
-  donner ou une réponse existante ; une réponse saisie par le coach s'affiche dans
-  le badge et reste modifiable avant le début. Une réponse met à jour pastilles et
-  badges, l'onglet Présences s'il est déjà ouvert (`sync`) et la liste à la
-  fermeture (`changed`). Les refus d'état (`EVENT_STARTED`,
-  `ATTENDANCE_NOT_LAUNCHED`, `NOT_INVITED`, `attendance-refusals.ts` partagé avec
-  l'onglet Présences) s'affichent en bandeau en tête de Détail, la fenêtre relit
-  l'évènement et recharge les onglets ouverts ; une erreur inconnue donne un
-  snack. Les badges (fenêtre, liste, vue mois) partagent les icônes `schedule`
-  (À répondre), `check` (Présent) et `close` (Absent). Le badge
+  `event-replies.ts`, projection pure en cartes et `spokenAnswer` ;
+  `shared/reply/reply-block.ts`, `reply-row.ts` et `reply-badge.ts`,
+  présentatifs), avant date, horaires, rendez-vous, lieu et notes. Une carte par
+  type de réponse : la présence, puis « Mon officiat » (voir
+  [`officiels.md`](officiels.md)). Avec une seule personne, la carte la nomme
+  (« Ma présence » pour le lecteur invité, « Présence de {prénom} » pour un
+  enfant sans accès, `answers[].childFirstName`). Avec plusieurs, titre
+  « Présences » et une ligne par personne, « Moi » d'abord puis chaque enfant
+  sans accès dans l'ordre du serveur. Chaque personne a deux boutons séparés
+  « Présent » / « Absent » ; le bouton choisi prend la couleur du statut (vert
+  avec coche, rouge avec croix). Le délai s'affiche une fois à droite du titre,
+  sans point final : « Modifiable jusqu’au début du match » (ou « de
+  l’entraînement »). Sans réponse, une pastille orange « Réponse attendue »
+  précède le nom (ou le titre s'il n'y a qu'une personne). Un clic envoie : le
+  bouton visé se colore aussitôt à la place de la réponse courante de sa ligne,
+  une roue remplace son icône au-delà de 300 ms, toutes les réponses de la
+  fenêtre sont désactivées pendant l'envoi (les autres lignes gardent leur
+  réponse colorée), et recliquer la réponse courante n'envoie rien. Une fois la
+  réponse enregistrée, une zone de statut invisible annonce la phrase complète
+  au lecteur d'écran (« Présence de Jade : présent enregistré ») sans déplacer
+  le focus. Sur mobile avec plusieurs personnes, le prénom passe au-dessus des
+  boutons ; les prénoms ne sont jamais tronqués. Une fois la réponse impossible
+  (`canAnswer` faux), la pastille de statut existante remplace les boutons, en
+  lecture seule (dans l'en-tête de la carte s'il n'y a qu'une personne, sur la
+  ligne sinon). Une carte ou une ligne n'apparaît que s'il y a une réponse à
+  donner ou une réponse existante ; une réponse saisie par le coach apparaît
+  comme le bouton choisi (puis dans la pastille une fois la ligne fermée) et
+  reste modifiable avant le début. Une réponse met à jour pastilles et badges,
+  l'onglet Présences s'il est déjà ouvert (`sync`) et la liste à la fermeture
+  (`changed`). Les refus d'état (`EVENT_STARTED`, `ATTENDANCE_NOT_LAUNCHED`,
+  `NOT_INVITED`, `attendance-refusals.ts` partagé avec l'onglet Présences)
+  s'affichent en bandeau en tête de Détail (le focus passe sur le bandeau), la
+  fenêtre relit l'évènement et recharge les onglets ouverts ; une erreur
+  inconnue donne un snack. Les badges (fenêtre, liste, vue mois) partagent les
+  icônes `schedule` (À répondre), `check` (Présent) et `close` (Absent). Le badge
   `app-attendance-status` accepte une entrée optionnelle `qualifier`
   (`attendanceStatusLabel(status, qualifier)`) : quand l'événement porte aussi
   un badge d'officiel pour le lecteur (liste, carte du jour de la vue Mois
@@ -311,10 +353,11 @@ sa seule ligne par équipe jouée, un parent les lignes de ses enfants joueurs.
 | Route | Lecteurs | Effet |
 |-------|----------|-------|
 | `GET /events/teams/:id/joueurs` | coach de l'équipe (`404` sinon) | `{ players }` invitables de l'équipe (projection pure : id, prénom, nom) |
+| `GET /events/autre/joueurs?teamId=…` | bureau, ou coach de toutes les équipes demandées (`404` sinon) | `{ players }` des équipes (projection pure : id, prénom, nom, `teamIds`) |
 | `GET /events/:id/presences` | qui a l'onglet (`404` sinon, comme un évènement invisible) | `AttendanceResponse` : `attendance` + `summary` |
 | `PUT /events/:id/presences/reponse` | invité ou parent | `{ userId, status }` |
-| `PUT /events/:id/presences/invites` | coach de l'équipe | `{ mode, inviteeIds }` |
-| `PUT /events/:id/presences/:userId` | coach de l'équipe | `{ status: 'present' \| 'absent' \| null }` |
+| `PUT /events/:id/presences/invites` | coach de l'équipe ; « Autre » : aussi le bureau et le coach d'une partie | `{ mode, inviteeIds }` |
+| `PUT /events/:id/presences/:userId` | coach de l'équipe ; « Autre » : aussi le bureau et le coach d'une partie (ses joueurs) | `{ status: 'present' \| 'absent' \| null }` |
 | `GET /presences/taux` | tout compte (le périmètre décide) | `{ teams }` |
 
 `GET /events` et `GET /events/:id` portent en plus `attendance`
@@ -345,7 +388,7 @@ manque : les deux comptent) et le lien profond `/evenements?reponse=a-repondre`.
   (`testing/sqlite-harness.ts`), le faux D1 n'étant pas étendu (DT-028).
 
 ## Références
-- Décisions : [DF-022](../decisions/decisions-fonctionnelles.md#df-022-présences-aux-entraînements-et-aux-matchs),
+- Décisions : [DF-022](../decisions/decisions-fonctionnelles.md#df-022-présences-aux-évènements),
   [DT-065](../decisions/decisions-techniques.md#dt-065-réponse-depuis-la-notification--lien-signé-sans-état),
   [DT-064](../decisions/decisions-techniques.md#dt-064-présences--invitation-portée-par-lévènement-liste-figée-au-début),
   et révisées DF-003, DF-006, DF-008, DF-012, DF-013, DF-016, DF-021, DT-032, DT-034,
@@ -374,4 +417,4 @@ manque : les deux comptent) et le lien profond `/evenements?reponse=a-repondre`.
   [`profil.md`](profil.md), [`notifications-push.md`](notifications-push.md).
 
 ## Dernière mise à jour
-2026-12-12
+2026-12-27

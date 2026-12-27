@@ -26,14 +26,34 @@ function eventDetail(
   teamName: string,
 ): ConfirmDialogData['detail'] {
   const when = `${formatDayFull(dateOf(event.startsAt))}, ${timeOf(event.startsAt)} → ${timeOf(event.endsAt)}`;
+  // An « Autre » event names its own teams, on their own line, if any.
+  const teams =
+    event.type === 'autre'
+      ? event.teams.map((team) => team.name).join(', ')
+      : null;
   return {
-    badge: { label: typeLabel(event.type), strong: event.type === 'match' },
+    badge: {
+      label: typeLabel(event.type),
+      strong: event.type === 'match',
+      ...(event.type === 'autre' ? { outline: true } : {}),
+    },
     heading: eventLabel(event, teamName),
     lines: [
-      `${when} · ${teamName}`,
+      ...(teams === null
+        ? [`${when} · ${teamName}`]
+        : [when, ...(teams ? [teams] : [])]),
       ...(event.location ? [event.location] : []),
     ],
   };
+}
+
+/** What a deleted event is removed from. */
+function calendarOf(event: EventDto): string {
+  if (event.type !== 'autre') return "de l'équipe";
+  if (event.teams.length === 0) return 'du club';
+  return event.teams.length === 1
+    ? "de l'équipe"
+    : `de ses ${event.teams.length} équipes`;
 }
 
 /**
@@ -66,9 +86,9 @@ export function eventDeleteConfirmation(
   events: { remove(id: string): Observable<void> },
 ): ConfirmDialogData {
   return {
-    title: 'Supprimer cet événement ?',
+    title: 'Supprimer cet évènement ?',
     paragraphs: [
-      "L'événement est retiré du calendrier de l'équipe. Cette action est définitive.",
+      `L'évènement est retiré du calendrier ${calendarOf(event)}. Cette action est définitive.`,
     ],
     detail: eventDetail(event, teamName),
     confirmLabel: 'Supprimer',

@@ -90,10 +90,10 @@ partenaires : DF-019.
     « Aujourd'hui », « Demain », puis le jour de la semaine), dans une piste
     défilante avec deux boutons « Jours précédents / suivants », affichés
     seulement quand les jours dépassent de la piste. Chaque
-    événement montre l'horaire, le titre, le type (Match / Entraînement),
+    événement montre l'horaire, le titre, le type (Match / Entraînement / Autre),
     l'équipe si elle n'est pas déjà dans le titre, et le lieu. La période
     (ex. « 31 octobre – 6 novembre ») s'affiche en en-tête. Trois états : squelettes
-    au chargement, « Aucun entraînement ni match public n'est prévu dans les
+    au chargement, « Aucun évènement public n'est prévu dans les
     7 prochains jours. » si la liste est vide, « L'agenda est indisponible pour
     le moment. » en cas d'erreur. Les dates sont formatées à partir de la date
     du club, jamais du fuseau de l'appareil. Un lien « Voir le calendrier »
@@ -178,7 +178,7 @@ partenaires : DF-019.
     une seule case dans l'ordre de tabulation.
   - **Liste du jour** (`DayList`) : les événements du jour sélectionné (horaire
     début – fin, titre, équipe si absente du titre, lieu, type en libellé précédé d'un point doré
-    pour un match ou noir pour un entraînement) ou « Aucun événement ce jour ».
+    pour un match ou noir pour un entraînement) ou « Aucun évènement ce jour ».
     Le jour sélectionné par défaut est aujourd'hui dans le mois courant ; dans
     un autre mois, le premier jour avec événement, à défaut le 1er du mois. La
     liste est affichée pendant le chargement (squelettes) et **masquée**
@@ -200,8 +200,8 @@ partenaires : DF-019.
     sans paramètre) ; la page suit l'URL, sélectionne de nouveau le jour par
     défaut et garde le mois affiché, absent de l'URL. Sans filtre, l'URL ne
     change pas et le clic reste sans effet.
-  - **États** : un bandeau « Aucun événement public en <mois> » si le mois est
-    vide ; « Aucun événement pour <équipe> en <mois> » avec un bouton « Toutes
+  - **États** : un bandeau « Aucun évènement public en <mois> » si le mois est
+    vide ; « Aucun évènement pour <équipe> en <mois> » avec un bouton « Toutes
     les équipes » si seul le filtre masque tout ; « Le calendrier est
     indisponible pour le moment. » en cas d'erreur de l'API. La grille est
     marquée `aria-busy` pendant le chargement.
@@ -289,6 +289,13 @@ partenaires : DF-019.
 - **CI** : déploie les deux fronts sur Pages. Un garde-fou de plan Terraform
   (`scripts/tf-plan-guard.mjs`) fait échouer le run si le plan contient un
   delete ou un replace, sauf si l'input `allow_destroy` est activé.
+
+### Évènements « Autre »
+
+Un « Autre » non privé figure à l'accueil et au calendrier avec son titre, le
+type « Autre » (point en anneau) et les noms de ses équipes (`teamNames` de
+`GET /public/events`, vide sans équipe). Le filtre par équipe le retient s'il
+est rattaché à l'équipe choisie. Les rôles invités ne sont jamais servis.
 
 ## Comment l'utiliser
 - Local : `pnpm dev` lance l'API (:8787), l'espace club
@@ -433,4 +440,4 @@ partenaires : DF-019.
   `scripts/tf-plan-guard.mjs`, `.github/workflows/`
 - Décisions : DT-006, DT-007, DT-009, DT-013, DT-021, DT-022, DT-024, DT-025, DT-026, DT-030, DT-031, DT-049, DT-050, DT-051, DT-052, DT-055, DT-056, DT-058, DT-063, DT-071, DF-014, DF-015, DF-017, DF-019, DF-023, DF-024
 
-Dernière mise à jour : 2026-12-16
+Dernière mise à jour : 2026-12-27

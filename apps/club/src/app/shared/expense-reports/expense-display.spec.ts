@@ -10,6 +10,7 @@ import {
   formatShortDay,
   matchLabel,
   matchOptionLabel,
+  placeOrPurpose,
   ticketCountLabel,
 } from './expense-display';
 
@@ -22,6 +23,17 @@ const report = (
   m: ExpenseMatchRefDto | null,
   tripDate = '2026-11-22',
 ): ExpenseReportDto => ({ teamName: 'U15', match: m, tripDate }) as never;
+
+describe('placeOrPurpose', () => {
+  it('une note Club donne son motif, une note d’équipe son lieu', () => {
+    expect(
+      placeOrPurpose({ teamId: null, place: null, purpose: 'AG de ligue' }),
+    ).toBe('AG de ligue');
+    expect(
+      placeOrPurpose({ teamId: 't1', place: 'Anglet', purpose: null }),
+    ).toBe('Anglet');
+  });
+});
 
 describe('expense-display', () => {
   it('formate un jour', () => {

@@ -1,5 +1,5 @@
 import { expensePdfModel } from './expense-report-pdf-model';
-import { MOCKUP_REPORT } from './testing';
+import { CLUB_REPORT, MOCKUP_REPORT } from './testing';
 
 const UNPAID = {
   ...MOCKUP_REPORT,
@@ -81,5 +81,31 @@ describe('expensePdfModel', () => {
     ]);
     expect(model.grandTotal).toBe('176,30');
     expect(model.totalLabel).toBe('176,30\u00a0€');
+  });
+
+  it('une note Club : titre Club, champs sans match, lieu seulement si saisi', () => {
+    const model = expensePdfModel(CLUB_REPORT, '2026-11-30');
+    expect(model.title).toBe('Club (hors équipe) · Formation arbitre N1');
+    expect(model.date).toBe('Samedi 5 décembre 2026');
+    expect(model.fields.map((f) => f.label)).toEqual([
+      'Personne à rembourser',
+      'Motif',
+      'Déposée',
+      'Paiement',
+      'Tickets joints',
+    ]);
+    expect(model.fields[1].value).toBe('Formation arbitre N1');
+    const withPlace = expensePdfModel(
+      { ...CLUB_REPORT, place: 'Pau' },
+      '2026-11-30',
+    );
+    expect(withPlace.fields.map((f) => f.label)).toEqual([
+      'Personne à rembourser',
+      'Motif',
+      'Déposée',
+      'Lieu',
+      'Paiement',
+      'Tickets joints',
+    ]);
   });
 });

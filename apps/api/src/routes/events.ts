@@ -5,11 +5,13 @@ import {
   EVENT_ERROR_CODES,
   EVENT_TEXT_MAX,
   EVENT_WINDOW_MAX_DAYS,
+  INVITABLE_ROLES,
   INVITE_LEAD_DAYS,
   validSeriesLeadDays,
   OFFICIAL_POSTS,
   checkEventTimes,
   clubNow,
+  eventTeamIds,
   isEventType,
   parseLockRequest,
   parseOfficialsRequirementInput,
@@ -30,11 +32,15 @@ import type {
   EventListItemDto,
   EventTeamDto,
   EventsQuery,
+  InvitableRole,
   InviteesRequest,
   MatchEventDto,
   OfficialsRequirement,
+  OtherEventDto,
+  OtherEventInput,
   SeriesOccurrence,
   TeamDto,
+  TeamEventDto,
   TrainingEventInput,
 } from '@pumas/shared-contracts';
 import type { AppEnv, Bindings } from '../bindings';
@@ -62,10 +68,14 @@ import {
   type AttendanceDelivery,
   type EventRef,
 } from '../attendance/attendance-notifications';
-import { AttendanceRepository } from '../attendance/attendance-repository';
+import {
+  AttendanceRepository,
+  dueEventOf,
+} from '../attendance/attendance-repository';
 import {
   runAttendancePass,
   remindersStatement,
+  freezeEvents,
 } from '../attendance/attendance-schedule';
 import {
   isNotifiable,
@@ -74,7 +84,7 @@ import {
   settledReminder,
 } from '../attendance/event-attendance';
 import { inviteesDiff } from '../attendance/invitees';
-import { setInvitees } from '../attendance/set-invitees';
+import { setInvitees, setOtherInvitees } from '../attendance/set-invitees';
 import { EventRepository, type MatchOfficialsSeed } from '../evenements/events';
 import { notifyEligibleOfficialsOfOpenMatch } from '../evenements/match-open-notification';
 import {
@@ -89,6 +99,7 @@ import {
   relatedTeamIds,
   resolveAccess,
   type CallerAccess,
+  holdsRole,
 } from '../evenements/scope';
 import {
   EffectiveDiplomas,
@@ -155,6 +166,28 @@ function seesAllTeams(access: CallerAccess): boolean {
   return access.officialsAdmin || access.official !== null;
 }
 
+/** A role of the caller, or of a child they answer for, invites to an event. */
+async function invitedByRole(
+  db: D1Database,
+  access: CallerAccess,
+): Promise<boolean> {
+  const roles = INVITABLE_ROLES.filter(
+    (role) =>
+      holdsRole(access, role) ||
+      access.children.some((child) => child.invitableRoles?.includes(role)),
+  );
+  if (roles.length === 0) return false;
+  const row = await db
+    .prepare(
+      `SELECT 1 FROM event_roles WHERE role IN (${roles.map(() => '?').join(', ')}) LIMIT 1`,
+    )
+    .bind(...roles)
+    .first();
+  return row !== null;
+}
+
+const NOT_A_MATCH_MESSAGE = 'Seul un match porte des officiels.';
+
 /** The response to a refused official answer, in the order of the checks. */
 function officialAnswerRefused(
   c: Context<AppEnv>,
@@ -168,15 +201,10 @@ function officialAnswerRefused(
         c,
         404,
         EVENT_ERROR_CODES.EVENT_NOT_FOUND,
-        'Événement introuvable.',
+        'Évènement introuvable.',
       );
     case 'NOT_A_MATCH':
-      return error(
-        c,
-        400,
-        EVENT_ERROR_CODES.NOT_A_MATCH,
-        'Un entraînement ne porte pas d’officiels.',
-      );
+      return error(c, 400, EVENT_ERROR_CODES.NOT_A_MATCH, NOT_A_MATCH_MESSAGE);
     case 'OFFICIALS_NOT_VALIDATED':
       return error(
         c,
@@ -295,12 +323,107 @@ async function currentInviteeIds(
 ): Promise<string[]> {
   const invitees = (await inviteeIdsOf(db, [event.id])).get(event.id) ?? [];
   if (event.invitation.frozenAt === null) return invitees;
-  const players = new Set(
-    (await new AttendanceRepository(db).teamPlayers(event.teamId)).map(
-      (p) => p.userId,
-    ),
+  const repository = new AttendanceRepository(db);
+  const [players, holders] = await Promise.all([
+    repository.playersOfTeams(eventTeamIds(event)),
+    repository.invitedRolesHeld(event.id),
+  ]);
+  const current = new Set([...players.map((p) => p.userId), ...holders.keys()]);
+  return invitees.filter((id) => current.has(id));
+}
+
+/**
+ * `rows` with, for the « Autre » events among `events`, the states of the
+ * `subjects` who are guests: there, a row alone does not invite.
+ */
+async function withOtherGuestRows(
+  db: D1Database,
+  events: readonly EventDto[],
+  subjects: readonly string[],
+  rows: ReadonlyMap<string, ReadonlyMap<string, AttendanceStatus | null>>,
+): Promise<ReadonlyMap<string, ReadonlyMap<string, AttendanceStatus | null>>> {
+  const ids = events.filter((e) => e.type === 'autre').map((e) => e.id);
+  if (ids.length === 0) return rows;
+  const guests = await new AttendanceRepository(db).otherGuestRows(
+    ids,
+    subjects,
   );
-  return invitees.filter((id) => players.has(id));
+  const merged = new Map(rows);
+  for (const id of ids) merged.set(id, guests.get(id) ?? new Map());
+  return merged;
+}
+
+/** The invitees of an « Autre » selection are players of its teams. */
+async function arePlayersOf(
+  db: D1Database,
+  teamIds: readonly string[],
+  userIds: readonly string[],
+): Promise<boolean> {
+  if (userIds.length === 0) return true;
+  const repository = new AttendanceRepository(db);
+  const teams = await Promise.all(
+    teamIds.map((id) => repository.teamPlayers(id)),
+  );
+  const players = new Set(teams.flat().map((p) => p.userId));
+  return userIds.every((id) => players.has(id));
+}
+
+/**
+ * Creation of an « Autre » event: the board invites any team and any role, a
+ * coach only the teams they coach. Whoever may create it chooses its invitees.
+ */
+async function createOtherEvent(
+  c: Context<AppEnv>,
+  access: CallerAccess,
+  input: OtherEventInput,
+): Promise<Response> {
+  const refused = await refuseOtherTargets(c, access, input);
+  if (refused) return refused;
+  const invitees = inviteesRequest(input);
+  if (
+    invitees &&
+    !(await arePlayersOf(c.env.DB, input.teamIds, invitees.inviteeIds))
+  )
+    return invalidInvitees(c);
+  const event = await new EventRepository(c.env.DB).create(input, null, {
+    leadDays: input.inviteLeadDays ?? INVITE_LEAD_DAYS.default,
+    mode: invitees?.mode ?? 'team',
+    inviteeIds: invitees?.inviteeIds ?? [],
+  });
+  runInBackground(
+    c,
+    settleAttendance(c.env, access.userId, { eventIds: [event.id] }),
+  );
+  return c.json({ event }, 201);
+}
+
+/**
+ * Refusal of the teams and roles of an « Autre » body: roles are the board's,
+ * teams must exist within the caller's scope. `null` when accepted.
+ */
+async function refuseOtherTargets(
+  c: Context<AppEnv>,
+  access: CallerAccess,
+  input: OtherEventInput,
+): Promise<Response | null> {
+  if (input.roles.length > 0 && access.teamScope !== 'all')
+    return error(
+      c,
+      403,
+      AUTH_ERROR_CODES.FORBIDDEN,
+      'Seul le bureau invite des rôles.',
+    );
+  if (!input.teamIds.every((id) => inScope(access.teamScope, id)))
+    return error(
+      c,
+      403,
+      EVENT_ERROR_CODES.TEAM_FORBIDDEN,
+      'Équipe hors de votre périmètre.',
+    );
+  const teams = await new TeamRepository(c.env.DB).list();
+  if (!input.teamIds.every((id) => teams.some((t) => t.id === id)))
+    return error(c, 404, EVENT_ERROR_CODES.NOT_FOUND, 'Équipe introuvable.');
+  return null;
 }
 
 /** Events a route wrote: these ids, or the sessions of a series from a date on. */
@@ -344,6 +467,17 @@ async function settleAttendance(
     deliveries,
   });
   await drainOutbox(env);
+}
+
+/** The reference of an « Autre » event as it was loaded. */
+function otherRef(event: OtherEventDto): EventRef {
+  return {
+    id: event.id,
+    teamId: null,
+    type: event.type,
+    teamName: event.teams.map((team) => team.name).join(', '),
+    startsAt: event.startsAt,
+  };
 }
 
 /**
@@ -432,10 +566,46 @@ function optionalText(value: unknown, max: number): string | null | undefined {
   return t.length <= max ? t : undefined;
 }
 
+/** Non-empty strings without duplicates; `null` when it is not such a list. */
+function uniqueIds(value: unknown): string[] | null {
+  return Array.isArray(value) &&
+    value.every((id) => typeof id === 'string' && id !== '')
+    ? [...new Set(value as string[])]
+    : null;
+}
+
+/** Invited roles without duplicates; `null` when one cannot be invited. */
+function invitedRoles(value: unknown): InvitableRole[] | null {
+  const roles = uniqueIds(value);
+  return roles?.every((r) => (INVITABLE_ROLES as readonly string[]).includes(r))
+    ? (roles as InvitableRole[])
+    : null;
+}
+
+/** The message of a refused body: the two rules of « Autre » are named. */
+function inputRefusal(body: unknown): string {
+  const b = (typeof body === 'object' && body !== null ? body : {}) as Record<
+    string,
+    unknown
+  >;
+  if (b['type'] !== 'autre') return 'Champs invalides.';
+  if (
+    uniqueIds(b['teamIds'])?.length === 0 &&
+    uniqueIds(b['roles'])?.length === 0
+  )
+    return 'Choisissez au moins une équipe ou un rôle.';
+  const title = b['title'];
+  return typeof title === 'string' && title.trim() !== ''
+    ? 'Champs invalides.'
+    : 'Le titre est obligatoire.';
+}
+
 /**
  * Validates a full `EventInput` (format + time rules); `null` when invalid.
- * `officials` is only accepted on a match and when `allowOfficials` (creation);
- * on update the requirement goes through `/officiels/besoin`.
+ * A match or a training names one team; « Autre » names teams and roles (at
+ * least one) and needs a title. `officials` is only accepted on a match and
+ * when `allowOfficials` (creation); on update the requirement goes through
+ * `/officiels/besoin`.
  */
 function parseInput(
   body: unknown,
@@ -443,10 +613,6 @@ function parseInput(
 ): EventInput | null {
   if (typeof body !== 'object' || body === null) return null;
   const b = body as Record<string, unknown>;
-  const teamId =
-    typeof b['teamId'] === 'string' && b['teamId'].length > 0
-      ? b['teamId']
-      : null;
   const type = isEventType(b['type']) ? b['type'] : null;
   const startsAt = validLocalDateTime(b['startsAt']);
   const endsAt = validLocalDateTime(b['endsAt']);
@@ -454,7 +620,7 @@ function parseInput(
     b['meetingAt'] === null || b['meetingAt'] === undefined
       ? null
       : validLocalDateTime(b['meetingAt']);
-  if (!teamId || !type || !startsAt || !endsAt) return null;
+  if (!type || !startsAt || !endsAt) return null;
   if (
     b['meetingAt'] !== null &&
     b['meetingAt'] !== undefined &&
@@ -471,9 +637,7 @@ function parseInput(
   if (isPrivate !== undefined && typeof isPrivate !== 'boolean') return null;
   const invitation = parseInvitationInput(body);
   if (!invitation) return null;
-  const base = {
-    teamId,
-    title,
+  const common = {
     startsAt,
     endsAt,
     meetingAt,
@@ -485,6 +649,19 @@ function parseInput(
     inviteeIds: invitation.inviteeIds,
     responses: invitation.responses,
   };
+  if (type === 'autre') {
+    const teamIds = uniqueIds(b['teamIds']);
+    const roles = invitedRoles(b['roles']);
+    if (!teamIds || !roles || teamIds.length + roles.length === 0) return null;
+    if (title === null || b['officials'] !== undefined) return null;
+    return { ...common, type, title, teamIds, roles };
+  }
+  const teamId =
+    typeof b['teamId'] === 'string' && b['teamId'].length > 0
+      ? b['teamId']
+      : null;
+  if (!teamId) return null;
+  const base = { ...common, teamId, title };
   if (type === 'match') {
     if (b['officials'] === undefined) return { ...base, type: 'match' };
     if (!options.allowOfficials) return null;
@@ -545,7 +722,7 @@ async function loadSeriesSession(c: Context<AppEnv>): Promise<
   | Response
   | {
       events: EventRepository;
-      session: EventDto;
+      session: TeamEventDto;
       seriesId: string;
       access: CallerAccess;
     }
@@ -553,19 +730,24 @@ async function loadSeriesSession(c: Context<AppEnv>): Promise<
   const events = new EventRepository(c.env.DB);
   const session = await events.findById(c.req.param('id') ?? '');
   const { access } = await resolveRequest(c);
-  if (!session || !inScope(access.teamScope, session.teamId))
+  // An « Autre » event is never part of a series.
+  if (
+    !session ||
+    session.type === 'autre' ||
+    !inScope(access.teamScope, session.teamId)
+  )
     return error(
       c,
       404,
       EVENT_ERROR_CODES.EVENT_NOT_FOUND,
-      'Événement introuvable.',
+      'Évènement introuvable.',
     );
   if (session.seriesId === null)
     return error(
       c,
       409,
       EVENT_ERROR_CODES.NOT_IN_SERIES,
-      'Cet événement ne fait pas partie d’une série.',
+      'Cet évènement ne fait pas partie d’une série.',
     );
   return { events, session, seriesId: session.seriesId, access };
 }
@@ -577,7 +759,7 @@ async function loadSeriesSession(c: Context<AppEnv>): Promise<
  */
 function parseFollowingInput(
   body: unknown,
-  session: EventDto,
+  session: TeamEventDto,
 ): (TrainingEventInput & { readonly isPrivate: boolean }) | null {
   const input = parseInput(body, { allowOfficials: false });
   if (
@@ -613,6 +795,8 @@ export const eventsRoute = new Hono<AppEnv>()
         editable: inScope(access.teamScope, t.id),
         coached: access.coachedTeamIds.has(t.id),
       }));
+    if (teams.length === 0 && (await invitedByRole(c.env.DB, access)))
+      return c.json({ teams, invitedByRole: true }, 200);
     return c.json({ teams }, 200);
   })
   .get('/events', signedIn, async (c) => {
@@ -654,6 +838,12 @@ export const eventsRoute = new Hono<AppEnv>()
           ? attendance.eventsWithStatuses(`${query.from}T00:00`, until)
           : Promise.resolve(new Set<string>()),
       ]);
+    const guestRows = await withOtherGuestRows(
+      c.env.DB,
+      events,
+      subjectIds(access),
+      rows,
+    );
     const ids = new Set(events.map((e) => e.id));
     const responses = allResponses.filter((r) => ids.has(r.event_id));
     const items: EventListItemDto[] = [];
@@ -672,7 +862,7 @@ export const eventsRoute = new Hono<AppEnv>()
         attendance: buildAttendanceSummary(
           access,
           event,
-          rows.get(event.id) ?? NO_ROWS,
+          guestRows.get(event.id) ?? NO_ROWS,
           withStatuses.has(event.id),
           editable,
           now,
@@ -701,16 +891,11 @@ export const eventsRoute = new Hono<AppEnv>()
         c,
         404,
         EVENT_ERROR_CODES.EVENT_NOT_FOUND,
-        'Événement introuvable.',
+        'Évènement introuvable.',
       );
     }
     if (event.type !== 'match')
-      return error(
-        c,
-        400,
-        EVENT_ERROR_CODES.NOT_A_MATCH,
-        'Un entraînement ne porte pas d’officiels.',
-      );
+      return error(c, 400, EVENT_ERROR_CODES.NOT_A_MATCH, NOT_A_MATCH_MESSAGE);
     return c.json(
       {
         officials: buildDetail(
@@ -742,15 +927,10 @@ export const eventsRoute = new Hono<AppEnv>()
         c,
         404,
         EVENT_ERROR_CODES.EVENT_NOT_FOUND,
-        'Événement introuvable.',
+        'Évènement introuvable.',
       );
     if (event.type !== 'match')
-      return error(
-        c,
-        400,
-        EVENT_ERROR_CODES.NOT_A_MATCH,
-        'Un entraînement ne porte pas d’officiels.',
-      );
+      return error(c, 400, EVENT_ERROR_CODES.NOT_A_MATCH, NOT_A_MATCH_MESSAGE);
     const input = parseOfficialsRequirementInput(await readJson(c));
     if (!input)
       return error(
@@ -779,7 +959,7 @@ export const eventsRoute = new Hono<AppEnv>()
         c,
         404,
         EVENT_ERROR_CODES.EVENT_NOT_FOUND,
-        'Événement introuvable.',
+        'Évènement introuvable.',
       );
     if (outcome === 'first') {
       const team = await new TeamRepository(c.env.DB).findById(updated.teamId);
@@ -831,7 +1011,7 @@ export const eventsRoute = new Hono<AppEnv>()
         c,
         404,
         EVENT_ERROR_CODES.EVENT_NOT_FOUND,
-        'Événement introuvable.',
+        'Évènement introuvable.',
       );
     const mine = own.find((r) => r.user_id === access.userId);
     const now = clubNow();
@@ -859,7 +1039,9 @@ export const eventsRoute = new Hono<AppEnv>()
       attendance: buildAttendanceSummary(
         access,
         event,
-        rows.get(id) ?? NO_ROWS,
+        (
+          await withOtherGuestRows(c.env.DB, [event], subjectIds(access), rows)
+        ).get(id) ?? NO_ROWS,
         withStatuses.has(id),
         editable,
         now,
@@ -868,15 +1050,17 @@ export const eventsRoute = new Hono<AppEnv>()
     return c.json(item, 200);
   })
   .post('/events', signedIn, async (c) => {
-    const input = parseInput(await readJson(c), { allowOfficials: true });
+    const body = await readJson(c);
+    const input = parseInput(body, { allowOfficials: true });
     if (!input)
       return error(
         c,
         400,
         EVENT_ERROR_CODES.VALIDATION_ERROR,
-        'Champs invalides.',
+        inputRefusal(body),
       );
     const { access } = await resolveRequest(c);
+    if (input.type === 'autre') return createOtherEvent(c, access, input);
     if (!inScope(access.teamScope, input.teamId))
       return error(
         c,
@@ -1077,7 +1261,7 @@ export const eventsRoute = new Hono<AppEnv>()
         c,
         404,
         EVENT_ERROR_CODES.EVENT_NOT_FOUND,
-        'Événement introuvable.',
+        'Évènement introuvable.',
       );
     return c.json({ event, count }, 200);
   })
@@ -1117,25 +1301,26 @@ export const eventsRoute = new Hono<AppEnv>()
   .put('/events/:id', signedIn, async (c) => {
     const id = c.req.param('id');
     const events = new EventRepository(c.env.DB);
-    const existing = await events.findById(id);
+    let existing = await events.findById(id);
     const { access } = await resolveRequest(c);
-    // Missing OR out of scope → same 404, before any body parsing: never reveal
+    // Missing OR not editable → same 404, before any body parsing: never reveal
     // that another team's event exists (oracle).
-    if (!existing || !inScope(access.teamScope, existing.teamId)) {
+    if (!existing || !isEditable(access, existing)) {
       return error(
         c,
         404,
         EVENT_ERROR_CODES.EVENT_NOT_FOUND,
-        'Événement introuvable.',
+        'Évènement introuvable.',
       );
     }
-    const input = parseInput(await readJson(c), { allowOfficials: false });
+    const body = await readJson(c);
+    const input = parseInput(body, { allowOfficials: false });
     if (!input)
       return error(
         c,
         400,
         EVENT_ERROR_CODES.VALIDATION_ERROR,
-        'Champs invalides.',
+        inputRefusal(body),
       );
     // Locked match: the type is frozen (retained officials depend on it);
     // times, place and notes stay editable. Unlock first.
@@ -1148,16 +1333,27 @@ export const eventsRoute = new Hono<AppEnv>()
       );
     // Moving to an out-of-scope team: explicit refusal (no existence leak, the
     // target event already being in the caller's scope).
-    if (!inScope(access.teamScope, input.teamId))
-      return error(
-        c,
-        403,
-        EVENT_ERROR_CODES.TEAM_FORBIDDEN,
-        'Équipe hors de votre périmètre.',
-      );
-    const team = await new TeamRepository(c.env.DB).findById(input.teamId);
-    if (!team)
-      return error(c, 404, EVENT_ERROR_CODES.NOT_FOUND, 'Équipe introuvable.');
+    let team: TeamDto | null = null;
+    if (input.type === 'autre') {
+      const refusedTargets = await refuseOtherTargets(c, access, input);
+      if (refusedTargets) return refusedTargets;
+    } else {
+      if (!inScope(access.teamScope, input.teamId))
+        return error(
+          c,
+          403,
+          EVENT_ERROR_CODES.TEAM_FORBIDDEN,
+          'Équipe hors de votre périmètre.',
+        );
+      team = await new TeamRepository(c.env.DB).findById(input.teamId);
+      if (!team)
+        return error(
+          c,
+          404,
+          EVENT_ERROR_CODES.NOT_FOUND,
+          'Équipe introuvable.',
+        );
+    }
     // A training turned into a match gets the team proposal (pending); a
     // pending match moved to another team gets the new team's proposal. A
     // validated match keeps its requirement whatever the team.
@@ -1168,10 +1364,14 @@ export const eventsRoute = new Hono<AppEnv>()
       existing.officialsValidatedAt === null &&
       existing.teamId !== input.teamId;
     const proposal =
-      becomesMatch || pendingTeamChange ? teamProposal(team) : null;
+      team && (becomesMatch || pendingTeamChange) ? teamProposal(team) : null;
 
     const nowLocal = clubNow();
-    const teamChanged = existing.teamId !== input.teamId;
+    const other = existing.type === 'autre' || input.type === 'autre';
+    const teamChanged =
+      existing.type !== 'autre' &&
+      input.type !== 'autre' &&
+      existing.teamId !== input.teamId;
     // The invitee fields only apply to an event that, once written, is
     // neither launched nor started; otherwise they are ignored: after the
     // launch the coach edits the invitees through `…/presences/invites`.
@@ -1179,8 +1379,23 @@ export const eventsRoute = new Hono<AppEnv>()
       existing.invitation.launchedAt === null && input.startsAt > nowLocal
         ? inviteesRequest(input)
         : null;
-    const refused = await refuseInvitees(c, access, input.teamId, invitees);
-    if (refused) return refused;
+    if (input.type !== 'autre') {
+      const refused = await refuseInvitees(c, access, input.teamId, invitees);
+      if (refused) return refused;
+    } else if (
+      invitees &&
+      !(await arePlayersOf(c.env.DB, input.teamIds, invitees.inviteeIds))
+    )
+      return invalidInvitees(c);
+    // Its history is written from the teams and roles it had.
+    if (
+      other &&
+      existing.invitation.frozenAt === null &&
+      existing.startsAt <= nowLocal
+    ) {
+      await freezeEvents(c.env.DB, [id], nowLocal);
+      existing = (await events.findById(id)) ?? existing;
+    }
     // Launched and upcoming once written (the launch itself is never undone
     // by an update): a started event moved ahead is notified too.
     const notifiable = isNotifiable(
@@ -1207,23 +1422,22 @@ export const eventsRoute = new Hono<AppEnv>()
         c,
         404,
         EVENT_ERROR_CODES.EVENT_NOT_FOUND,
-        'Événement introuvable.',
+        'Évènement introuvable.',
       );
     let deliveries: AttendanceDelivery[] = [];
     if (notifiable) {
-      const [previous] = teamChanged
-        ? await eventRefs(c.env.DB, [existing])
-        : [];
-      const next: EventRef = {
-        id,
-        teamId: event.teamId,
-        type: event.type,
-        teamName: team.name,
-        startsAt: event.startsAt,
-      };
-      const after = teamChanged
-        ? ((await inviteeIdsOf(c.env.DB, [id])).get(id) ?? [])
-        : null;
+      // From the event as loaded: a read would give the new teams.
+      const previous =
+        existing.type === 'autre'
+          ? otherRef(existing)
+          : teamChanged || other
+            ? (await eventRefs(c.env.DB, [dueEventOf(existing)]))[0]
+            : null;
+      const [next] = await eventRefs(c.env.DB, [dueEventOf(event)]);
+      const after =
+        teamChanged || other
+          ? ((await inviteeIdsOf(c.env.DB, [id])).get(id) ?? [])
+          : null;
       deliveries = updateNotices(
         previous ?? next,
         next,
@@ -1235,21 +1449,32 @@ export const eventsRoute = new Hono<AppEnv>()
     // Not launched: `setInvitees` notifies nobody. The ids were checked
     // above; a player leaving the team in between only drops the selection
     // (the response shows the mode as written).
-    if (invitees)
-      await setInvitees(
-        c.env,
-        event,
-        team.name,
-        invitees,
-        access.userId,
-        nowLocal,
-      );
+    if (invitees) {
+      if (event.type === 'autre')
+        await setOtherInvitees(
+          c.env,
+          event,
+          'all',
+          invitees,
+          access.userId,
+          nowLocal,
+        );
+      else if (team)
+        await setInvitees(
+          c.env,
+          event,
+          team.name,
+          invitees,
+          access.userId,
+          nowLocal,
+        );
+    }
     // Also freezes at once a started event that changed team.
     runInBackground(
       c,
       settleAttendance(c.env, access.userId, { eventIds: [id] }, deliveries),
     );
-    if (becomesMatch && event.type === 'match')
+    if (becomesMatch && event.type === 'match' && team)
       notifyAfterMatchWrite(c, event, team.name, access.userId);
     const written = invitees ? await events.findById(id) : event;
     return c.json({ event: written ?? event }, 200);
@@ -1259,13 +1484,13 @@ export const eventsRoute = new Hono<AppEnv>()
     const events = new EventRepository(c.env.DB);
     const existing = await events.findById(id);
     const { access } = await resolveRequest(c);
-    // Missing OR out of scope → same 404 (existence oracle, see PUT).
-    if (!existing || !inScope(access.teamScope, existing.teamId)) {
+    // Missing OR not editable → same 404 (existence oracle, see PUT).
+    if (!existing || !isEditable(access, existing)) {
       return error(
         c,
         404,
         EVENT_ERROR_CODES.EVENT_NOT_FOUND,
-        'Événement introuvable.',
+        'Évènement introuvable.',
       );
     }
     if (existing.type === 'match' && existing.locked) {
@@ -1282,7 +1507,7 @@ export const eventsRoute = new Hono<AppEnv>()
     if (isNotifiable(existing, nowLocal)) {
       const [lists, [event]] = await Promise.all([
         inviteeIdsOf(c.env.DB, [id]),
-        eventRefs(c.env.DB, [existing]),
+        eventRefs(c.env.DB, [dueEventOf(existing)]),
       ]);
       deliveries = [
         { notice: 'cancelled', event, inviteeIds: lists.get(id) ?? [] },
@@ -1344,15 +1569,10 @@ export const eventsRoute = new Hono<AppEnv>()
         c,
         404,
         EVENT_ERROR_CODES.EVENT_NOT_FOUND,
-        'Événement introuvable.',
+        'Évènement introuvable.',
       );
     if (event.type !== 'match')
-      return error(
-        c,
-        400,
-        EVENT_ERROR_CODES.NOT_A_MATCH,
-        'Un entraînement ne porte pas d’officiels.',
-      );
+      return error(c, 400, EVENT_ERROR_CODES.NOT_A_MATCH, NOT_A_MATCH_MESSAGE);
     if (event.officialsValidatedAt === null)
       return error(
         c,
@@ -1437,15 +1657,10 @@ export const eventsRoute = new Hono<AppEnv>()
         c,
         404,
         EVENT_ERROR_CODES.EVENT_NOT_FOUND,
-        'Événement introuvable.',
+        'Évènement introuvable.',
       );
     if (event.type !== 'match')
-      return error(
-        c,
-        400,
-        EVENT_ERROR_CODES.NOT_A_MATCH,
-        'Un entraînement ne porte pas d’officiels.',
-      );
+      return error(c, 400, EVENT_ERROR_CODES.NOT_A_MATCH, NOT_A_MATCH_MESSAGE);
     await responses.unlock(id);
     const unlocked = (await events.findById(id)) as typeof event;
     return c.json(

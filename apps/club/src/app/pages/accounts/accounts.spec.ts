@@ -406,13 +406,11 @@ describe('Comptes (page bureau-admin)', () => {
     expect(el.textContent).not.toContain('3 comptes');
   });
 
-  it('en-tête : h1 « Comptes », fil d’Ariane bureau et recherche dans app-page', () => {
+  it('en-tête : h1 « Comptes » sans fil d’Ariane ni sur-titre, recherche dans app-page', () => {
     const { el } = setup();
     expect(el.querySelector('h1')?.textContent).toContain('Comptes');
-    const links = Array.from(el.querySelectorAll('nav a')).map((a) =>
-      a.getAttribute('href'),
-    );
-    expect(links).toEqual(['/bureau-admin']);
+    expect(el.querySelector('nav[aria-label="Fil d\'Ariane"]')).toBeNull();
+    expect(el.querySelector('a[href="/bureau-admin"]')).toBeNull();
     expect(el.querySelector('.page__kicker')).toBeNull();
     expect(
       el.querySelector('.page__actions input[type="search"]'),

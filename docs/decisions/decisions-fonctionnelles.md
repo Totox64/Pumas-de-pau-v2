@@ -63,7 +63,7 @@ pas l'historique du raisonnement.
 - **Décision** : les deux chantiers officiels (liste + validité ; affectation aux
   matchs) entrent au **MVP**. Le chantier calendriers inter-catégories est
   scindé : l'**entité Matchs** entre au MVP, réalisée par les **événements de
-  type `match`** de l'écran Événements (DT-034 ; un événement = équipe, type
+  type `match`** de l'écran Évènements (DT-034 ; un événement = équipe, type
   match/entraînement, début, fin, rendez-vous), prérequis de l'affectation des
   officiels et support de la sélection match ; la visibilité inter-catégories et
   l'export public restent hors MVP. Le MVP a **3 composantes** : (A) vitrine,
@@ -74,7 +74,7 @@ pas l'historique du raisonnement.
   officiels hors MVP (DF-002).
 - **Impact** : effort accru assumé ; la boucle cœur (vitrine + coach) reste prioritaire, la
   composante C est livrable mais non bloquante pour la démo ; périmètre candidat à un découpage
-  en deux incréments ; l'écran Événements (tout compte avec un rôle, périmètre par équipes ; lu en lecture
+  en deux incréments ; l'écran Évènements (tout compte avec un rôle, périmètre par équipes ; lu en lecture
   seule par les joueurs et par les parents d'un enfant joueur) est livré ; les deux chantiers officiels sont livrés (rôles, diplômes, besoin par
   match, réponse, verrouillage — DF-007) ; les champs adversaire / score restent à venir.
 
@@ -107,25 +107,24 @@ pas l'historique du raisonnement.
 - **Écarté** : rejeter le socle (figerait l'incrément) ; considérer l'écran
   implicitement inclus.
 
-### [DF-006] Aucun joueur nominatif en public — le nominatif réservé aux coachs de l'équipe (et au bureau pour le rapprochement)
-- 2026-09-04 · actée (révisée 2026-12-12) · liens : DF-001, DF-004, DF-022, DF-023, DF-025, DT-006, US-002, US-010
+### [DF-006] Aucun joueur nominatif en public — le nominatif réservé aux coachs de l'équipe (et au bureau pour le rapprochement et les « Autre »)
+- 2026-09-04 · actée (révisée 2026-12-27) · liens : DF-001, DF-004, DF-022, DF-023, DF-025, DT-006, US-002, US-010 · arbitrage humain
 - **Décision** : aucune donnée nominative de joueur (mineur **ou majeur**) en public ; l'effectif nominatif
-  d'une équipe n'est servi, **côté API**, qu'après le contrôle « coach de l'équipe » (ou `bureau-admin`, avec
-  les noms des lignes du site, dans le seul outil de rapprochement, DF-025). Reste permise une forme publique
-  **non-nominative** : structure d'équipe + effectifs agrégés, sans individu nommé. Hors public, les noms des
-  invités d'un évènement (DF-022) sont lus par les coachs de l'équipe, les autres invités et les parents d'un
-  invité ; les stats nominatives des joueurs rapprochés d'une équipe (DF-025), par ses joueurs, ses coachs et
-  les parents de ses joueurs ; le bureau non coach n'en lit aucun. Le coach d'une équipe lit les noms des
-  parents reliés à ses joueurs pour désigner la personne à rembourser d'une note de frais (DF-023).
-- **Pourquoi** : trancher le point E5 du gate archi d'US-002 (cloisonnement RGPD
-  du référentiel) ; aucun nom en public évite base légale et consentement.
-- **Écarté** : exposer le nominatif des majeurs (base légale, consentement,
-  frontière mineur/majeur à maintenir : disproportionné) ; interdire toute vue publique de la structure (la vue
-  non-nominative a une valeur vitrine et ne porte pas de donnée personnelle).
-- **Impact** : critère d'acceptation ajouté à US-002 et US-010 (aucun nom de joueur sur une surface
-  publique, back ET front) ; étend DF-001 ; DF-004 inchangé et complémentaire ; un `bureau-admin` sans
-  rôle `coach` ne voit le nominatif ni de l'effectif (hors rapprochement), ni des présences, ni des stats ;
-  l'identité des *comptes* (page comptes) est un jeu distinct et reste visible.
+  d'une équipe n'est servi, **côté API**, qu'au coach de l'équipe (ou au `bureau-admin`, dans le seul
+  rapprochement, DF-025, et pour les « Autre »). Reste permise une forme publique **non-nominative** (structure, effectifs
+  agrégés). Hors public, les noms des invités d'un évènement (DF-022) sont lus par les coachs de l'équipe,
+  les invités (dont ceux invités par rôle à un « Autre ») et les parents d'un invité ; sur un « Autre »,
+  aussi par le bureau, et un coach d'une partie des équipes ne lit que ses joueurs. Pour composer la
+  sélection d'un « Autre », le bureau lit aussi l'effectif de toute équipe, même avant sa création.
+  Les stats nominatives (DF-025) sont lues par les joueurs, coachs et parents de l'équipe. Hors « Autre »
+  et rapprochement, le bureau non coach n'en lit aucun. Le coach lit les noms des parents de ses joueurs
+  (DF-023).
+- **Pourquoi** : aucun nom en public évite base légale et consentement ; un « Autre » n'a pas forcément de coach.
+- **Écarté** : exposer le nominatif des majeurs (disproportionné) ; interdire toute vue publique de la
+  structure (aucune donnée personnelle, valeur vitrine).
+- **Impact** : aucun nom de joueur sur une surface publique, back ET front ; un officiel invité par rôle lit
+  des noms de mineurs ; un `bureau-admin` non coach ne voit ni effectif (hors rapprochement et « Autre »),
+  ni présences des matchs et entraînements, ni stats ; l'identité des *comptes* reste visible.
 
 ### [DF-007] Officiels : éligibilité par diplôme, réponse sur un poste, verrouillage par l'admin
 - 2026-09-22 · actée (révisée 2026-12-12) · liens : DF-001, DF-003, DF-006, DF-010, DF-011, DT-032, DT-034, DT-035 · arbitrage humain
@@ -251,14 +250,14 @@ pas l'historique du raisonnement.
   DF-021) ; pas de photo du membre ; un
   majeur qui se rend mineur confirme d'abord (retour à majeur réservé au bureau).
 
-### [DF-013] Pas d'accueil : atterrissage sur Événements
+### [DF-013] Pas d'accueil : atterrissage sur Évènements
 - 2026-10-23 · actée (révisée 2026-11-27) · liens : DF-001, DF-010, DF-012, DF-022, DT-032, DT-034 · arbitrage humain
 - **Décision** : la racine `/` de l'espace club n'affiche aucune page et redirige : le visiteur
   vers `/login`, tout compte portant au moins un rôle **ou** parent d'un enfant joueur vers
   `/evenements`, le compte sans rôle ni enfant joueur vers `/en-attente` (page réservée, bandeau
   d'attente des accès). Aucune entrée de menu « Accueil » ; les entrées de la navigation sont
   triées par ordre alphabétique français, accents ignorés. Cinq rôles attribuables, `joueur`
-  compris : il ouvre l'écran Événements en lecture seule et les présences (DF-022).
+  compris : il ouvre l'écran Évènements en lecture seule et les présences (DF-022).
 - **Pourquoi** : une page d'accueil n'apporte rien à l'espace club ; les événements sont l'écran
   utile de chacun ; le compte sans rôle n'a accès à aucun écran métier et doit savoir qu'il attend le
   bureau ; un joueur et le parent d'un joueur doivent répondre à leurs convocations ; l'ordre
@@ -266,7 +265,7 @@ pas l'historique du raisonnement.
 - **Écarté** : envoyer le compte sans rôle sur `/evenements` (accès refusé, bandeau perdu) ou sur
   `/profil` (bandeau mêlé au profil) ; un écran d'accueil propre au joueur (second écran à
   maintenir) ; un rôle `parent` stocké (déduit du lien, DF-021) ; un menu par usage,
-  Événements en tête (ordre à re-trancher à chaque nouvelle entrée).
+  Évènements en tête (ordre à re-trancher à chaque nouvelle entrée).
 - **Impact** : la connexion, la déconnexion et `retour` par défaut passent par `/` ; le
   bureau attribue `joueur` (et les équipes jouées) depuis `/comptes` ; les routes d'évènements sont
   ouvertes à tout compte connecté, le périmètre faisant foi.
@@ -334,7 +333,7 @@ pas l'historique du raisonnement.
 ### [DF-018] Boutique de l'espace club : relais de la boutique HelloAsso en cours
 - 2026-11-11 · actée (révisée 2026-11-27) · liens : DF-001, DF-017, DT-006, DT-055, DT-057, DT-063 · arbitrage humain
 - **Décision** : la page `/boutique` de l'espace club, ouverte à tout compte portant au
-  moins un rôle (comme Événements), affiche intégrée dès l'ouverture la boutique en ligne
+  moins un rôle (comme Évènements), affiche intégrée dès l'ouverture la boutique en ligne
   HelloAsso publique et ouverte du club, détectée automatiquement ; si plusieurs sont
   ouvertes, la plus récente seule. Autour : son titre HelloAsso, la date de fin des ventes
   si elle est saisie, un lien de secours vers HelloAsso et un lien vers la politique de
@@ -400,51 +399,51 @@ pas l'historique du raisonnement.
   majorité d'un enfant avec accès. Le bureau voit une alerte sur chaque mineur non relié et reçoit une
   notification dédiée à l'inscription d'un mineur seul. Règle « qui répond » (construite, DF-022) :
   un compte avec accès répond lui-même, pour un compte sans accès ses parents répondent. Un enfant
-  peut porter `joueur` ; l'accès du parent à l'écran Événements vient du lien, sans rôle.
+  peut porter `joueur` ; l'accès du parent à l'écran Évènements vient du lien, sans rôle.
 - **Pourquoi** : les jeunes joueurs n'ont ni email ni téléphone ; un parent suit la vie du club pour eux.
 - **Écarté** : écran dédié à l'enfant ; envoi d'email ou vérification de l'adresse ;
   rattachement d'un compte existant par le parent ; création d'un enfant par le bureau.
 - **Impact** : risque accepté : le parent connaît le mot de passe qu'il a fixé tant que l'enfant ne l'a
   pas changé, même après ses 18 ans, et peut se connecter avec les rôles du compte.
 
-### [DF-022] Présences aux entraînements et aux matchs
-- 2026-11-21 · actée (révisée 2026-12-12) · liens : DF-006, DF-008, DF-013, DF-016, DF-021, DT-064, DT-065 · arbitrage humain
-- **Décision** : les joueurs d'une équipe sont invités à chaque entraînement et à chaque match, par
-  défaut N jours avant, à la même heure (1 à 365, 7 par défaut), ou tout de suite par une case, sauf
-  pour une série d'entraînements (création répétée ou modification groupée : le serveur refuse 0) ; une relance unique part à mi-intervalle, aucune sous 24 h. Le
-  joueur, ou ses parents s'il n'a pas d'accès (DF-021), répond présent ou absent jusqu'au début, et
-  peut changer d'avis, aussi d'un geste depuis la convocation ou la relance quand le destinataire ne
-  répond que pour un invité (DT-065). Le coach saisit ou efface l'état de n'importe quel invité,
-  sans limite de temps, et peut limiter l'invitation à une sélection. La liste est figée au début de
-  l'évènement : un joueur qui quitte l'équipe ensuite n'y change rien, sauf si l'évènement est
-  reporté à venir. Le taux de présence se lit par joueur, par type d'évènement et par période
-  (depuis le 1er septembre le plus récent par défaut).
-- **Pourquoi** : le coach doit savoir qui vient sans relancer chacun, et le club remplace SportEasy
-  (DF-001).
-- **Écarté** : motif d'absence ; état « peut-être » ; rôle `parent` stocké (déduit du lien, DF-021) ;
-  réponse après le début (le coach saisit) ; case « tout de suite » sur une série (une convocation
-  par séance d'un coup).
-- **Impact** : les noms des invités suivent DF-006 ; six notifications sans nom (DF-008) ; la durée de
-  conservation des états de présence reste à arbitrer (PO-T12).
+### [DF-022] Présences aux évènements
+- 2026-11-21 · actée (révisée 2026-12-27) · liens : DF-006, DF-008, DF-013, DF-016, DF-021, DT-064, DT-065 · arbitrage humain
+- **Décision** : les joueurs d'une équipe sont invités à ses évènements, et un « Autre » invite les joueurs
+  de plusieurs équipes et les comptes de rôles choisis par le bureau (coach, officiel, officiel-admin,
+  bureau), une seule fois chacun. Convocation N jours avant à la même heure (1 à 365, 7 par défaut), ou
+  tout de suite par une case, sauf pour une série ; une relance unique à mi-intervalle, aucune sous 24 h.
+  L'invité, ou ses parents s'il n'a pas d'accès (DF-021), répond jusqu'au début, aussi depuis la
+  notification (DT-065). Le coach saisit ou efface l'état sans limite de temps et peut limiter
+  l'invitation à une sélection ; sur un « Autre », le bureau aussi, et un coach d'une partie des équipes
+  n'en retire pas un joueur commun que retient une autre équipe. La liste est figée au début, sauf
+  report à venir. Le désistement prévient les coachs, ou le bureau pour un invité par rôle seul. Le taux
+  de présence se lit par joueur, matchs et entraînements seuls, depuis le 1er septembre par défaut.
+- **Pourquoi** : le club doit savoir qui vient sans relancer chacun, et remplace SportEasy (DF-001).
+- **Écarté** : motif d'absence ; « peut-être » ; rôle `parent` stocké ; réponse après le début ; « tout
+  de suite » sur une série ; taux des « Autre » ; choix nom par nom dans un rôle ; comptes sans rôle.
+- **Impact** : les noms suivent DF-006 ; notifications sans nom (DF-008) ; durée de conservation des
+  états à arbitrer (PO-T12).
 
-### [DF-023] Notes de frais de déplacement
-- 2026-11-30 · actée · liens : DF-001, DF-006, DF-008, DT-068 · arbitrage humain
-- **Décision** : une note par déplacement et par personne à rembourser ; une ligne par dépense (type
-  Autoroute, Location, Essence, Hôtel ou saisi à la main ; montant ; commentaire) ; totaux par type et
-  total calculés, les types saisis à la main regroupés sous « Autres ». Deux états, Non payé et Payé,
-  changés par le bureau seul, réversibles. Les coachs de l'équipe et le bureau déposent, modifient et
-  suppriment une note non payée ; une note payée est figée, le bureau seul la supprime. La personne à
-  rembourser se choisit parmi l'entourage de l'équipe (coach) ou les comptes majeurs (bureau), ou en nom
-  libre, jamais un mineur. Les noms du déposant, de la personne et de qui marque la note payée sont
-  recopiés dans la note, conservée jusqu'à sa suppression par le bureau après export. Deux notifications sans nom : déposée (bureau),
-  payée (déposant). Les tickets joints sont une copie : les originaux sont remis au bureau avant
-  remboursement, ce que le formulaire de note annonce.
+### [DF-023] Notes de frais
+- 2026-11-30 · actée (révisée 2026-12-16) · liens : DF-001, DF-006, DF-008, DT-068 · arbitrage humain
+- **Décision** : une note par dépense ou déplacement et par personne à rembourser, rattachée à une
+  équipe ou au Club (formations, réunions, achats, événements du club) avec un motif obligatoire ; une
+  ligne par dépense (type Autoroute, Location, Essence, Hôtel ou saisi à la main ; montant ;
+  commentaire) ; totaux par type et total calculés, les types saisis regroupés sous « Autres ». Deux
+  états, Non payé et Payé, changés par le bureau seul, réversibles. Les coachs de l'équipe (note Club :
+  son déposant) et le bureau déposent, modifient et suppriment une note non payée ; seul le déposant
+  rattache une note au Club, le bureau librement ; une note payée est figée, le bureau seul la
+  supprime. La personne à rembourser se choisit parmi l'entourage de l'équipe, ou de toutes ses
+  équipes pour une note Club (coach), ou les comptes majeurs (bureau), ou en nom libre, jamais un
+  mineur. Noms du déposant, de la personne et du payeur recopiés ; note conservée jusqu'à sa
+  suppression par le bureau après export. Notifications sans nom : déposée (bureau), payée (déposant).
+  Les tickets sont une copie : originaux remis au bureau avant remboursement, ce qu'annonce le formulaire.
 - **Pourquoi** : sortir du PDF et des tickets épars une tâche récurrente des bénévoles.
 - **Écarté** : état « Refusée » et circuit de validation ; rôle trésorier ; dépôt par un parent ;
-  indemnité kilométrique ; export par lot ; purge automatique ; suivi de la remise des originaux.
-- **Impact** : premiers fichiers privés de l'application ; une équipe qui porte des notes ne se supprime
-  pas ; les noms survivent à la suppression du compte (pièce comptable) ; politique de confidentialité
-  mise à jour.
+  indemnité kilométrique ; export par lot ; purge automatique ; suivi de la remise des originaux ;
+  fausse équipe « Club » au référentiel (polluerait événements, effectifs, stats).
+- **Impact** : premiers fichiers privés ; une équipe qui porte des notes ne se supprime pas ; les noms
+  survivent à la suppression du compte (pièce comptable) ; note Club sans déposant : bureau seul.
 
 ### [DF-024] Coordonnées et contacts d'urgence
 - 2026-12-02 · actée (révisée 2026-12-10) · liens : DF-006, DF-012, DF-021, DT-070 · arbitrage humain
@@ -485,3 +484,30 @@ pas l'historique du raisonnement.
 - **Impact** : non-buts : situations, classement et meilleurs du championnat, stats sur la vitrine ou en
   notification, saisie ou calcul par le club, export, bouton « Actualiser » ; un joueur du site sans
   compte n'est jamais montré à un membre ; politique de confidentialité mise à jour.
+
+### [DF-026] Orthographe « évènement » sur la vitrine, dans l'espace club et l'API
+- 2026-12-27 · actée · liens : DF-013 · arbitrage humain
+- **Décision** : la vitrine, l'espace club et les messages de l'API écrivent « évènement ».
+- **Pourquoi** : les deux orthographes se côtoyaient dans un même parcours.
+- **Écarté** : « événement », pourtant majoritaire (arbitrage humain) ; contrôle automatique de l'orthographe.
+- **Impact** : adresses, commentaires et prose de la documentation ne sont pas concernés.
+
+### [DF-027] Textes d'interface : libellés et faits
+- 2026-12-27 · actée · liens : DF-014, DF-019, DT-030, DT-040 · arbitrage humain
+- **Décision** :
+  - un écran (club ou vitrine) porte des libellés, des données, des messages d'état (vide, chargement,
+    succès, confirmation) ou d'erreur et la raison d'une action bloquée (infobulle) ;
+  - une phrase d'aide ou de description (sous-titre, intro de carte, hint, bandeau explicatif) n'y
+    entre que si la spec ou une décision actée l'exige (ex. le remerciement de DF-019), ou si son
+    absence fait commettre une erreur ;
+  - la vitrine ne porte ni slogan ni accroche ;
+  - tout écran, club ou vitrine, ne cite que deux disciplines : le baseball et le softball.
+- **Pourquoi** : ces phrases alourdissent l'affichage ; aucun texte de marque n'est validé ; le club
+  ne pratique pas d'autre discipline.
+- **Écarté** : aide en ligne systématique ; nettoyage en masse des écrans existants ; ne bloquer
+  que les phrases ajoutées (les anciennes ne partiraient jamais).
+- **Impact** : un gabarit créé ou modifié (fichier `.html` ou `template` du composant) perd toutes
+  ses phrases d'aide dans le même changement, comme un fichier touché passe en anglais (DT-040) ;
+  déplacer ou renommer le fichier, mettre à jour un import ou l'usage d'un identifiant renommé ne
+  compte pas. Une phrase gardée au titre d'une exception est signalée au reviewer avec son motif.
+  Les explications vont dans les notes de la maquette.

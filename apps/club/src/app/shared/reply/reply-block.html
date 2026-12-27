@@ -1,41 +1,78 @@
 <section class="reply">
+  @let first = rows()[0];
   <div class="reply__head">
-    <h3 class="reply__title">{{ title() }}</h3>
-    <ng-content select="[appReplyBadge]" />
+    <h3 class="reply__title">
+      @if (!multi() && first?.toAnswer) {
+      <ng-container [ngTemplateOutlet]="dot" />
+      } {{ title() }}
+    </h3>
+    <div class="reply__aside">
+      @if ((multi() || first?.choices?.length) && until()) {
+      <span class="reply__until">{{ until() }}</span>
+      } @if (!multi() && first && showsBadge(first)) {
+      <ng-container
+        [ngTemplateOutlet]="badge()?.template ?? null"
+        [ngTemplateOutletContext]="{ $implicit: first.key }"
+      />
+      }
+    </div>
   </div>
-  @if (choices().length > 0) {
-  <div
-    class="reply__choices"
-    [class.reply__choices--three]="choices().length === 3"
-  >
-    @for (choice of choices(); track choice.id) { @if (choice.on) {
-    <button
-      mat-flat-button
-      type="button"
-      class="reply__choice reply__choice--on"
-      [attr.data-testid]="'choice-' + choice.id"
-      [attr.aria-pressed]="true"
-      [disabled]="disabled()"
-      (click)="choose.emit(choice.id)"
-    >
-      <mat-icon>check</mat-icon>
-      {{ choice.label }}
-    </button>
-    } @else {
-    <button
-      mat-stroked-button
-      type="button"
-      class="reply__choice"
-      [attr.data-testid]="'choice-' + choice.id"
-      [attr.aria-pressed]="false"
-      [disabled]="disabled()"
-      (click)="choose.emit(choice.id)"
-    >
-      {{ choice.label }}
-    </button>
-    } }
+  @if (multi() || first?.choices?.length) {
+  <div class="reply__rows" [class.reply__rows--multi]="multi()">
+    @for (row of rows(); track row.key) {
+    <div class="reply__row" [attr.data-testid]="'reply-' + row.key">
+      @if (multi()) {
+      <span class="reply__who">
+        @if (row.toAnswer) {
+        <ng-container [ngTemplateOutlet]="dot" />
+        }
+        <span class="reply__name">{{ row.who }}</span>
+      </span>
+      @if (showsBadge(row)) {
+      <ng-container
+        [ngTemplateOutlet]="badge()?.template ?? null"
+        [ngTemplateOutletContext]="{ $implicit: row.key }"
+      />
+      } } @if (row.choices.length) {
+      <div
+        class="reply__choices"
+        [class.reply__choices--stack]="row.choices.length > 2"
+        role="group"
+        [attr.aria-label]="row.label"
+        [attr.aria-busy]="rowPending(row) ? 'true' : null"
+      >
+        @for (choice of row.choices; track choice.id) { @let busy =
+        isPending(row, choice); @let icon = choice.tone === 'absent' ? 'close' :
+        'check';
+        <button
+          type="button"
+          class="reply__choice"
+          [class.reply__choice--present]="choice.tone === 'present'"
+          [class.reply__choice--absent]="choice.tone === 'absent'"
+          [class.reply__choice--on]="choice.on && !rowPending(row)"
+          [class.reply__choice--busy]="busy"
+          [attr.data-testid]="'choice-' + choice.id"
+          [attr.aria-pressed]="choice.on"
+          [attr.aria-disabled]="locked() ? 'true' : null"
+          (click)="pick(row, choice)"
+        >
+          @if (busy) {
+          <span class="reply__mark" aria-hidden="true">
+            <mat-icon>{{ icon }}</mat-icon><span class="reply__spin"></span>
+          </span>
+          } @else {
+          <mat-icon aria-hidden="true">{{ icon }}</mat-icon>
+          } {{ choice.label }}
+        </button>
+        }
+      </div>
+      }
+    </div>
+    }
   </div>
-  @if (note()) {
-  <p class="reply__note">{{ note() }}</p>
-  } }
+  }
 </section>
+
+<ng-template #dot>
+  <span class="reply__dot" role="img" aria-label="Réponse attendue"></span>
+</ng-template>

@@ -35,6 +35,7 @@ import type {
   MatchOfficialsSummaryDto,
 } from '@pumas/shared-contracts';
 import { AuthService } from '../../core/auth/auth.service';
+import { orderedRoleLabels } from '../../core/auth/role-label';
 import { EventsService } from '../../core/events/events.service';
 import type { DialogAction } from '../../shared/dialog/dialog-action';
 import {
@@ -48,7 +49,7 @@ import { EventAttendanceTab } from './event-attendance-tab';
 import { openEventDelete } from './event-delete-confirmation';
 import { EventDetailReplies } from './event-detail-replies';
 import { EventOfficialsTab } from './event-officials-tab';
-import { eventReplies } from './event-replies';
+import { awaitsAnswer, eventReplies } from './event-replies';
 
 export interface EventConsultationData {
   readonly item: EventListItemDto;
@@ -123,6 +124,18 @@ export class EventConsultationDialog {
   protected readonly matchEvent =
     this.event.type === 'match' ? this.event : null;
   protected readonly label = eventLabel(this.event, this.data.teamName);
+  private readonly otherEvent = this.event.type === 'autre' ? this.event : null;
+  /** Team of the header; « 3 équipes » past one, nothing without any. */
+  protected readonly teamCaption =
+    this.otherEvent && this.otherEvent.teams.length > 1
+      ? `${this.otherEvent.teams.length} équipes`
+      : this.data.teamName;
+  /** « Équipes » and « Rôles » facts of an « Autre » event. */
+  protected readonly teamNames =
+    this.otherEvent?.teams.map((team) => team.name).join(', ') ?? '';
+  protected readonly roleNames = orderedRoleLabels(
+    this.otherEvent?.roles ?? [],
+  ).join(', ');
   protected readonly typeLabel = typeLabel(this.event.type);
   protected readonly shortDay = formatDayLong(dateOf(this.event.startsAt));
   protected readonly day = formatDayFull(dateOf(this.event.startsAt));
@@ -142,7 +155,7 @@ export class EventConsultationDialog {
     this.data.item.attendance,
   );
 
-  /** Reply blocks of the Détail tab. */
+  /** Reply cards of the Détail tab. */
   protected readonly replies = computed(() =>
     eventReplies(
       this.attendance(),
@@ -170,7 +183,7 @@ export class EventConsultationDialog {
       label: TAB_LABELS[key],
       dot:
         key === 'detail'
-          ? this.replies().some((r) => r.toAnswer)
+          ? awaitsAnswer(this.replies())
           : key === 'officiels'
             ? this.isOfficialsAdmin && this.headerPending()
             : false,
@@ -226,7 +239,7 @@ export class EventConsultationDialog {
           testId: 'delete',
           danger: true,
           disabledReason: this.locked()
-            ? "Liste verrouillée : déverrouillez-la pour supprimer l'événement."
+            ? "Liste verrouillée : déverrouillez-la pour supprimer l'évènement."
             : null,
           run: () => this.askDelete(),
         }

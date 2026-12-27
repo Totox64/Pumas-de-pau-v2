@@ -1,6 +1,11 @@
 import { clubNow, reminderAt } from '@pumas/shared-contracts';
 import type { EventType } from '@pumas/shared-contracts';
 import type { Bindings } from '../bindings';
+import {
+  DELETE_UNINVITED_GUESTS,
+  UNFROZEN_OTHER_EVENTS,
+  guestsCte,
+} from '../evenements/event-guests-sql';
 import { AttendanceRepository, type DueEvent } from './attendance-repository';
 import {
   errorKind,
@@ -25,7 +30,7 @@ export const ATTENDANCE_PASS_BATCH = 50;
 
 interface DueEventRow {
   id: string;
-  team_id: string;
+  team_id: string | null;
   type: EventType;
   starts_at: string;
 }
@@ -49,12 +54,20 @@ const FREEZE_DELETE_FORMER = `
 DELETE FROM event_invitees
 WHERE event_id IN (
     SELECT id FROM events
-    WHERE id IN (SELECT value FROM json_each(?)) AND invitees_frozen_at IS NULL)
+    WHERE id IN (SELECT value FROM json_each(?)) AND invitees_frozen_at IS NULL
+      AND type <> 'autre')
   AND NOT EXISTS (
     SELECT 1 FROM events e
     JOIN user_played_teams upt ON upt.team_id = e.team_id
     JOIN user_roles r ON r.user_id = upt.user_id AND r.role = 'joueur'
     WHERE e.id = event_invitees.event_id AND upt.user_id = event_invitees.user_id)`;
+
+/** « Autre » events: every guest written, with the way they are invited. */
+const FREEZE_WRITE_GUESTS = `
+WITH ${guestsCte(UNFROZEN_OTHER_EVENTS)}
+INSERT INTO event_invitees (event_id, user_id, as_player)
+SELECT event_id, user_id, as_player FROM guests WHERE true
+ON CONFLICT (event_id, user_id) DO UPDATE SET as_player = excluded.as_player`;
 
 const FREEZE_STAMP = `
 UPDATE events SET invitees_frozen_at = ?
@@ -114,8 +127,8 @@ function toDueEvents(rows: readonly DueEventRow[]): DueEvent[] {
     );
 }
 
-/** Freezes the invitee list of started events: writes the live list, drops the rows of accounts that no
- *  longer play the team, stamps `invitees_frozen_at`. One read, one batch of three statements. */
+/** Freezes the invitee list of started events: writes the live list, drops the rows of accounts that are
+ *  no longer invited, stamps `invitees_frozen_at`. One read, one batch of five statements. */
 export async function freezeStarted(
   db: D1Database,
   nowLocal: string,
@@ -141,10 +154,12 @@ export async function freezeEvents(
 ): Promise<void> {
   if (eventIds.length === 0) return;
   const ids = JSON.stringify(eventIds);
-  // The stamp comes last: the two other statements only touch unfrozen events.
+  // The stamp comes last: the other statements only touch unfrozen events.
   await db.batch([
     db.prepare(FREEZE_INSERT_LIVE).bind(ids),
     db.prepare(FREEZE_DELETE_FORMER).bind(ids),
+    db.prepare(FREEZE_WRITE_GUESTS).bind(ids),
+    db.prepare(DELETE_UNINVITED_GUESTS).bind(ids),
     db.prepare(FREEZE_STAMP).bind(nowLocal, ids),
   ]);
 }

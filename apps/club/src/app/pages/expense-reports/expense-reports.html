@@ -44,10 +44,7 @@
   </ul>
   } @else {
   <div class="expense-reports__table-wrap">
-    <table
-      class="expense-reports__table"
-      aria-label="Notes de frais de mes équipes"
-    >
+    <table class="expense-reports__table" aria-label="Mes notes de frais">
       <colgroup>
         <col />
         <col />
@@ -61,7 +58,7 @@
         <tr>
           <th>Date</th>
           <th>Équipe</th>
-          <th>Lieu</th>
+          <th>Lieu ou motif</th>
           <th>À rembourser</th>
           <th class="expense-reports__num">Total</th>
           <th>Tickets</th>
@@ -75,23 +72,23 @@
           <td
             #teamText
             class="expense-reports__team-name"
-            [matTooltip]="row.report.teamName"
+            [matTooltip]="row.teamName"
             [matTooltipDisabled]="!cutTexts().has(teamText)"
             matTooltipTouchGestures="off"
           >
-            {{ row.report.teamName }}
+            {{ row.teamName }}
           </td>
           <td>
             <button
               #placeText
               type="button"
               class="expense-reports__place"
-              [matTooltip]="row.report.place"
+              [matTooltip]="row.placeOrPurpose"
               [matTooltipDisabled]="!cutTexts().has(placeText)"
               matTooltipTouchGestures="off"
               (click)="open(row.report)"
             >
-              {{ row.report.place }}
+              {{ row.placeOrPurpose }}
             </button>
           </td>
           <td class="expense-reports__payee">{{ row.report.payeeName }}</td>

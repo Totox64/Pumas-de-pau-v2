@@ -252,7 +252,7 @@ describe('Events — séance de série supprimée', () => {
     expect(c['events']()).toEqual([]);
     expect(show).toHaveBeenCalledWith({
       kind: 'success',
-      message: 'Événement supprimé.',
+      message: 'Évènement supprimé.',
       closable: true,
       duration: 4000,
     });
@@ -422,7 +422,7 @@ describe('Events — vue par défaut et chargement', () => {
         .flush({ events: [] });
       empty.fixture.detectChanges();
       const text = empty.el.textContent ?? '';
-      expect(text).toContain('Aucun événement en septembre');
+      expect(text).toContain('Aucun évènement en septembre');
       expect(text).not.toContain('Cliquez');
       expect(text).not.toContain('Touchez');
       TestBed.resetTestingModule();
@@ -442,7 +442,7 @@ describe('Events — vue par défaut et chargement', () => {
     TestBed.resetTestingModule();
 
     const none = setup({ roles: ['officiel'], teams: [] });
-    expect(none.el.textContent).toContain('Aucun événement à afficher');
+    expect(none.el.textContent).toContain('Aucun évènement à afficher');
     expect(none.el.textContent).not.toContain('apparaîtront ici');
     TestBed.resetTestingModule();
 
@@ -500,7 +500,7 @@ describe('Events — vue par défaut et chargement', () => {
     fixture.detectChanges();
     expect(el.querySelector('app-events-month')).not.toBeNull();
     expect(el.querySelector('[data-testid="summary"]')).toBeNull();
-    expect(el.textContent).not.toContain('2 événements en septembre');
+    expect(el.textContent).not.toContain('2 évènements en septembre');
     expect(el.textContent).not.toMatch(/\d+ entraînements?/);
   });
 
@@ -512,7 +512,7 @@ describe('Events — vue par défaut et chargement', () => {
     fixture.detectChanges();
     const h1s = el.querySelectorAll('h1');
     expect(h1s).toHaveLength(1);
-    expect(h1s[0].textContent).toContain('Événements');
+    expect(h1s[0].textContent).toContain('Évènements');
     expect(el.querySelector('[data-testid="summary"]')).toBeNull();
     expect(
       el.querySelector('.page__actions mat-button-toggle-group'),
@@ -594,7 +594,7 @@ describe('Events — vue par défaut et chargement', () => {
       const { http, el } = setup({ roles: [role], teams: [] });
       http.expectNone('/api/events?from=2026-09-01&to=2026-09-30');
       const state = el.querySelector('[data-testid="no-team"]')?.textContent;
-      expect(state).toContain('Aucun événement à afficher');
+      expect(state).toContain('Aucun évènement à afficher');
       expect(state).not.toContain('Coach');
       expect(el.querySelector('[data-testid="new"]')).toBeNull();
     });
@@ -611,7 +611,7 @@ describe('Events — vue par défaut et chargement', () => {
     fixture.detectChanges();
     expect(
       el.querySelector('[data-testid="load-error"]')?.textContent,
-    ).toContain('Impossible de charger les événements');
+    ).toContain('Impossible de charger les évènements');
     (el.querySelector('[data-testid="retry"]') as HTMLButtonElement).click();
     http
       .expectOne('/api/events?from=2026-09-01&to=2026-09-30')
@@ -619,7 +619,7 @@ describe('Events — vue par défaut et chargement', () => {
     fixture.detectChanges();
     expect(
       el.querySelector('[data-testid="empty-month"]')?.textContent,
-    ).toContain('Aucun événement en septembre');
+    ).toContain('Aucun évènement en septembre');
   });
 });
 
@@ -827,7 +827,7 @@ describe('Events — navigation, filtres, dialogues', () => {
     expect(el.querySelector('[data-testid="empty-month"]')).toBeNull();
     expect(
       el.querySelector('[data-testid="empty-month-filtered"]')?.textContent,
-    ).toContain('Aucun événement ne correspond au filtre');
+    ).toContain('Aucun évènement ne correspond au filtre');
     (
       el.querySelector(
         '[data-testid="empty-month-filtered"] button',
@@ -1136,7 +1136,7 @@ describe('Events — officiels', () => {
       storedView: 'liste',
       teams: TEAMS.map((t) => ({ ...t, editable: false })),
     });
-    // While loading: no "Aucun événement sur cette période" before the state.
+    // While loading: no "Aucun évènement sur cette période" before the state.
     expect(el.querySelector('[data-testid="empty"]')).toBeNull();
     http
       .expectOne('/api/events?from=2026-09-21&to=2027-09-21')
