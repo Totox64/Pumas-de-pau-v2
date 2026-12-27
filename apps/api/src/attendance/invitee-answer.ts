@@ -88,6 +88,7 @@ export async function applyInviteeAnswer(
     event.id,
     targetId,
     status,
+    event.type === 'autre',
   );
   if (!written) return { ok: false, refusal: 'NOT_INVITED' };
   return { ok: true, withdrew: previous === 'present' && status === 'absent' };

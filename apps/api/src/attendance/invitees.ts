@@ -11,6 +11,8 @@ export interface InviteeRecord {
   readonly hasAccess: boolean;
   readonly status: AttendanceStatus | null;
   readonly setByCoach: boolean;
+  /** « Autre » events only: invited as a player, not by role alone. */
+  readonly asPlayer?: boolean;
 }
 
 /** `teamId` is absent from an « Autre » event. */
@@ -19,16 +21,22 @@ interface InvitationState {
   readonly invitation: EventInvitationDto;
 }
 
-/** Live team list while in `team` mode and not frozen, else the stored rows. */
+/**
+ * Live team list while in `team` mode and not frozen, else the stored rows. For
+ * an « Autre » event, `hasRow` says the account is in its list of invitees,
+ * computed by the repository.
+ */
 export function isInvited(
   event: InvitationState,
   playedTeamIds: ReadonlySet<string>,
   hasRow: boolean,
 ): boolean {
+  const { teamId, invitation } = event;
   const live =
-    event.invitation.mode === 'team' && event.invitation.frozenAt === null;
-  if (!live) return hasRow;
-  return event.teamId !== undefined && playedTeamIds.has(event.teamId);
+    teamId !== undefined &&
+    invitation.mode === 'team' &&
+    invitation.frozenAt === null;
+  return live ? playedTeamIds.has(teamId) : hasRow;
 }
 
 /** Who entered and who left between two lists of user ids. */

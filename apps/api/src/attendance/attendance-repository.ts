@@ -1,16 +1,29 @@
 import type {
   AttendancePersonDto,
   AttendanceStatus,
+  EventDto,
   EventType,
   InviteesMode,
 } from '@pumas/shared-contracts';
+import { guestsCte } from '../evenements/event-guests-sql';
 import { TeamRosterRepository } from '../referentiel/team-roster';
 import type { InviteeRecord } from './invitees';
+
+/** The `DueEvent` of an event already read. */
+export function dueEventOf(event: EventDto): DueEvent {
+  return {
+    id: event.id,
+    teamId: event.type === 'autre' ? null : event.teamId,
+    type: event.type,
+    startsAt: event.startsAt,
+  };
+}
 
 /** A launched upcoming event, as the pass and the notifications read it. */
 export interface DueEvent {
   readonly id: string;
-  readonly teamId: string;
+  /** `null` for an « Autre » event. */
+  readonly teamId: string | null;
   readonly type: EventType;
   readonly startsAt: string;
 }
@@ -23,6 +36,8 @@ interface InviteeRow {
   has_access: number;
   status: AttendanceStatus | null;
   set_by_coach: number;
+  /** `null` outside « Autre » events. */
+  as_player: number | null;
 }
 
 /**
@@ -32,26 +47,35 @@ interface InviteeRow {
  */
 const LIST_INVITEES = `
 WITH ev AS (
-  SELECT id, team_id, invitees_mode, invitees_frozen_at FROM events
-  WHERE id IN (SELECT value FROM json_each(?))
+  SELECT id, team_id, type, invitees_mode, invitees_frozen_at FROM events
+  WHERE id IN (SELECT value FROM json_each(?1))
 ), live AS (
-  SELECT id, team_id FROM ev WHERE invitees_mode = 'team' AND invitees_frozen_at IS NULL
-)
+  SELECT id, team_id FROM ev
+  WHERE type <> 'autre' AND invitees_mode = 'team' AND invitees_frozen_at IS NULL
+), ${guestsCte("SELECT id FROM ev WHERE type = 'autre' AND invitees_frozen_at IS NULL")}
 SELECT live.id AS event_id, u.id AS user_id, u.first_name, u.last_name,
        u.email IS NOT NULL AS has_access, ei.status AS status,
-       COALESCE(ei.set_by_coach, 0) AS set_by_coach
+       COALESCE(ei.set_by_coach, 0) AS set_by_coach, NULL AS as_player
 FROM live
 JOIN user_played_teams upt ON upt.team_id = live.team_id
 JOIN user_roles r ON r.user_id = upt.user_id AND r.role = 'joueur'
 JOIN users u ON u.id = upt.user_id
 LEFT JOIN event_invitees ei ON ei.event_id = live.id AND ei.user_id = u.id
 UNION ALL
+SELECT g.event_id, u.id, u.first_name, u.last_name,
+       u.email IS NOT NULL, ei.status, COALESCE(ei.set_by_coach, 0), g.as_player
+FROM guests g
+JOIN users u ON u.id = g.user_id
+LEFT JOIN event_invitees ei ON ei.event_id = g.event_id AND ei.user_id = u.id
+UNION ALL
 SELECT ei.event_id, u.id, u.first_name, u.last_name,
-       u.email IS NOT NULL, ei.status, ei.set_by_coach
+       u.email IS NOT NULL, ei.status, ei.set_by_coach,
+       CASE WHEN ev.type = 'autre' THEN ei.as_player END
 FROM ev
 JOIN event_invitees ei ON ei.event_id = ev.id
 JOIN users u ON u.id = ei.user_id
-WHERE NOT (ev.invitees_mode = 'team' AND ev.invitees_frozen_at IS NULL)`;
+WHERE ev.invitees_frozen_at IS NOT NULL
+   OR (ev.type <> 'autre' AND ev.invitees_mode <> 'team')`;
 
 const ROWS_OF_EVENT = `
 SELECT event_id, user_id, status FROM event_invitees
@@ -94,6 +118,22 @@ WHERE e.id = ? AND CASE
     WHERE upt.team_id = e.team_id AND upt.user_id = ?)
   ELSE EXISTS (
     SELECT 1 FROM event_invitees ei WHERE ei.event_id = e.id AND ei.user_id = ?)
+END
+ON CONFLICT (event_id, user_id) DO UPDATE SET
+  status = excluded.status,
+  set_by_coach = 0,
+  updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')`;
+
+/** Same for the guest of an « Autre » event (the rule of `guestsCte` while unfrozen, else a row). */
+const ANSWER_AS_OTHER_GUEST = `
+WITH ${guestsCte("SELECT id FROM events WHERE id = ?1 AND type = 'autre' AND invitees_frozen_at IS NULL")}
+INSERT INTO event_invitees (event_id, user_id, status, set_by_coach)
+SELECT e.id, ?2, ?3, 0 FROM events e
+WHERE e.id = ?1 AND e.type = 'autre' AND CASE
+  WHEN e.invitees_frozen_at IS NULL THEN EXISTS (
+    SELECT 1 FROM guests g WHERE g.user_id = ?2)
+  ELSE EXISTS (
+    SELECT 1 FROM event_invitees ei WHERE ei.event_id = e.id AND ei.user_id = ?2)
 END
 ON CONFLICT (event_id, user_id) DO UPDATE SET
   status = excluded.status,
@@ -170,6 +210,7 @@ export class AttendanceRepository {
         hasAccess: row.has_access === 1,
         status: row.status,
         setByCoach: row.set_by_coach === 1,
+        ...(row.as_player === null ? {} : { asPlayer: row.as_player === 1 }),
       });
     }
     return lists;
@@ -241,11 +282,14 @@ export class AttendanceRepository {
     eventId: string,
     userId: string,
     status: AttendanceStatus,
+    otherEvent = false,
   ): Promise<boolean> {
-    const { meta } = await this.db
-      .prepare(ANSWER_AS_INVITEE)
-      .bind(userId, status, eventId, userId, userId)
-      .run();
+    const statement = otherEvent
+      ? this.db.prepare(ANSWER_AS_OTHER_GUEST).bind(eventId, userId, status)
+      : this.db
+          .prepare(ANSWER_AS_INVITEE)
+          .bind(userId, status, eventId, userId, userId);
+    const { meta } = await statement.run();
     return meta.changes > 0;
   }
 

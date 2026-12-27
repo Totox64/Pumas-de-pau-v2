@@ -67,7 +67,10 @@ import {
   type AttendanceDelivery,
   type EventRef,
 } from '../attendance/attendance-notifications';
-import { AttendanceRepository } from '../attendance/attendance-repository';
+import {
+  AttendanceRepository,
+  dueEventOf,
+} from '../attendance/attendance-repository';
 import {
   runAttendancePass,
   remindersStatement,
@@ -303,6 +306,32 @@ async function currentInviteeIds(
     ),
   );
   return invitees.filter((id) => players.has(id));
+}
+
+/**
+ * The states of `subjects` on the « Autre » events among `events`, read from
+ * their computed list of invitees: there, a row alone does not invite.
+ */
+async function withOtherGuestRows(
+  db: D1Database,
+  events: readonly EventDto[],
+  subjects: readonly string[],
+  rows: ReadonlyMap<string, ReadonlyMap<string, AttendanceStatus | null>>,
+): Promise<ReadonlyMap<string, ReadonlyMap<string, AttendanceStatus | null>>> {
+  const ids = events.filter((e) => e.type === 'autre').map((e) => e.id);
+  if (ids.length === 0) return rows;
+  const lists = await new AttendanceRepository(db).listInvitees(ids);
+  const merged = new Map(rows);
+  for (const [id, invitees] of lists)
+    merged.set(
+      id,
+      new Map(
+        invitees
+          .filter((i) => subjects.includes(i.userId))
+          .map((i) => [i.userId, i.status]),
+      ),
+    );
+  return merged;
 }
 
 /** The invitees of an « Autre » selection are players of its teams. */
@@ -763,6 +792,12 @@ export const eventsRoute = new Hono<AppEnv>()
           ? attendance.eventsWithStatuses(`${query.from}T00:00`, until)
           : Promise.resolve(new Set<string>()),
       ]);
+    const guestRows = await withOtherGuestRows(
+      c.env.DB,
+      events,
+      subjectIds(access),
+      rows,
+    );
     const ids = new Set(events.map((e) => e.id));
     const responses = allResponses.filter((r) => ids.has(r.event_id));
     const items: EventListItemDto[] = [];
@@ -781,7 +816,7 @@ export const eventsRoute = new Hono<AppEnv>()
         attendance: buildAttendanceSummary(
           access,
           event,
-          rows.get(event.id) ?? NO_ROWS,
+          guestRows.get(event.id) ?? NO_ROWS,
           withStatuses.has(event.id),
           editable,
           now,
@@ -958,7 +993,9 @@ export const eventsRoute = new Hono<AppEnv>()
       attendance: buildAttendanceSummary(
         access,
         event,
-        rows.get(id) ?? NO_ROWS,
+        (
+          await withOtherGuestRows(c.env.DB, [event], subjectIds(access), rows)
+        ).get(id) ?? NO_ROWS,
         withStatuses.has(id),
         editable,
         now,
@@ -1386,10 +1423,10 @@ export const eventsRoute = new Hono<AppEnv>()
     // Read before the delete: who was expected, with the team name.
     const nowLocal = clubNow();
     let deliveries: AttendanceDelivery[] = [];
-    if (existing.type !== 'autre' && isNotifiable(existing, nowLocal)) {
+    if (isNotifiable(existing, nowLocal)) {
       const [lists, [event]] = await Promise.all([
         inviteeIdsOf(c.env.DB, [id]),
-        eventRefs(c.env.DB, [existing]),
+        eventRefs(c.env.DB, [dueEventOf(existing)]),
       ]);
       deliveries = [
         { notice: 'cancelled', event, inviteeIds: lists.get(id) ?? [] },

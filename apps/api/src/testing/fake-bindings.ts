@@ -1533,7 +1533,7 @@ export class FakeStatement {
     }
     if (
       sql.startsWith(
-        'DELETE FROM event_invitees WHERE user_id = ? AND event_id IN (SELECT id FROM events WHERE (invitees_frozen_at IS NULL OR starts_at > ?) AND team_id NOT IN (SELECT value FROM json_each(?)))',
+        'DELETE FROM event_invitees WHERE user_id = ? AND event_id IN (SELECT id FROM events WHERE (invitees_frozen_at IS NULL OR starts_at > ?) AND team_id IS NOT NULL AND team_id NOT IN (SELECT value FROM json_each(?)))',
       )
     ) {
       const nowLocal = a[1] as string;

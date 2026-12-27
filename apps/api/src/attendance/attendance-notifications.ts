@@ -24,8 +24,10 @@ export type AttendanceNotice =
 
 export interface EventRef {
   readonly id: string;
-  readonly teamId: string;
+  /** `null` for an « Autre » event. */
+  readonly teamId: string | null;
   readonly type: EventType;
+  /** Every team of the event, joined; empty when it has none. */
   readonly teamName: string;
   readonly startsAt: string;
 }
@@ -57,16 +59,29 @@ const NOTICE_PRIORITY: readonly AttendanceNotice[] = [
   'withdrawn',
 ];
 
-const typeLabel = (type: EventType): string =>
-  type === 'match' ? 'Match' : 'Entraînement';
+const TYPE_WORDS: Record<EventType, { one: string; many: string }> = {
+  match: { one: 'Match', many: 'Matchs' },
+  entrainement: { one: 'Entraînement', many: 'Entraînements' },
+  autre: { one: 'Évènement', many: 'Évènements' },
+};
+
+/** A word, followed by the teams when there are some. */
+const withTeams = (word: string, teamName: string): string =>
+  teamName === '' ? word : `${word} ${teamName}`;
+
+const labelOf = (event: EventRef): string =>
+  withTeams(TYPE_WORDS[event.type].one, event.teamName);
 
 const subjectOf = (events: readonly EventRef[]): string => {
   const first = events[0];
   const same = events.every(
-    (e) => e.type === first.type && e.teamId === first.teamId,
+    (e) =>
+      e.type === first.type &&
+      e.teamId === first.teamId &&
+      e.teamName === first.teamName,
   );
   if (!same) return 'Plusieurs évènements';
-  return `${first.type === 'match' ? 'Matchs' : 'Entraînements'} ${first.teamName}`;
+  return withTeams(TYPE_WORDS[first.type].many, first.teamName);
 };
 
 const eventUrl = (event: EventRef): string => eventsUrl({ eventId: event.id });
@@ -75,7 +90,7 @@ export function attendanceNotification(
   notice: AttendanceNotice,
   event: EventRef,
 ): PushNotification {
-  const label = `${typeLabel(event.type)} ${event.teamName}`;
+  const label = labelOf(event);
   const date = formatMatchStart(event.startsAt);
   switch (notice) {
     case 'invitation':
@@ -120,7 +135,7 @@ export function withdrawalNotification(event: EventRef): PushNotification {
   return {
     type: 'desistement',
     title: 'Désistement',
-    body: `${typeLabel(event.type)} ${event.teamName} · ${formatMatchStart(event.startsAt)} — un invité ne viendra plus.`,
+    body: `${labelOf(event)} · ${formatMatchStart(event.startsAt)} — un invité ne viendra plus.`,
     url: eventUrl(event),
   };
 }
@@ -164,20 +179,53 @@ export function groupedAttendanceNotification(
   };
 }
 
-/** Team names of due events (one query). */
+const byTeamName = new Intl.Collator('fr', { numeric: true });
+
+/** The joined team names of « Autre » events (one query; none for no id). */
+async function otherTeamNames(
+  db: D1Database,
+  eventIds: readonly string[],
+): Promise<Map<string, string>> {
+  if (eventIds.length === 0) return new Map();
+  const { results } = await db
+    .prepare(
+      'SELECT et.event_id, t.name FROM event_teams et JOIN teams t ON t.id = et.team_id WHERE et.event_id IN (SELECT value FROM json_each(?))',
+    )
+    .bind(JSON.stringify(eventIds))
+    .all<{ event_id: string; name: string }>();
+  return new Map(
+    eventIds.map((id) => [
+      id,
+      results
+        .filter((r) => r.event_id === id)
+        .map((r) => r.name)
+        .sort(byTeamName.compare)
+        .join(', '),
+    ]),
+  );
+}
+
+/** Team names of due events (one query, two with « Autre » events). */
 export async function eventRefs(
   db: D1Database,
   events: readonly DueEvent[],
 ): Promise<EventRef[]> {
   if (events.length === 0) return [];
-  const names = await new TeamRepository(db).namesByIds(
-    events.map((e) => e.teamId),
-  );
+  const [names, otherNames] = await Promise.all([
+    new TeamRepository(db).namesByIds(
+      events.flatMap((e) => (e.teamId === null ? [] : [e.teamId])),
+    ),
+    otherTeamNames(
+      db,
+      events.filter((e) => e.teamId === null).map((e) => e.id),
+    ),
+  ]);
   return events.map((e) => ({
     id: e.id,
     teamId: e.teamId,
     type: e.type,
-    teamName: names.get(e.teamId) ?? '',
+    teamName:
+      (e.teamId === null ? otherNames.get(e.id) : names.get(e.teamId)) ?? '',
     startsAt: e.startsAt,
   }));
 }
@@ -355,6 +403,20 @@ export async function sendAttendanceNotifications(
       }
     }
 
+    // A parent only reaches the events of a child who plays: the child invited
+    // by role alone to an « Autre » event tells their parents nothing.
+    const fromOther = deliveries.some((d) => d.event.type === 'autre');
+    const players = new Set<string>();
+    if (fromOther && withoutAccess.size > 0) {
+      const { results } = await env.DB.prepare(
+        `SELECT user_id FROM user_roles
+         WHERE role = 'joueur' AND user_id IN (SELECT value FROM json_each(?))`,
+      )
+        .bind(JSON.stringify([...withoutAccess]))
+        .all<{ user_id: string }>();
+      for (const r of results) players.add(r.user_id);
+    }
+
     const perRecipient = new Map<string, Map<string, RecipientItem>>();
     for (const { notice, event, inviteeIds: ids } of deliveries) {
       const actorId =
@@ -366,7 +428,8 @@ export async function sendAttendanceNotifications(
         const targets =
           hasAccess.get(id) === true
             ? [id]
-            : hasAccess.get(id) === false
+            : hasAccess.get(id) === false &&
+                (event.type !== 'autre' || players.has(id))
               ? (parents.get(id) ?? [])
               : [];
         for (const target of targets) {
