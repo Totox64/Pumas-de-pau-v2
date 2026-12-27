@@ -73,7 +73,9 @@ export async function setInvitees(
 /**
  * Same on an « Autre » event, for the players of the teams the caller manages
  * (`'all'`: every team of the event). Guests invited by role are never touched:
- * unselecting a player who is one keeps their answer. `'invalid'`: an id is not
+ * unselecting a player who is one keeps their answer. The mark is per event, not
+ * per team: a player of a team the caller does not manage, whose selection reads
+ * it (or any such team once frozen), is never unselected. `'invalid'`: an id is not
  * a player of a managed team (on a frozen list, `'all'` also allows the former
  * players it still holds), or `team` once started.
  */
@@ -97,10 +99,19 @@ export async function setOtherInvitees(
     .filter((id) => managed === 'all' || managed.has(id));
   const list = async () =>
     (await repository.listInvitees([event.id])).get(event.id) ?? [];
-  const [invitees, players] = await Promise.all([
+  const othersTeamIds = event.teams
+    .filter(
+      (team) =>
+        !teamIds.includes(team.id) &&
+        (frozen || team.inviteesMode === 'selection'),
+    )
+    .map((team) => team.id);
+  const [invitees, players, others] = await Promise.all([
     list(),
     repository.playersOfTeams(teamIds),
+    repository.playersOfTeams(othersTeamIds),
   ]);
+  const shared = new Set(others.map((p) => p.userId));
   const history =
     frozen && managed === 'all'
       ? invitees.filter((i) => i.asPlayer).map((i) => i.userId)
@@ -113,7 +124,7 @@ export async function setOtherInvitees(
     mode: request.mode,
     teamIds,
     selected,
-    dropped: scope.filter((id) => !selected.includes(id)),
+    dropped: scope.filter((id) => !selected.includes(id) && !shared.has(id)),
     frozen,
   });
 

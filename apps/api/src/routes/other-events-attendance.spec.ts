@@ -7,6 +7,8 @@ import type {
   AttendanceResponse,
   Role,
 } from '@pumas/shared-contracts';
+import { AttendanceRepository } from '../attendance/attendance-repository';
+import { asD1 } from '../testing/sqlite-d1';
 import { sqliteHarness, type SqliteHarness } from '../testing/sqlite-harness';
 
 const NOW = '2027-01-12T10:00:00Z';
@@ -318,6 +320,47 @@ describe('choisir les invités', () => {
     expect((await invite(who, 'team')).status).toBe(403);
   });
 
+  describe('un joueur commun à deux équipes et deux coachs', () => {
+    beforeEach(() => {
+      h.seed.account({
+        id: 'coach11',
+        roles: ['coach'],
+        firstName: 'coach11',
+        coached: ['t-u11'],
+      });
+      h.seed.subscription('coach11');
+      seed();
+    });
+
+    it('la sélection d’un coach reste quand l’autre valide la sienne sans lui', async () => {
+      await invite('coach11', 'selection', ['both']);
+      await setStatus('coach11', 'both', 'present');
+      h.db.exec('DELETE FROM sent');
+
+      await invite('coach13', 'selection', ['p13']);
+
+      expect(rows()).toEqual(['both:1:present', 'p13:1:-']);
+      expect(sent()).not.toContain('both:convocation-retiree');
+    });
+
+    it('il se décoche quand l’autre équipe invite tous ses joueurs', async () => {
+      await invite('coach11', 'selection', ['both']);
+      await invite('coach11', 'selection', ['p11']);
+      await invite('coach13', 'selection', ['p13']);
+
+      expect(rows()).toEqual(['p11:1:-', 'p13:1:-']);
+    });
+
+    it('après le début, sa réponse reste aussi', async () => {
+      await setStatus('bureau', 'both', 'present');
+      vi.setSystemTime(new Date('2027-01-30T11:00:00Z'));
+
+      await invite('coach13', 'selection', []);
+
+      expect(rows()).toContain('both:1:present');
+    });
+  });
+
   it('sans équipe, il n’y a rien à choisir', async () => {
     seed({ teams: [], roles: ['officiel'] });
 
@@ -333,12 +376,52 @@ describe('choisir les invités', () => {
     expect((await invite('coach13', 'team')).status).toBe(400);
     expect((await invite('coach13', 'selection', [])).status).toBe(200);
 
-    expect(rows()).toEqual(['p11:1:-', 'ref:0:-', 'ref11:1:present']);
+    expect(rows()).toEqual([
+      'both:1:-',
+      'p11:1:-',
+      'ref:0:-',
+      'ref11:1:present',
+    ]);
 
     await invite('bureau', 'selection', ['p13']);
 
     expect(rows()).toEqual(['p13:1:-', 'ref:0:-', 'ref11:0:present']);
     expect(sent()).toEqual([]);
+  });
+});
+
+describe('les lignes du calendrier', () => {
+  const rowsFor = async (userIds: string[]) =>
+    new AttendanceRepository(asD1(h.db)).otherGuestRows(['e1'], userIds);
+
+  it('ne rend que les comptes demandés, et seulement s’ils sont invités', async () => {
+    seed({ roles: ['officiel'] });
+    await setStatus('bureau', 'ref', 'present');
+
+    expect(await rowsFor(['ref', 'p13', 'coach-out'])).toEqual(
+      new Map([
+        [
+          'e1',
+          new Map([
+            ['ref', 'present'],
+            ['p13', null],
+          ]),
+        ],
+      ]),
+    );
+    expect(await rowsFor([])).toEqual(new Map());
+  });
+
+  it('liste figée : les lignes font foi', async () => {
+    seed({ roles: ['officiel'] });
+    await setStatus('bureau', 'p11', 'absent');
+    h.db.exec(
+      `UPDATE events SET invitees_frozen_at = '2027-01-11T10:00' WHERE id = 'e1'`,
+    );
+
+    expect(await rowsFor(['p11', 'p13'])).toEqual(
+      new Map([['e1', new Map([['p11', 'absent']])]]),
+    );
   });
 });
 

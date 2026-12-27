@@ -15,9 +15,10 @@ export const UNFROZEN_OTHER_EVENTS =
 /**
  * The CTEs `live_other (id)`, from `liveOther`, and `guests (event_id,
  * user_id, as_player)`: one row per person, `as_player = 1` as soon as they are
- * invited as a player.
+ * invited as a player. `amongUsers` (a subquery of account ids) narrows the
+ * accounts computed; all of them without it.
  */
-export const guestsCte = (liveOther: string): string => `
+export const guestsCte = (liveOther: string, amongUsers?: string): string => `
 live_other AS (${liveOther}),
 guests AS (
   SELECT event_id, user_id, MAX(as_player) AS as_player FROM (
@@ -26,14 +27,16 @@ guests AS (
     JOIN event_teams et ON et.event_id = live_other.id
     JOIN user_played_teams upt ON upt.team_id = et.team_id
     JOIN user_roles r ON r.user_id = upt.user_id AND r.role = 'joueur'
-    WHERE et.invitees_mode = 'team' OR EXISTS (
+    WHERE (et.invitees_mode = 'team' OR EXISTS (
       SELECT 1 FROM event_invitees s
-      WHERE s.event_id = et.event_id AND s.user_id = upt.user_id AND s.as_player = 1)
+      WHERE s.event_id = et.event_id AND s.user_id = upt.user_id AND s.as_player = 1))
+      ${amongUsers ? `AND upt.user_id IN (${amongUsers})` : ''}
     UNION ALL
     SELECT er.event_id, ur.user_id, 0
     FROM live_other
     JOIN event_roles er ON er.event_id = live_other.id
     JOIN user_roles ur ON ur.role = er.role
+    ${amongUsers ? `WHERE ur.user_id IN (${amongUsers})` : ''}
   )
   GROUP BY event_id, user_id
 )`;

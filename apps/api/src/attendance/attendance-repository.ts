@@ -93,6 +93,23 @@ JOIN events e ON e.id = ei.event_id
 WHERE e.starts_at >= ? AND e.starts_at <= ?
   AND ei.user_id IN (SELECT value FROM json_each(?))`;
 
+/** The accounts `?2` on the « Autre » events `?1`: the rows of those invited only. */
+const OTHER_GUEST_ROWS = `
+WITH ev AS (
+  SELECT id, invitees_frozen_at FROM events
+  WHERE id IN (SELECT value FROM json_each(?1)) AND type = 'autre'
+), ${guestsCte(
+  'SELECT id FROM ev WHERE invitees_frozen_at IS NULL',
+  'SELECT value FROM json_each(?2)',
+)}
+SELECT g.event_id, g.user_id, ei.status FROM guests g
+LEFT JOIN event_invitees ei ON ei.event_id = g.event_id AND ei.user_id = g.user_id
+UNION ALL
+SELECT ei.event_id, ei.user_id, ei.status FROM ev
+JOIN event_invitees ei ON ei.event_id = ev.id
+WHERE ev.invitees_frozen_at IS NOT NULL
+  AND ei.user_id IN (SELECT value FROM json_each(?2))`;
+
 const EVENTS_WITH_STATUSES = `
 SELECT e.id FROM events e
 WHERE e.launched_at IS NOT NULL AND e.starts_at >= ? AND e.starts_at <= ?
@@ -384,6 +401,32 @@ export class AttendanceRepository {
       user_id: string;
       status: AttendanceStatus | null;
     }>();
+    for (const row of results) {
+      const byUser = rows.get(row.event_id) ?? new Map();
+      byUser.set(row.user_id, row.status);
+      rows.set(row.event_id, byUser);
+    }
+    return rows;
+  }
+
+  /**
+   * Like `rowsOf` for « Autre » events, where a row alone does not invite:
+   * `userIds` who are guests, event id then user id.
+   */
+  async otherGuestRows(
+    eventIds: readonly string[],
+    userIds: readonly string[],
+  ): Promise<Map<string, Map<string, AttendanceStatus | null>>> {
+    const rows = new Map<string, Map<string, AttendanceStatus | null>>();
+    if (eventIds.length === 0 || userIds.length === 0) return rows;
+    const { results } = await this.db
+      .prepare(OTHER_GUEST_ROWS)
+      .bind(JSON.stringify(eventIds), JSON.stringify(userIds))
+      .all<{
+        event_id: string;
+        user_id: string;
+        status: AttendanceStatus | null;
+      }>();
     for (const row of results) {
       const byUser = rows.get(row.event_id) ?? new Map();
       byUser.set(row.user_id, row.status);

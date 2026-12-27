@@ -333,8 +333,8 @@ async function currentInviteeIds(
 }
 
 /**
- * The states of `subjects` on the « Autre » events among `events`, read from
- * their computed list of invitees: there, a row alone does not invite.
+ * `rows` with, for the « Autre » events among `events`, the states of the
+ * `subjects` who are guests: there, a row alone does not invite.
  */
 async function withOtherGuestRows(
   db: D1Database,
@@ -344,17 +344,12 @@ async function withOtherGuestRows(
 ): Promise<ReadonlyMap<string, ReadonlyMap<string, AttendanceStatus | null>>> {
   const ids = events.filter((e) => e.type === 'autre').map((e) => e.id);
   if (ids.length === 0) return rows;
-  const lists = await new AttendanceRepository(db).listInvitees(ids);
+  const guests = await new AttendanceRepository(db).otherGuestRows(
+    ids,
+    subjects,
+  );
   const merged = new Map(rows);
-  for (const [id, invitees] of lists)
-    merged.set(
-      id,
-      new Map(
-        invitees
-          .filter((i) => subjects.includes(i.userId))
-          .map((i) => [i.userId, i.status]),
-      ),
-    );
+  for (const id of ids) merged.set(id, guests.get(id) ?? new Map());
   return merged;
 }
 
