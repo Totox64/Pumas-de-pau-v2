@@ -669,7 +669,7 @@ export class Events {
     this.events.update((list) => list.filter((i) => i.event.id !== event.id));
     this.snack.show({
       kind: 'success',
-      message: 'Événement supprimé.',
+      message: 'Évènement supprimé.',
       closable: true,
       duration: 4000,
     });

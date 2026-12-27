@@ -145,7 +145,7 @@ describe('EventsList', () => {
     host.events.set([]);
     fixture.detectChanges();
     expect(el.querySelector('[data-testid="empty"]')?.textContent).toContain(
-      'Aucun événement',
+      'Aucun évènement',
     );
   });
 });
@@ -533,6 +533,6 @@ describe('EventsList — « À traiter »', () => {
     );
     expect(el.querySelector('[data-testid="day"]')).toBeNull();
     expect(el.querySelector('[data-testid="empty"]')).toBeNull();
-    expect(el.textContent).not.toContain('Aucun événement sur cette période.');
+    expect(el.textContent).not.toContain('Aucun évènement sur cette période.');
   });
 });

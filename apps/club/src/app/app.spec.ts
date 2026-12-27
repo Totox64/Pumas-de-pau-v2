@@ -987,7 +987,7 @@ describe.each([
         'Boutique',
         'Bureau admin',
         'Comptes',
-        'Événements',
+        'Évènements',
         'Mes équipes',
         'Notes de frais',
         'Officiels',

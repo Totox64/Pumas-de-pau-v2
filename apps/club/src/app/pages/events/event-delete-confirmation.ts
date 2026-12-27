@@ -66,9 +66,9 @@ export function eventDeleteConfirmation(
   events: { remove(id: string): Observable<void> },
 ): ConfirmDialogData {
   return {
-    title: 'Supprimer cet événement ?',
+    title: 'Supprimer cet évènement ?',
     paragraphs: [
-      "L'événement est retiré du calendrier de l'équipe. Cette action est définitive.",
+      "L'évènement est retiré du calendrier de l'équipe. Cette action est définitive.",
     ],
     detail: eventDetail(event, teamName),
     confirmLabel: 'Supprimer',

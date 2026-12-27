@@ -308,7 +308,7 @@ export class EventDialog {
   private readonly auth = inject(AuthService);
 
   protected readonly kicker =
-    this.data.mode === 'edit' ? "Modifier l'événement" : 'Nouvel événement';
+    this.data.mode === 'edit' ? "Modifier l'évènement" : 'Nouvel évènement';
   protected readonly types = EVENT_TYPES;
   protected readonly typeLabel = typeLabel;
   protected readonly saving = signal(false);
@@ -495,7 +495,7 @@ export class EventDialog {
     () => this.repeating() && this.seriesCount() === 0,
   );
   protected readonly createLabel = computed(() => {
-    if (!this.repeating()) return "Créer l'événement";
+    if (!this.repeating()) return "Créer l'évènement";
     const count = this.seriesCount();
     if (count === 0) return 'Créer les entraînements';
     return count > 1 ? `Créer ${count} entraînements` : 'Créer 1 entraînement';
@@ -648,7 +648,7 @@ export class EventDialog {
             testId: 'delete',
             danger: true,
             disabledReason: this.locked
-              ? "Liste verrouillée : déverrouillez-la pour supprimer l'événement."
+              ? "Liste verrouillée : déverrouillez-la pour supprimer l'évènement."
               : null,
             run: () => this.askDelete(),
           },
@@ -1038,7 +1038,7 @@ export class EventDialog {
       case EVENT_ERROR_CODES.VALIDATION_ERROR:
         return { text: 'Le serveur a refusé la saisie. Vérifiez les dates.' };
       case EVENT_ERROR_CODES.EVENT_NOT_FOUND:
-        return { text: "Cet événement n'existe plus.", reload: true };
+        return { text: "Cet évènement n'existe plus.", reload: true };
       case EVENT_ERROR_CODES.NOT_IN_SERIES:
         return {
           text: "Cette séance ne fait plus partie d'une série. Rechargez pour la modifier seule.",

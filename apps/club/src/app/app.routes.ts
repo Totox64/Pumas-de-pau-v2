@@ -126,7 +126,7 @@ export const appRoutes: Route[] = [
     // Open to any role and to the parent of a player child, aligned with
     // `requireAuth` plus the scope on the API.
     path: 'evenements',
-    title: 'Événements',
+    title: 'Évènements',
     canActivate: [accessGuard(canSeeEvents)],
     loadComponent: () => import('./pages/events/events').then((m) => m.Events),
   },
