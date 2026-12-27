@@ -13,6 +13,7 @@ import { EVENT_ERROR_CODES, clubNow } from '@pumas/shared-contracts';
 import type {
   AttendanceInviteeDto,
   AttendancePersonDto,
+  AttendancePlayerDto,
   AttendanceResponse,
   AttendanceStatus as Status,
   EventAttendanceDto,
@@ -24,6 +25,7 @@ import type {
 import type { Observable } from 'rxjs';
 import { AttendanceService } from '../../core/attendance/attendance.service';
 import { apiErrorCode } from '../../core/http/api-error';
+import { orderedRoleLabels } from '../../core/auth/role-label';
 import {
   leadDaysLabel,
   shortClubDateTime,
@@ -119,17 +121,61 @@ export class EventAttendanceTab implements OnInit {
       (this.started() ? this.editingInvitees() : this.mode() === 'selection'),
   );
   /** The team players, plus the current invitees who left the team. */
-  protected readonly pickerPlayers = computed<readonly AttendancePersonDto[]>(
+  protected readonly pickerPlayers = computed<readonly AttendancePlayerDto[]>(
     () => {
       const a = this.attendance();
-      if (!a?.coach) return [];
-      const team = new Set(a.coach.teamPlayers.map((p) => p.userId));
-      return [
-        ...a.coach.teamPlayers,
-        ...a.invitees.filter((i) => !team.has(i.userId)),
-      ].sort(byName);
+      return a ? this.playersToPick(a) : [];
     },
   );
+
+  private readonly otherEvent = computed(() => {
+    const event = this.event();
+    return event.type === 'autre' ? event : null;
+  });
+  /** Set for the coach of some teams of an « Autre » event only. */
+  private readonly managedTeamIds = computed(
+    () => this.coach()?.managedTeamIds ?? null,
+  );
+  /** Teams whose players the reader picks; `null` on a match or a training. */
+  protected readonly pickerTeams = computed(() => {
+    const event = this.otherEvent();
+    if (!event) return null;
+    const managed = this.managedTeamIds();
+    return managed
+      ? event.teams.filter((team) => managed.includes(team.id))
+      : event.teams;
+  });
+  /** Shown to the coach of some teams only, with the names of those. */
+  protected readonly scopeTeams = computed(() =>
+    this.managedTeamIds()
+      ? (this.pickerTeams() ?? []).map((team) => team.name).join(', ')
+      : '',
+  );
+  /** An event of roles alone has no players to choose. */
+  protected readonly picksPlayers = computed(
+    () => this.pickerTeams()?.length !== 0,
+  );
+  protected readonly wholeTeamLabel = computed(() => {
+    const teams = this.pickerTeams() ?? [];
+    if (this.scopeTeams())
+      return teams.length === 1
+        ? `Toute l’équipe ${teams[0].name}`
+        : 'Toutes mes équipes';
+    return teams.length > 1 ? 'Toutes les équipes' : 'Toute l’équipe';
+  });
+  /** What the roles add to the list, for whoever manages all of it. */
+  protected readonly guestsNote = computed(() => {
+    const roles = orderedRoleLabels(this.otherEvent()?.roles ?? []);
+    if (roles.length === 0 || this.managedTeamIds()) return '';
+    const named =
+      roles.length === 1
+        ? roles[0]
+        : `${roles.slice(0, -1).join(', ')} et ${roles[roles.length - 1]}`;
+    if (!this.picksPlayers()) return `Tous les comptes ${named} sont invités.`;
+    return this.started()
+      ? ''
+      : `Ce choix porte sur les joueurs. Les comptes ${named} sont tous invités.`;
+  });
 
   protected readonly invitationLines = computed(() => {
     const inv = this.attendance()?.invitation;
@@ -207,6 +253,19 @@ export class EventAttendanceTab implements OnInit {
     return this.tags().get(userId) ?? null;
   }
 
+  /** Teams and invited roles written beside a name of an « Autre » event. */
+  protected originOf(person: AttendanceInviteeDto): string {
+    const teams = this.pickerTeams();
+    // One managed team: every listed player is in it.
+    if (!teams || (this.scopeTeams() && teams.length === 1)) return '';
+    return [
+      ...teams
+        .filter((team) => person.teamIds?.includes(team.id))
+        .map((team) => team.name),
+      ...orderedRoleLabels(person.roles ?? []),
+    ].join(', ');
+  }
+
   protected percent(count: number): number {
     return (count / (this.total() || 1)) * 100;
   }
@@ -220,7 +279,7 @@ export class EventAttendanceTab implements OnInit {
     if (resetGuests) {
       this.mode.set(r.attendance.invitation.mode);
       this.editingInvitees.set(false);
-      this.selection.set(r.attendance.invitees.map((i) => i.userId));
+      this.selection.set(this.invitedPlayerIds(r.attendance));
     }
     this.summaryChange.emit(r.summary);
   }
@@ -251,9 +310,29 @@ export class EventAttendanceTab implements OnInit {
   }
 
   private resetSelection(): void {
-    this.selection.set(
-      (this.attendance()?.invitees ?? []).map((i) => i.userId),
-    );
+    const a = this.attendance();
+    this.selection.set(a ? this.invitedPlayerIds(a) : []);
+  }
+
+  /**
+   * The team players, plus the invitees who are not among them but are not
+   * there by a role: former players.
+   */
+  private playersToPick(a: EventAttendanceDto): AttendancePlayerDto[] {
+    if (!a.coach) return [];
+    const team = new Set(a.coach.teamPlayers.map((p) => p.userId));
+    return [
+      ...a.coach.teamPlayers,
+      ...a.invitees.filter((i) => !team.has(i.userId) && !i.roles),
+    ].sort(byName);
+  }
+
+  /** The invitees the selection is about: a role invitation is not picked. */
+  private invitedPlayerIds(a: EventAttendanceDto): readonly string[] {
+    const ids = a.invitees.map((i) => i.userId);
+    if (this.event().type !== 'autre') return ids;
+    const pickable = new Set(this.playersToPick(a).map((p) => p.userId));
+    return ids.filter((id) => pickable.has(id));
   }
 
   private saveInvitees(request: InviteesRequest): void {

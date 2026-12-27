@@ -53,6 +53,8 @@ export class InviteesPicker {
   readonly teams = input<
     readonly { readonly id: string; readonly name: string }[] | null
   >(null);
+  /** Also lists, apart, the players who belong to none of `teams`. */
+  readonly withFormer = input(false);
   readonly selected = model.required<readonly string[]>();
 
   protected readonly groups = computed(() => {
@@ -81,7 +83,15 @@ export class InviteesPicker {
             .join(', '),
         })),
     }));
-    return grouped.filter((group) => group.rows.length > 0);
+    // Still invited after leaving the teams of the event.
+    const former = this.withFormer()
+      ? this.players()
+          .filter((player) => teamsOf(player).length === 0)
+          .map((player) => ({ player, also: '' }))
+      : [];
+    return [...grouped, { id: '', name: 'Hors équipe', rows: former }].filter(
+      (group) => group.rows.length > 0,
+    );
   });
   private readonly listed = computed(() =>
     this.groups().flatMap((group) => group.rows.map((row) => row.player)),

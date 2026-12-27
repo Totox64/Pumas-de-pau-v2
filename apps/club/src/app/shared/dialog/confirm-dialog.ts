@@ -27,8 +27,12 @@ export interface ConfirmDialogItem {
 
 /** Summary card of the object at stake (e.g. the event being deleted). */
 export interface ConfirmDialogDetail {
-  /** Small capitals badge before the heading; `strong` = black on gold. */
-  readonly badge?: { readonly label: string; readonly strong?: boolean };
+  /** Small capitals badge before the heading; `strong` = black on gold, `outline` = ink on white. */
+  readonly badge?: {
+    readonly label: string;
+    readonly strong?: boolean;
+    readonly outline?: boolean;
+  };
   readonly heading: string;
   readonly lines: readonly string[];
 }
@@ -138,6 +142,7 @@ export const GENERIC_FAILURE = 'L’opération a échoué. Réessayez.';
                 <span
                   class="confirm__badge"
                   [class.confirm__badge--strong]="badge.strong"
+                  [class.confirm__badge--outline]="badge.outline"
                   >{{ badge.label }}</span
                 >
               }
@@ -245,6 +250,11 @@ export const GENERIC_FAILURE = 'L’opération a échoué. Réessayez.';
       border-color: var(--black);
       background: var(--black);
       color: var(--pumas-gold);
+    }
+    .confirm__badge--outline {
+      border-color: var(--ink);
+      background: var(--white);
+      color: var(--ink);
     }
     .confirm__meta {
       font: var(--mat-sys-body-medium);

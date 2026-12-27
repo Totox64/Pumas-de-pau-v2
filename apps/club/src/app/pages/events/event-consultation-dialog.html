@@ -6,10 +6,15 @@
   (closeRequested)="close()"
 >
   <p appDialogKicker>
-    <span class="cons__type" [class.cons__type--match]="!!matchEvent"
+    <span
+      class="cons__type"
+      [class.cons__type--match]="!!matchEvent"
+      [class.cons__type--autre]="event.type === 'autre'"
       >{{ typeLabel }}</span
     >
-    · {{ data.teamName }} @if (event.isPrivate) {
+    @if (teamCaption) { ·
+    <span data-testid="team-count">{{ teamCaption }}</span>
+    } @if (event.isPrivate) {
     <mat-icon
       class="cons__private"
       data-testid="private"
@@ -70,7 +75,19 @@
         </dt>
         <dd>{{ hours }}</dd>
       </div>
-      @if (meeting) {
+      @if (teamNames) {
+      <div>
+        <dt>
+          <mat-icon aria-hidden="true">shield</mat-icon><span>Équipes</span>
+        </dt>
+        <dd>{{ teamNames }}</dd>
+      </div>
+      } @if (roleNames) {
+      <div>
+        <dt><mat-icon aria-hidden="true">badge</mat-icon><span>Rôles</span></dt>
+        <dd>{{ roleNames }}</dd>
+      </div>
+      } @if (meeting) {
       <div>
         <dt>
           <mat-icon aria-hidden="true">groups</mat-icon><span>Rendez-vous</span>
