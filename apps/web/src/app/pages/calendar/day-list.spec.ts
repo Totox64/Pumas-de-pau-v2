@@ -79,7 +79,7 @@ describe('DayList', () => {
     const { el } = setup('2026-11-05', []);
     expect(el.querySelector('h3')?.textContent).toBe('Jeudi 5 novembre');
     expect(el.querySelector('.day-list-empty')?.textContent).toBe(
-      'Aucun événement ce jour',
+      'Aucun évènement ce jour',
     );
   });
 

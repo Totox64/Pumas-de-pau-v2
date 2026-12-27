@@ -277,7 +277,7 @@ describe('CalendarPage', () => {
     expect(el.querySelector('.cell-skeleton')).not.toBeNull();
     expect(el.querySelector('.calendar__banner')).toBeNull();
     expect(el.querySelector('.day-list-skeleton')).not.toBeNull();
-    expect(el.textContent).not.toContain('Aucun événement ce jour');
+    expect(el.textContent).not.toContain('Aucun évènement ce jour');
     expect(el.querySelector('.calendar__body')?.getAttribute('aria-busy')).toBe(
       'true',
     );
@@ -318,14 +318,14 @@ describe('CalendarPage', () => {
     click(fixture, el, '[aria-label="Mois suivant"]');
     expectMonth('2026-11').flush(response('2026-11', []));
     fixture.detectChanges();
-    expect(banner(el)).toContain('Aucun événement public en novembre 2026.');
+    expect(banner(el)).toContain('Aucun évènement public en novembre 2026.');
     expect(el.querySelector('.calendar__banner')?.getAttribute('role')).toBe(
       'status',
     );
     expect(el.querySelector('app-day-list h3')?.textContent).toBe(
       'Dimanche 1er novembre',
     );
-    expect(el.textContent).toContain('Aucun événement ce jour');
+    expect(el.textContent).toContain('Aucun évènement ce jour');
   });
 
   it('erreur 500 → message figé sans code, grille vide ; « Mois suivant » relance un appel et affiche sa réponse', () => {
@@ -413,7 +413,7 @@ describe('CalendarPage', () => {
     await settle(fixture);
     expect(selectedText(el)).toBe('Softball');
     expect(banner(el)).toContain(
-      'Aucun événement pour Softball en octobre 2026.',
+      'Aucun évènement pour Softball en octobre 2026.',
     );
     expect(el.querySelectorAll('.cell-event').length).toBe(0);
 
@@ -508,7 +508,7 @@ describe('CalendarPage', () => {
     const { fixture, el } = setup('12U');
     expectMonth('2026-10').flush(response('2026-10', []));
     await settle(fixture);
-    expect(banner(el)).toContain('Aucun événement public en octobre 2026.');
+    expect(banner(el)).toContain('Aucun évènement public en octobre 2026.');
     expect(el.querySelector('.calendar__banner button')).toBeNull();
     expect(teamSelect(el).disabled).toBe(false);
   });
