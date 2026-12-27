@@ -92,7 +92,7 @@ partenaires : DF-019.
     événement montre l'horaire, le titre, le type (Match / Entraînement),
     l'équipe si elle n'est pas déjà dans le titre, et le lieu. La période
     (ex. « 31 octobre – 6 novembre ») s'affiche en en-tête. Trois états : squelettes
-    au chargement, « Aucun entraînement ni match public n'est prévu dans les
+    au chargement, « Aucun événement public n'est prévu dans les
     7 prochains jours. » si la liste est vide, « L'agenda est indisponible pour
     le moment. » en cas d'erreur. Les dates sont formatées à partir de la date
     du club, jamais du fuseau de l'appareil. Un lien « Voir le calendrier »

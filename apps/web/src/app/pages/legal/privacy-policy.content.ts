@@ -2,7 +2,7 @@ import { LegalDocument } from './legal-content';
 
 export const PRIVACY_POLICY: LegalDocument = {
   heading: 'Politique de confidentialité',
-  updatedOn: '11 décembre 2026',
+  updatedOn: '27 décembre 2026',
   sections: [
     {
       id: 'responsable',
