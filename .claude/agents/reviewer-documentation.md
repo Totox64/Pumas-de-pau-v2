@@ -31,6 +31,10 @@ intention du changement, et si le `doc-writer` vient de passer). Commence par
 - **Cohérence avec `docs/decisions/`** : pas de doc en contradiction avec une
   décision actée ; une décision qui vient d'être modifiée l'a été **en place**
   (pas de section « amendement », pas de journal d'historique).
+- **État courant** : une doc qui signale ce qui a disparu (« il n'y a plus »,
+  « supprimé », « anciennement ») est un finding ; la ligne se retire. Ne sont
+  pas visés : un comportement du produit (« un compte supprimé… ») et la rubrique
+  « Écarté » d'une décision.
 
 ## Règles
 - Tu **ne modifies jamais** le code ni la doc : tu signales.

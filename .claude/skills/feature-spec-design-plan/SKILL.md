@@ -63,8 +63,9 @@ qui priment sur elle :
 5. Si la feature crée ou modifie un écran, la spec décrit les **zones, leur
    contenu et leur comportement** (états vide, chargement, erreur, rôles),
    jamais l'apparence : la maquette tranche la forme. Elle fixe chaque texte
-   UI mot pour mot, états compris. Textes factuels, aucun slogan ; disciplines
-   du club : baseball et softball seulement.
+   UI mot pour mot, états compris. Textes factuels, ni slogan ni phrase d'aide,
+   disciplines du club : DF-027. Une phrase d'aide que la spec exige y est
+   désignée comme telle.
 6. La spec nomme les décisions à créer ou à éditer en place ;
    `docs/decisions/` n'est édité qu'à l'implémentation, par une tâche du plan
    placée avant le code concerné.
@@ -111,17 +112,29 @@ vitrine, « Pages <Feature> » pour l'espace club). Si la feature modifie un
 écran déjà maquetté, éditer sa page existante au lieu d'en créer une. La page
 couvre chaque zone et chaque état de la spec, en mobile et en bureau ; ses
 textes sont ceux de la spec ; rien de ce qui est dans la charte n'est
-réinventé. Une question de forme que ni la charte ni les pages voisines ne
-tranchent se pose au sélecteur, ou devient un réglage de la page.
+réinventé. Elle part sans autre phrase d'aide que celles que la spec exige
+(DF-027) : une explication va dans les notes de la maquette, pas dans l'écran.
+Toute icône est une icône Material, jamais un caractère (DT-030). Une
+question de forme que ni la charte ni les pages voisines ne tranchent se pose au
+sélecteur, ou devient un réglage de la page.
 
 **Publier** en un appel : fichiers copiés sous un dossier racine du
 scratchpad, `url`, `root`, `file_path` = `<root>/project/compat.json`
 (inchangé), `files` = les seuls fichiers créés ou modifiés, tous sous
 `project/`. Aucune vérification à l'écran, aucun screenshot.
 
+**Sans accès au canvas** : écrire la page à partir de la charte versionnée, au
+chemin « Maquette » du tableau des livrables, et la donner à l'arrêt 2 et à la
+fin comme **restant à publier** dans le canvas (règle :
+[« Design et maquettes »](../../../docs/team/process.md#design-et-maquettes)).
+Ce fichier fait foi pour les révisions et pour le plan : l'étape 1 de l'import
+attend la publication, pour ne pas l'écraser avec une page plus ancienne du
+canvas ; les étapes 2 et 3 s'appliquent à lui.
+
 **Arrêt 2.** Donner le lien du canvas, le nom de la page et ses réglages, puis
 demander la validation. Avant chaque révision, **relire la page depuis le
-canvas** : le stakeholder l'édite aussi.
+canvas** : le stakeholder l'édite aussi. Sans accès au canvas, donner à la place
+du lien le chemin du fichier local, et réviser ce fichier.
 
 **Importer**, une fois la maquette validée :
 
@@ -149,9 +162,11 @@ validée et de la copie locale de la maquette, avec ces règles du projet :
   « Maquette : aucune (pas d'écran) ».
 - Les « Global Constraints » reprennent les règles de `CLAUDE.md` et les
   décisions qui s'appliquent : code en anglais (DT-040), TDD, styles par
-  tokens (DT-031), `<mat-icon>` pour toute icône (DT-030), décisions à créer
-  ou éditer en place, textes UI figés. Elles disent que la branche et le
-  worktree sont créés à l'exécution, à partir de `main`.
+  tokens (DT-031), `<mat-icon>` pour toute icône (DT-030), ni phrase d'aide ni
+  slogan (DF-027), décisions à créer ou éditer en place, textes UI figés. Elles
+  disent qu'une tâche qui modifie un gabarit (au sens de DF-027) en retire les
+  phrases d'aide, hors exceptions, et les caractères employés comme icônes, et
+  que la branche et le worktree sont créés à l'exécution, à partir de `main`.
 - La fin de développement n'est **pas** une `### Task` (ni brief, ni revue
   de tâche). Le plan la décrit dans une section
   `## Fin de développement (session principale)` de son **en-tête**, après
@@ -172,4 +187,7 @@ validée et de la copie locale de la maquette, avec ces règles du projet :
 - Un plan long dans une seule PR est acceptable.
 
 **Fin.** Donner les chemins des livrables et le lien de la page du canvas,
-puis s'arrêter : ne proposer ni mode d'exécution, ni worktree, ni commit.
+puis s'arrêter : ne proposer ni mode d'exécution, ni worktree, ni commit. Si la
+maquette n'est pas publiée, dire à la place du lien ce qui reste à faire au
+stakeholder ou à une session qui a accès au canvas : publier la page, puis
+l'importer (étape 1 de l'import).
