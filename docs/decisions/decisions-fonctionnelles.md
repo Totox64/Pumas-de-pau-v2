@@ -488,8 +488,6 @@ pas l'historique du raisonnement.
   notification, saisie ou calcul par le club, export, bouton « Actualiser » ; un joueur du site sans
   compte n'est jamais montré à un membre ; politique de confidentialité mise à jour.
 
----
-
 ### [DF-026] Orthographe « évènement » dans l'espace club
 - 2026-12-27 · actée · liens : DF-013 · arbitrage humain
 - **Décision** : l'espace club et les messages de l'API écrivent « évènement ».
