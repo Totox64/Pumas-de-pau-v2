@@ -9,6 +9,8 @@ et `officiel-admin` consultent les matchs et gèrent les officiels. Un match
 est découpé en **volets** validés par leur rôle propriétaire : le volet
 officiels, validé par l'`officiel-admin`, garde le match « à valider » tant
 qu'il ne l'a pas validé. Le détail est dans [`officiels.md`](officiels.md).
+Un troisième type, **« Autre »**, n'est ni un match ni un entraînement : il réunit
+plusieurs équipes et/ou des rôles, sans officiels (voir « Évènements « Autre » »).
 Un `joueur`, ou le parent d'un enfant joueur, y lit **en lecture seule** les
 évènements de ses équipes et répond à ses **convocations** (voir
 [`presences.md`](presences.md)) ; la fenêtre de consultation est découpée en
@@ -67,8 +69,8 @@ point d'accroche des champs propres aux matchs :
 | Champ | Type | Règle |
 |-------|------|-------|
 | `id` | `string` | UUID v4. |
-| `teamId` | `string` | Équipe rattachée (`teams.id`). |
-| `type` | `'match' \| 'entrainement'` | Discriminant de l'union (`MatchEventDto` / `TrainingEventDto`). |
+| `teamId` | `string` | Équipe rattachée (`teams.id`) ; absent d'un « Autre », qui porte `teams` et `roles`. |
+| `type` | `'match' \| 'entrainement' \| 'autre'` | Discriminant de l'union (`MatchEventDto` / `TrainingEventDto` / `OtherEventDto`). |
 | `title` | `string \| null` | Titre libre (≤ 200 caractères, `EVENT_TEXT_MAX`) ; à défaut, libellé dérivé (`eventLabel` : « Match <équipe> » / « Entraînement <équipe> »). |
 | `startsAt` | `string` | `YYYY-MM-DDTHH:mm`, **heure locale du club, sans fuseau** (Europe/Paris implicite). |
 | `endsAt` | `string` | Idem, strictement après `startsAt`. |
@@ -105,6 +107,34 @@ rejettent les dates calendaires impossibles ;
 temporelles (`END_NOT_AFTER_START`, `MEETING_AFTER_START`), réutilisée à
 l'identique côté API (validation serveur) et côté front (validateurs de
 formulaire).
+
+## Évènements « Autre »
+
+Rendez-vous du club (assemblée, photo, réunion, formation) partagé : **un seul
+évènement**, une seule liste de présences, une modification et une suppression
+valables pour tous.
+
+- **Participants** : au moins une équipe **ou** un rôle (`coach`, `officiel`,
+  `officiel-admin`, `bureau-admin`). `eventTeamIds(event)` donne les équipes
+  quel que soit le type. Titre obligatoire ; ni officiels ni série.
+- **Qui crée et modifie** : le bureau, tous les « Autre » ; un coach seulement si
+  l'évènement n'invite aucun rôle, a au moins une équipe et qu'il les coache
+  toutes. Seul le bureau choisit des rôles.
+- **Qui voit** : joueurs et coachs des équipes, parents des joueurs, comptes
+  portant un rôle invité, bureau.
+- **Présences** : voir [`presences.md`](presences.md). Exclus des taux.
+- **Changement de type** : vers match ou entraînement seulement avec exactement
+  une équipe et aucun rôle ; match ou entraînement vers « Autre » : titre
+  obligatoire, officiels effacés, séance sortie de sa série, match verrouillé
+  refusé.
+- **Stockage** (migration `0027`) : `events.team_id` vide (`CHECK` :
+  `(type = 'autre') = (team_id IS NULL)`), tables `event_teams` (mode
+  d'invitation par équipe) et `event_roles`, colonne `event_invitees.as_player`.
+- **Écrans** : champ « Équipes et rôles » (« Tous » coche tout) dans le dialogue ;
+  badge « Autre » toujours affiché, « N équipes » et noms en liste et mois ;
+  filtre Type « Autre » ; lignes « Équipes » et « Rôles » en consultation.
+  `GET /events/teams` ajoute `invitedByRole` pour un compte sans équipe invité
+  par son rôle, afin que l'écran charge ses évènements.
 
 ## Contrat d'API
 Défini dans `libs/shared-contracts/src/lib/events.ts`, implémenté dans
