@@ -2,13 +2,17 @@ import type {
   AttendanceAnswerDto,
   AttendanceInviteeDto,
   AttendancePersonDto,
+  AttendancePlayerDto,
   AttendanceStatus,
   EventAttendanceDto,
   EventAttendanceSummaryDto,
   EventDto,
+  EventInvitationDto,
+  InvitableRole,
+  OtherEventDto,
 } from '@pumas/shared-contracts';
 import {
-  coachedTeamEvent,
+  attendanceManager,
   isTeamCoach,
   type CallerAccess,
 } from '../evenements/scope';
@@ -41,6 +45,32 @@ export function buildTeamPlayers(
     firstName: p.firstName,
     lastName: p.lastName,
   }));
+}
+
+/** The accounts behind the list of an « Autre » event. */
+export interface OtherMembers {
+  /** Players of its teams, with every team of the event each one plays in. */
+  readonly players: readonly AttendancePlayerDto[];
+  /** Invited roles held by each account. */
+  readonly roles: ReadonlyMap<string, readonly InvitableRole[]>;
+}
+
+const NO_MEMBERS: OtherMembers = { players: [], roles: new Map() };
+
+/**
+ * The players of several teams for the board, or for the coach of **every** one
+ * of them (`null` for anyone else, and for no team at all).
+ */
+export function buildOtherTeamPlayers(
+  access: CallerAccess,
+  teamIds: readonly string[],
+  players: readonly AttendancePlayerDto[],
+): readonly AttendancePlayerDto[] | null {
+  if (teamIds.length === 0) return null;
+  const allowed =
+    access.teamScope === 'all' ||
+    teamIds.every((id) => isTeamCoach(access, id));
+  return allowed ? players : null;
 }
 
 /** The caller (when a player) and each of their player children, invited or not. */
@@ -83,14 +113,14 @@ export function attendanceSubjects(
   return subjects;
 }
 
-/** Coach of the team always; an invited subject from the launch on, or from the start when never launched. */
+/** Whoever manages attendance always; an invited subject from the launch on, or from the start when never launched. */
 export function seesAttendance(
   access: CallerAccess,
   event: EventDto,
   subjects: readonly AttendanceSubject[],
   nowLocal: string,
 ): boolean {
-  if (coachedTeamEvent(access, event)) return true;
+  if (attendanceManager(access, event) !== null) return true;
   const open =
     event.invitation.launchedAt !== null || event.startsAt <= nowLocal;
   return open && subjects.some((s) => s.invited);
@@ -165,20 +195,71 @@ export function buildAttendanceSummary(
 
 const byName = new Intl.Collator('fr');
 
-/** Invitees sorted by first then last name (`fr`); `setByCoach` and `coach` for team coaches only. */
+const byFirstName = (a: AttendancePersonDto, b: AttendancePersonDto) =>
+  byName.compare(a.firstName, b.firstName) ||
+  byName.compare(a.lastName, b.lastName);
+
+/** `selection` as soon as one of the teams `managed` is. */
+function managedInvitation(
+  event: OtherEventDto,
+  managed: ReadonlySet<string>,
+): EventInvitationDto {
+  const selection = event.teams.some(
+    (team) => managed.has(team.id) && team.inviteesMode === 'selection',
+  );
+  return { ...event.invitation, mode: selection ? 'selection' : 'team' };
+}
+
+/** The player with their teams among `managed` only; `null` when in none. */
+function withinTeams(
+  player: AttendancePlayerDto,
+  managed: ReadonlySet<string>,
+): AttendancePlayerDto | null {
+  const teamIds = (player.teamIds ?? []).filter((id) => managed.has(id));
+  return teamIds.length > 0 ? { ...player, teamIds } : null;
+}
+
+/**
+ * Invitees sorted by first then last name (`fr`); `setByCoach` and `coach` for
+ * whoever manages attendance only (`attendanceManager`). The coach of some
+ * teams of an « Autre » event gets their players alone: no other name, no role.
+ * `answers` is read on the whole list, before that filter.
+ */
 export function buildAttendance(
   access: CallerAccess,
   event: EventDto,
   invitees: readonly InviteeRecord[],
   teamPlayers: readonly AttendancePersonDto[],
   nowLocal: string,
+  members: OtherMembers = NO_MEMBERS,
 ): EventAttendanceDto {
-  const coach = coachedTeamEvent(access, event) !== null;
-  const sorted = [...invitees].sort(
-    (a, b) =>
-      byName.compare(a.firstName, b.firstName) ||
-      byName.compare(a.lastName, b.lastName),
-  );
+  const manager = attendanceManager(access, event);
+  const partial = manager === 'all' ? null : manager;
+  const players: readonly AttendancePlayerDto[] =
+    event.type !== 'autre'
+      ? teamPlayers
+      : [...members.players]
+          .sort(byFirstName)
+          .flatMap((p) => (partial ? (withinTeams(p, partial) ?? []) : [p]));
+  const playerById = new Map(players.map((p) => [p.userId, p]));
+  // Invited as a player of a managed team, when the management is partial.
+  const served = partial
+    ? invitees.filter((i) => i.asPlayer && playerById.has(i.userId))
+    : invitees;
+  const invitee = (i: InviteeRecord): AttendanceInviteeDto => {
+    const teamIds = i.asPlayer ? playerById.get(i.userId)?.teamIds : undefined;
+    const roles = partial ? undefined : members.roles.get(i.userId);
+    return {
+      userId: i.userId,
+      firstName: i.firstName,
+      lastName: i.lastName,
+      status: i.status,
+      ...(manager ? { setByCoach: i.setByCoach } : {}),
+      ...(teamIds ? { teamIds } : {}),
+      ...(roles ? { roles } : {}),
+    };
+  };
+
   const rows: StatusRows = new Map(invitees.map((i) => [i.userId, i.status]));
   const subjects = attendanceSubjects(access, event, rows);
   const answers: AttendanceAnswerDto[] = [];
@@ -195,15 +276,17 @@ export function buildAttendance(
     });
   }
   return {
-    invitation: event.invitation,
-    invitees: sorted.map((i): AttendanceInviteeDto => ({
-      userId: i.userId,
-      firstName: i.firstName,
-      lastName: i.lastName,
-      status: i.status,
-      ...(coach ? { setByCoach: i.setByCoach } : {}),
-    })),
+    invitation:
+      event.type === 'autre' && partial
+        ? managedInvitation(event, partial)
+        : event.invitation,
+    invitees: [...served].sort(byFirstName).map(invitee),
     answers,
-    coach: coach ? { teamPlayers } : null,
+    coach: manager
+      ? {
+          teamPlayers: players,
+          ...(partial ? { managedTeamIds: [...partial] } : {}),
+        }
+      : null,
   };
 }

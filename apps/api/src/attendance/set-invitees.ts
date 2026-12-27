@@ -1,7 +1,12 @@
-import type { InviteesRequest, TeamEventDto } from '@pumas/shared-contracts';
+import type {
+  InviteesRequest,
+  OtherEventDto,
+  TeamEventDto,
+} from '@pumas/shared-contracts';
 import type { Bindings } from '../bindings';
-import { AttendanceRepository } from './attendance-repository';
+import { AttendanceRepository, dueEventOf } from './attendance-repository';
 import {
+  eventRefs,
   sendAttendanceNotifications,
   type AttendanceDelivery,
   type EventRef,
@@ -62,5 +67,69 @@ export async function setInvitees(
     { notice: 'withdrawn', event: ref, inviteeIds: left },
   ];
   await sendAttendanceNotifications(env, deliveries, { actorId });
+  return 'ok';
+}
+
+/**
+ * Same on an « Autre » event, for the players of the teams the caller manages
+ * (`'all'`: every team of the event). Guests invited by role are never touched:
+ * unselecting a player who is one keeps their answer. `'invalid'`: an id is not
+ * a player of a managed team (on a frozen list, `'all'` also allows the former
+ * players it still holds), or `team` once started.
+ */
+export async function setOtherInvitees(
+  env: Bindings,
+  event: OtherEventDto,
+  managed: 'all' | ReadonlySet<string>,
+  request: InviteesRequest,
+  actorId: string,
+  nowLocal: string,
+): Promise<'ok' | 'invalid'> {
+  const repository = new AttendanceRepository(env.DB);
+  const started = event.startsAt <= nowLocal;
+  const frozen = event.invitation.frozenAt !== null || started;
+  if (frozen && request.mode === 'team') return 'invalid';
+  if (event.invitation.frozenAt === null && started) {
+    await freezeEvents(env.DB, [event.id], nowLocal);
+  }
+  const teamIds = event.teams
+    .map((team) => team.id)
+    .filter((id) => managed === 'all' || managed.has(id));
+  const list = async () =>
+    (await repository.listInvitees([event.id])).get(event.id) ?? [];
+  const [invitees, players] = await Promise.all([
+    list(),
+    repository.playersOfTeams(teamIds),
+  ]);
+  const history =
+    frozen && managed === 'all'
+      ? invitees.filter((i) => i.asPlayer).map((i) => i.userId)
+      : [];
+  const scope = [...new Set([...players.map((p) => p.userId), ...history])];
+  if (request.inviteeIds.some((id) => !scope.includes(id))) return 'invalid';
+
+  const selected = request.mode === 'team' ? scope : request.inviteeIds;
+  await repository.replaceOtherPlayers(event.id, {
+    mode: request.mode,
+    teamIds,
+    selected,
+    dropped: scope.filter((id) => !selected.includes(id)),
+    frozen,
+  });
+
+  if (event.invitation.launchedAt === null || started) return 'ok';
+  const { entered, left } = inviteesDiff(
+    invitees.map((i) => i.userId),
+    (await list()).map((i) => i.userId),
+  );
+  const [ref] = await eventRefs(env.DB, [dueEventOf(event)]);
+  await sendAttendanceNotifications(
+    env,
+    [
+      { notice: 'invitation', event: ref, inviteeIds: entered },
+      { notice: 'withdrawn', event: ref, inviteeIds: left },
+    ],
+    { actorId },
+  );
   return 'ok';
 }

@@ -3,6 +3,7 @@ import {
   AUTH_ERROR_CODES,
   EVENT_ERROR_CODES,
   clubNow,
+  eventTeamIds,
   parseAttendanceAnswer,
   parseCoachStatus,
   parseInviteesRequest,
@@ -21,9 +22,11 @@ import {
   attendanceSubjects,
   buildAttendance,
   buildAttendanceSummary,
+  buildOtherTeamPlayers,
   buildTeamPlayers,
   seesAttendance,
   type AnswerRefusal,
+  type OtherMembers,
 } from '../attendance/attendance-access';
 import { AttendanceRepository } from '../attendance/attendance-repository';
 import { eventRefs } from '../attendance/attendance-notifications';
@@ -34,11 +37,11 @@ import {
   notifyWithdrawalOfEvent,
   type VisibleEvent,
 } from '../attendance/invitee-answer';
-import { setInvitees } from '../attendance/set-invitees';
+import { setInvitees, setOtherInvitees } from '../attendance/set-invitees';
 import { isEditable } from '../evenements/access';
 import { EventRepository } from '../evenements/events';
 import {
-  coachedTeamEvent,
+  attendanceManager,
   resolveAccess,
   type CallerAccess,
 } from '../evenements/scope';
@@ -104,6 +107,26 @@ async function loadVisible(
   return { access, ...visible };
 }
 
+const notCoach = (c: Context<AppEnv>): Response =>
+  forbidden(c, 'Réservé aux coachs de l’équipe.');
+
+const notManaged = (c: Context<AppEnv>): Response =>
+  forbidden(c, 'Vous ne gérez pas ce participant.');
+
+/** Players and invited roles of an « Autre » event. */
+async function otherMembers(
+  db: D1Database,
+  event: EventDto,
+): Promise<OtherMembers | undefined> {
+  if (event.type !== 'autre') return undefined;
+  const repository = new AttendanceRepository(db);
+  const [players, roles] = await Promise.all([
+    repository.playersOfTeams(eventTeamIds(event)),
+    repository.invitedRolesHeld(event.id),
+  ]);
+  return { players, roles };
+}
+
 /** Reads the attendance back after a write (or for the GET). */
 async function respond(
   c: Context<AppEnv>,
@@ -112,15 +135,22 @@ async function respond(
   nowLocal: string,
 ): Promise<Response> {
   const { invitees, rows } = await loadInvitees(c.env.DB, event.id);
-  const coached = coachedTeamEvent(access, event);
-  const teamPlayers: AttendancePersonDto[] = coached
-    ? await new AttendanceRepository(c.env.DB).teamPlayers(coached.teamId)
-    : [];
+  const teamPlayers: AttendancePersonDto[] =
+    event.type !== 'autre' && attendanceManager(access, event)
+      ? await new AttendanceRepository(c.env.DB).teamPlayers(event.teamId)
+      : [];
   const hasStatuses =
     event.invitation.launchedAt !== null &&
     invitees.some((i) => i.status !== null);
   return c.json<AttendanceResponse>({
-    attendance: buildAttendance(access, event, invitees, teamPlayers, nowLocal),
+    attendance: buildAttendance(
+      access,
+      event,
+      invitees,
+      teamPlayers,
+      nowLocal,
+      await otherMembers(c.env.DB, event),
+    ),
     summary: buildAttendanceSummary(
       access,
       event,
@@ -133,6 +163,22 @@ async function respond(
 }
 
 export const attendanceRoute = new Hono<AppEnv>()
+  .get('/events/autre/joueurs', requireAuth, async (c) => {
+    const teamIds = [...new Set(c.req.queries('teamId') ?? [])];
+    const access = await resolveAccess(
+      c.env.DB,
+      c.get('session'),
+      EffectiveDiplomas.lazy(c.env.DB),
+    );
+    const players = buildOtherTeamPlayers(
+      access,
+      teamIds,
+      await new AttendanceRepository(c.env.DB).playersOfTeams(teamIds),
+    );
+    if (players === null)
+      return error(c, 404, EVENT_ERROR_CODES.NOT_FOUND, 'Équipe introuvable.');
+    return c.json({ players });
+  })
   .get('/events/teams/:id/joueurs', requireAuth, async (c) => {
     const teamId = c.req.param('id');
     const access = await resolveAccess(
@@ -189,8 +235,15 @@ export const attendanceRoute = new Hono<AppEnv>()
     const loaded = await loadVisible(c);
     if (loaded instanceof Response) return loaded;
     const { event, access } = loaded;
-    const coached = coachedTeamEvent(access, event);
-    if (!coached) return forbidden(c, 'Réservé aux coachs de l’équipe.');
+    const manager = attendanceManager(access, event);
+    if (manager === null) return notCoach(c);
+    if (event.type === 'autre' && event.teams.length === 0)
+      return error(
+        c,
+        400,
+        EVENT_ERROR_CODES.VALIDATION_ERROR,
+        'Sans équipe, les invités se choisissent par rôle.',
+      );
     const input = parseInviteesRequest(await readJson(c));
     if (!input)
       return error(
@@ -200,15 +253,24 @@ export const attendanceRoute = new Hono<AppEnv>()
         'Invités invalides.',
       );
     const nowLocal = clubNow();
-    const [ref] = await eventRefs(c.env.DB, [coached]);
-    const outcome = await setInvitees(
-      c.env,
-      coached,
-      ref.teamName,
-      input,
-      access.userId,
-      nowLocal,
-    );
+    const outcome =
+      event.type === 'autre'
+        ? await setOtherInvitees(
+            c.env,
+            event,
+            manager,
+            input,
+            access.userId,
+            nowLocal,
+          )
+        : await setInvitees(
+            c.env,
+            event,
+            (await eventRefs(c.env.DB, [event]))[0].teamName,
+            input,
+            access.userId,
+            nowLocal,
+          );
     if (outcome === 'invalid')
       return error(
         c,
@@ -225,8 +287,8 @@ export const attendanceRoute = new Hono<AppEnv>()
     const loaded = await loadVisible(c);
     if (loaded instanceof Response) return loaded;
     const { event, access, invitees, rows } = loaded;
-    if (!coachedTeamEvent(access, event))
-      return forbidden(c, 'Réservé aux coachs de l’équipe.');
+    const manager = attendanceManager(access, event);
+    if (manager === null) return notCoach(c);
     const input = parseCoachStatus(await readJson(c));
     if (!input)
       return error(
@@ -236,7 +298,16 @@ export const attendanceRoute = new Hono<AppEnv>()
         'État invalide.',
       );
     const targetId = c.req.param('userId');
-    if (!invitees.some((i) => i.userId === targetId)) return notInvited(c);
+    const target = invitees.find((i) => i.userId === targetId);
+    if (manager !== 'all') {
+      // Invited or not, outside the caller's teams: the same refusal.
+      const players = await new AttendanceRepository(c.env.DB).playersOfTeams([
+        ...manager,
+      ]);
+      if (!target?.asPlayer || !players.some((p) => p.userId === targetId))
+        return notManaged(c);
+    }
+    if (!target) return notInvited(c);
     const nowLocal = clubNow();
     // A coach who is also a guest answers on his own line as a guest while
     // the event is open to answers: no coach mark, withdrawal notified.

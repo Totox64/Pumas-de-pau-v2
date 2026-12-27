@@ -39,7 +39,6 @@ import type {
   SeriesOccurrence,
   TeamDto,
   TeamEventDto,
-  TeamEventInput,
   TrainingEventInput,
 } from '@pumas/shared-contracts';
 import type { AppEnv, Bindings } from '../bindings';

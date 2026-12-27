@@ -1,11 +1,17 @@
+import { INVITABLE_ROLES } from '@pumas/shared-contracts';
 import type {
   AttendancePersonDto,
+  AttendancePlayerDto,
   AttendanceStatus,
   EventDto,
   EventType,
+  InvitableRole,
   InviteesMode,
 } from '@pumas/shared-contracts';
-import { guestsCte } from '../evenements/event-guests-sql';
+import {
+  UNFROZEN_OTHER_EVENTS,
+  guestsCte,
+} from '../evenements/event-guests-sql';
 import { TeamRosterRepository } from '../referentiel/team-roster';
 import type { InviteeRecord } from './invitees';
 
@@ -180,6 +186,62 @@ JOIN events e ON e.id = g.event_id
 WHERE g.user_id = ?1
 ORDER BY e.starts_at, e.id LIMIT ?3`;
 
+const PLAYERS_OF_TEAMS = `
+SELECT upt.team_id, u.id, u.first_name, u.last_name
+FROM user_played_teams upt
+JOIN user_roles r ON r.user_id = upt.user_id AND r.role = 'joueur'
+JOIN users u ON u.id = upt.user_id
+WHERE upt.team_id IN (SELECT value FROM json_each(?))
+ORDER BY u.first_name, u.last_name, u.id`;
+
+const INVITED_ROLES_HELD = `
+SELECT ur.user_id, ur.role FROM event_roles er
+JOIN user_roles ur ON ur.role = er.role
+WHERE er.event_id = ?`;
+
+// Writes of the players of an « Autre » event (`?1` event, `?2` account ids).
+const SET_TEAM_MODES =
+  'UPDATE event_teams SET invitees_mode = ?3 WHERE event_id = ?1 AND team_id IN (SELECT value FROM json_each(?2))';
+const SELECT_PLAYERS = `
+INSERT INTO event_invitees (event_id, user_id, as_player)
+SELECT ?1, value, 1 FROM json_each(?2) WHERE true
+ON CONFLICT (event_id, user_id) DO UPDATE SET as_player = 1`;
+const UNSELECT_PLAYERS = `
+UPDATE event_invitees SET as_player = 0
+WHERE event_id = ?1 AND user_id IN (SELECT value FROM json_each(?2))`;
+/** Back to `team` mode: the mark stays only where another selection team reads it. */
+const UNMARK_TEAM_PLAYERS = `${UNSELECT_PLAYERS}
+  AND NOT EXISTS (
+    SELECT 1 FROM event_teams et
+    JOIN user_played_teams upt ON upt.team_id = et.team_id
+    WHERE et.event_id = ?1 AND et.invitees_mode = 'selection'
+      AND upt.user_id = event_invitees.user_id)`;
+/** Frozen list: an unselected player leaves it, unless an invited role keeps them. */
+const DELETE_UNSELECTED_FROZEN = `
+DELETE FROM event_invitees
+WHERE event_id = ?1 AND user_id IN (SELECT value FROM json_each(?2))
+  AND NOT EXISTS (
+    SELECT 1 FROM event_roles er
+    JOIN user_roles ur ON ur.role = er.role
+    WHERE er.event_id = ?1 AND ur.user_id = event_invitees.user_id)`;
+/** Unfrozen list: the rows of accounts that are not guests any more go. */
+const DELETE_UNINVITED = `
+WITH ${guestsCte(UNFROZEN_OTHER_EVENTS)}
+DELETE FROM event_invitees
+WHERE event_id IN (SELECT id FROM live_other)
+  AND NOT EXISTS (
+    SELECT 1 FROM guests g
+    WHERE g.event_id = event_invitees.event_id AND g.user_id = event_invitees.user_id)`;
+
+/** What a choice of guests changes on the players of the managed teams. */
+export interface OtherPlayersWrite {
+  readonly mode: InviteesMode;
+  readonly teamIds: readonly string[];
+  readonly selected: readonly string[];
+  readonly dropped: readonly string[];
+  readonly frozen: boolean;
+}
+
 const LAUNCHED_UPCOMING = `
 SELECT id, team_id, type, starts_at FROM events
 WHERE team_id IN (SELECT value FROM json_each(?))
@@ -231,6 +293,82 @@ export class AttendanceRepository {
       firstName: a.firstName,
       lastName: a.lastName,
     }));
+  }
+
+  /** The players of the teams, once each, with those of the teams they play in. */
+  async playersOfTeams(
+    teamIds: readonly string[],
+  ): Promise<AttendancePlayerDto[]> {
+    if (teamIds.length === 0) return [];
+    const { results } = await this.db
+      .prepare(PLAYERS_OF_TEAMS)
+      .bind(JSON.stringify(teamIds))
+      .all<{
+        team_id: string;
+        id: string;
+        first_name: string;
+        last_name: string;
+      }>();
+    const byId = new Map<string, AttendancePlayerDto & { teamIds: string[] }>();
+    for (const row of results) {
+      const player = byId.get(row.id) ?? {
+        userId: row.id,
+        firstName: row.first_name,
+        lastName: row.last_name,
+        teamIds: [],
+      };
+      player.teamIds.push(row.team_id);
+      byId.set(row.id, player);
+    }
+    // In the order of `teamIds`, whatever the order of the rows.
+    return [...byId.values()].map((player) => ({
+      ...player,
+      teamIds: teamIds.filter((id) => player.teamIds.includes(id)),
+    }));
+  }
+
+  /** The invited roles each account holds on an event, in the contract order. */
+  async invitedRolesHeld(
+    eventId: string,
+  ): Promise<Map<string, InvitableRole[]>> {
+    const { results } = await this.db
+      .prepare(INVITED_ROLES_HELD)
+      .bind(eventId)
+      .all<{ user_id: string; role: string }>();
+    const held = new Map<string, InvitableRole[]>();
+    for (const role of INVITABLE_ROLES)
+      for (const row of results)
+        if (row.role === role)
+          held.set(row.user_id, [...(held.get(row.user_id) ?? []), role]);
+    return held;
+  }
+
+  /** One batch: the modes of the managed teams (kept when frozen), then their players. */
+  async replaceOtherPlayers(
+    eventId: string,
+    { mode, teamIds, selected, dropped, frozen }: OtherPlayersWrite,
+  ): Promise<void> {
+    const on = (sql: string, ids: readonly string[]) =>
+      this.db.prepare(sql).bind(eventId, JSON.stringify(ids));
+    const statements: D1PreparedStatement[] = [];
+    if (!frozen)
+      statements.push(
+        this.db
+          .prepare(SET_TEAM_MODES)
+          .bind(eventId, JSON.stringify(teamIds), mode),
+      );
+    if (mode === 'selection' || frozen)
+      statements.push(
+        on(SELECT_PLAYERS, selected),
+        on(UNSELECT_PLAYERS, dropped),
+      );
+    else statements.push(on(UNMARK_TEAM_PLAYERS, selected));
+    statements.push(
+      frozen
+        ? on(DELETE_UNSELECTED_FROZEN, dropped)
+        : this.db.prepare(DELETE_UNINVITED).bind(JSON.stringify([eventId])),
+    );
+    await this.db.batch(statements);
   }
 
   /**

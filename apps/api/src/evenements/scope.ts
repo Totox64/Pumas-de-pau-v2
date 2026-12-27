@@ -8,7 +8,6 @@ import type {
   HeldLevels,
   InvitableRole,
   OtherEventDto,
-  TeamEventDto,
 } from '@pumas/shared-contracts';
 import type { SessionData } from '../auth/session';
 import { UserRepository } from '../auth/users';
@@ -179,16 +178,6 @@ export function isTeamCoach(access: CallerAccess, teamId: string): boolean {
   return access.coachedTeamIds.has(teamId);
 }
 
-/** The event when it has a team the caller coaches; `null` otherwise. */
-export function coachedTeamEvent(
-  access: CallerAccess,
-  event: EventDto,
-): TeamEventDto | null {
-  return event.type !== 'autre' && isTeamCoach(access, event.teamId)
-    ? event
-    : null;
-}
-
 /** The caller holds this role (read from the scopes it gives). */
 export function holdsRole(access: CallerAccess, role: InvitableRole): boolean {
   switch (role) {
@@ -219,6 +208,25 @@ export function managesWholeOtherEvent(
     event.teams.length > 0 &&
     event.teams.every((team) => teamScope.has(team.id))
   );
+}
+
+/**
+ * Whose attendance the caller reads and writes: `'all'` the guests, the players
+ * of the teams of the set only, or `null` (no management). On a match or a
+ * training, the coach of the team alone (the bureau is not one); on an « Autre »
+ * event, whoever edits it manages all, a coach of some of its teams theirs.
+ */
+export function attendanceManager(
+  access: CallerAccess,
+  event: EventDto,
+): 'all' | ReadonlySet<string> | null {
+  if (event.type !== 'autre')
+    return isTeamCoach(access, event.teamId) ? 'all' : null;
+  if (managesWholeOtherEvent(access, event)) return 'all';
+  const coached = event.teams
+    .map((team) => team.id)
+    .filter((id) => isTeamCoach(access, id));
+  return coached.length > 0 ? new Set(coached) : null;
 }
 
 /** Teams whose events the caller may read as a player or as a parent of a player. */
