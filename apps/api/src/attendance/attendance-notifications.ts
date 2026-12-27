@@ -510,3 +510,60 @@ export async function notifyWithdrawal(
     console.error('push-desistement: envoi en échec', errorKind(cause));
   }
 }
+
+/** Coaches of the teams of an event a player plays in, the actor excepted. */
+const COACHES_OF_PLAYER_IN_EVENT = `
+SELECT ut.team_id, ut.user_id AS id FROM event_teams et
+JOIN user_played_teams upt ON upt.team_id = et.team_id AND upt.user_id = ?2
+JOIN user_teams ut ON ut.team_id = et.team_id
+JOIN user_roles r ON r.user_id = ut.user_id AND r.role = 'coach'
+WHERE et.event_id = ?1 AND ut.user_id <> ?3`;
+
+const BOARD_MEMBERS =
+  "SELECT 'bureau' AS team_id, user_id AS id FROM user_roles WHERE role = 'bureau-admin' AND user_id <> ?";
+
+/**
+ * A guest of an « Autre » event turned absent: a player is the business of the
+ * coaches of their teams of the event, a guest by role alone that of the board.
+ * One notification per recipient, the actor excepted; the window (KV) is per
+ * event and per team, plus one for the board. Never rejects.
+ */
+export async function notifyOtherWithdrawal(
+  env: Bindings,
+  event: EventRef,
+  actorId: string,
+  guest: { readonly userId: string; readonly asPlayer?: boolean },
+): Promise<void> {
+  try {
+    const statement = guest.asPlayer
+      ? env.DB.prepare(COACHES_OF_PLAYER_IN_EVENT).bind(
+          event.id,
+          guest.userId,
+          actorId,
+        )
+      : env.DB.prepare(BOARD_MEMBERS).bind(actorId);
+    const { results } = await statement.all<{ team_id: string; id: string }>();
+    const recipients = new Set<string>();
+    for (const group of new Set(results.map((r) => r.team_id))) {
+      const allowed = await reserveKvSlot(
+        env.CACHE,
+        `push-desistement:${event.id}:${group}`,
+        WITHDRAWAL_MIN_INTERVAL_MS,
+        'push-desistement',
+      );
+      if (!allowed) continue;
+      for (const row of results)
+        if (row.team_id === group) recipients.add(row.id);
+    }
+    if (recipients.size === 0) return;
+    const enqueued = await enqueueDeliveries(
+      env.DB,
+      [...recipients],
+      withdrawalNotification(event),
+      new Date(),
+    );
+    if (enqueued > 0) await drainOutbox(env);
+  } catch (cause) {
+    console.error('push-desistement: envoi en échec', errorKind(cause));
+  }
+}

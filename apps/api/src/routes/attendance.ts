@@ -228,7 +228,15 @@ export const attendanceRoute = new Hono<AppEnv>()
     );
     if (!outcome.ok) return answerRefused(c, outcome.refusal);
     if (outcome.withdrew)
-      runInBackground(c, notifyWithdrawalOfEvent(c.env, event, access.userId));
+      runInBackground(
+        c,
+        notifyWithdrawalOfEvent(
+          c.env,
+          event,
+          access.userId,
+          loaded.invitees.find((i) => i.userId === input.userId),
+        ),
+      );
     return respond(c, access, event, nowLocal);
   })
   .put('/events/:id/presences/invites', requireAuth, async (c) => {
@@ -324,6 +332,9 @@ export const attendanceRoute = new Hono<AppEnv>()
       !asGuest && input.status !== null,
     );
     if (asGuest && previous === 'present' && input.status === 'absent')
-      runInBackground(c, notifyWithdrawalOfEvent(c.env, event, access.userId));
+      runInBackground(
+        c,
+        notifyWithdrawalOfEvent(c.env, event, access.userId, target),
+      );
     return respond(c, access, event, nowLocal);
   });

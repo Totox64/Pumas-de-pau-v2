@@ -10,10 +10,11 @@ import {
   type AnswerRefusal,
   type StatusRows,
 } from './attendance-access';
-import { AttendanceRepository } from './attendance-repository';
+import { AttendanceRepository, dueEventOf } from './attendance-repository';
 import {
   errorKind,
   eventRefs,
+  notifyOtherWithdrawal,
   notifyWithdrawal,
 } from './attendance-notifications';
 import type { InviteeRecord } from './invitees';
@@ -94,17 +95,20 @@ export async function applyInviteeAnswer(
   return { ok: true, withdrew: previous === 'present' && status === 'absent' };
 }
 
-/** Tells the other coaches of the team that a guest withdrew; never rejects. */
+/**
+ * Tells who manages `guest` that they withdrew: the coaches of the team, or on
+ * an « Autre » event those of `notifyOtherWithdrawal`. Never rejects.
+ */
 export async function notifyWithdrawalOfEvent(
   env: Bindings,
   event: EventDto,
   actorId: string,
+  guest: InviteeRecord | undefined,
 ): Promise<void> {
-  // No team, so no coach to tell.
-  if (event.type === 'autre') return;
   try {
-    const [ref] = await eventRefs(env.DB, [event]);
-    await notifyWithdrawal(env, ref, actorId);
+    const [ref] = await eventRefs(env.DB, [dueEventOf(event)]);
+    if (event.type !== 'autre') await notifyWithdrawal(env, ref, actorId);
+    else if (guest) await notifyOtherWithdrawal(env, ref, actorId, guest);
   } catch (cause) {
     console.error('push-desistement: envoi en échec', errorKind(cause));
   }

@@ -1,0 +1,268 @@
+/**
+ * Notifications of « Autre » events: who hears of a withdrawal, and what the
+ * texts say, on the real statements (`sqliteHarness`).
+ */
+import { clubToday, type Role } from '@pumas/shared-contracts';
+import { formatMatchStart } from '../evenements/match-open-notification';
+import { answerKey, signAnswerToken } from '../push/answer-token';
+import { sqliteHarness, type SqliteHarness } from '../testing/sqlite-harness';
+
+const NOW = '2027-01-12T10:00:00Z';
+const STARTS_AT = '2027-01-30T10:00';
+const DATE = formatMatchStart(STARTS_AT);
+
+let h: SqliteHarness;
+
+beforeEach(async () => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date(NOW));
+  h = await sqliteHarness();
+  h.seed.team('t-u11', 'U11');
+  h.seed.team('t-u13', 'U13');
+  const account = (
+    id: string,
+    roles: Role[],
+    played: string[] = [],
+    coached: string[] = [],
+  ) => {
+    h.seed.account({ id, roles, played, coached, firstName: id });
+    h.seed.subscription(id);
+  };
+  account('bureau', ['bureau-admin']);
+  account('bureau2', ['bureau-admin']);
+  account('coach11', ['coach'], [], ['t-u11']);
+  account('coach13', ['coach'], [], ['t-u13']);
+  account('coach-both', ['coach'], [], ['t-u11', 't-u13']);
+  account('p11', ['joueur'], ['t-u11']);
+  account('p13', ['joueur'], ['t-u13']);
+  account('both', ['joueur'], ['t-u11', 't-u13']);
+  account('ref', ['officiel']);
+  account('player-ref', ['joueur', 'officiel'], ['t-u13']);
+  h.db.exec(`
+    CREATE TABLE sent (user_id TEXT, payload TEXT);
+    CREATE TRIGGER keep_sent AFTER INSERT ON push_outbox BEGIN
+      INSERT INTO sent VALUES (NEW.user_id, NEW.payload);
+    END;`);
+});
+
+afterEach(async () => {
+  await h.flush();
+  h.db.close();
+  vi.useRealTimers();
+});
+
+function seed(over: Partial<Parameters<typeof h.seed.event>[0]> = {}): void {
+  h.seed.event({
+    id: 'e1',
+    teams: ['t-u11', 't-u13'],
+    roles: ['officiel'],
+    startsAt: STARTS_AT,
+    leadDays: 30,
+    launchedAt: '2027-01-01T10:00',
+    ...over,
+  });
+  h.db.exec(`UPDATE events SET title = 'Loto secret' WHERE id = 'e1'`);
+}
+
+async function call(as: string, path: string, method: string, body?: unknown) {
+  await h.loginAs(as);
+  const res = await h.request(path, {
+    method,
+    headers: body === undefined ? {} : { 'content-type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  await h.flush();
+  return res;
+}
+
+const answer = (as: string, userId: string, status: string) =>
+  call(as, '/api/events/e1/presences/reponse', 'PUT', { userId, status });
+
+/** Present, then absent. */
+async function withdraw(userId: string): Promise<void> {
+  expect((await answer(userId, userId, 'present')).status).toBe(200);
+  expect((await answer(userId, userId, 'absent')).status).toBe(200);
+}
+
+const sent = () =>
+  h.db
+    .prepare('SELECT user_id, payload FROM sent')
+    .all()
+    .map((r) => ({
+      userId: r['user_id'] as string,
+      ...(JSON.parse(r['payload'] as string) as {
+        type: string;
+        title: string;
+        body: string;
+      }),
+    }));
+
+const withdrawals = () =>
+  sent()
+    .filter((n) => n.type === 'desistement')
+    .map((n) => n.userId)
+    .sort();
+
+describe('désistement', () => {
+  it('un joueur prévient les coachs de ses équipes, pas le bureau', async () => {
+    seed();
+
+    await withdraw('p11');
+
+    expect(withdrawals()).toEqual(['coach-both', 'coach11']);
+  });
+
+  it('deux désistements dans deux équipes préviennent les deux coachs', async () => {
+    seed();
+
+    await withdraw('p11');
+    await withdraw('p13');
+
+    expect(withdrawals()).toEqual([
+      'coach-both',
+      'coach-both',
+      'coach11',
+      'coach13',
+    ]);
+  });
+
+  it('un joueur de deux équipes : une seule notification par coach', async () => {
+    seed();
+
+    await withdraw('both');
+
+    expect(withdrawals()).toEqual(['coach-both', 'coach11', 'coach13']);
+  });
+
+  it('pas plus d’une notification par équipe dans la fenêtre', async () => {
+    seed();
+
+    await withdraw('p11');
+    await withdraw('both');
+
+    expect(withdrawals()).toEqual([
+      'coach-both',
+      'coach-both',
+      'coach11',
+      'coach13',
+    ]);
+  });
+
+  it('un invité par rôle seulement prévient le bureau', async () => {
+    seed();
+
+    await withdraw('ref');
+
+    expect(withdrawals()).toEqual(['bureau', 'bureau2']);
+  });
+
+  it('jamais à l’auteur', async () => {
+    seed({ roles: ['bureau-admin'] });
+
+    await withdraw('bureau');
+
+    expect(withdrawals()).toEqual(['bureau2']);
+  });
+
+  it('un joueur aussi invité par rôle prévient ses coachs', async () => {
+    seed();
+
+    await withdraw('player-ref');
+
+    expect(withdrawals()).toEqual(['coach-both', 'coach13']);
+  });
+
+  it('un coach qui saisit sa propre réponse depuis la liste prévient aussi', async () => {
+    seed({ roles: ['coach'] });
+
+    for (const status of ['present', 'absent'])
+      await call('coach11', '/api/events/e1/presences/reponse', 'PUT', {
+        userId: 'coach11',
+        status,
+      });
+
+    expect(withdrawals()).toEqual(['bureau', 'bureau2']);
+  });
+
+  it('même résultat par le bouton de la notification', async () => {
+    seed();
+    await answer('p11', 'p11', 'present');
+    const token = await signAnswerToken(await answerKey(h.env.SESSION_SECRET), {
+      kind: 'presence',
+      eventId: 'e1',
+      recipientId: 'p11',
+      generation: 0,
+      inviteeId: 'p11',
+      status: 'absent',
+      expiresOn: clubToday(),
+    });
+
+    const res = await h.request(`/api/notifications/reponse/${token}`);
+    await h.flush();
+
+    expect(res.status).toBe(204);
+    expect(withdrawals()).toEqual(['coach-both', 'coach11']);
+  });
+});
+
+describe('textes', () => {
+  const body = {
+    type: 'autre',
+    title: 'Loto secret',
+    teamIds: ['t-u11', 't-u13'],
+    roles: ['officiel'],
+    startsAt: STARTS_AT,
+    endsAt: '2027-01-30T11:00',
+    meetingAt: null,
+    location: 'Gymnase',
+    notes: null,
+  };
+  const forbidden = /match|entraînement|loto|officiel/i;
+
+  it('ni « match », ni « entraînement », ni titre, ni rôle', async () => {
+    seed();
+
+    await withdraw('p11');
+    await call('bureau', '/api/events/e1', 'PUT', body);
+    await call('bureau', '/api/events/e1', 'DELETE');
+
+    const notifications = sent();
+    expect(new Set(notifications.map((n) => n.type))).toEqual(
+      new Set(['desistement', 'evenement-modifie', 'evenement-annule']),
+    );
+    for (const n of notifications) {
+      expect(`${n.title} ${n.body}`).not.toMatch(forbidden);
+      expect(n.body).toContain(`Évènement U11, U13 · `);
+    }
+  });
+
+  it('sans équipe, aucune équipe n’est citée', async () => {
+    seed({ teams: [] });
+
+    await call('bureau', '/api/events/e1', 'DELETE');
+
+    expect(sent().map((n) => n.body)).toEqual([
+      `Évènement · ${DATE} — il n’aura pas lieu.`,
+      `Évènement · ${DATE} — il n’aura pas lieu.`,
+    ]);
+  });
+
+  it('la référence d’avant modification donne les anciennes équipes', async () => {
+    seed({ roles: [] });
+
+    await call('bureau', '/api/events/e1', 'PUT', {
+      ...body,
+      teamIds: ['t-u11'],
+      roles: [],
+    });
+
+    expect(
+      sent()
+        .filter((n) => n.type === 'convocation-retiree')
+        .map((n) => n.body),
+    ).toEqual([
+      `Évènement U11, U13 · ${DATE} — vous n’êtes plus convoqué.`,
+      `Évènement U11, U13 · ${DATE} — vous n’êtes plus convoqué.`,
+    ]);
+  });
+});
