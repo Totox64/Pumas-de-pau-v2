@@ -332,10 +332,10 @@ rechargement de la fenêtre ; `NO_OFFICIALS_REQUIRED` recharge l'onglet).
 `shared/reply/reply-block.ts`), en dernier des réponses de Détail (après la carte
 de présence, voir [`presences.md`](presences.md)) : titre, délai « Modifiable
 jusqu’au verrouillage » à droite, puis les boutons. Un bouton par poste éligible :
-« Présent · Arbitre », « Présent · Scoreur » et « Absent » (empilés sur mobile),
+« Présent Arbitre », « Présent Scoreur » et « Absent » (empilés sur mobile),
 ou « Présent » et « Absent » avec un seul poste (sauf si la réponse enregistrée
 est « Présent » sur un poste qui n’est plus éligible : le bouton du poste restant
-affiche alors « Présent · {poste éligible} », sans être coloré, et la pastille
+affiche alors « Présent {poste éligible} », sans être coloré, et la pastille
 garde le poste enregistré) ; le bouton choisi prend la couleur du statut (vert
 avec coche, rouge avec croix). Sans réponse, une pastille orange « Réponse
 attendue » précède le titre. Une fois enregistrée, la zone de statut invisible

@@ -187,8 +187,8 @@ describe('eventReplies', () => {
       'absent',
     ]);
     expect(card.rows[0].choices.map((c) => c.label)).toEqual([
-      'Présent · Arbitre',
-      'Présent · Scoreur',
+      'Présent Arbitre',
+      'Présent Scoreur',
       'Absent',
     ]);
     expect(card).toMatchObject({
@@ -264,7 +264,7 @@ describe('eventReplies', () => {
     expect(card.rows[0].choices).toEqual([
       {
         id: 'present:arbitre',
-        label: 'Présent · Arbitre',
+        label: 'Présent Arbitre',
         tone: 'present',
         on: false,
       },
