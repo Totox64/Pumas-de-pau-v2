@@ -131,8 +131,10 @@ valables pour tous.
   `(type = 'autre') = (team_id IS NULL)`), tables `event_teams` (mode
   d'invitation par équipe) et `event_roles`, colonne `event_invitees.as_player`.
 - **Écrans** : champ « Équipes et rôles » (« Tous » coche tout) dans le dialogue ;
-  badge « Autre » toujours affiché, « N équipes » et noms en liste et mois ;
-  filtre Type « Autre » ; lignes « Équipes » et « Rôles » en consultation.
+  en liste, badge « Autre » toujours affiché, « N équipes » et noms ; en vue
+  mois sur ordinateur, heure et titre sur une ligne comme les autres types, le
+  type et les équipes se lisant en consultation ; sur la carte du jour du
+  téléphone, badge et noms des équipes ; filtre Type « Autre » ; lignes « Équipes » et « Rôles » en consultation.
   Quand Match et Entraînement sont grisés, la raison est en infobulle.
   `GET /events/teams` ajoute `invitedByRole` pour un compte sans équipe invité
   par son rôle, afin que l'écran charge ses évènements.
