@@ -167,6 +167,10 @@
     }
   }
 }
+// Three equal widths: tighter sides, so that no label wraps in the dialog.
+.reply__choices--stack .reply__choice {
+  padding-inline: var(--space-3);
+}
 // Icon in the status color; the chosen (or sending) button filled with it,
 // locked or not.
 @each $tone, $color in (present: var(--win), absent: var(--loss)) {

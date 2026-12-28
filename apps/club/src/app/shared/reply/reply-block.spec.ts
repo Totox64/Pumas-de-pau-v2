@@ -227,6 +227,14 @@ describe('ReplyBlock', () => {
     expect(scss).not.toMatch(/\.reply__choice \{[^}]*\sflex: 1 1 auto;/);
   });
 
+  // Without it, « Présent · Scoreur » wraps in the 592 px card of the dialog.
+  it('trois choix : marges latérales resserrées, pour des libellés sur une ligne', () => {
+    const scss = readFileSync(join(__dirname, 'reply-block.scss'), 'utf-8');
+    expect(scss).toMatch(
+      /^\.reply__choices--stack \.reply__choice \{\s*padding-inline: var\(--space-3\);/m,
+    );
+  });
+
   it('réponse enregistrée sans choix courant : badge dans l’en-tête, boutons conservés', () => {
     const { el } = render((h) =>
       h.rows.set([{ ...ME, choices: PRESENT_ABSENT(null), toAnswer: false }]),
