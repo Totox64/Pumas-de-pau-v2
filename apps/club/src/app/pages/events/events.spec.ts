@@ -2029,7 +2029,7 @@ describe('Events — « À répondre » selon les évènements chargés', () => 
   const attendance = (
     ...answers: [status: 'present' | 'absent' | null, canAnswer?: boolean][]
   ) => ({
-    tab: false,
+    tab: answers.length > 0,
     hasStatuses: false,
     answers: answers.map(([status, canAnswer = true], n) => ({
       userId: `u${n}`,
@@ -2140,6 +2140,35 @@ describe('Events — « À répondre » selon les évènements chargés', () => 
     ctx.http.expectOne(SEPTEMBER).flush({ events: [invited] });
     ctx.fixture.detectChanges();
     expect(counter(ctx)).toBe('À répondre · 1');
+  });
+
+  it('chargement en échec : ni compteur ni « Mon statut » de la période précédente', () => {
+    const invited = other(attendance([null]));
+    const ctx = page({ roles: ['coach'] }, [invited]);
+    const fail = () => {
+      ctx.fixture.detectChanges();
+      ctx.http
+        .expectOne(OCTOBER)
+        .flush(null, { status: 500, statusText: 'Server Error' });
+      ctx.fixture.detectChanges();
+    };
+
+    ctx.c['setMonth']('2026-10');
+    fail();
+    expect(counter(ctx)).toBeNull();
+    expect(find(ctx, 'filters')).toBeNull();
+
+    ctx.c['setMonth']('2026-09');
+    ctx.fixture.detectChanges();
+    ctx.http.expectOne(SEPTEMBER).flush({ events: [invited] });
+    ctx.fixture.detectChanges();
+    expect(counter(ctx)).toBe('À répondre · 1');
+
+    ctx.c['setFilterStatus']('to-answer');
+    ctx.c['setMonth']('2026-10');
+    fail();
+    expect(counter(ctx)).toBeNull();
+    expect(filtersData(ctx)).toMatchObject({ showStatus: true });
   });
 
   it.each([

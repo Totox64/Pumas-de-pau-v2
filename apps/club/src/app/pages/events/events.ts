@@ -216,10 +216,11 @@ export class Events {
 
   /**
    * An event of the loaded window asks the reader for an answer, or already
-   * holds one: whatever their roles, and whatever the filters hide.
+   * holds one: whatever their roles, and whatever the filters hide. After a
+   * failed load, the events still held belong to the previous window.
    */
-  protected readonly concerned = computed(() =>
-    this.events().some(concernsReader),
+  protected readonly concerned = computed(
+    () => !this.loadError() && this.events().some(concernsReader),
   );
   /** An active status filter stays offered, so that it can be removed. */
   protected readonly showStatusFilter = computed(

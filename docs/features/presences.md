@@ -432,4 +432,4 @@ soit le rôle, que si la période chargée contient une réponse attendue ou don
   [`profil.md`](profil.md), [`notifications-push.md`](notifications-push.md).
 
 ## Dernière mise à jour
-2026-12-27
+2026-12-28

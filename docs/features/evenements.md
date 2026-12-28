@@ -492,7 +492,8 @@ de menu « Évènements » affichée dans les mêmes conditions. Consomme `apps/
   évènement de la période chargée (mois, « À venir » ou « Passé ») attend une
   réponse que le compte peut donner ou en a déjà reçu une, pour lui ou un
   enfant, en présence ou comme officiel — le compteur vaut alors 0 quand tout
-  est répondu. Les filtres posés n'y changent rien. Tant qu'un filtre de statut
+  est répondu. Les filtres posés n'y changent rien. Si le chargement de la
+  période échoue, ni l'un ni l'autre ne s'affichent. Tant qu'un filtre de statut
   est actif, « Mon statut » et le ⋮ restent accessibles pour le retirer. Le
   lien de la notification regroupée, `/evenements?reponse=a-repondre`, ouvre
   pour tout compte la liste « À venir » filtrée sur « À répondre » ;
@@ -679,4 +680,4 @@ de menu « Évènements » affichée dans les mêmes conditions. Consomme `apps/
   [`presences.md`](presences.md) (convocations, réponses, taux).
 
 ## Dernière mise à jour
-2026-12-27
+2026-12-28
