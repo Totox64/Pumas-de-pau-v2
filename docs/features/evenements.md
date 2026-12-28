@@ -303,7 +303,7 @@ de menu « Évènements » affichée dans les mêmes conditions. Consomme `apps/
 
 | Composant | Rôle |
 |-----------|------|
-| `events.ts` / `.html` | Page conteneur (composant `Events`, en-tête `app-page` : h1 « Évènements », résumé et actions projetés, voir [`theme-club.md`](theme-club.md)) : bascule vue mois/liste, filtres (dont Statut/Effectif pour les officiels), fenêtre chargée, ouverture des dialogues, lecture des liens profonds, gestion des états (chargement, erreur, aucune équipe, aucun événement à afficher, mois vide, officiel sans diplôme effectif). |
+| `events.ts` / `.html` | Page conteneur (composant `Events`, en-tête `app-page` : h1 « Évènements », résumé et actions projetés, voir [`theme-club.md`](theme-club.md)) : bascule vue mois/liste, filtres (dont Statut/Effectif pour les officiels), fenêtre chargée, ouverture des dialogues, lecture des liens profonds, gestion des états (chargement, erreur, aucune équipe, aucun événement à afficher, mois vide, filtre sans résultat, officiel sans diplôme effectif). |
 | `events-month.ts` / `.html` | Grille mensuelle **maison** (CSS grid, lundi → dimanche), sans bibliothèque calendrier externe (DT-022, DT-034). Semaines, état des jours, règle « +N » et comportement des cases viennent de `libs/event-calendar` (DT-052) ; le HTML et le SCSS restent dans l'écran. Les cases ont le rôle `gridcell`, se sélectionnent au clic, à Entrée et à Espace, se parcourent aux flèches dans le mois et n'occupent qu'un arrêt dans l'ordre de tabulation. |
 | `events-list.ts` / `.html` | Liste chronologique groupée par jour, présentationnelle. |
 | `event-participants-field.ts` | Champ unique « Équipes et rôles » d'un « Autre » (« Équipes » pour un coach), avec la case « Tous ». |
@@ -349,7 +349,7 @@ de menu « Évènements » affichée dans les mêmes conditions. Consomme `apps/
   et Liste) ; la page garde l'affichage précédent jusqu'à l'arrivée des données.
   Les états vides (mois vide, filtre sans résultat, liste vide de la période)
   restent masqués tant que le chargement est en cours (`showList()`,
-  `emptyMonth`).
+  `emptyMonth`, `emptyFiltered`).
 - **Fenêtre chargée depuis l'API** : mois affiché en vue grille, ou fenêtre
   à venir/passée en vue liste (`GET /events?from&to`, sans `teamId`/`type`).
   Les **filtres équipe et type sont appliqués côté client**, sur les
@@ -366,14 +366,17 @@ de menu « Évènements » affichée dans les mêmes conditions. Consomme `apps/
   restent en chips inline) — voir [`officiels.md`](officiels.md). Une
   pastille or (`--pumas-gold`) signale, sur le ⋮, un filtre actif parmi ceux
   qu'il porte (tous en compact, Statut/Effectif seuls sur desktop).
-- **Mois vide vs mois filtré** : en vue Mois, un mois réellement sans
-  événement affiche le bandeau « Aucun évènement en <mois> »
+- **Période vide vs filtre sans résultat** : en vue Mois, un mois réellement
+  sans événement affiche le bandeau « Aucun évènement en <mois> »
   (`empty-month`), avec le bouton « Revenir à aujourd'hui » seulement hors du
-  mois courant. Si le mois
-  contient des événements mais que le filtre équipe/type actif les masque
-  tous, le bandeau devient « Aucun évènement ne correspond au filtre »
-  (`empty-month-filtered`, bouton « Réinitialiser les filtres » qui remet
-  équipe et type à « Toutes »/« Tous »). Sans filtre actif, les chips
+  mois courant ; en vue Liste, une période réellement vide affiche « Aucun
+  évènement sur cette période. » (`empty`), sans bouton. Si la fenêtre chargée
+  contient des événements mais que les filtres actifs les masquent tous, les
+  deux vues affichent « Aucun évènement ne correspond au filtre »
+  (`empty-month-filtered` en Mois, `empty-list-filtered` en Liste, à la place
+  de la liste), avec le bouton « Réinitialiser les filtres » : il lève les
+  filtres Équipe, Type, Statut et Effectif et conserve la vue et l'onglet.
+  Sans filtre actif, les chips
   « Toutes »/« Tous » apparaissent sélectionnées (valeur sentinelle
   `ALL_CHIP`, `apps/club/src/app/shared/chips/filter-chip.ts` : `mat-chip-listbox` traite
   `null` comme « aucune sélection ») ; un nouveau clic sur « Tous » le
