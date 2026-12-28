@@ -335,3 +335,40 @@ describe('rôle « Parent » invité', () => {
     expect(withdrawals()).toEqual(['bureau', 'bureau2']);
   });
 });
+
+describe('convocation à la pose automatique du rôle « Parent »', () => {
+  const convened = () => sent().map((n) => n.userId);
+
+  beforeEach(() => {
+    seed({ teams: [], roles: ['parent'] });
+    h.seed.account({ id: 'dad' });
+    h.seed.subscription('dad');
+  });
+
+  it('le parent qui crée son enfant est convoqué, une seule fois', async () => {
+    const child = {
+      firstName: 'Lola',
+      lastName: 'Etcheverry',
+      birthDate: '2018-05-01',
+    };
+
+    expect(
+      (await call('dad', '/api/profil/enfants', 'POST', child)).status,
+    ).toBe(201);
+    expect(convened().filter((id) => id === 'dad')).toEqual(['dad']);
+
+    await call('dad', '/api/profil/enfants', 'POST', child);
+    expect(convened().filter((id) => id === 'dad')).toEqual(['dad']);
+  });
+
+  it('le parent relié par le bureau est convoqué, une seule fois', async () => {
+    h.seed.account({ id: 'kid', email: null, birthDate: '2018-05-01' });
+    const link = () => call('bureau', '/api/users/kid/parents/dad', 'PUT');
+
+    expect((await link()).status).toBe(200);
+    expect(convened()).toEqual(['dad']);
+
+    expect((await link()).status).toBe(200);
+    expect(convened()).toEqual(['dad']);
+  });
+});

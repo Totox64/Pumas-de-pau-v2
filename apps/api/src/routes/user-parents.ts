@@ -5,9 +5,15 @@ import {
   MAX_CHILDREN,
   MAX_PARENTS,
   adultBirthDateCutoff,
+  hasRole,
   isMinorAt,
 } from '@pumas/shared-contracts';
+import {
+  convenePlayerOfGainedTeams,
+  otherEventsInviting,
+} from '../attendance/team-joined-convocation';
 import type { AppEnv } from '../bindings';
+import { runInBackground } from '../http/background-task';
 import { error } from '../http/responses';
 import { noStore } from '../http/no-store';
 import { UserRepository, hasAccess, isUniqueViolation } from '../auth/users';
@@ -53,6 +59,8 @@ async function linkOnce(
 /**
  * Parent links of an account, `bureau-admin` only. Both routes are
  * idempotent and answer the child account with its effective links (DF-021).
+ * A new link gives the parent the `parent` role without revoking their
+ * sessions, and convenes them when the role invites them to an « Autre ».
  */
 export const userParentsRoute = new Hono<AppEnv>()
   .use('/users/:id/parents/:parentId', noStore)
@@ -82,10 +90,25 @@ export const userParentsRoute = new Hono<AppEnv>()
           AUTH_ERROR_CODES.PARENT_NOT_ELIGIBLE,
           'Un parent doit être un compte majeur avec accès.',
         );
-      if (
-        !(await family.isLinked(id, parentId)) &&
-        !(await linkOnce(family, id, parentId, now))
-      ) {
+      if (!(await family.isLinked(id, parentId))) {
+        // Read before the write, like `PUT /users/:id`: only a parent who
+        // gains the role is convened.
+        const invitedBefore = hasRole(parent.roles, 'parent')
+          ? null
+          : await otherEventsInviting(c.env.DB, parentId);
+        if (await linkOnce(family, id, parentId, now)) {
+          runInBackground(
+            c,
+            convenePlayerOfGainedTeams(
+              c.env,
+              parentId,
+              [],
+              c.get('session').userId,
+              invitedBefore,
+            ),
+          );
+          return accountResponse(c, id);
+        }
         return (await family.parentIdsOf(id)).length >= MAX_PARENTS
           ? error(
               c,

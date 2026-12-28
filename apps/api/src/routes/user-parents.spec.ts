@@ -35,7 +35,14 @@ function harness() {
       body: JSON.stringify({ email: `${id}@x.fr`, password: 'password123' }),
     });
   }
-  return { db, request, loginAs, logout: () => (cookie = '') };
+  return {
+    db,
+    request,
+    loginAs,
+    logout: () => (cookie = ''),
+    session: () => cookie,
+    resume: (saved: string) => (cookie = saved),
+  };
 }
 type H = ReturnType<typeof harness>;
 
@@ -187,6 +194,25 @@ describe('PUT /users/:id/parents/:parentId', () => {
     await setup(h);
     expect((await put(h, 'ghost', 'p1')).status).toBe(404);
     expect((await del(h, 'ghost', 'p1')).status).toBe(404);
+  });
+});
+
+describe('rôle « Parent » posé par le bureau (DF-021)', () => {
+  it('garde la session ouverte du parent, le rôle arrive à la connexion suivante', async () => {
+    const h = harness();
+    await setup(h);
+    await h.loginAs('p1');
+    const parentSession = h.session();
+    await h.loginAs('admin');
+
+    expect((await put(h, 'kid', 'p1')).status).toBe(200);
+
+    expect(h.db.userRoles).toContainEqual({ user_id: 'p1', role: 'parent' });
+    h.resume(parentSession);
+    expect((await h.request('/api/auth/me')).status).toBe(200);
+    expect((await h.request('/api/shop')).status).toBe(403);
+    await h.loginAs('p1');
+    expect((await h.request('/api/shop')).status).not.toBe(403);
   });
 });
 
