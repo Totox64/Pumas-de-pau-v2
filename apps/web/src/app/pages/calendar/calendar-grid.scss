@@ -49,7 +49,7 @@
   box-sizing: border-box;
   min-width: 0;
   min-height: 124px;
-  padding: var(--space-2);
+  padding: var(--space-1) var(--space-1) var(--space-2);
   color: var(--ink);
   background: var(--white);
   cursor: pointer;
@@ -85,7 +85,7 @@
 .cell-content {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
+  gap: var(--space-1);
 
   .is-past & {
     opacity: 0.42;
@@ -100,6 +100,7 @@
 }
 
 .day-number {
+  padding: 2px 6px;
   font-size: 14px;
   line-height: 20px;
   font-weight: 600;
@@ -115,6 +116,7 @@
   }
 
   @media (max-width: layout.$compact-max) {
+    padding: 0;
     font-size: 15px;
     line-height: 18px;
   }
@@ -155,61 +157,91 @@
   flex-direction: column;
   width: 100%;
   min-width: 0;
-  padding: 0;
+  padding: 4px 4px 4px 5px;
   font: inherit;
   color: inherit;
   text-align: left;
-  background: transparent;
+  background: var(--grey-50);
   border: 0;
+  border-left: 3px solid var(--ink);
+  border-radius: var(--radius-input);
   cursor: pointer;
 
   &:hover {
-    text-decoration: underline;
-    text-decoration-color: var(--pumas-gold);
+    box-shadow: var(--shadow-hover);
   }
 
   &:focus-visible {
     outline: var(--focus-ring);
+    outline-offset: 1px;
+  }
+
+  &[data-type='match'] {
+    background: var(--pumas-gold);
+    border-left-color: var(--pumas-gold);
+  }
+
+  // Padding makes up for the outline so that the text stays aligned.
+  &[data-type='autre'] {
+    padding: 2.5px 2.5px 2.5px 6.5px;
+    background: var(--white);
+    border: 1.5px solid var(--ink);
   }
 }
 
 .cell-event-time {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 12px;
-  line-height: 16px;
+  font-size: 13px;
+  line-height: 18px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 
-.cell-event-title,
-.cell-event-team {
-  max-width: 100%;
+.cell-event-team,
+.cell-event-title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
   overflow: hidden;
-  font-size: 12px;
-  line-height: 16px;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
+  hyphens: auto;
+  line-height: 18px;
 }
 
-.cell-event-team {
+.cell-event-title {
+  -webkit-line-clamp: 2;
+  font-size: 13px;
   color: var(--grey-700);
 
-  .is-today & {
-    color: var(--nav-item);
+  [data-type='entrainement'] & {
+    display: block;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  [data-type='match'] & {
+    color: var(--ink);
   }
 }
 
+// Without a team, the title takes the look of the team line.
+.cell-event-team,
+.cell-event .cell-event-title.is-main {
+  -webkit-line-clamp: 4;
+  font-size: 14px;
+  font-weight: 600;
+  color: inherit;
+}
+
 .cell-more {
-  font-size: 12px;
-  line-height: 16px;
+  align-self: flex-start;
+  padding: 0 var(--space-2);
+  font-size: 14px;
+  line-height: 24px;
   font-weight: 700;
 }
 
 .cell-skeleton {
   display: block;
-  height: var(--space-8);
+  height: 62px;
   border-radius: var(--radius-input);
   background: var(--grey-50);
 }
