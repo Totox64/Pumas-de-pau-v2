@@ -8,6 +8,7 @@ import type {
   ExpensePayeeDto,
   ExpensePayeeGroup,
 } from '@pumas/shared-contracts';
+import { EFFECTIVE_CHILD_SQL } from '../family/family-rules';
 
 const byName = new Intl.Collator('fr');
 
@@ -70,8 +71,8 @@ interface PayeeRow {
 /**
  * People who may be reimbursed for a report, adults only. Bureau: every adult
  * account (group `accounts`). Otherwise the coaches, players and the parents
- * with an effective link (DF-021: the child is a minor or has no login, same
- * predicate as `loadPlayerChildren`) of the team, or, for a Club report
+ * with an effective link (DF-021: the child is a minor or has no login,
+ * `EFFECTIVE_CHILD_SQL`) of the team, or, for a Club report
  * (`teamId` null), of every team the caller coaches, plus the caller among the
  * coaches. Each account once, in the first group that holds it, sorted by last
  * then first name.
@@ -95,6 +96,7 @@ export async function listPayees(
         .prepare(
           // A non-bureau caller here always holds `coach` (route guard), so
           // `user_teams` is its coached teams, as in `loadCoachedTeamIds`.
+          // The statement numbers its parameters: the cutoff is `?2`.
           `WITH scope_teams(id) AS (
              SELECT ?1 WHERE ?1 IS NOT NULL
              UNION
@@ -120,7 +122,7 @@ export async function listPayees(
              JOIN user_roles r ON r.user_id = c.id AND r.role = 'joueur'
              JOIN user_played_teams t ON t.user_id = c.id
                AND t.team_id IN (SELECT id FROM scope_teams)
-             WHERE c.birth_date > ?2 OR c.email IS NULL
+             WHERE ${EFFECTIVE_CHILD_SQL.replace('?', '?2')}
            ) g
            JOIN users u ON u.id = g.id
            WHERE u.birth_date <= ?2`,
