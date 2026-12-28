@@ -78,6 +78,32 @@ describe('migration 0029 — SQL réel sur une base peuplée', () => {
     expect(allResponses()).toEqual(responses);
   });
 
+  it('l’index ne garde que les matchs qui peuvent encore s’ouvrir', () => {
+    db.exec(`
+      INSERT INTO events (id, team_id, type, starts_at, ends_at) VALUES
+        ('new-empty', 't1', 'match', '2027-05-06T10:00', '2027-05-06T12:00'),
+        ('new-locked', 't1', 'match', '2027-05-07T10:00', '2027-05-07T12:00'),
+        ('new-due', 't1', 'match', '2027-05-08T10:00', '2027-05-08T12:00'),
+        ('new-scorers', 't1', 'match', '2027-05-09T10:00', '2027-05-09T12:00');
+      INSERT INTO match_officials (event_id, arbitres_count, arbitres_min_level, scoreurs_count, scoreurs_min_level, locked_at, validated_at) VALUES
+        ('new-empty', 0, NULL, 0, NULL, NULL, '2026-12-01T08:00:00.000Z'),
+        ('new-locked', 1, 1, 0, NULL, '2026-12-02T08:00:00.000Z', '2026-12-01T08:00:00.000Z'),
+        ('new-due', 1, 1, 0, NULL, NULL, '2026-12-01T08:00:00.000Z'),
+        ('new-scorers', 0, NULL, 1, 1, NULL, '2026-12-01T08:00:00.000Z');
+    `);
+    const indexed = () =>
+      db
+        .prepare(
+          `SELECT sum(ncell) AS n FROM dbstat WHERE name = 'idx_match_officials_unopened'`,
+        )
+        .get()?.['n'];
+    expect(indexed()).toBe(2);
+    db.exec(
+      `UPDATE match_officials SET locked_at = NULL WHERE event_id = 'new-locked'`,
+    );
+    expect(indexed()).toBe(3);
+  });
+
   it('délai borné à 0 (tout de suite) – 365', () => {
     expect(() => setLeadDays(0)).not.toThrow();
     expect(() => setLeadDays(365)).not.toThrow();

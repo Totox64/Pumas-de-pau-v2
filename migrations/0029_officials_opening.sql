@@ -13,5 +13,6 @@ ALTER TABLE match_officials ADD COLUMN opened_at TEXT NULL;
 
 UPDATE match_officials SET opened_at = validated_at WHERE validated_at IS NOT NULL;
 
--- The Cron reads the validated matches not yet open, every minute.
-CREATE INDEX idx_match_officials_unopened ON match_officials (event_id) WHERE validated_at IS NOT NULL AND opened_at IS NULL;
+-- The Cron reads the matches that may still open, every minute. An empty or
+-- locked requirement cannot: it stays out of the index until it changes.
+CREATE INDEX idx_match_officials_unopened ON match_officials (event_id) WHERE validated_at IS NOT NULL AND opened_at IS NULL AND locked_at IS NULL AND (arbitres_count > 0 OR scoreurs_count > 0);
