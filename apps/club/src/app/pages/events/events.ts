@@ -353,6 +353,7 @@ export class Events {
   protected readonly emptyMonth = computed(
     () =>
       this.view() === 'mois' &&
+      this.eventsLoaded() &&
       !this.loading() &&
       !this.loadError() &&
       this.visible().length === 0,

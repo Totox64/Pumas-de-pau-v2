@@ -626,6 +626,28 @@ describe('Events — vue par défaut et chargement', () => {
 describe('Events — mois vide', () => {
   const emptyMonth = (el: HTMLElement) =>
     el.querySelector('[data-testid="empty-month"]') as HTMLElement;
+  const expectNoEmptyState = (el: HTMLElement) => {
+    expect(emptyMonth(el)).toBeNull();
+    expect(el.querySelector('[data-testid="empty-month-filtered"]')).toBeNull();
+  };
+
+  it('équipes en attente : grille seule, sans état vide ni libellé de chargement', () => {
+    const { http, el, fixture } = setup({ flushTeams: false });
+    http.expectNone('/api/events?from=2026-09-01&to=2026-09-30');
+    expect(el.querySelector('app-events-month')).not.toBeNull();
+    expectNoEmptyState(el);
+    expect(el.textContent).not.toContain('Chargement');
+
+    http.expectOne('/api/events/teams').flush({ teams: TEAMS });
+    fixture.detectChanges();
+    expectNoEmptyState(el);
+
+    http
+      .expectOne('/api/events?from=2026-09-01&to=2026-09-30')
+      .flush({ events: EVENTS });
+    fixture.detectChanges();
+    expectNoEmptyState(el);
+  });
 
   it('sur le mois courant : pas de « Revenir à aujourd’hui »', () => {
     const { http, el, fixture } = setup();
