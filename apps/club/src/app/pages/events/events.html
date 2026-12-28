@@ -53,13 +53,13 @@
     <ng-container [ngTemplateOutlet]="counters" />
     } }
     <ng-template #counters>
-      @if (canAnswer() || isOfficialAdmin()) {
+      @if (concerned() || isOfficialAdmin()) {
       <span
         class="ev__counters"
         [class.ev__counters--line]="isCompact()"
         data-testid="counters"
       >
-        @if (canAnswer()) {
+        @if (concerned()) {
         <span class="ev__counter" data-testid="status-counter"
           >À répondre · {{ statusCounter() }}</span
         >

@@ -8,6 +8,7 @@ import type {
 import {
   awaitsValidation,
   badgeQualifiers,
+  concernsReader,
   needsAnswer,
 } from './reader-statuses';
 
@@ -139,6 +140,73 @@ describe('needsAnswer', () => {
       needsAnswer(item('match', official('absent'), [selfAnswer('present')])),
     ).toBe(false);
     expect(needsAnswer(item('entrainement', null, null))).toBe(false);
+  });
+});
+
+describe('concernsReader', () => {
+  const answer = (
+    status: AttendanceStatus | null,
+    canAnswer: boolean,
+    firstName: string | null = null,
+  ): Answer => ({
+    userId: firstName ?? 'me',
+    childFirstName: firstName,
+    status,
+    canAnswer,
+  });
+  const mine = (
+    p: Partial<NonNullable<MatchOfficialsSummaryDto['mine']>>,
+  ): MatchOfficialsSummaryDto => ({
+    ...official(null),
+    mine: { ...official(null).mine!, ...p },
+  });
+
+  it.each([
+    ['réponse de présence attendue', null, [answer(null, true)]],
+    ['présence donnée, évènement commencé', null, [answer('present', false)]],
+    [
+      'deux enfants, un présent et un absent',
+      null,
+      [answer('present', true, 'Léo'), answer('absent', true, 'Zoé')],
+    ],
+    ['officiel qui peut répondre', mine({}), null],
+    [
+      'officiel ayant répondu présent, verrouillé',
+      mine({
+        response: { response: 'present', post: 'arbitre' },
+        canRespond: false,
+      }),
+      null,
+    ],
+    [
+      'officiel ayant répondu absent',
+      mine({ response: { response: 'absent' }, canRespond: false }),
+      null,
+    ],
+  ])('vrai : %s', (_case, officials, answers) => {
+    expect(concernsReader(item('match', officials, answers))).toBe(true);
+  });
+
+  it.each([
+    ['ni présence ni officiels', null, null],
+    ['coach gestionnaire non invité', null, []],
+    [
+      'convocations non parties ou évènement commencé sans réponse',
+      null,
+      [answer(null, false)],
+    ],
+    [
+      'officiels sans statut personnel',
+      { ...official(null), mine: null },
+      null,
+    ],
+    [
+      'match verrouillé ou commencé sans réponse',
+      mine({ canRespond: false }),
+      null,
+    ],
+  ])('faux : %s', (_case, officials, answers) => {
+    expect(concernsReader(item('match', officials, answers))).toBe(false);
   });
 });
 

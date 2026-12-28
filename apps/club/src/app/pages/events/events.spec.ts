@@ -948,9 +948,24 @@ describe('Events — bouton de filtres ⋮', () => {
       roles: ['officiel', 'officiel-admin', 'coach'],
       diplomas: ['AF1'],
     });
-    http
-      .expectOne('/api/events?from=2026-09-01&to=2026-09-30')
-      .flush({ events: [] });
+    http.expectOne('/api/events?from=2026-09-01&to=2026-09-30').flush({
+      events: [
+        item(
+          { id: 'm', type: 'match' },
+          {
+            officials: {
+              ...SUMMARY,
+              mine: {
+                eligiblePosts: ['arbitre'],
+                response: null,
+                retained: false,
+                canRespond: true,
+              },
+            },
+          },
+        ),
+      ],
+    });
     fixture.detectChanges();
     expect(el.querySelector('[aria-label="Filtrer par statut"]')).toBeNull();
     expect(el.querySelector('[aria-label="Filtrer par effectif"]')).toBeNull();
@@ -1145,6 +1160,29 @@ describe('Events — officiels', () => {
     expect(el.querySelector('[data-testid="no-diplomas"]')).not.toBeNull();
     expect(el.querySelector('app-events-list')).toBeNull();
     expect(el.querySelectorAll('[role="tab"]')).toHaveLength(2);
+  });
+
+  it('match verrouillé ou commencé sans réponse : ni compté, ni filtré, ni dans « À traiter »', () => {
+    const closed = { ...TO_ANSWER, canRespond: false };
+    const { http, el, fixture, c } = setup({
+      roles: ['officiel'],
+      diplomas: ['AF1'],
+      storedView: 'liste',
+    });
+    http.expectOne('/api/events?from=2026-09-21&to=2027-09-21').flush({
+      events: [
+        officialItem('locked', closed, { locked: true, lockedAt: 'x' }),
+        officialItem('started', closed),
+        officialItem('open', TO_ANSWER),
+      ],
+    });
+    fixture.detectChanges();
+    expect(
+      el.querySelector('[data-testid="status-counter"]')?.textContent,
+    ).toContain('À répondre · 1');
+    expect(c['toDo']().map((i) => i.event.id)).toEqual(['open']);
+    c['setFilterStatus']('to-answer');
+    expect(c['visible']().map((i) => i.event.id)).toEqual(['open']);
   });
 
   it('filtre « Mon statut » côté client ; pastille or sur ⋮ en compact ; chip compteur « À répondre · 1 »', () => {
@@ -1343,9 +1381,26 @@ describe('officiel-admin — « À valider »', () => {
       compact: true,
       storedView: 'mois',
     });
-    http
-      .expectOne('/api/events?from=2026-09-01&to=2026-09-30')
-      .flush({ events: [pending, ok] });
+    http.expectOne('/api/events?from=2026-09-01&to=2026-09-30').flush({
+      events: [
+        pending,
+        ok,
+        item(
+          { id: 'mine', type: 'match' },
+          {
+            officials: {
+              ...SUMMARY,
+              mine: {
+                eligiblePosts: ['arbitre'],
+                response: null,
+                retained: false,
+                canRespond: true,
+              },
+            },
+          },
+        ),
+      ],
+    });
     fixture.detectChanges();
     const group = el.querySelector('[data-testid="counters"]') as HTMLElement;
     const kebab = el.querySelector('[data-testid="filters"]') as HTMLElement;
@@ -1598,6 +1653,7 @@ describe('Events — présences', () => {
       eligiblePosts: ['arbitre'],
       response: null,
       retained: false,
+      canRespond: true,
     },
   } as unknown as MatchOfficialsSummaryDto;
   const pendingList = () => [
@@ -1707,15 +1763,45 @@ describe('Events — présences', () => {
     navigate.mockRestore();
   });
 
-  it('le lien regroupé filtre À répondre en vue Liste', () => {
+  it.each([
+    'coach',
+    'bureau-admin',
+    'officiel-admin',
+    'parent',
+    'joueur',
+    'officiel',
+  ])('le lien regroupé filtre À répondre en vue Liste (rôle %s)', (role) => {
+    const navigate = vi.spyOn(Router.prototype, 'navigate');
+    navigate.mockResolvedValue(true);
     const { http, c } = setup({
-      roles: ['joueur'],
+      roles: [role],
+      storedView: null,
       queryParams: { reponse: 'a-repondre' },
     });
     http.expectOne(UPCOMING).flush({ events: pendingList() });
     expect(c['view']()).toBe('liste');
     expect(c['period']()).toBe('upcoming');
     expect(c['filterStatus']()).toBe('to-answer');
+    expect(localStorage.getItem('evenements.vue')).toBeNull();
+    expect(navigate).toHaveBeenCalledWith(
+      [],
+      expect.objectContaining({ queryParams: {}, replaceUrl: true }),
+    );
+  });
+
+  it('lien regroupé sans rien à répondre : liste vide, filtre retirable', () => {
+    const { http, c, el, fixture, dialogOpen } = setup({
+      roles: ['coach'],
+      queryParams: { reponse: 'a-repondre' },
+    });
+    http.expectOne(UPCOMING).flush({ events: [pendingList()[2]] });
+    fixture.detectChanges();
+    expect(c['visible']()).toEqual([]);
+    (el.querySelector('[data-testid="filters"]') as HTMLButtonElement).click();
+    const data = dialogOpen.mock.calls[0][1].data;
+    expect(data).toMatchObject({ showStatus: true });
+    data.onStatus(null);
+    expect(c['visible']().map((i) => i.event.id)).toEqual(['ok']);
   });
 
   it('une réponse donnée dans la modale met à jour la ligne et le compteur', () => {
@@ -1932,5 +2018,213 @@ describe('Events — « À traiter »', () => {
       'a',
       't1',
     ]);
+  });
+});
+
+describe('Events — « À répondre » selon les évènements chargés', () => {
+  const SEPTEMBER = '/api/events?from=2026-09-01&to=2026-09-30';
+  const OCTOBER = '/api/events?from=2026-10-01&to=2026-10-31';
+  const ROLES_ONLY = ['coach', 'bureau-admin', 'officiel-admin', 'parent'];
+
+  const attendance = (
+    ...answers: [status: 'present' | 'absent' | null, canAnswer?: boolean][]
+  ) => ({
+    tab: answers.length > 0,
+    hasStatuses: false,
+    answers: answers.map(([status, canAnswer = true], n) => ({
+      userId: `u${n}`,
+      childFirstName: null,
+      status,
+      canAnswer,
+    })),
+  });
+  const other = (answers: ReturnType<typeof attendance>) =>
+    item({ id: 'other', type: 'autre', teams: [] } as Partial<EventDto>, {
+      editable: false,
+      attendance: answers,
+    });
+
+  function page(options: Options, events: EventListItemDto[]) {
+    const ctx = setup(options);
+    ctx.http.expectOne(SEPTEMBER).flush({ events });
+    ctx.fixture.detectChanges();
+    return ctx;
+  }
+  type Ctx = ReturnType<typeof page>;
+
+  const find = ({ el }: Ctx, testid: string) =>
+    el.querySelector<HTMLElement>(`[data-testid="${testid}"]`);
+  const counter = (ctx: Ctx) =>
+    find(ctx, 'status-counter')?.textContent?.trim() ?? null;
+  function filtersData(ctx: Ctx) {
+    find(ctx, 'filters')!.click();
+    return ctx.dialogOpen.mock.calls[ctx.dialogOpen.mock.calls.length - 1][1]
+      .data;
+  }
+
+  it.each(ROLES_ONLY.flatMap((role) => [[role, false] as const, [role, true]]))(
+    'rôle %s seul invité à un « Autre » (compact : %s) : compteur et « Mon statut »',
+    (role, compact) => {
+      const ctx = setup({ roles: [role], compact, flushTeams: false });
+      ctx.http
+        .expectOne('/api/events/teams')
+        .flush({ teams: [], invitedByRole: true });
+      ctx.fixture.detectChanges();
+      ctx.http
+        .expectOne(SEPTEMBER)
+        .flush({ events: [other(attendance([null]))] });
+      ctx.fixture.detectChanges();
+
+      expect(counter(ctx)).toBe('À répondre · 1');
+      expect(filtersData(ctx)).toMatchObject({
+        showStatus: true,
+        officialStatuses: false,
+      });
+    },
+  );
+
+  it.each([
+    ['tout répondu', attendance(['present'])],
+    ['deux enfants, réponses différentes', attendance(['present'], ['absent'])],
+  ])('%s : « À répondre · 0 » et « Mon statut »', (_case, answers) => {
+    const ctx = page({ roles: ['parent'] }, [other(answers)]);
+    expect(counter(ctx)).toBe('À répondre · 0');
+    expect(filtersData(ctx)).toMatchObject({ showStatus: true });
+  });
+
+  it.each([
+    ['joueur', { roles: ['joueur'] }],
+    ['officiel', { roles: ['officiel'], diplomas: ['AF1'] }],
+    ['parent de joueur', { roles: [], parentOfPlayer: true }],
+    ['coach', { roles: ['coach'] }],
+    ['bureau-admin', { roles: ['bureau-admin'] }],
+    ['parent', { roles: ['parent'] }],
+  ])(
+    'compte non concerné (%s) : ni compteur ni « Mon statut », ⋮ en compact seulement',
+    (_case, options) => {
+      // Invitations not sent, or event started without an answer.
+      const events = [other(attendance([null, false]))];
+      const desktop = page(options, events);
+      expect(counter(desktop)).toBeNull();
+      expect(find(desktop, 'filters')).toBeNull();
+
+      TestBed.resetTestingModule();
+      const compact = page({ ...options, compact: true }, events);
+      expect(counter(compact)).toBeNull();
+      expect(find(compact, 'counters')).toBeNull();
+      expect(filtersData(compact)).toMatchObject({ showStatus: false });
+    },
+  );
+
+  it('coach qui gère les présences sans être invité : pas de compteur', () => {
+    const ctx = page({ roles: ['coach'] }, [
+      item({ id: 'managed' }, { attendance: { ...attendance(), tab: true } }),
+    ]);
+    expect(counter(ctx)).toBeNull();
+    expect(find(ctx, 'filters')).toBeNull();
+  });
+
+  it('suit la période chargée : disparaît une fois la nouvelle arrivée, revient au retour', () => {
+    const invited = other(attendance([null]));
+    const ctx = page({ roles: ['coach'] }, [invited]);
+
+    ctx.c['setMonth']('2026-10');
+    ctx.fixture.detectChanges();
+    expect(counter(ctx)).toBe('À répondre · 1');
+    ctx.http.expectOne(OCTOBER).flush({ events: [] });
+    ctx.fixture.detectChanges();
+    expect(counter(ctx)).toBeNull();
+
+    ctx.c['setMonth']('2026-09');
+    ctx.fixture.detectChanges();
+    ctx.http.expectOne(SEPTEMBER).flush({ events: [invited] });
+    ctx.fixture.detectChanges();
+    expect(counter(ctx)).toBe('À répondre · 1');
+  });
+
+  it('chargement en échec : ni compteur ni « Mon statut » de la période précédente', () => {
+    const invited = other(attendance([null]));
+    const ctx = page({ roles: ['coach'] }, [invited]);
+    const fail = () => {
+      ctx.fixture.detectChanges();
+      ctx.http
+        .expectOne(OCTOBER)
+        .flush(null, { status: 500, statusText: 'Server Error' });
+      ctx.fixture.detectChanges();
+    };
+
+    ctx.c['setMonth']('2026-10');
+    fail();
+    expect(counter(ctx)).toBeNull();
+    expect(find(ctx, 'filters')).toBeNull();
+
+    ctx.c['setMonth']('2026-09');
+    ctx.fixture.detectChanges();
+    ctx.http.expectOne(SEPTEMBER).flush({ events: [invited] });
+    ctx.fixture.detectChanges();
+    expect(counter(ctx)).toBe('À répondre · 1');
+
+    ctx.c['setFilterStatus']('to-answer');
+    ctx.c['setMonth']('2026-10');
+    fail();
+    expect(counter(ctx)).toBeNull();
+    expect(filtersData(ctx)).toMatchObject({ showStatus: true });
+  });
+
+  it.each([
+    ['équipe', (c: Events) => c['setFilterTeam']('t2')],
+    ['type', (c: Events) => c['setFilterType']('match')],
+    ['statut', (c: Events) => c['setFilterStatus']('present')],
+    ['effectif', (c: Events) => c['setFilterStaffing']('complete')],
+  ])('un filtre %s qui masque tout ne change pas le compteur', (_f, apply) => {
+    const ctx = page({ roles: ['officiel-admin'] }, [
+      other(attendance([null])),
+    ]);
+    apply(ctx.c);
+    ctx.fixture.detectChanges();
+    expect(ctx.c['visible']()).toEqual([]);
+    expect(counter(ctx)).toBe('À répondre · 1');
+    expect(filtersData(ctx)).toMatchObject({ showStatus: true });
+  });
+
+  it('une réponse donnée dans la fenêtre fait passer le compteur à 0 sans recharger', () => {
+    const invited = other(attendance([null]));
+    const ctx = page({ roles: ['bureau-admin'] }, [invited]);
+    ctx.dialogOpen.mockReturnValueOnce({
+      afterClosed: () => of({ kind: 'changed' }),
+    });
+    ctx.c['openConsult'](invited);
+    ctx.http
+      .expectOne('/api/events/other')
+      .flush(other(attendance(['present'])));
+    ctx.http.expectNone(SEPTEMBER);
+    ctx.fixture.detectChanges();
+    expect(counter(ctx)).toBe('À répondre · 0');
+  });
+
+  it('officiel-admin non concerné : garde ⋮, « Effectif » et « À valider »', () => {
+    const ctx = page({ roles: ['officiel-admin'] }, []);
+    expect(counter(ctx)).toBeNull();
+    expect(find(ctx, 'pending-counter')?.textContent).toContain(
+      'À valider · 0',
+    );
+    expect(filtersData(ctx)).toMatchObject({
+      showStatus: false,
+      showStaffing: true,
+    });
+  });
+
+  it('filtre de statut actif sur une période non concernée : il reste retirable', () => {
+    const ctx = page({ roles: ['coach'] }, []);
+    ctx.c['setFilterStatus']('to-answer');
+    ctx.fixture.detectChanges();
+    expect(counter(ctx)).toBeNull();
+    expect(find(ctx, 'filters-active')).not.toBeNull();
+    const data = filtersData(ctx);
+    expect(data).toMatchObject({ showStatus: true });
+
+    data.onStatus(null);
+    ctx.fixture.detectChanges();
+    expect(find(ctx, 'filters')).toBeNull();
   });
 });

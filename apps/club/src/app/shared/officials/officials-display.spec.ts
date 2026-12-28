@@ -163,6 +163,28 @@ describe('officials-display', () => {
     ).toBe('not-retained');
   });
 
+  it.each([
+    ['verrouillé', true],
+    ['commencé', false],
+  ])(
+    'myStatus : null pour un match %s sans réponse, même avec des postes éligibles',
+    (_case, locked) => {
+      expect(
+        myStatus(
+          sum({
+            locked,
+            mine: {
+              eligiblePosts: ['arbitre'],
+              response: null,
+              retained: false,
+              canRespond: false,
+            },
+          }),
+        ),
+      ).toBeNull();
+    },
+  );
+
   it('myStatus : null tant que le volet officiels est à valider, même avec des postes éligibles', () => {
     expect(
       myStatus(
