@@ -1,4 +1,3 @@
-import { NgTemplateOutlet } from '@angular/common';
 import {
   Component,
   computed,
@@ -17,7 +16,6 @@ import {
 import {
   attendanceStatus,
   eventLabel,
-  typeLabel,
   type EventDto,
   type EventListItemDto,
   WEEKDAYS_LONG,
@@ -59,7 +57,6 @@ const NO_DOTS: DayDots = { shown: [], more: 0 };
 @Component({
   selector: 'app-events-month',
   imports: [
-    NgTemplateOutlet,
     MatIconButton,
     MatIconModule,
     MonthDayCell,
@@ -85,7 +82,6 @@ export class EventsMonth {
   protected readonly weekdaysShort = WEEKDAYS_SHORT;
   protected readonly timeOf = timeOf;
   protected readonly typeLabelShort = typeLabelShort;
-  protected readonly typeLabel = typeLabel;
   protected readonly otherTeamsLine = otherTeamsLine;
   protected readonly formatDayLong = formatDayLong;
 
