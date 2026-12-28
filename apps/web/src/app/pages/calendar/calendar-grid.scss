@@ -196,7 +196,8 @@
     outline-offset: 1px;
   }
 
-  .is-selected & {
+  // Trainings only: a match keeps its gold on the selected day.
+  .is-selected &[data-type='entrainement'] {
     background: var(--white);
   }
 
