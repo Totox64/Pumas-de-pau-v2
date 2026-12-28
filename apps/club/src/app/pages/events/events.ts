@@ -160,9 +160,9 @@ export class Events {
   protected readonly canAnswer = computed(
     () => this.isOfficial() || this.isPlayerSide(),
   );
-  /** No role at all: the account sees the events of its children. */
-  protected readonly isRoleless = computed(
-    () => this.auth.roles().length === 0,
+  /** No role other than « Parent »: the account's teams are its children's. */
+  protected readonly seesOnlyChildrenTeams = computed(() =>
+    this.auth.roles().every((role) => role === 'parent'),
   );
   protected readonly isCompact = toSignal(
     this.breakpoints

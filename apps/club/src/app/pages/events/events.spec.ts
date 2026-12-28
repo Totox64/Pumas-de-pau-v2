@@ -1664,6 +1664,24 @@ describe('Events — présences', () => {
     ).toContain('Équipes de vos enfants : U15, U12');
   });
 
+  it.each([
+    [['parent'], 'Équipes de vos enfants : U15'],
+    [['parent', 'coach'], 'Vos équipes : U15'],
+  ])('sous-titre des équipes pour les rôles %s', (roles, expected) => {
+    const { http, fixture, el } = setup({
+      roles,
+      parentOfPlayer: true,
+      teams: [{ ...TEAMS[0], name: 'U15', editable: false }],
+    });
+    http.expectOne(WINDOW).flush({ events: [] });
+    fixture.detectChanges();
+    expect(
+      el
+        .querySelector('[data-testid="my-teams"]')
+        ?.textContent?.replace(/\s+/g, ' '),
+    ).toContain(expected);
+  });
+
   it('un ancien lien ?evenement=…&onglet=presences ouvre la fenêtre sur Détail', () => {
     const navigate = vi.spyOn(Router.prototype, 'navigate');
     navigate.mockResolvedValue(true);

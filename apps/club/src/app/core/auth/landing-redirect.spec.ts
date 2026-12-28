@@ -71,6 +71,7 @@ describe('landingRedirect', () => {
       ['officiel-admin'],
       ['coach'],
       ['officiel', 'bureau-admin'],
+      ['parent'],
     ];
     for (const roles of cases) {
       const result = await runRedirect(roles);

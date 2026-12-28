@@ -275,9 +275,15 @@ describe('EventDialog — « Autre »', () => {
     expect(body.roles).toBeUndefined();
   });
 
-  it('« Tous » coché : toutes les équipes et les quatre rôles partent', async () => {
+  it('« Tous » coché : toutes les équipes et les cinq rôles partent', async () => {
     const ctx = await setup();
-    const roles = ['bureau-admin', 'officiel-admin', 'coach', 'officiel'];
+    const roles = [
+      'bureau-admin',
+      'officiel-admin',
+      'coach',
+      'officiel',
+      'parent',
+    ];
     await ctx.set({
       type: 'autre',
       title: 'Fête',

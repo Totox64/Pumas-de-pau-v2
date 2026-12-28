@@ -1,7 +1,7 @@
 <app-page heading="Évènements">
   @if (!isBureauAdmin() && teams().length > 0) {
   <p pageSummary class="ev__summary" data-testid="my-teams">
-    {{ isRoleless() ? 'Équipes de vos enfants' : 'Vos équipes' }} :
+    {{ seesOnlyChildrenTeams() ? 'Équipes de vos enfants' : 'Vos équipes' }} :
     <strong>{{ myTeamsLabel() }}</strong>
   </p>
   }
