@@ -276,7 +276,8 @@ $column-widths: 128px, null, 96px, 50px, 80px, 124px, 124px, 204px, 105px, 78px;
     color: var(--ink);
   }
   &--officiel,
-  &--joueur {
+  &--joueur,
+  &--parent {
     background: var(--pumas-gold-pale);
     color: var(--pumas-gold-text);
     border: 1px solid var(--pumas-gold-light);

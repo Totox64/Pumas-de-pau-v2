@@ -894,6 +894,33 @@ describe('Comptes — ?filtre= (clic sur la notification « nouveau compte »)',
     ]);
   });
 
+  it.each([
+    ['parent', 'Etchart', 'Sallaberry'],
+    ['sans-role', 'Sallaberry', 'Etchart'],
+  ])(
+    '?filtre=%s sépare les parents des comptes sans rôle',
+    (filtre, in_, out) => {
+      const parent = A({
+        id: 'p',
+        lastName: 'Etchart',
+        roles: ['parent'],
+        teamIds: [],
+      });
+      const { el } = setup(
+        vi.fn(),
+        { filtre },
+        { accounts: [...ACCOUNTS, parent] },
+      );
+
+      const rows = Array.from(
+        el.querySelectorAll('[data-testid="account-row"]'),
+      ).map((r) => r.textContent ?? '');
+      expect(rows.some((r) => r.includes(in_))).toBe(true);
+      expect(rows.some((r) => r.includes(out))).toBe(false);
+      if (filtre === 'parent') expect(rows[0]).toContain('Parent');
+    },
+  );
+
   it('valeur inconnue → « Tous », sans message', () => {
     const { el } = setup(vi.fn(), { filtre: 'inconnu' });
 

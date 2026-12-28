@@ -1119,6 +1119,17 @@ describe('App — zone compte (badges de rôle, email)', () => {
     ).toEqual([false, true]);
   });
 
+  it('affiche le badge « Parent » avec son modificateur', async () => {
+    configureShell({
+      compact: false,
+      user: { ...COACH_PLAYER, roles: ['parent'] },
+    });
+    const fixture = await render();
+    const item = q(fixture, 'mat-toolbar [data-testid="role-badges"] li');
+    expect(item?.textContent?.trim()).toBe('Parent');
+    expect(item?.classList).toContain('app-shell__badge--parent');
+  });
+
   it('au-delà de deux rôles, n’affiche que les deux premiers suivis d’une puce « +N » (reste en tooltip)', async () => {
     configureShell({ compact: false, user: MULTI });
     const fixture = await render();
