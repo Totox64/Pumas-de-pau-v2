@@ -109,7 +109,7 @@ function officialCard(summary: MatchOfficialsSummaryDto): OfficialCard | null {
     ? [
         ...posts.map((post) => ({
           id: `${PRESENT_PREFIX}${post}`,
-          label: bare ? 'Présent' : `Présent · ${postLabel(post)}`,
+          label: bare ? 'Présent' : `Présent ${postLabel(post)}`,
           tone: 'present' as const,
           on: response?.response === 'present' && response.post === post,
         })),
