@@ -1162,6 +1162,29 @@ describe('Events — officiels', () => {
     expect(el.querySelectorAll('[role="tab"]')).toHaveLength(2);
   });
 
+  it('match verrouillé ou commencé sans réponse : ni compté, ni filtré, ni dans « À traiter »', () => {
+    const closed = { ...TO_ANSWER, canRespond: false };
+    const { http, el, fixture, c } = setup({
+      roles: ['officiel'],
+      diplomas: ['AF1'],
+      storedView: 'liste',
+    });
+    http.expectOne('/api/events?from=2026-09-21&to=2027-09-21').flush({
+      events: [
+        officialItem('locked', closed, { locked: true, lockedAt: 'x' }),
+        officialItem('started', closed),
+        officialItem('open', TO_ANSWER),
+      ],
+    });
+    fixture.detectChanges();
+    expect(
+      el.querySelector('[data-testid="status-counter"]')?.textContent,
+    ).toContain('À répondre · 1');
+    expect(c['toDo']().map((i) => i.event.id)).toEqual(['open']);
+    c['setFilterStatus']('to-answer');
+    expect(c['visible']().map((i) => i.event.id)).toEqual(['open']);
+  });
+
   it('filtre « Mon statut » côté client ; pastille or sur ⋮ en compact ; chip compteur « À répondre · 1 »', () => {
     const { http, el, fixture, c } = setup({
       roles: ['officiel'],
@@ -1630,6 +1653,7 @@ describe('Events — présences', () => {
       eligiblePosts: ['arbitre'],
       response: null,
       retained: false,
+      canRespond: true,
     },
   } as unknown as MatchOfficialsSummaryDto;
   const pendingList = () => [
