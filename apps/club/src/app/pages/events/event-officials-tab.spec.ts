@@ -750,7 +750,7 @@ describe('EventOfficialsTab — ouverture aux officiels', () => {
       opening: { ...PLANNED, leadDays: 30, openAt: '2027-01-21T14:00' },
     });
     expect(line()).toBe(
-      'event_upcoming Ouverture le jeu. 21 janv. à 14:00 · 30 jours avant',
+      'event Ouverture le jeu. 21 janv. à 14:00 · 30 jours avant',
     );
     expect(q('open-now')?.textContent).toContain('Ouvrir maintenant');
     expect(c.requirementAction()?.label).toBe(

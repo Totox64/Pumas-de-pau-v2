@@ -88,9 +88,7 @@
   <div class="cons__row">
     @if (openingText(); as text) {
     <p class="cons__opening" data-testid="opening-line">
-      <mat-icon inline
-        >{{ o.openedAt ? 'event_available' : 'event_upcoming' }}</mat-icon
-      >
+      <mat-icon inline>{{ o.openedAt ? 'event_available' : 'event' }}</mat-icon>
       {{ text }}
     </p>
     } @if (canOpenNow() && !showRequirementForm()) {
