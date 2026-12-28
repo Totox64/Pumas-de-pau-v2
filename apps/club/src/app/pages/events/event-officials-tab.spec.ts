@@ -773,6 +773,13 @@ describe('EventOfficialsTab — ouverture aux officiels', () => {
     expect(q('open-now')).toBeNull();
   });
 
+  it('verrouillé avant l’ouverture : la date attend le déverrouillage', async () => {
+    const { line } = await open({ ...NOT_OPEN, locked: true });
+    expect(line()).toBe(
+      'event Ouverture le ven. 5 févr. à 14:00 · 15 jours avant · en attente du déverrouillage',
+    );
+  });
+
   it('date d’ouverture passée sans ouverture (verrou) : aucune date annoncée', async () => {
     const { q } = await open({
       ...NOT_OPEN,

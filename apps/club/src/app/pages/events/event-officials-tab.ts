@@ -165,13 +165,18 @@ export class EventOfficialsTab implements OnInit {
   /** Opening state, served to the officials admin only. */
   protected readonly opening = computed(() => this.detail()?.opening ?? null);
   private readonly notOpen = computed(() => this.opening()?.openedAt === null);
-  /** « Ouvert aux officiels depuis le … », else the planned date to come. */
+  /**
+   * « Ouvert aux officiels depuis le … », else the planned date to come, which
+   * a locked match holds until it is unlocked.
+   */
   protected readonly openingText = computed((): string | null => {
     const opening = this.opening();
     if (!opening || this.pending()) return null;
-    return opening.openedAt
-      ? openedLine(opening.openedAt)
-      : openingLine(opening, clubNow());
+    if (opening.openedAt) return openedLine(opening.openedAt);
+    const planned = openingLine(opening, clubNow());
+    return planned && this.locked()
+      ? `${planned} · en attente du déverrouillage`
+      : planned;
   });
   /** A validated match may be opened at once while unlocked and not started. */
   protected readonly canOpenNow = computed(
