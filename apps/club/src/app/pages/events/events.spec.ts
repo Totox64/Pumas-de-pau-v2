@@ -671,6 +671,91 @@ describe('Events — mois vide', () => {
     fixture.detectChanges();
     expect(emptyMonth(el).textContent).toContain('Revenir à aujourd');
   });
+
+  const SEPTEMBER = '/api/events?from=2026-09-01&to=2026-09-30';
+  const FAILURE = { status: 500, statusText: 'Error' };
+  const state = (el: HTMLElement, id: string) =>
+    el.querySelector(`[data-testid="${id}"]`);
+
+  it('équipes en erreur : seul le message d’erreur des équipes', () => {
+    const { http, el, fixture } = setup({ flushTeams: false });
+    expectNoEmptyState(el);
+
+    http.expectOne('/api/events/teams').flush(null, FAILURE);
+    fixture.detectChanges();
+    expect(el.textContent).toContain('Impossible de charger vos équipes.');
+    expectNoEmptyState(el);
+  });
+
+  it('coach sans équipe : son état dédié, sans « Mois vide » avant', () => {
+    const { http, el, fixture } = setup({
+      roles: ['coach'],
+      flushTeams: false,
+    });
+    expectNoEmptyState(el);
+
+    http.expectOne('/api/events/teams').flush({ teams: [] });
+    fixture.detectChanges();
+    expect(state(el, 'no-team')).not.toBeNull();
+    expectNoEmptyState(el);
+  });
+
+  it('officiel sans diplôme, mois sans évènement : « Aucun match ne vous attend », sans « Mois vide » avant', () => {
+    const { http, el, fixture } = setup({
+      roles: ['officiel'],
+      diplomas: [],
+      flushTeams: false,
+    });
+    expectNoEmptyState(el);
+
+    http
+      .expectOne('/api/events/teams')
+      .flush({ teams: TEAMS.map((t) => ({ ...t, editable: false })) });
+    fixture.detectChanges();
+    expectNoEmptyState(el);
+
+    http.expectOne(SEPTEMBER).flush({ events: [] });
+    fixture.detectChanges();
+    expect(state(el, 'no-diplomas')).not.toBeNull();
+    expectNoEmptyState(el);
+  });
+
+  it('premier chargement en échec puis « Réessayer » : « Mois vide » seulement après une réponse vide', () => {
+    const { http, el, fixture } = setup({ flushTeams: false });
+    expectNoEmptyState(el);
+    http.expectOne('/api/events/teams').flush({ teams: TEAMS });
+    fixture.detectChanges();
+
+    http.expectOne(SEPTEMBER).flush(null, FAILURE);
+    fixture.detectChanges();
+    expect(state(el, 'load-error')).not.toBeNull();
+    expectNoEmptyState(el);
+
+    (state(el, 'retry') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expectNoEmptyState(el);
+
+    http.expectOne(SEPTEMBER).flush({ events: [] });
+    fixture.detectChanges();
+    expect(emptyMonth(el)).not.toBeNull();
+  });
+
+  it('changement de mois : aucun état vide avant la réponse du nouveau mois', () => {
+    const { http, c, el, fixture } = setup();
+    http.expectOne(SEPTEMBER).flush({ events: [] });
+    fixture.detectChanges();
+    expect(emptyMonth(el)).not.toBeNull();
+
+    c['setMonth']('2026-10');
+    fixture.detectChanges();
+    expectNoEmptyState(el);
+
+    http
+      .expectOne('/api/events?from=2026-10-01&to=2026-10-31')
+      .flush({ events: [] });
+    fixture.detectChanges();
+    expect(emptyMonth(el)).not.toBeNull();
+  });
 });
 
 describe('Events — navigation, filtres, dialogues', () => {
