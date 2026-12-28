@@ -624,7 +624,7 @@ describe('routes des présences', () => {
       launchedAt: '2026-11-29T15:00',
     });
     h.db.exec(
-      `INSERT INTO match_officials (event_id, validated_at) VALUES ('m1', '2026-11-01T00:00:00.000Z');
+      `INSERT INTO match_officials (event_id, validated_at, opened_at) VALUES ('m1', '2026-11-01T00:00:00.000Z', '2026-11-01T00:00:00.000Z');
        INSERT INTO event_official_responses (event_id, user_id, response) VALUES ('m1', 'po', 'absent');`,
     );
     const official = await put('po', '/events/m1/officiels/reponse', {

@@ -1,0 +1,61 @@
+<div class="opening" [formGroup]="form">
+  <span class="opening__label">Ouvrir aux officiels</span>
+  <div class="opening__stepper">
+    <button
+      mat-icon-button
+      type="button"
+      aria-label="Un jour de moins"
+      [disabled]="!canStep(-1)"
+      (click)="step(-1)"
+    >
+      <mat-icon>remove</mat-icon>
+    </button>
+    <mat-form-field
+      appearance="outline"
+      subscriptSizing="dynamic"
+      class="opening__days"
+      ><mat-label>Jours</mat-label
+      ><input
+        matInput
+        type="number"
+        formControlName="days"
+        data-testid="opening-days"
+        aria-label="Jours avant le début"
+        [errorStateMatcher]="errors"
+        [aria-describedby]="invalid() ? errorId : ''"
+        step="1"
+        [min]="bounds.min"
+        [max]="bounds.max"
+        (blur)="touched()"
+    /></mat-form-field>
+    <button
+      mat-icon-button
+      type="button"
+      aria-label="Un jour de plus"
+      [disabled]="!canStep(1)"
+      (click)="step(1)"
+    >
+      <mat-icon>add</mat-icon>
+    </button>
+    <span class="opening__unit" [class.opening__unit--off]="now()"
+      >jours avant le début</span
+    >
+  </div>
+  <mat-checkbox
+    formControlName="now"
+    data-testid="opening-now"
+    class="opening__now"
+    >Ouvrir maintenant</mat-checkbox
+  >
+  @if (invalid()) {
+  <span
+    [id]="errorId"
+    class="opening__error"
+    data-testid="opening-error"
+    role="alert"
+    >Entre {{ bounds.min }} et {{ bounds.max }} jours.</span
+  >
+  } @if (hint(); as text) {
+  <span class="opening__hint" data-testid="opening-hint">{{ text }}</span>
+  }
+</div>

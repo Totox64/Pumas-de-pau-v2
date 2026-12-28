@@ -31,6 +31,11 @@ const EVENT: EventDto = {
   locked: false,
   lockedAt: null,
   officialsValidatedAt: '2026-09-01T10:00:00.000Z',
+  officialsOpening: {
+    leadDays: 0,
+    openAt: null,
+    openedAt: '2026-09-01T10:00:00.000Z',
+  },
 };
 const INPUT: EventInput = {
   teamId: 't1',
@@ -137,6 +142,8 @@ describe('EventsService', () => {
       locked: false,
       lockedAt: null,
       validated: true,
+      opened: true,
+      opening: null,
       staffing: 'none',
       counts: {
         arbitre: { present: 0, retained: 0 },
@@ -241,6 +248,11 @@ describe('EventsService', () => {
     expect(call.request.body).toEqual({ officials: requirement });
     call.flush({ event: EVENT, officials: { validated: true } });
     expect(got).toEqual({ validated: true });
+
+    service.validateOfficials('e1', requirement, 0).subscribe();
+    expect(
+      http.expectOne('/api/events/e1/officiels/besoin').request.body,
+    ).toEqual({ officials: requirement, officialsLeadDays: 0 });
   });
 
   const SESSION = {

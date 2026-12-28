@@ -75,6 +75,8 @@ const SUMMARY: MatchOfficialsSummaryDto = {
   locked: false,
   lockedAt: null,
   validated: true,
+  opened: true,
+  opening: null,
   staffing: 'insufficient',
   counts: {
     arbitre: { present: 1, retained: 0 },
@@ -100,6 +102,11 @@ const MATCH: EventListItemDto = {
     locked: false,
     lockedAt: null,
     officialsValidatedAt: '2026-09-01T10:00:00.000Z',
+    officialsOpening: {
+      leadDays: 0,
+      openAt: null,
+      openedAt: '2026-09-01T10:00:00.000Z',
+    },
     createdAt: '',
     updatedAt: '',
   },
@@ -518,6 +525,8 @@ describe('EventConsultationDialog — onglets', () => {
     const officials: MatchOfficialsSummaryDto = {
       ...SUMMARY,
       validated: true,
+      opened: true,
+      opening: null,
       requirement: EMPTY_REQUIREMENT,
       staffing: 'none',
     };
@@ -547,6 +556,8 @@ describe('EventConsultationDialog — onglets', () => {
           officials: {
             ...LOCKED_SUMMARY,
             validated: true,
+            opened: true,
+            opening: null,
             requirement: EMPTY_REQUIREMENT,
             staffing: 'none',
           },
@@ -568,6 +579,8 @@ describe('EventConsultationDialog — onglets', () => {
           officials: {
             ...SUMMARY,
             validated: false,
+            opened: false,
+            opening: null,
             requirement: EMPTY_REQUIREMENT,
             staffing: 'none',
           },
@@ -603,6 +616,8 @@ describe('EventConsultationDialog — onglets', () => {
         ...DETAIL,
         ...LOCKED_SUMMARY,
         validated: false,
+        opened: false,
+        opening: null,
       },
     });
     fixture.detectChanges();
@@ -778,6 +793,8 @@ describe('EventConsultationDialog — barre sous l’onglet Officiels', () => {
     const empty = {
       ...SUMMARY,
       validated: true,
+      opened: true,
+      opening: null,
       requirement: EMPTY_REQUIREMENT,
       staffing: 'none' as const,
     };

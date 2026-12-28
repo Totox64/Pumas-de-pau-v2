@@ -6,6 +6,7 @@ import {
   OFFICIAL_POSTS,
   REQUIREMENT_LEVEL_CODES,
   diplomaByCode,
+  inviteAt,
   pendingFacets,
 } from '@pumas/shared-contracts';
 import type {
@@ -16,10 +17,15 @@ import type {
   MatchOfficialsSummaryDto,
   OfficialDiploma,
   OfficialPost,
+  OfficialsOpeningDto,
   OfficialsRequirement,
   OverviewDiplomaDto,
   OverviewPersonDto,
 } from '@pumas/shared-contracts';
+import {
+  leadDaysLabel,
+  shortClubDateTime,
+} from '../attendance/attendance-display';
 
 /**
  * **Pure** labels of the officials domain on the web side (pages-officiels
@@ -150,15 +156,21 @@ export type EventStateIcon = typeof PENDING_ICON | 'lock' | 'warning';
 /**
  * One state icon per event: none when the caller has a personal status (its
  * chip is shown instead), then the event's global "à valider" state
- * (`pendingFacets`, any facet), then lock, then insufficient staffing.
+ * (`pendingFacets`, any facet), then lock, then insufficient staffing. An
+ * official who does not run the match sees no staffing warning before it opens.
  */
-export function eventStateIcon(item: EventListItemDto): EventStateIcon | null {
+export function eventStateIcon(
+  item: EventListItemDto,
+  officialsAdmin: boolean,
+): EventStateIcon | null {
   const s = item.officials;
   // Officials-state markers are for a reader with officials access only.
   if (!s || myStatus(s)) return null;
   if (pendingFacets(item.event).length > 0) return PENDING_ICON;
   if (s.locked) return 'lock';
-  return s.staffing === 'insufficient' ? 'warning' : null;
+  const awaitsOpening =
+    !s.opened && !!s.mine && !officialsAdmin && !item.editable;
+  return s.staffing === 'insufficient' && !awaitsOpening ? 'warning' : null;
 }
 
 export type StaffingFilter =
@@ -231,6 +243,33 @@ export function officialsLine(s: MatchOfficialsSummaryDto): string {
 export function formatLockedAt(iso: string): string {
   const local = clubNow(new Date(iso)); // YYYY-MM-DDTHH:mm
   return `${local.slice(8, 10)}/${local.slice(5, 7)} à ${local.slice(11)}`;
+}
+
+/** Under the opening delay: the date it gives, or at once when due. */
+export function openingHint(
+  startsAt: string,
+  leadDays: number,
+  nowLocal: string,
+): string {
+  const at = leadDays === 0 ? null : inviteAt(startsAt, leadDays);
+  return at === null || at <= nowLocal
+    ? 'Ouverture dès l’enregistrement'
+    : `Ouverture le ${shortClubDateTime(at)}`;
+}
+
+/** Planned opening of a match not open yet; `null` without a date to come. */
+export function openingLine(
+  { openAt, leadDays }: OfficialsOpeningDto,
+  nowLocal: string,
+): string | null {
+  return openAt === null || openAt <= nowLocal
+    ? null
+    : `Ouverture le ${shortClubDateTime(openAt)} · ${leadDaysLabel(leadDays)}`;
+}
+
+/** Since when a match is open, from the UTC `openedAt` instant. */
+export function openedLine(openedAt: string): string {
+  return `Ouvert aux officiels depuis le ${shortClubDateTime(clubNow(new Date(openedAt)))}`;
 }
 
 export const TRACK_LABELS: Readonly<Record<DiplomaTrack, string>> = {

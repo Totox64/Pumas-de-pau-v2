@@ -7,14 +7,24 @@ import {
   output,
   signal,
 } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
+import { MatButtonModule } from '@angular/material/button';
 import { MatCheckboxModule } from '@angular/material/checkbox';
+import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import {
   EMPTY_REQUIREMENT,
   EVENT_ERROR_CODES,
+  OFFICIALS_LEAD_DAYS,
   OFFICIAL_POSTS,
+  clubNow,
+  dateOf,
+  eventLabel,
+  formatDayLong,
   requiresOfficials,
+  timeOf,
+  typeLabel,
 } from '@pumas/shared-contracts';
 import type {
   MatchEventDto,
@@ -24,19 +34,27 @@ import type {
   OfficialPost,
   OfficialsRequirement,
 } from '@pumas/shared-contracts';
+import { map, tap } from 'rxjs';
 import { EventsService } from '../../core/events/events.service';
 import { apiErrorCode } from '../../core/http/api-error';
+import {
+  GENERIC_FAILURE,
+  openConfirmDialog,
+} from '../../shared/dialog/confirm-dialog';
 import type {
   DialogAction,
   DialogCancelAction,
 } from '../../shared/dialog/dialog-action';
 import { OfficialsNeedFields } from '../../shared/officials/officials-need-fields';
+import { OfficialsOpeningFields } from '../../shared/officials/officials-opening-fields';
 import {
   PENDING_ICON,
   POST_LABELS,
   diplomaShort,
   formatLockedAt,
   levelCode,
+  openedLine,
+  openingLine,
   postLabel,
   staffingLabel,
 } from '../../shared/officials/officials-display';
@@ -45,7 +63,18 @@ import {
 function toSummary(d: MatchOfficialsSummaryDto): MatchOfficialsSummaryDto {
   const { requirement, locked, lockedAt, validated, staffing, counts, mine } =
     d;
-  return { requirement, locked, lockedAt, validated, staffing, counts, mine };
+  const { opened, opening } = d;
+  return {
+    requirement,
+    locked,
+    lockedAt,
+    validated,
+    opened,
+    opening,
+    staffing,
+    counts,
+    mine,
+  };
 }
 
 /**
@@ -53,7 +82,9 @@ function toSummary(d: MatchOfficialsSummaryDto): MatchOfficialsSummaryDto {
  * 11): loads the match's officials detail on creation, projected from what the
  * server returned (`mine`, `admin`). While the officials facet is pending, a
  * banner is shown and the admin fills the requirement inline (the same form
- * edits it afterwards, unless locked). A validated requirement asking for
+ * edits it afterwards, unless locked). The same form sets when the match opens
+ * to the officials, until it is open; a validated match not open yet can also
+ * be opened at once, after a confirmation. A validated requirement asking for
  * nobody replaces the table and leaves nothing to assign or lock. The official
  * answers from the Détail tab, which pushes the written summary back through
  * `sync` (or `reload`). The dialog's bar reads the actions exposed here: the
@@ -66,9 +97,11 @@ function toSummary(d: MatchOfficialsSummaryDto): MatchOfficialsSummaryDto {
 @Component({
   selector: 'app-event-officials-tab',
   imports: [
+    MatButtonModule,
     MatCheckboxModule,
     MatIconModule,
     OfficialsNeedFields,
+    OfficialsOpeningFields,
     ReactiveFormsModule,
   ],
   templateUrl: './event-officials-tab.html',
@@ -76,8 +109,10 @@ function toSummary(d: MatchOfficialsSummaryDto): MatchOfficialsSummaryDto {
 })
 export class EventOfficialsTab implements OnInit {
   private readonly eventsApi = inject(EventsService);
+  private readonly dialog = inject(MatDialog);
 
   readonly event = input.required<MatchEventDto>();
+  readonly teamName = input('');
   readonly summary = input.required<MatchOfficialsSummaryDto>();
   readonly summaryChange = output<MatchOfficialsSummaryDto>();
   /** A response, lock or requirement change altered the match. */
@@ -120,6 +155,36 @@ export class EventOfficialsTab implements OnInit {
   protected readonly requirement = new FormControl<OfficialsRequirement>(
     EMPTY_REQUIREMENT,
     { nonNullable: true },
+  );
+
+  /** Days before the start the match opens: `0` at once, `null` while invalid. */
+  protected readonly leadDays = new FormControl<number | null>(
+    OFFICIALS_LEAD_DAYS.default,
+  );
+  private readonly leadDaysStatus = toSignal(this.leadDays.statusChanges);
+  /** Opening state, served to the officials admin only. */
+  protected readonly opening = computed(() => this.detail()?.opening ?? null);
+  private readonly notOpen = computed(() => this.opening()?.openedAt === null);
+  /**
+   * « Ouvert aux officiels depuis le … », else the planned date to come, which
+   * a locked match holds until it is unlocked.
+   */
+  protected readonly openingText = computed((): string | null => {
+    const opening = this.opening();
+    if (!opening || this.pending()) return null;
+    if (opening.openedAt) return openedLine(opening.openedAt);
+    const planned = openingLine(opening, clubNow());
+    return planned && this.locked()
+      ? `${planned} · en attente du déverrouillage`
+      : planned;
+  });
+  /** A validated match may be opened at once while unlocked and not started. */
+  protected readonly canOpenNow = computed(
+    () =>
+      this.notOpen() &&
+      !this.pending() &&
+      !this.locked() &&
+      this.event().startsAt > clubNow(),
   );
 
   protected readonly locked = computed(
@@ -228,7 +293,8 @@ export class EventOfficialsTab implements OnInit {
     return {
       label: this.pending() ? 'Valider le besoin' : 'Enregistrer',
       testId: 'validate-requirement',
-      disabled: this.busy(),
+      disabled:
+        this.busy() || (this.notOpen() && this.leadDaysStatus() === 'INVALID'),
       busy: this.busy(),
       run: () => this.saveRequirement(),
     };
@@ -246,7 +312,9 @@ export class EventOfficialsTab implements OnInit {
   readonly requirementAction = computed<DialogAction | null>(() =>
     this.admin() && !this.pending() && !this.editingRequirement()
       ? {
-          label: 'Modifier le besoin',
+          label: this.notOpen()
+            ? 'Modifier le besoin et l’ouverture'
+            : 'Modifier le besoin',
           testId: 'edit-requirement',
           disabled: this.busy(),
           disabledReason: this.locked()
@@ -256,6 +324,12 @@ export class EventOfficialsTab implements OnInit {
         }
       : null,
   );
+
+  /** Fills the form with what is saved. */
+  private fillForm(d: MatchOfficialsDetailDto): void {
+    this.requirement.setValue(d.requirement);
+    if (d.opening) this.leadDays.setValue(d.opening.leadDays);
+  }
 
   ngOnInit(): void {
     this.requirement.setValue(this.event().officials);
@@ -274,7 +348,7 @@ export class EventOfficialsTab implements OnInit {
     this.eventsApi.officials(this.event().id).subscribe({
       next: (d) => {
         this.setDetail(d);
-        this.requirement.setValue(d.requirement);
+        this.fillForm(d);
         this.loading.set(false);
         this.selection.set({ arbitre: [], scoreur: [] });
       },
@@ -316,7 +390,7 @@ export class EventOfficialsTab implements OnInit {
 
   protected startEditRequirement(): void {
     const d = this.detail();
-    if (d) this.requirement.setValue(d.requirement);
+    if (d) this.fillForm(d);
     this.editingRequirement.set(true);
   }
 
@@ -329,14 +403,15 @@ export class EventOfficialsTab implements OnInit {
     this.busy.set(true);
     this.banner.set(null);
     this.eventsApi
-      .validateOfficials(this.event().id, this.requirement.value)
+      .validateOfficials(
+        this.event().id,
+        this.requirement.value,
+        this.notOpen() ? (this.leadDays.value ?? undefined) : undefined,
+      )
       .subscribe({
         next: (d) => {
           this.busy.set(false);
-          this.changed.emit();
-          this.editingRequirement.set(false);
-          this.setDetail(d);
-          this.requirement.setValue(d.requirement);
+          this.written(d);
         },
         error: (err: unknown) => {
           this.busy.set(false);
@@ -344,6 +419,49 @@ export class EventOfficialsTab implements OnInit {
           this.handleError(apiErrorCode(err), 'requirement');
         },
       });
+  }
+
+  private written(d: MatchOfficialsDetailDto): void {
+    this.changed.emit();
+    this.editingRequirement.set(false);
+    this.setDetail(d);
+    this.fillForm(d);
+  }
+
+  /** Opening cannot be undone and notifies the officials: confirmed first. */
+  protected openNow(): void {
+    const d = this.detail();
+    if (!d) return;
+    const event = this.event();
+    let refused = false;
+    openConfirmDialog(this.dialog, {
+      title: 'Ouvrir aux officiels maintenant ?',
+      detail: {
+        badge: { label: typeLabel(event.type), strong: true },
+        heading: eventLabel(event, this.teamName()),
+        lines: [
+          `${formatDayLong(dateOf(event.startsAt))} · ${timeOf(event.startsAt)} → ${timeOf(event.endsAt)}`,
+        ],
+      },
+      paragraphs: [
+        'Les officiels éligibles reçoivent « Match à pourvoir ». Un match ouvert ne se referme pas.',
+      ],
+      confirmLabel: 'Ouvrir maintenant',
+      action: () =>
+        this.eventsApi.validateOfficials(event.id, d.requirement, 0).pipe(
+          tap((written) => this.written(written)),
+          map(() => undefined),
+        ),
+      failureMessage: (err) => {
+        refused = true;
+        return apiErrorCode(err) === EVENT_ERROR_CODES.MATCH_LOCKED
+          ? 'La liste vient d’être arrêtée : le match ne peut pas être ouvert.'
+          : GENERIC_FAILURE;
+      },
+    }).subscribe(() => {
+      // The match changed elsewhere: show its current state.
+      if (refused) this.reload();
+    });
   }
 
   protected lock(): void {

@@ -5,11 +5,13 @@ import {
   buildSummary,
   canSee,
   countsFor,
+  eventForReader,
   indexOfficials,
   isEditable,
   isEligiblePresent,
   seesOfficials,
 } from './access';
+import type { StoredMatch } from './events';
 import type { OfficialResponseRow } from './official-responses';
 import type { CallerAccess } from './scope';
 
@@ -17,7 +19,7 @@ const REQ = {
   arbitre: { count: 2, minLevel: 1 },
   scoreur: { count: 1, minLevel: 2 },
 };
-const MATCH: MatchEventDto = {
+const MATCH: StoredMatch = {
   id: 'e1',
   teamId: 't1',
   type: 'match',
@@ -34,6 +36,11 @@ const MATCH: MatchEventDto = {
   locked: false,
   lockedAt: null,
   officialsValidatedAt: '2026-09-01T10:00:00.000Z',
+  officialsOpening: {
+    leadDays: 15,
+    openAt: '2026-09-11T13:00',
+    openedAt: '2026-09-11T11:00:00.000Z',
+  },
   createdAt: '',
   updatedAt: '',
 };
@@ -199,6 +206,8 @@ describe('buildSummary', () => {
     );
     expect(s).toEqual({
       validated: true,
+      opened: true,
+      opening: null,
       requirement: REQ,
       locked: false,
       lockedAt: null,
@@ -309,7 +318,7 @@ describe('buildDetail', () => {
   });
 });
 
-const PENDING: MatchEventDto = { ...MATCH, officialsValidatedAt: null };
+const PENDING: StoredMatch = { ...MATCH, officialsValidatedAt: null };
 
 describe('canSee — volet officiels à valider', () => {
   const official: CallerAccess = {
@@ -415,5 +424,67 @@ describe('joueurs et parents : lecture seule', () => {
         undefined,
       ),
     ).toBe(false);
+  });
+});
+
+describe('volet validé, pas encore ouvert', () => {
+  const notOpen: StoredMatch = {
+    ...MATCH,
+    officialsOpening: {
+      leadDays: 2,
+      openAt: '2026-09-24T13:00',
+      openedAt: null,
+    },
+  };
+  const eligible = access({ official: { arbitre: 1, scoreur: null } });
+  const admin = access({ userId: 'oa', officialsAdmin: true });
+
+  it('l’officiel éligible voit le match, sans pouvoir répondre', () => {
+    expect(canSee(eligible, notOpen, undefined)).toBe(true);
+    expect(seesOfficials(eligible, notOpen, undefined)).toBe(true);
+    const summary = buildSummary(eligible, notOpen, [], officials, NOW);
+    expect(summary.opened).toBe(false);
+    expect(summary.mine?.eligiblePosts).toEqual(['arbitre']);
+    expect(summary.mine?.canRespond).toBe(false);
+  });
+
+  it('ouvert : il peut répondre', () => {
+    const summary = buildSummary(eligible, MATCH, [], officials, NOW);
+    expect(summary.opened).toBe(true);
+    expect(summary.mine?.canRespond).toBe(true);
+  });
+
+  it('le réglage de l’ouverture n’est servi qu’à l’officiel-admin', () => {
+    expect(buildSummary(admin, notOpen, [], officials, NOW).opening).toEqual(
+      notOpen.officialsOpening,
+    );
+    for (const other of [
+      eligible,
+      access({ teamScope: new Set(['t1']) }),
+      access({ teamScope: 'all' }),
+    ]) {
+      expect(
+        buildSummary(other, notOpen, [], officials, NOW).opening,
+      ).toBeNull();
+    }
+  });
+
+  it('besoin non validé : toujours invisible de l’officiel', () => {
+    expect(
+      canSee(eligible, { ...notOpen, officialsValidatedAt: null }, undefined),
+    ).toBe(false);
+  });
+});
+
+describe('eventForReader', () => {
+  it('un match servi au lecteur ne repasse pas par les règles (contrôle de typage)', () => {
+    const coach = access({ userId: 'coach', teamScope: new Set(['t1']) });
+    const served = eventForReader(coach, MATCH) as MatchEventDto;
+    // Never called: only `typecheck:specs` reads it.
+    const readAgain = () =>
+      // @ts-expect-error the served opening is nullable, the rules need the stored one
+      buildSummary(coach, served, [], officials, NOW);
+    expect(readAgain).toBeTypeOf('function');
+    expect(served.officialsOpening).toBeNull();
   });
 });

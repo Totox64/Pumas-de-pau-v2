@@ -4,7 +4,8 @@
 Un compte portant le rôle `officiel` voit les matchs où ses diplômes le
 rendent éligible et y répond **présent sur un poste** ou **absent** ; un
 `officiel-admin` **valide** le besoin de chaque match (proposé à la création
-depuis le défaut d'équipe), gère les diplômes des officiels et **verrouille** la
+depuis le défaut d'équipe), règle quand le match **s'ouvre** aux réponses (N
+jours avant, 15 par défaut, ou tout de suite), gère les diplômes des officiels et **verrouille** la
 liste des retenus. Tant que le besoin n'est pas validé, le match est « à valider »
 et invisible des officiels. Un écran `/officiels`, réservé à l'`officiel-admin`,
 donne la vue d'ensemble des diplômes du club (activité, date d'obtention,
@@ -45,7 +46,7 @@ Six rôles au total (dont `joueur`, voir [`presences.md`](presences.md), et `par
 
 | Rôle | Accès |
 |------|-------|
-| `officiel` | Voit les matchs **au besoin validé** où il est éligible ou a déjà répondu ; répond présent (un poste) ou absent. |
+| `officiel` | Voit les matchs **au besoin validé** où il est éligible ou a déjà répondu ; une fois le match ouvert, répond présent (un poste) ou absent. |
 | `officiel-admin` | Voit tous les matchs (dont ceux à valider), valide et modifie le besoin de chaque match, saisit les diplômes de son périmètre (officiels, coachs, comptes diplômés) depuis `/officiels`, consulte la vue d'ensemble `/officiels` et règle les durées de validité, verrouille/déverrouille la liste des retenus par match. Seul propriétaire du volet : un `bureau-admin` ou un `coach` ne règle pas le besoin. |
 
 `officiel` et `officiel-admin` ne se supposent pas l'un l'autre, et ne
@@ -112,7 +113,8 @@ minimum par poste et par match). Porté par deux satellites 1:1 (migration
   éditable dans l'écran Équipes du référentiel, `null` = pas de défaut).
 - `match_officials` : besoin **propre au match**, plus `locked_at` (verrou) et
   `validated_at`/`validated_by` (validation par un `officiel-admin`, `NULL` =
-  à valider ; `validated_by` n'est jamais exposé). À la création d'un match par
+  à valider ; `validated_by` n'est jamais exposé), et l'ouverture aux officiels
+  (`open_lead_days`, `opened_at`, voir « Ouverture aux officiels »). À la création d'un match par
   un non-`officiel-admin`, le **serveur recopie le défaut de l'équipe** (0 × 0 à
   défaut) comme **proposition** et le volet est à valider. Le client ne fournit
   le besoin que dans deux cas : `POST /events` d'un `officiel-admin` (panneau
@@ -129,7 +131,26 @@ poste** par officiel et par match : répondre présent sur un autre poste
 remplace la réponse précédente (`retained` remis à 0). `retained` n'a de sens
 que verrouillé, posé/effacé uniquement par le verrouillage/déverrouillage.
 
-## Le flux : besoin → visibilité → réponse → verrouillage
+## Ouverture aux officiels
+Valider le besoin ne sollicite pas les officiels : le match **s'ouvre** ensuite,
+et c'est alors qu'ils peuvent répondre et reçoivent « Match à pourvoir ».
+
+- **Délai** : `open_lead_days`, 15 par défaut (`OFFICIALS_LEAD_DAYS`), de 1 à 365
+  jours, ou 0 pour « tout de suite ». Réglé match par match par le seul
+  `officiel-admin`, tant que le match n'est pas ouvert.
+- **Date d'ouverture** : début du match − N jours, à la même heure. Calculée,
+  jamais stockée : elle suit un changement de date.
+- **Conditions** (`evenements/officials-opening.ts`, une seule règle SQL) :
+  besoin validé et non vide, liste non verrouillée, match non commencé, pas
+  encore ouvert, délai à 0 ou échéance atteinte.
+- **Qui ouvre** : la validation du besoin et la création, aussitôt quand c'est dû
+  (l'appelant n'est pas notifié) ; sinon le Cron, **un match par minute**
+  (`runOpeningPass`), y compris après un déverrouillage ou une date avancée.
+- **Une seule fois** : l'`UPDATE` qui pose `opened_at` est atomique et précède
+  l'envoi ; une panne peut perdre une notification, jamais la doubler. Un match
+  ouvert ne se referme pas, et une nouvelle date ne notifie pas de nouveau.
+
+## Le flux : besoin → visibilité → ouverture → réponse → verrouillage
 1. **Proposition** : un `coach`/`bureau-admin` crée un match (écran
    Évènements) ; le serveur propose le défaut de l'équipe (0 × 0 sinon) et le
    match est « à valider » (`pendingFacets`, `officialsValidatedAt = null`). Les
@@ -138,9 +159,9 @@ que verrouillé, posé/effacé uniquement par le verrouillage/déverrouillage.
 2. **Validation** (`PUT /events/:id/officiels/besoin`, `officiel-admin` seul) :
    dans la fenêtre de consultation, l'admin ajuste le besoin proposé puis le
    valide (« Valider le besoin ») ; il peut ensuite le modifier tant que le match
-   n'est pas verrouillé (« Enregistrer »). À la **première validation** d'un
-   besoin non vide d'un match à venir, les `officiel` éligibles (hors appelant)
-   reçoivent « Match à pourvoir ». Pas de dévalidation : le volet reste validé
+   n'est pas verrouillé (« Enregistrer »). Tant que le match n'est pas ouvert, le
+   même appel règle le délai (`officialsLeadDays`, 0 = tout de suite) et ouvre
+   le match s'il est dû ; ensuite le délai reçu est ignoré. Pas de dévalidation : le volet reste validé
    quoi que modifie le coach (changement d'équipe compris) ; seul le passage en
    entraînement le supprime.
 3. **Visibilité** (`apps/api/src/evenements/access.ts`, `canSee`) : un match
@@ -150,13 +171,15 @@ que verrouillé, posé/effacé uniquement par le verrouillage/déverrouillage.
    répondu** (pour continuer à voir un match où il a répondu même si le besoin
    change ensuite). Un match à valider est invisible d'un `officiel`
    (`404` identique sur `GET /events/:id`).
+   Avant l'ouverture, un officiel éligible voit le match sans pouvoir répondre :
+   ni carte, ni statut, ni compte dans « À répondre ».
 4. **Réponse** (`PUT /events/:id/officiels/reponse`) : un `officiel` répond
    présent sur **un** poste où il est éligible, ou absent — refusé si le
    match est verrouillé (`409 MATCH_LOCKED`) ou a commencé
    (`409 MATCH_STARTED`, comparaison à `clubNow()`, heure Europe/Paris) ou
    s'il n'est pas éligible sur le poste demandé (`403 NOT_ELIGIBLE`) ; refusée
-   aussi tant que le volet est à valider (`409 OFFICIALS_NOT_VALIDATED`,
-   `canRespond` faux).
+   aussi tant que le volet est à valider (`409 OFFICIALS_NOT_VALIDATED`) ou le
+   match pas ouvert (`409 OFFICIALS_NOT_OPEN`), `canRespond` étant alors faux.
    **Depuis la notification** (DT-065) : si l'officiel n'est éligible que sur **un
    seul poste** du besoin, « Match à pourvoir » porte deux boutons « Présent
    (arbitre) » ou « Présent (scoreur) » et « Absent » ; éligible sur plusieurs
@@ -164,7 +187,7 @@ que verrouillé, posé/effacé uniquement par le verrouillage/déverrouillage.
    enregistre la réponse en arrière-plan, sans ouvrir l'application ni retour
    visible, par les mêmes règles que `PUT /events/:id/officiels/reponse`
    (`applyOfficialAnswer`, `evenements/official-answer.ts`) : mêmes refus
-   (verrouillé, commencé, volet à valider, inéligible). Détail du jeton et de la
+   (verrouillé, commencé, volet à valider, pas ouvert, inéligible). Détail du jeton et de la
    route `GET /api/notifications/reponse/:token` dans
    [`notifications-push.md`](notifications-push.md).
 5. **Verrouillage** (`PUT /events/:id/officiels/verrou`, `officiel-admin`
@@ -227,10 +250,10 @@ filtré ensuite :
 
 | Endpoint | Effet |
 |----------|-------|
-| `GET /events`, `GET /events/:id` | `EventListItemDto` : événement, `editable`, résumé officiels **non nominatif** (`MatchOfficialsSummaryDto`, `null` pour un entraînement, avec `validated`) filtré par visibilité (`canSee`) ; `GET /events/:id` renvoie `404 EVENT_NOT_FOUND` identique pour un évènement inexistant ou invisible. |
-| `PUT /events/:id/officiels/besoin` | Valide ou modifie le besoin (`{ officials }`, `officiel-admin` requis sinon `403 FORBIDDEN`) ; renvoie `{ event, officials }`. `404 EVENT_NOT_FOUND` (inexistant ou invisible), `400 NOT_A_MATCH` (entraînement), `400 VALIDATION_ERROR` (besoin invalide), `409 MATCH_LOCKED` (déverrouiller d'abord). Déclenche « Match à pourvoir » à la première validation. |
+| `GET /events`, `GET /events/:id` | `EventListItemDto` : événement, `editable`, résumé officiels **non nominatif** (`MatchOfficialsSummaryDto`, `null` pour un entraînement, avec `validated`, `opened` et `opening` ; `opening`, comme `officialsOpening` de l'évènement dans toute réponse, n'est servi qu'à l'`officiel-admin`, `null` sinon) filtré par visibilité (`canSee`) ; `GET /events/:id` renvoie `404 EVENT_NOT_FOUND` identique pour un évènement inexistant ou invisible. |
+| `PUT /events/:id/officiels/besoin` | Valide ou modifie le besoin (`{ officials, officialsLeadDays? }`, `officiel-admin` requis sinon `403 FORBIDDEN`) ; renvoie `{ event, officials }`. `404 EVENT_NOT_FOUND` (inexistant ou invisible), `400 NOT_A_MATCH` (entraînement), `400 VALIDATION_ERROR` (besoin ou délai invalide), `409 MATCH_LOCKED` (déverrouiller d'abord). Ouvre le match s'il est dû et notifie alors « Match à pourvoir ». |
 | `GET /events/:id/officiels` | Détail projeté par rôle (`MatchOfficialsDetailDto`) : `retained` nominatif seulement si verrouillé, `admin.candidates` (nominatif, diplômes, éligibilité, réponse) seulement pour `officiel-admin`. `404 EVENT_NOT_FOUND` si inexistant ou invisible ; `400 NOT_A_MATCH` sur un entraînement. |
-| `PUT /events/:id/officiels/reponse` | Réponse de l'appelant (`officiel` requis, sinon `403 FORBIDDEN`). Erreurs : `409 OFFICIALS_NOT_VALIDATED`, `409 MATCH_LOCKED`, `409 MATCH_STARTED`, `403 NOT_ELIGIBLE`, `400 VALIDATION_ERROR`. |
+| `PUT /events/:id/officiels/reponse` | Réponse de l'appelant (`officiel` requis, sinon `403 FORBIDDEN`). Erreurs : `409 OFFICIALS_NOT_VALIDATED`, `409 OFFICIALS_NOT_OPEN`, `409 MATCH_LOCKED`, `409 MATCH_STARTED`, `403 NOT_ELIGIBLE`, `400 VALIDATION_ERROR`. |
 | `PUT /events/:id/officiels/verrou` | Verrouille (`officiel-admin` requis) ; `404 EVENT_NOT_FOUND` si inexistant ou invisible (entraînement hors périmètre éditable) ; `400 VALIDATION_ERROR` si un retenu n'est plus présent/éligible ; `409 MATCH_LOCKED` si déjà verrouillé ; `409 OFFICIALS_NOT_VALIDATED` si le volet est à valider ; `409 NO_OFFICIALS_REQUIRED` si le besoin validé est vide (0 × 0). |
 | `DELETE /events/:id/officiels/verrou` | Déverrouille (`officiel-admin` requis ; même `404` que le verrouillage) ; réponses conservées, `retained` effacé ; reste permis sur un besoin vide. |
 
@@ -249,12 +272,14 @@ serveur à la lecture (`apps/api/src/officials/overview.ts`), jamais stocké ;
 un match déverrouillé ne compte plus.
 
 Codes d'erreur ajoutés à `EVENT_ERROR_CODES` : `MATCH_LOCKED`,
-`MATCH_STARTED`, `NOT_ELIGIBLE`, `NOT_A_MATCH`, `NO_OFFICIALS_REQUIRED`, `OFFICIALS_NOT_VALIDATED` (voir
+`MATCH_STARTED`, `NOT_ELIGIBLE`, `NOT_A_MATCH`, `NO_OFFICIALS_REQUIRED`, `OFFICIALS_NOT_VALIDATED`, `OFFICIALS_NOT_OPEN` (voir
 [`evenements.md`](evenements.md) pour les codes déjà existants).
 `PUT /events/:id` refuse tout changement de type, et `DELETE` toute suppression,
 sur un match verrouillé (`409 MATCH_LOCKED`) ; `PUT /events/:id` rejette un champ
 `officials` (`400`), et `POST /events` n'accepte `officials` que d'un
-`officiel-admin` (`403 FORBIDDEN` sinon).
+`officiel-admin` (`403 FORBIDDEN` sinon). `officialsLeadDays` n'accompagne que
+ce besoin à la création (absent : 15) ; hors de 1 à 365 (ou 0), `400` avec « Le
+délai d'ouverture va de 1 à 365 jours. ».
 
 `apps/api/src/routes/reference-data.ts` porte le défaut d'équipe :
 `officialDefaults` optionnel sur `POST /teams` et `PUT /teams/:id`
@@ -288,6 +313,11 @@ en conservant les durées déjà réglées et en insérant la ligne du nouveau c
 La spec de concordance `apps/api/src/officials/diplomas-migration.spec.ts`,
 calée sur la 0010, doit alors suivre la nouvelle migration.
 
+`migrations/0029_officials_opening.sql` ajoute `open_lead_days` et `opened_at` à
+`match_officials` (un besoin déjà validé est réputé ouvert à sa date de
+validation) et un index partiel sur les matchs qui peuvent encore s'ouvrir
+(validés, non vides, non verrouillés, non ouverts).
+
 ## Écran front
 `apps/club/src/app/pages/events/event-consultation-dialog.ts` est la
 **fenêtre unique de consultation** d'un événement, découpée en onglets (Détail,
@@ -316,6 +346,18 @@ côté pour modifier un besoin validé (`PUT /events/:id/officiels/besoin`).
 Pendant l'édition, « Verrouiller la liste » et sa note cèdent la place à ces
 boutons.
 
+**Ouverture** (`app-officials-opening-fields`, commun à l'onglet et au dialogue
+de création) : « Ouvrir aux officiels » N jours avant le début, case « Ouvrir
+maintenant », date calculée ; une saisie hors de 1 à 365 bloque
+l'enregistrement. Sous le besoin, pour le seul `officiel-admin` : les champs tant
+que le match n'est pas ouvert et que le formulaire est affiché ; sinon la date
+prévue et son délai (si elle est à venir ; « en attente du déverrouillage » si la
+liste est verrouillée) avec « Ouvrir maintenant » (absent si
+la liste est verrouillée ou le match commencé ; confirmation `ConfirmDialog`,
+puis le besoin affiché est envoyé avec un délai 0), ou « Ouvert aux officiels
+depuis le … ». Jusqu'à l'ouverture, le menu propose « Modifier le besoin et
+l'ouverture ».
+
 **Besoin validé vide** (0 arbitre, 0 scoreur) : l'onglet « Officiels » disparaît
 pour tout lecteur autre que l'`officiel-admin` (tant que le besoin est à
 valider, il reste avec son bandeau). L'`officiel-admin` garde l'onglet : la
@@ -342,11 +384,11 @@ attendue » précède le titre. Une fois enregistrée, la zone de statut invisib
 annonce « Mon officiat : présent · arbitre enregistré ». Une fois la liste
 verrouillée ou le match commencé, la pastille `app-official-status` seule reste
 en lecture seule (Présent · Arbitre, Retenu · Arbitre, Non retenu…). Pas de carte
-quand le volet est à valider, qu'aucun poste n'est demandé, que les diplômes ne
+quand le volet est à valider, que le match n'est pas ouvert, qu'aucun poste n'est demandé, que les diplômes ne
 rendent pas éligible, ou que le délai est passé sans réponse. Une réponse met à jour pastilles et
 badges et l'onglet Officiels s'il est ouvert (`sync`), puis la liste à la
 fermeture (`changed`). Les refus (`MATCH_LOCKED`, `MATCH_STARTED`,
-`NOT_ELIGIBLE`, `OFFICIALS_NOT_VALIDATED`, plus ceux des présences) s'affichent
+`NOT_ELIGIBLE`, `OFFICIALS_NOT_VALIDATED`, `OFFICIALS_NOT_OPEN`, plus ceux des présences) s'affichent
 en bandeau en tête de Détail (le focus y passe), la fenêtre relit l’évènement et recharge les
 onglets ouverts ; une erreur inconnue donne un snack.
 
@@ -408,12 +450,13 @@ attend » (diplômes non enregistrés ou plus valides) remplace la liste ou le
 message de mois vide, la navigation mois / À venir–Passé restant disponible,
 sans ⋮ ni compteur sur desktop. Dans la grille
 mensuelle (format étendu) comme en liste, un match affiche une seule icône
-Material, choisie par `eventStateIcon(item)` (`officials-display.ts`, partagée
+Material, choisie par `eventStateIcon(item, officialsAdmin)` (`officials-display.ts`, partagée
 par la liste et le mois) : le statut personnel de l'officiel en priorité
 (`MY_STATUS_ICONS` : `to-answer` `schedule`, `present` `check`, `absent`
 `close`, `retained` `verified`, `not-retained` `remove_circle`), sinon « à valider »
 (`pending_actions`, état global `pendingFacets`), sinon le verrou (`lock`),
-sinon l'effectif insuffisant (`warning`).
+sinon l'effectif insuffisant (`warning`, masqué à l'officiel qui ne gère pas
+le match tant qu'il n'est pas ouvert).
 
 Saisie des diplômes : la modale `account-diplomas-dialog.ts`
 (`apps/club/src/app/pages/officials/`, `PUT /users/:id/diplomas`) s'ouvre depuis
@@ -493,8 +536,10 @@ visible au seul `officiel-admin`, entrée de menu « Comptes » visible du seul
   valider » ou le filtre Effectif « À valider »), « Valider le besoin » ; ensuite
   « Enregistrer » pour le modifier tant que le match n'est pas verrouillé.
 - **Créer un match avec son besoin** (`officiel-admin`) : le panneau « Officiels »
-  du dialogue de création, pré-rempli depuis le défaut de l'équipe ; le match naît
-  validé. Les autres rôles créent sans besoin : il est proposé par le serveur.
+  du dialogue de création, pré-rempli depuis le défaut de l'équipe, avec le délai
+  d'ouverture ; le match naît validé. Les autres rôles créent sans besoin : il est proposé par le serveur.
+- **Ouvrir un match plus tôt** (`officiel-admin`) : sur un besoin validé, « Ouvrir
+  maintenant », ou changer le délai par « Modifier le besoin et l'ouverture ».
 - **Verrouiller/déverrouiller les officiels d'un match** : se connecter en
   `officiel-admin`, ouvrir le match sur `/evenements`, sélectionner les
   présents éligibles à retenir par poste, « Verrouiller la liste » (ou
@@ -538,10 +583,13 @@ visible au seul `officiel-admin`, entrée de menu « Comptes » visible du seul
 - **Un silencieux ou un absent ne peut jamais être retenu** au verrouillage
   (choix acté, DF-007) — seuls les présents encore éligibles le peuvent.
 - **Notifications limitées** : « Officiels à valider » (match à venir, fenêtre
-  anti-rafale de 10 min) et « Match à pourvoir » (première validation d'un besoin non vide d'un
-  match à venir) ; aucune à la réponse, au verrouillage ni au changement de
-  besoin après la première validation, et un besoin 0 × 0 validé ne notifie
-  personne. Détail dans [`notifications-push.md`](notifications-push.md).
+  anti-rafale de 10 min) et « Match à pourvoir » (à l'ouverture du match) ;
+  aucune à la réponse, au verrouillage ni au changement de besoin après
+  l'ouverture, aucune relance des officiels sans réponse, et un besoin 0 × 0 ne
+  s'ouvre pas.
+- **Un match par minute** au Cron : des échéances simultanées s'ouvrent l'une
+  après l'autre.
+- **Délai par défaut fixe** (15 jours), sans réglage par équipe ni pour le club. Détail dans [`notifications-push.md`](notifications-push.md).
 - **Pas de dévalidation** : un volet validé le reste quoi que modifie le coach
   (changement d'équipe, de date) ; seul le passage en entraînement supprime le
   besoin et sa validation.
@@ -602,14 +650,15 @@ visible au seul `officiel-admin`, entrée de menu « Comptes » visible du seul
   `UsersListResponse`).
 - Back : `apps/api/src/evenements/` (`access.ts`, `scope.ts`,
   `official-responses.ts`, `events.ts`, `pending-match-notification.ts`,
-  `match-open-notification.ts`),
+  `officials-opening.ts`, `match-open-notification.ts`),
   `apps/api/src/officials/` (`diplomas.ts`, `effective-diplomas.ts`,
   `overview.ts`, `requirement-rows.ts`), `apps/api/src/routes/events.ts`,
   `apps/api/src/routes/officials.ts`, `apps/api/src/routes/users.ts`,
   `apps/api/src/routes/reference-data.ts`, `apps/api/src/auth/users.ts`,
   `apps/api/src/referentiel/teams.ts`, `migrations/0006_officiels.sql`,
   `migrations/0008_evenements_validation.sql`,
-  `migrations/0010_officiels_validite.sql`.
+  `migrations/0010_officiels_validite.sql`,
+  `migrations/0029_officials_opening.sql`.
 - Front : `apps/club/src/app/pages/events/event-consultation-dialog.ts`,
   `apps/club/src/app/pages/events/event-officials-tab.ts`,
   `apps/club/src/app/pages/events/event-dialog.ts` (pré-remplissage
@@ -621,7 +670,8 @@ visible au seul `officiel-admin`, entrée de menu « Comptes » visible du seul
   `apps/club/src/app/core/officials/officials-admin.service.ts`,
   `apps/club/src/app/pages/reference-data/teams/` (défaut d'équipe),
   `apps/club/src/app/shared/officials/` (`officials-display.ts`,
-  `officials-need-fields.ts`, `official-status.ts`),
+  `officials-need-fields.ts`, `officials-opening-fields.ts`,
+  `official-status.ts`),
   `apps/club/src/app/app.routes.ts`,
   `apps/club/src/app/app.html`/`app.ts` (entrées de menu).
 - Voir aussi [`evenements.md`](evenements.md) (entité événement, périmètre

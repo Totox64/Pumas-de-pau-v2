@@ -12,6 +12,9 @@ import {
   eventStateIcon,
   formatLockedAt,
   matchesStaffing,
+  openedLine,
+  openingHint,
+  openingLine,
   myStatus,
   myStatusLabel,
   myStatusShortLabel,
@@ -41,6 +44,8 @@ const sum = (
   locked: false,
   lockedAt: null,
   validated: true,
+  opened: true,
+  opening: null,
   staffing: 'insufficient',
   counts: {
     arbitre: { present: 1, retained: 0 },
@@ -190,6 +195,8 @@ describe('officials-display', () => {
       myStatus(
         sum({
           validated: false,
+          opened: false,
+          opening: null,
           mine: {
             eligiblePosts: ['arbitre'],
             response: null,
@@ -326,6 +333,7 @@ describe('eventStateIcon : statut personnel > état global « à valider » > ve
     locked: false,
     lockedAt: null,
     officialsValidatedAt: validatedAt,
+    officialsOpening: { leadDays: 0, openAt: null, openedAt: validatedAt },
   });
   const row = (
     event: EventListItemDto['event'],
@@ -344,27 +352,51 @@ describe('eventStateIcon : statut personnel > état global « à valider » > ve
     canRespond: true,
   };
 
+  it('officiel avant l’ouverture : pas de triangle ; admin officiels et éditeur le gardent', () => {
+    const mine = { ...answered, response: null, canRespond: false };
+    const official = sum({ opened: false, mine });
+    expect(eventStateIcon(row(match(VALIDATED), official), false)).toBeNull();
+    expect(
+      eventStateIcon(
+        { ...row(match(VALIDATED), official), editable: true },
+        false,
+      ),
+    ).toBe('warning');
+    expect(eventStateIcon(row(match(VALIDATED), official), true)).toBe(
+      'warning',
+    );
+  });
+
   it('un statut personnel l’emporte (aucune icône d’état), même verrouillé', () => {
     expect(
       eventStateIcon(
         row(match(VALIDATED), sum({ mine: answered, locked: true })),
+        false,
       ),
     ).toBeNull();
   });
 
   it('état global « à valider » (pendingFacets) avant verrou et effectif', () => {
     expect(
-      eventStateIcon(row(match(null), sum({ validated: false, locked: true }))),
+      eventStateIcon(
+        row(match(null), sum({ validated: false, locked: true })),
+        false,
+      ),
     ).toBe('pending_actions');
   });
 
   it('puis verrou, puis effectif insuffisant, sinon rien', () => {
-    expect(eventStateIcon(row(match(VALIDATED), sum({ locked: true })))).toBe(
-      'lock',
-    );
-    expect(eventStateIcon(row(match(VALIDATED), sum({})))).toBe('warning');
     expect(
-      eventStateIcon(row(match(VALIDATED), sum({ staffing: 'complete' }))),
+      eventStateIcon(row(match(VALIDATED), sum({ locked: true })), false),
+    ).toBe('lock');
+    expect(eventStateIcon(row(match(VALIDATED), sum({})), false)).toBe(
+      'warning',
+    );
+    expect(
+      eventStateIcon(
+        row(match(VALIDATED), sum({ staffing: 'complete' })),
+        false,
+      ),
     ).toBeNull();
   });
 
@@ -385,7 +417,7 @@ describe('eventStateIcon : statut personnel > état global « à valider » > ve
       createdAt: '',
       updatedAt: '',
     };
-    expect(eventStateIcon(row(training, null))).toBeNull();
+    expect(eventStateIcon(row(training, null), false)).toBeNull();
   });
 });
 
@@ -582,5 +614,39 @@ describe('myStatusShortLabel', () => {
   });
   it('null sans statut', () => {
     expect(myStatusShortLabel(sum({ mine: null }), 'Officiel')).toBeNull();
+  });
+});
+
+describe('textes de l’ouverture aux officiels', () => {
+  const NOW = '2026-12-28T10:00';
+  const START = '2027-02-20T14:00';
+
+  it('openingHint : date calculée, ou dès l’enregistrement', () => {
+    expect(openingHint(START, 15, NOW)).toBe(
+      'Ouverture le ven. 5 févr. à 14:00',
+    );
+    expect(openingHint(START, 0, NOW)).toBe('Ouverture dès l’enregistrement');
+    expect(openingHint(START, 90, NOW)).toBe('Ouverture dès l’enregistrement');
+  });
+
+  it('openingLine : date à venir et délai, rien une fois passée ou sans date', () => {
+    const planned = {
+      leadDays: 15,
+      openAt: '2027-02-05T14:00',
+      openedAt: null,
+    };
+    expect(openingLine(planned, NOW)).toBe(
+      'Ouverture le ven. 5 févr. à 14:00 · 15 jours avant',
+    );
+    expect(openingLine(planned, '2027-02-05T14:00')).toBeNull();
+    expect(
+      openingLine({ leadDays: 0, openAt: null, openedAt: null }, NOW),
+    ).toBeNull();
+  });
+
+  it('openedLine : l’instant UTC en heure du club', () => {
+    expect(openedLine('2026-12-28T09:00:00.000Z')).toBe(
+      'Ouvert aux officiels depuis le lun. 28 déc. à 10:00',
+    );
   });
 });

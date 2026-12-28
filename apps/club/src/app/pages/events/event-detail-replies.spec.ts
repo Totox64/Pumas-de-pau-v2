@@ -40,6 +40,7 @@ const EVENT: EventDto = {
   locked: false,
   lockedAt: null,
   officialsValidatedAt: null,
+  officialsOpening: { leadDays: 0, openAt: null, openedAt: null },
 };
 
 const ATTENDANCE: EventAttendanceSummaryDto = {
@@ -56,6 +57,8 @@ const OFFICIALS = {
   locked: false,
   lockedAt: null,
   validated: true,
+  opened: true,
+  opening: null,
   staffing: 'insufficient',
   counts: {
     arbitre: { present: 0, retained: 0 },
@@ -364,6 +367,20 @@ describe('EventDetailReplies', () => {
     expect(banner).toContain('La liste vient d’être arrêtée');
     expect(banner).toContain('Votre réponse n’a pas été enregistrée.');
     expect(banner).toContain('MATCH_LOCKED · 409');
+    http.expectOne('/api/events/e1').flush({ event: EVENT });
+    expect(out.reloaded.length).toBe(1);
+  });
+
+  it('réponses pas encore ouvertes : bannière et relecture', () => {
+    const { http, click, el, out, fixture } = setup();
+    click('reply-officials', 'absent');
+    refuse(http, '/api/events/e1/officiels/reponse', 'OFFICIALS_NOT_OPEN', 409);
+    fixture.detectChanges();
+    const banner = text(el.querySelector('[data-testid="replies-banner"]'));
+    expect(banner).toContain(
+      'Les réponses ne sont pas encore ouvertes pour ce match.',
+    );
+    expect(banner).toContain('OFFICIALS_NOT_OPEN · 409');
     http.expectOne('/api/events/e1').flush({ event: EVENT });
     expect(out.reloaded.length).toBe(1);
   });

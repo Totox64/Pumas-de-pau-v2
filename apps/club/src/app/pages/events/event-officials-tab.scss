@@ -172,6 +172,13 @@
   border-color: var(--pending);
   box-shadow: none;
 }
+.cons__opening {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  color: var(--grey-700);
+}
 .cons__requirement {
   display: grid;
   gap: 12px;

@@ -127,25 +127,25 @@ pas l'historique du raisonnement.
   ni présences des matchs et entraînements, ni stats ; l'identité des *comptes* reste visible.
 
 ### [DF-007] Officiels : éligibilité par diplôme, réponse sur un poste, verrouillage par l'admin
-- 2026-09-22 · actée (révisée 2026-12-12) · liens : DF-001, DF-003, DF-006, DF-010, DF-011, DT-032, DT-034, DT-035 · arbitrage humain
+- 2026-09-22 · actée (révisée 2026-12-28) · liens : DF-001, DF-003, DF-006, DF-010, DF-011, DT-032, DT-034, DT-035 · arbitrage humain
 - **Décision** : un officiel (rôle `officiel`) porte des diplômes codés (FFBS, DF-011) ; un niveau N
-  couvre les postes de niveau ≤ N du même poste, jamais l'autre poste ; UC Règle n'ouvre aucun
-  poste. Un match porte un besoin (arbitres et scoreurs : niveau minimum × nombre), **proposé**
-  depuis le défaut de l'équipe à la création et **validé par l'`officiel-admin`** (DF-010) ; lui
-  seul le modifie ensuite. Un officiel voit les matchs au besoin validé où il est éligible ou a
-  répondu, et répond Présent sur **un seul** poste ou Absent, jusqu'au verrou et avant le début du
-  match. L'`officiel-admin` voit tous les matchs, gère les diplômes depuis `/officiels`, et
-  verrouille par match (besoin validé non vide) des présents encore éligibles, plus ou moins que le
-  besoin ; déverrouillable, réponses conservées. Un match verrouillé fige besoin, type et
-  suppression. Un besoin validé à 0 × 0 n'a ni verrou ni liste à consulter, sauf pour l'admin.
-  Effectif insuffisant signalé si un poste n'est pas couvert (présents avant verrou, retenus après).
+  couvre les postes de niveau ≤ N du même poste, jamais l'autre ; UC Règle n'ouvre aucun poste. Un
+  match porte un besoin (arbitres et scoreurs : niveau minimum × nombre), **proposé** depuis le défaut
+  de l'équipe et **validé par l'`officiel-admin`** (DF-010), seul à le modifier ensuite. Un officiel
+  voit les matchs au besoin validé où il est éligible ou a répondu ; une fois le match **ouvert**
+  (DF-010), il répond Présent sur **un seul** poste ou Absent, jusqu'au verrou et avant le début.
+  L'`officiel-admin` voit tous les matchs, gère les diplômes depuis `/officiels`, et verrouille par
+  match (besoin validé non vide) des présents encore éligibles, plus ou moins que le besoin ;
+  déverrouillable, réponses conservées. Un match verrouillé fige besoin, type et suppression. Un besoin
+  validé à 0 × 0 n'a ni verrou ni liste à consulter, sauf pour l'admin. Effectif insuffisant signalé
+  si un poste n'est pas couvert (présents avant verrou, retenus après).
 - **Pourquoi** : pourvoir chaque match en officiels diplômés et tracer qui officie, sans exposer les
   réponses hors de l'admin.
-- **Écarté** : liste des diplômes éditable dans l'appli (l'éligibilité reste du code) ; plusieurs
-  niveaux par poste sur un match (l'admin choisit au verrouillage) ; retenir un silencieux ou un
-  absent ; besoin fixé par le coach ou le bureau (DF-010).
-- **Impact** : noms des retenus visibles par quiconque voit le match verrouillé ; détail des
-  réponses réservé à l'admin ; validité des diplômes : DF-011.
+- **Écarté** : diplômes éditables dans l'appli (l'éligibilité reste du code) ; plusieurs niveaux par
+  poste sur un match (choix au verrouillage) ; retenir un silencieux ou un absent ; besoin fixé par le
+  coach ou le bureau (DF-010).
+- **Impact** : noms des retenus visibles par quiconque voit le match verrouillé ; détail des réponses
+  réservé à l'admin ; validité des diplômes : DF-011.
 
 ### [DF-008] Notifications push activées à la connexion
 - 2026-09-25 · actée (révisée 2026-11-30) · liens : DF-006, DF-007, DF-009, DF-010, DF-020, DF-022, DF-023, DT-006, DT-038, DT-065 · arbitrage humain
@@ -190,25 +190,25 @@ pas l'historique du raisonnement.
   rejoués par la file, DT-043).
 
 ### [DF-010] Évènements : volets validés par leur rôle propriétaire (volet officiels)
-- 2026-10-11 · actée (révisée 2026-11-27) · liens : DF-007, DF-008, DF-022, DT-032, DT-034, DT-035, DT-038, DT-042, DT-043, DT-065 · arbitrage humain
-- **Décision** : un évènement est découpé en **volets**, chacun rattaché à un rôle propriétaire,
-  seul à le voir à la création et à le valider ensuite ; un volet non validé rend l'évènement
-  « à valider ». Premier volet : officiels d'un match, propriétaire `officiel-admin` seul (un
-  `bureau-admin` sans ce rôle ne le voit pas). À la création par un non-propriétaire, le serveur
-  recopie le défaut de l'équipe (0 × 0 sinon) comme proposition ; l'admin la valide d'un geste.
-  Un match à valider est invisible des officiels ; verrou et réponse y sont refusés. Le volet
-  reste validé quoi que modifie le coach ; seul le passage en entraînement le supprime. Push,
-  sans titre libre, pour un match à venir seulement : « Officiels à valider » aux `officiel-admin`
-  (hors appelant), au plus un par fenêtre de 10 min, clic vers `/evenements` filtré « À valider » ;
-  « Match à pourvoir » aux officiels éligibles (hors appelant) à la 1re validation d'un besoin non
-  vide, clic vers le match, réponse d'un geste si un seul poste éligible (DT-065). Pas de dévalidation.
-- **Pourquoi** : les officiels relèvent de l'admin officiels, pas du coach ; d'autres volets suivront.
-- **Écarté** : `bureau-admin` co-propriétaire (DT-032) ; besoin vide jusqu'à l'admin ; retour en
-  « à valider » sur modification du coach ; une notification admin par match (rafale) ;
-  notification générique aux officiels ; re-notification au changement de besoin.
-- **Impact** : matchs existants réputés validés ; le coach ne règle pas le besoin ; un besoin
-  0 × 0 validé ne notifie personne ; « match à pourvoir » passe par la file d'envoi push
-  (DT-043) : jusqu'à 40 appareils aussitôt, puis 40 par minute.
+- 2026-10-11 · actée (révisée 2026-12-28) · liens : DF-007, DF-008, DF-022, DT-032, DT-034, DT-035, DT-038, DT-042, DT-043, DT-065 · arbitrage humain
+- **Décision** : un évènement est découpé en **volets**, chacun à un rôle propriétaire, seul à le voir
+  à la création et à le valider ; un volet non validé rend l'évènement « à valider ». Premier volet :
+  officiels d'un match, propriétaire `officiel-admin` seul (pas le `bureau-admin` sans ce rôle). Créé
+  par un autre, il reçoit le défaut de l'équipe (0 × 0 sinon) comme proposition. À valider, le match
+  est invisible des officiels. Le volet reste validé quoi que modifie le coach ; seul le passage en
+  entraînement le supprime. Le match validé **s'ouvre** aux officiels N jours avant son début (1 à 365,
+  15 par défaut, même heure) ou tout de suite, au choix du propriétaire, match par match. Avant, ils le
+  voient sans répondre ; verrouillé ou au besoin vide, il ne s'ouvre pas ; ouvert, il le reste.
+  Push sans titre libre, match à venir seulement : « Officiels à valider » aux `officiel-admin` (hors
+  appelant), au plus un par 10 min ; « Match à pourvoir » aux officiels éligibles (hors appelant) à
+  l'ouverture, réponse d'un geste si un seul poste éligible (DT-065). Pas de dévalidation.
+- **Pourquoi** : les officiels relèvent de l'admin officiels, pas du coach ; il valide tôt sans les
+  solliciter des mois à l'avance.
+- **Écarté** : `bureau-admin` co-propriétaire (DT-032) ; besoin vide jusqu'à l'admin ; retour « à
+  valider » sur modification du coach ; match caché avant l'ouverture ; délai par équipe ou club ;
+  une notification admin par match (rafale) ; re-notification au changement de besoin ou de date.
+- **Impact** : matchs validés avant l'ouverture différée réputés ouverts ; un besoin 0 × 0 ne notifie
+  personne ; « Match à pourvoir » passe par la file push (DT-043).
 
 ### [DF-011] Officiels : vue d'ensemble des diplômes, activité annuelle, validité réglable
 - 2026-10-16 · actée (révisée 2026-10-17) · liens : DF-003, DF-007, DT-032, DT-035, DT-044 · arbitrage humain

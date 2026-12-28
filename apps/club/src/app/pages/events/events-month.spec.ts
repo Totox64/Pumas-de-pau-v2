@@ -303,6 +303,8 @@ const SUMMARY = {
   locked: false,
   lockedAt: null,
   validated: true,
+  opened: true,
+  opening: null,
   staffing: 'insufficient' as const,
   counts: {
     arbitre: { present: 1, retained: 0 },
@@ -436,6 +438,8 @@ describe('EventsMonth — officiels', () => {
             locked: true,
             lockedAt: 'x',
             validated: true,
+            opened: true,
+            opening: null,
             mine: mine('present', true),
           },
         },
@@ -565,6 +569,7 @@ describe('EventsMonth — à valider', () => {
       startsAt: '2026-09-26T13:00',
       endsAt: '2026-09-26T15:00',
       officialsValidatedAt: null,
+      officialsOpening: { leadDays: 0, openAt: null, openedAt: null },
     } as Partial<EventDto>,
     { officials: { ...SUMMARY, validated: false, locked: true } },
   );
@@ -578,6 +583,7 @@ describe('EventsMonth — à valider', () => {
           startsAt: '2026-09-26T13:00',
           endsAt: '2026-09-26T15:00',
           officialsValidatedAt: null,
+          officialsOpening: { leadDays: 0, openAt: null, openedAt: null },
         } as Partial<EventDto>,
         { officials: { ...SUMMARY, validated: true, locked: true } },
       ),

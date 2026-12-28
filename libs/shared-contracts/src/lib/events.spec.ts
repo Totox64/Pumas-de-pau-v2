@@ -20,6 +20,7 @@ import {
   type OtherEventDto,
   type TrainingEventDto,
 } from './events';
+import { OFFICIALS_LEAD_DAYS } from './officials';
 import { REFERENTIEL_ERROR_CODES } from './referentiel';
 
 describe('EVENT_TYPES / isEventType', () => {
@@ -150,6 +151,7 @@ const MATCH: MatchEventDto = {
   locked: false,
   lockedAt: null,
   officialsValidatedAt: null,
+  officialsOpening: { leadDays: 0, openAt: null, openedAt: null },
   createdAt: '',
   updatedAt: '',
 };
@@ -163,6 +165,11 @@ describe('pendingFacets', () => {
       pendingFacets({
         ...MATCH,
         officialsValidatedAt: '2026-09-20T10:00:00.000Z',
+        officialsOpening: {
+          leadDays: 0,
+          openAt: null,
+          openedAt: '2026-09-20T10:00:00.000Z',
+        },
       }),
     ).toEqual([]);
     const training: TrainingEventDto = {
@@ -288,5 +295,34 @@ describe('évènement « Autre »', () => {
       'bureau-admin',
       'parent',
     ]);
+  });
+});
+
+describe('parseOfficialsRequirementInput — délai d’ouverture', () => {
+  const officials = {
+    arbitre: { count: 1, minLevel: 1 },
+    scoreur: { count: 0, minLevel: null },
+  };
+
+  it('délai absent : accepté et non renvoyé', () => {
+    expect(parseOfficialsRequirementInput({ officials })).toEqual({
+      officials,
+    });
+  });
+
+  it.each([0, 1, 365])('délai %s accepté (0 = tout de suite)', (days) => {
+    expect(
+      parseOfficialsRequirementInput({ officials, officialsLeadDays: days }),
+    ).toEqual({ officials, officialsLeadDays: days });
+  });
+
+  it.each([-1, 366, 1.5, '15', null])('délai %s refusé', (days) => {
+    expect(
+      parseOfficialsRequirementInput({ officials, officialsLeadDays: days }),
+    ).toBeNull();
+  });
+
+  it('délai saisi borné de 1 à 365 jours, 15 par défaut', () => {
+    expect(OFFICIALS_LEAD_DAYS).toEqual({ min: 1, max: 365, default: 15 });
   });
 });

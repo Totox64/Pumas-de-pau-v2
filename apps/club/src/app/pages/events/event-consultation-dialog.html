@@ -134,6 +134,7 @@
     @if (officialsOpened() && officials(); as summary) {
     <app-event-officials-tab
       [event]="matchEvent"
+      [teamName]="data.teamName"
       [summary]="summary"
       (summaryChange)="officials.set($event)"
       (changed)="markChanged()"

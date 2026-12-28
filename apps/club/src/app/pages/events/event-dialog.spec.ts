@@ -89,6 +89,11 @@ const EVENT: EventDto = {
   locked: false,
   lockedAt: null,
   officialsValidatedAt: '2026-09-01T10:00:00.000Z',
+  officialsOpening: {
+    leadDays: 0,
+    openAt: null,
+    openedAt: '2026-09-01T10:00:00.000Z',
+  },
 };
 
 function setup(
@@ -1885,5 +1890,68 @@ describe('EventDialog — présences', () => {
       closed.next(true);
       expect(close).toHaveBeenCalledWith({ kind: 'updated', event: session });
     });
+  });
+});
+
+describe('EventDialog — ouverture aux officiels', () => {
+  const ADMIN = ['coach', 'officiel-admin'];
+
+  function createMatch(roles: string[] = ADMIN) {
+    const s = setup({ initialDate: '2027-02-20' }, roles);
+    s.c['form'].controls.teamId.setValue('t2');
+    s.c['form'].controls.type.setValue('match');
+    s.fixture.detectChanges();
+    const q = (id: string) =>
+      s.el.querySelector<HTMLElement>(`[data-testid="${id}"]`);
+    const summary = () =>
+      q('officials-summary')?.textContent?.replace(/\s+/g, ' ').trim();
+    const type = (text: string) => {
+      const input = q('opening-days') as HTMLInputElement;
+      input.value = text;
+      input.dispatchEvent(new Event('input'));
+      s.fixture.detectChanges();
+    };
+    const saveDisabled = () => (q('save') as HTMLButtonElement).disabled;
+    return { ...s, q, summary, type, saveDisabled };
+  }
+
+  it('panneau « Officiels » : délai pré-rempli à 15, résumé et corps avec le délai', () => {
+    const { c, http, q, summary } = createMatch();
+    expect((q('opening-days') as HTMLInputElement).value).toBe('15');
+    expect(q('opening-now')).not.toBeNull();
+    expect(summary()).toBe('2 AF1 · 1 SF1 — défaut U15 · 15 jours avant');
+    c['save']();
+    expect(http.expectOne('/api/events').request.body.officialsLeadDays).toBe(
+      15,
+    );
+  });
+
+  it('« Ouvrir maintenant » : délai 0, « tout de suite » au résumé', () => {
+    const { c, http, q, summary, fixture } = createMatch();
+    q('opening-now')?.querySelector('input')?.click();
+    fixture.detectChanges();
+    expect(summary()).toContain('· tout de suite');
+    c['save']();
+    expect(http.expectOne('/api/events').request.body.officialsLeadDays).toBe(
+      0,
+    );
+  });
+
+  it('délai hors bornes : enregistrement bloqué, sauf si le match devient un entraînement', () => {
+    const { c, type, saveDisabled, fixture } = createMatch();
+    type('400');
+    expect(saveDisabled()).toBe(true);
+    c['form'].controls.type.setValue('entrainement');
+    fixture.detectChanges();
+    expect(saveDisabled()).toBe(false);
+  });
+
+  it('coach : ni délai ni ouverture immédiate, rien dans le corps', () => {
+    const { c, http, q } = createMatch(['coach']);
+    expect(q('opening-days')).toBeNull();
+    c['save']();
+    expect(
+      'officialsLeadDays' in http.expectOne('/api/events').request.body,
+    ).toBe(false);
   });
 });

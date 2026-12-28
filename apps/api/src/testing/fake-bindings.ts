@@ -160,6 +160,8 @@ export interface MatchOfficialsRow {
   locked_at: string | null;
   validated_at: string | null;
   validated_by: string | null;
+  open_lead_days: number;
+  opened_at: string | null;
 }
 export interface OfficialResponseRow {
   event_id: string;
@@ -2044,16 +2046,17 @@ export class FakeStatement {
     }
     if (
       sql.startsWith(
-        'INSERT INTO match_officials (event_id, arbitres_count, arbitres_min_level, scoreurs_count, scoreurs_min_level, validated_at, validated_by)',
+        'INSERT INTO match_officials (event_id, arbitres_count, arbitres_min_level, scoreurs_count, scoreurs_min_level, validated_at, validated_by, open_lead_days)',
       )
     ) {
-      const [eventId, ac, al, sc, sl, validatedBy] = a as [
+      const [eventId, ac, al, sc, sl, validatedBy, leadDays] = a as [
         string,
         number,
         number | null,
         number,
         number | null,
         string,
+        number,
       ];
       removeAll(db.matchOfficials, (r) => r.event_id === eventId);
       db.matchOfficials.push({
@@ -2065,6 +2068,8 @@ export class FakeStatement {
         locked_at: null,
         validated_at: ts,
         validated_by: validatedBy,
+        open_lead_days: leadDays,
+        opened_at: null,
       });
       return { success: true };
     }
@@ -2095,6 +2100,8 @@ export class FakeStatement {
           locked_at: null,
           validated_at: null,
           validated_by: null,
+          open_lead_days: 15,
+          opened_at: null,
         });
       return { success: true };
     }
@@ -2142,6 +2149,32 @@ export class FakeStatement {
         row.scoreurs_min_level = sl;
       }
       return { success: true, meta: { changes: row ? 1 : 0 } };
+    }
+    if (sql.startsWith('UPDATE match_officials SET open_lead_days = ?')) {
+      const row = db.matchOfficials.find(
+        (r) =>
+          r.event_id === a[1] && r.opened_at === null && r.locked_at === null,
+      );
+      if (row) row.open_lead_days = a[0] as number;
+      return { success: true, meta: { changes: row ? 1 : 0 } };
+    }
+    // `openIfDue`: mirror of the opening rule (its SQL is tested on SQLite).
+    if (sql.startsWith('UPDATE match_officials SET opened_at')) {
+      const [now, , eventId] = a as [string, string, string];
+      const startsAt = db.events.find((e) => e.id === eventId)?.starts_at;
+      const row = db.matchOfficials.find((r) => r.event_id === eventId);
+      const due =
+        row !== undefined &&
+        startsAt !== undefined &&
+        row.validated_at !== null &&
+        row.opened_at === null &&
+        row.locked_at === null &&
+        row.arbitres_count + row.scoreurs_count > 0 &&
+        startsAt > now &&
+        (row.open_lead_days === 0 ||
+          inviteAt(startsAt, row.open_lead_days) <= now);
+      if (due) row.opened_at = ts;
+      return { success: true, meta: { changes: due ? 1 : 0 } };
     }
     if (sql.startsWith('UPDATE match_officials SET locked_at = strftime')) {
       const row = db.matchOfficials.find((r) => r.event_id === a[0]);

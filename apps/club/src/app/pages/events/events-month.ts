@@ -73,6 +73,7 @@ export class EventsMonth {
   readonly teamName = input.required<(id: string) => string>();
   readonly selectedDay = input.required<string | null>();
   readonly compact = input(false);
+  readonly officialsAdmin = input(false);
   readonly monthChange = output<string>();
   // eslint-disable-next-line @angular-eslint/no-output-native -- imposed interface (task 14 brief): selection of a pill/card, not the DOM `select` event.
   readonly select = output<EventListItemDto>();
@@ -174,7 +175,8 @@ export class EventsMonth {
   protected readonly qualifiers = badgeQualifiers;
   protected readonly hasStatus = (i: EventListItemDto): boolean =>
     readerStatuses(i).length > 0;
-  protected readonly iconOf = eventStateIcon;
+  protected readonly iconOf = (i: EventListItemDto): EventStateIcon | null =>
+    eventStateIcon(i, this.officialsAdmin());
   /** Desktop pill (no badge): one icon, personal status wins over pending / lock / staffing. */
   protected readonly pillIconOf = (
     i: EventListItemDto,

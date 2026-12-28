@@ -92,6 +92,8 @@ const SUMMARY = {
   locked: false,
   lockedAt: null,
   validated: true,
+  opened: true,
+  opening: null,
   staffing: 'insufficient' as const,
   counts: {
     arbitre: { present: 1, retained: 0 },
@@ -447,7 +449,9 @@ describe('Events — vue par défaut et chargement', () => {
     TestBed.resetTestingModule();
 
     const coach = setup({ roles: ['coach'], teams: [] });
-    expect(coach.el.textContent).toContain('Demandez au bureau');
+    expect(coach.el.textContent).toContain(
+      'Aucune équipe ne vous est rattachée',
+    );
   });
 
   it('vue mois : aucun « Chargement… » pendant le chargement, grille affichée, pas d’état vide', () => {
@@ -586,7 +590,15 @@ describe('Events — vue par défaut et chargement', () => {
     expect(el.querySelector('[data-testid="no-team"]')?.textContent).toContain(
       'Aucune équipe ne vous est rattachée',
     );
+    expect(el.querySelector('[data-testid="no-team"] p')).toBeNull();
     expect(el.querySelector('[data-testid="new"]')).toBeNull();
+  });
+
+  it('bureau-admin sans équipe : titre seul, sans phrase d’aide', () => {
+    const { el } = setup({ roles: ['bureau-admin'], teams: [] });
+    const state = el.querySelector('[data-testid="no-team"]');
+    expect(state?.textContent).toContain('Aucune équipe dans le référentiel');
+    expect(state?.querySelector('p')).toBeNull();
   });
 
   for (const role of ['officiel', 'officiel-admin'] as const) {
@@ -1225,8 +1237,9 @@ describe('Events — officiels', () => {
     expect(state?.textContent).toContain('Officiel sans diplôme');
     expect(state?.textContent).toContain('Aucun match ne vous attend');
     expect(state?.textContent).toContain(
-      "Vos diplômes ne sont pas enregistrés ou ne sont plus valides. Contactez l'admin officiels pour être éligible aux matchs.",
+      'Vos diplômes ne sont pas enregistrés ou ne sont plus valides.',
     );
+    expect(state?.textContent).not.toContain('Contactez');
     expect(el.querySelector('[data-testid="empty-month"]')).toBeNull();
     // The month navigation stays: a match answered in another month remains reachable.
     expect(el.querySelector('[data-testid="next"]')).not.toBeNull();
@@ -1427,6 +1440,7 @@ describe('officiel-admin — « À valider »', () => {
       startsAt: '2026-09-27T13:00',
       endsAt: '2026-09-27T15:00',
       officialsValidatedAt: null,
+      officialsOpening: { leadDays: 0, openAt: null, openedAt: null },
     } as Partial<EventDto>,
     { editable: false, officials: { ...SUMMARY, validated: false } },
   );
@@ -1472,6 +1486,11 @@ describe('officiel-admin — « À valider »', () => {
         startsAt: '2026-09-29T13:00',
         endsAt: '2026-09-29T15:00',
         officialsValidatedAt: '2026-09-01T10:00:00.000Z',
+        officialsOpening: {
+          leadDays: 0,
+          openAt: null,
+          openedAt: '2026-09-01T10:00:00.000Z',
+        },
       } as Partial<EventDto>,
       { editable: false, officials: { ...SUMMARY, validated: false } },
     );
@@ -1951,6 +1970,7 @@ describe('Events — présences', () => {
             startsAt: '2026-09-26T13:00',
             endsAt: '2026-09-26T15:00',
             officialsValidatedAt: null,
+            officialsOpening: { leadDays: 0, openAt: null, openedAt: null },
           } as Partial<EventDto>,
           { editable: false },
         ),
@@ -2531,4 +2551,46 @@ describe('Events — « À répondre » selon les évènements chargés', () => 
     ctx.fixture.detectChanges();
     expect(find(ctx, 'filters')).toBeNull();
   });
+});
+
+describe('match pas encore ouvert aux officiels — triangle d’effectif', () => {
+  const unopened = item(
+    {
+      id: 'u',
+      type: 'match',
+      startsAt: '2026-09-28T13:00',
+      endsAt: '2026-09-28T15:00',
+      officialsValidatedAt: '2026-09-01T10:00:00.000Z',
+    } as Partial<EventDto>,
+    {
+      editable: false,
+      officials: {
+        ...SUMMARY,
+        opened: false,
+        mine: {
+          eligiblePosts: ['arbitre'],
+          response: null,
+          retained: false,
+          canRespond: false,
+        },
+      },
+    },
+  );
+
+  it.each([
+    { storedView: 'liste', roles: ['officiel'], shown: false },
+    { storedView: 'liste', roles: ['officiel', 'officiel-admin'], shown: true },
+    { storedView: 'mois', roles: ['officiel'], shown: false },
+    { storedView: 'mois', roles: ['officiel', 'officiel-admin'], shown: true },
+  ])(
+    'vue $storedView, rôles $roles : affiché = $shown',
+    ({ storedView, roles, shown }) => {
+      const { http, el, fixture } = setup({ roles, storedView });
+      http
+        .expectOne((r) => r.urlWithParams.startsWith('/api/events?from='))
+        .flush({ events: [unopened] });
+      fixture.detectChanges();
+      expect(el.textContent?.includes('warning')).toBe(shown);
+    },
+  );
 });

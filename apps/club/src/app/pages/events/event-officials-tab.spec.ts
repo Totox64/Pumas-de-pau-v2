@@ -40,6 +40,11 @@ const EVENT: MatchEventDto = {
   locked: false,
   lockedAt: null,
   officialsValidatedAt: '2026-09-01T10:00:00.000Z',
+  officialsOpening: {
+    leadDays: 0,
+    openAt: null,
+    openedAt: '2026-09-01T10:00:00.000Z',
+  },
   createdAt: '',
   updatedAt: '',
 };
@@ -48,6 +53,8 @@ const SUMMARY: MatchOfficialsSummaryDto = {
   locked: false,
   lockedAt: null,
   validated: true,
+  opened: true,
+  opening: null,
   staffing: 'insufficient',
   counts: {
     arbitre: { present: 1, retained: 0 },
@@ -333,10 +340,14 @@ const PENDING_EVENT: MatchEventDto = { ...EVENT, officialsValidatedAt: null };
 const PENDING_SUMMARY: MatchOfficialsSummaryDto = {
   ...SUMMARY,
   validated: false,
+  opened: false,
+  opening: null,
 };
 const PENDING_DETAIL: MatchOfficialsDetailDto = {
   ...DETAIL,
   validated: false,
+  opened: false,
+  opening: null,
   admin: { candidates: [] },
 };
 const VALIDATED_ADMIN_DETAIL: MatchOfficialsDetailDto = {
@@ -507,6 +518,8 @@ describe('volet officiels à valider (DF-010)', () => {
 const EMPTY_ADMIN_DETAIL: MatchOfficialsDetailDto = {
   ...DETAIL,
   validated: true,
+  opened: true,
+  opening: null,
   requirement: EMPTY_REQUIREMENT,
   staffing: 'none',
   locked: false,
@@ -646,5 +659,194 @@ describe('EventOfficialsTab — besoin vide et actions de la barre', () => {
         .querySelector('[data-testid="locked-at"]')
         ?.textContent?.trim(),
     ).toBe(`Verrouillé le ${formatLockedAt(lockedAt)}.`);
+  });
+});
+
+describe('EventOfficialsTab — ouverture aux officiels', () => {
+  const START = '2027-02-20T14:00';
+  const MATCH: MatchEventDto = {
+    ...EVENT,
+    title: 'Pumas – Toulouse',
+    startsAt: START,
+    endsAt: '2027-02-20T17:00',
+  };
+  const PLANNED = {
+    leadDays: 15,
+    openAt: '2027-02-05T14:00',
+    openedAt: null,
+  };
+  const NOT_OPEN: MatchOfficialsDetailDto = {
+    ...VALIDATED_ADMIN_DETAIL,
+    opened: false,
+    opening: PLANNED,
+  };
+  const OPEN: MatchOfficialsDetailDto = {
+    ...VALIDATED_ADMIN_DETAIL,
+    opening: { ...PLANNED, openedAt: '2026-12-28T09:00:00.000Z' },
+  };
+  const TO_VALIDATE: MatchOfficialsDetailDto = {
+    ...PENDING_DETAIL,
+    opening: PLANNED,
+  };
+  const BESOIN = '/api/events/e1/officiels/besoin';
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-28T09:00:00.000Z'));
+  });
+  afterEach(() => vi.useRealTimers());
+
+  async function open(detail: MatchOfficialsDetailDto) {
+    const s = setup(
+      detail,
+      MATCH,
+      detail.validated ? SUMMARY : PENDING_SUMMARY,
+    );
+    const settle = async () => {
+      s.fixture.detectChanges();
+      await s.fixture.whenStable();
+      s.fixture.detectChanges();
+    };
+    await settle();
+    const q = (id: string) =>
+      s.el.querySelector<HTMLElement>(`[data-testid="${id}"]`);
+    const line = () =>
+      q('opening-line')?.textContent?.replace(/\s+/g, ' ').trim() ?? null;
+    const type = async (text: string) => {
+      const input = q('opening-days') as HTMLInputElement;
+      input.value = text;
+      input.dispatchEvent(new Event('input'));
+      await settle();
+    };
+    return { ...s, q, line, type, settle };
+  }
+
+  it('à valider : délai pré-rempli à 15 et date calculée ; la validation envoie le délai', async () => {
+    const { c, q, http } = await open(TO_VALIDATE);
+    expect((q('opening-days') as HTMLInputElement).value).toBe('15');
+    expect(q('opening-now')).not.toBeNull();
+    expect(q('opening-hint')?.textContent).toContain(
+      'Ouverture le ven. 5 févr. à 14:00',
+    );
+    c.primaryAction()?.run();
+    expect(http.expectOne(BESOIN).request.body).toEqual({
+      officials: REQ,
+      officialsLeadDays: 15,
+    });
+  });
+
+  it('délai hors bornes : validation bloquée', async () => {
+    const { c, q, type } = await open(TO_VALIDATE);
+    await type('400');
+    expect(q('opening-error')?.textContent).toContain('Entre 1 et 365 jours.');
+    expect(c.primaryAction()?.disabled).toBe(true);
+    await type('30');
+    expect(c.primaryAction()?.disabled).toBe(false);
+  });
+
+  it('validé, pas encore ouvert : date et délai, « Ouvrir maintenant », menu « … et l’ouverture » ; le formulaire reprend le délai', async () => {
+    const { c, q, line, http, settle } = await open({
+      ...NOT_OPEN,
+      opening: { ...PLANNED, leadDays: 30, openAt: '2027-01-21T14:00' },
+    });
+    expect(line()).toBe(
+      'event Ouverture le jeu. 21 janv. à 14:00 · 30 jours avant',
+    );
+    expect(q('open-now')?.textContent).toContain('Ouvrir maintenant');
+    expect(c.requirementAction()?.label).toBe(
+      'Modifier le besoin et l’ouverture',
+    );
+    c.requirementAction()?.run();
+    await settle();
+    expect((q('opening-days') as HTMLInputElement).value).toBe('30');
+    expect(q('open-now')).toBeNull();
+    c.primaryAction()?.run();
+    expect(http.expectOne(BESOIN).request.body).toEqual({
+      officials: REQ,
+      officialsLeadDays: 30,
+    });
+  });
+
+  it('verrouillé avant l’ouverture : date en lecture seule, sans bouton', async () => {
+    const { q, line } = await open({ ...NOT_OPEN, locked: true });
+    expect(line()).toContain('Ouverture le ven. 5 févr. à 14:00');
+    expect(q('open-now')).toBeNull();
+  });
+
+  it('verrouillé avant l’ouverture : la date attend le déverrouillage', async () => {
+    const { line } = await open({ ...NOT_OPEN, locked: true });
+    expect(line()).toBe(
+      'event Ouverture le ven. 5 févr. à 14:00 · 15 jours avant · en attente du déverrouillage',
+    );
+  });
+
+  it('date d’ouverture passée sans ouverture (verrou) : aucune date annoncée', async () => {
+    const { q } = await open({
+      ...NOT_OPEN,
+      locked: true,
+      opening: { ...PLANNED, openAt: '2026-12-01T14:00' },
+    });
+    expect(q('opening')).toBeNull();
+  });
+
+  it('ouvert : « Ouvert aux officiels depuis le … » remplace les réglages, et le délai n’est plus envoyé', async () => {
+    const { c, q, line, http, settle } = await open(OPEN);
+    expect(line()).toContain(
+      'Ouvert aux officiels depuis le lun. 28 déc. à 10:00',
+    );
+    expect(q('open-now')).toBeNull();
+    expect(c.requirementAction()?.label).toBe('Modifier le besoin');
+    c.requirementAction()?.run();
+    await settle();
+    expect(q('opening-days')).toBeNull();
+    expect(line()).toContain('Ouvert aux officiels depuis le');
+    c.primaryAction()?.run();
+    expect(http.expectOne(BESOIN).request.body).toEqual({ officials: REQ });
+  });
+
+  it('besoin validé vide : pas de section « Ouverture », le délai reste réglable par le menu', async () => {
+    const { c, q, settle } = await open({
+      ...NOT_OPEN,
+      requirement: EMPTY_REQUIREMENT,
+    });
+    expect(q('opening')).toBeNull();
+    c.requirementAction()?.run();
+    await settle();
+    expect(q('opening-days')).not.toBeNull();
+  });
+
+  it('sans le rôle officiel-admin : rien sur l’ouverture', async () => {
+    const { q } = await open({
+      ...DETAIL,
+      opened: false,
+      opening: null,
+    });
+    expect(q('opening')).toBeNull();
+    expect(q('open-now')).toBeNull();
+  });
+
+  it('« Ouvrir maintenant » : confirmation, puis envoi du besoin affiché avec un délai 0', async () => {
+    const { q, http, line, outputs, settle } = await open(NOT_OPEN);
+    q('open-now')?.click();
+    await settle();
+    const dialog = document.querySelector('app-confirm-dialog') as HTMLElement;
+    const shown = dialog.textContent?.replace(/\s+/g, ' ') ?? '';
+    expect(shown).toContain('Ouvrir aux officiels maintenant ?');
+    expect(shown).toContain('Pumas – Toulouse');
+    expect(shown).toContain('Samedi 20 février · 14:00 → 17:00');
+    expect(shown).toContain(
+      'Les officiels éligibles reçoivent « Match à pourvoir ». Un match ouvert ne se referme pas.',
+    );
+    http.expectNone(BESOIN);
+    dialog.querySelector<HTMLElement>('[data-testid="confirm"]')?.click();
+    const call = http.expectOne(BESOIN);
+    expect(call.request.body).toEqual({
+      officials: REQ,
+      officialsLeadDays: 0,
+    });
+    call.flush({ event: MATCH, officials: OPEN });
+    await settle();
+    expect(line()).toContain('Ouvert aux officiels depuis le');
+    expect(outputs.changed).toBe(1);
   });
 });

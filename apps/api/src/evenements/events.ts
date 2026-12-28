@@ -1,6 +1,7 @@
 import {
   EMPTY_REQUIREMENT,
   INVITABLE_ROLES,
+  OFFICIALS_LEAD_DAYS,
   addDays,
   dayOffset,
   eventLabel,
@@ -18,6 +19,7 @@ import type {
   InvitableRole,
   InviteesMode,
   MatchEventDto,
+  OfficialsOpeningDto,
   OfficialsRequirement,
   OtherEventDto,
   OtherEventTeamDto,
@@ -97,6 +99,8 @@ export interface MatchOfficialsRow extends RequirementColumns {
   locked_at: string | null;
   validated_at: string | null;
   validated_by: string | null;
+  open_lead_days: number;
+  opened_at: string | null;
 }
 
 /**
@@ -106,6 +110,8 @@ export interface MatchOfficialsRow extends RequirementColumns {
 export interface MatchOfficialsSeed {
   readonly requirement: OfficialsRequirement;
   readonly validatedBy: string | null;
+  /** Of a validated facet (`0` = at once); absent -> 15. */
+  readonly leadDays?: number;
 }
 
 /**
@@ -118,7 +124,7 @@ const UPSERT_MATCH_OFFICIALS =
 
 /** Creation by an `officiel-admin`: born validated. */
 const INSERT_MATCH_OFFICIALS_VALIDATED =
-  "INSERT INTO match_officials (event_id, arbitres_count, arbitres_min_level, scoreurs_count, scoreurs_min_level, validated_at, validated_by) VALUES (?, ?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), ?)";
+  "INSERT INTO match_officials (event_id, arbitres_count, arbitres_min_level, scoreurs_count, scoreurs_min_level, validated_at, validated_by, open_lead_days) VALUES (?, ?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), ?, ?)";
 
 /** First validation only (pending and unlocked): `changes = 1` iff this call validated. */
 const STAMP_MATCH_OFFICIALS_VALIDATION =
@@ -127,6 +133,10 @@ const STAMP_MATCH_OFFICIALS_VALIDATION =
 /** Requirement of an unlocked match: `changes = 0` iff locked or no row. */
 const WRITE_MATCH_OFFICIALS_REQUIREMENT =
   'UPDATE match_officials SET arbitres_count = ?, arbitres_min_level = ?, scoreurs_count = ?, scoreurs_min_level = ? WHERE event_id = ? AND locked_at IS NULL';
+
+/** Lead days of an unlocked match not open yet: once open, it stays as it is. */
+const WRITE_MATCH_OFFICIALS_LEAD_DAYS =
+  'UPDATE match_officials SET open_lead_days = ? WHERE event_id = ? AND opened_at IS NULL AND locked_at IS NULL';
 
 /**
  * Outcome of `validateOfficials`: `first` = this call validated the facet,
@@ -161,6 +171,30 @@ const INSERT_PLAYER_INVITEES =
 const byTeamName = new Intl.Collator('fr', { numeric: true });
 
 /**
+ * A match as read from the database, its opening settings included. The served
+ * `MatchEventDto` may hide them (`eventForReader`): the rules that read them
+ * take this type, so a served event cannot come back to them.
+ */
+export type StoredMatch = MatchEventDto & {
+  readonly officialsOpening: OfficialsOpeningDto;
+};
+
+export type StoredEvent = StoredMatch | TrainingEventDto | OtherEventDto;
+
+/** The opening date is computed from the start, never stored (DT-042). */
+function toOfficialsOpening(
+  startsAt: string,
+  officials: MatchOfficialsRow | null,
+): OfficialsOpeningDto {
+  const leadDays = officials?.open_lead_days ?? OFFICIALS_LEAD_DAYS.default;
+  return {
+    leadDays,
+    openAt: leadDays === 0 ? null : inviteAt(startsAt, leadDays),
+    openedAt: officials?.opened_at ?? null,
+  };
+}
+
+/**
  * A match without a satellite row reads as 0 x 0, unlocked, pending. `links`
  * only matters to an « Autre » event.
  */
@@ -168,7 +202,7 @@ export function toEventDto(
   row: EventRow,
   officials: MatchOfficialsRow | null,
   links: OtherEventLinks = NO_LINKS,
-): EventDto {
+): StoredEvent {
   // An « Autre » event carries a mode per team: `selection` as soon as one is.
   const selection =
     row.type === 'autre'
@@ -209,7 +243,7 @@ export function toEventDto(
   // The schema gives every match and training a team.
   const team = { teamId: row.team_id as string, title: row.title };
   if (row.type === 'match') {
-    const match: MatchEventDto = {
+    const match: StoredMatch = {
       ...base,
       ...team,
       type: 'match',
@@ -217,6 +251,7 @@ export function toEventDto(
       locked: officials?.locked_at != null,
       lockedAt: officials?.locked_at ?? null,
       officialsValidatedAt: officials?.validated_at ?? null,
+      officialsOpening: toOfficialsOpening(row.starts_at, officials),
     };
     return match;
   }
@@ -393,14 +428,19 @@ export class EventRepository {
           .bind(id, ...requirementParams(seed.requirement))
       : this.db
           .prepare(INSERT_MATCH_OFFICIALS_VALIDATED)
-          .bind(id, ...requirementParams(seed.requirement), seed.validatedBy);
+          .bind(
+            id,
+            ...requirementParams(seed.requirement),
+            seed.validatedBy,
+            seed.leadDays ?? OFFICIALS_LEAD_DAYS.default,
+          );
   }
 
   async create(
     input: EventInput,
     seed: MatchOfficialsSeed | null,
     invitation: InvitationSeed,
-  ): Promise<EventDto> {
+  ): Promise<StoredEvent> {
     if (input.type === 'match' && !seed)
       throw new Error('A match needs an officials seed');
     const id = crypto.randomUUID();
@@ -692,7 +732,7 @@ export class EventRepository {
     );
   }
 
-  async findById(id: string): Promise<EventDto | null> {
+  async findById(id: string): Promise<StoredEvent | null> {
     const row = await this.db
       .prepare('SELECT * FROM events WHERE id = ?')
       .bind(id)
@@ -709,7 +749,7 @@ export class EventRepository {
   }
 
   /** Window `[from 00:00, to 23:59]`, then team / type filters. The scope is applied by the caller (`access.ts`). */
-  async list(query: EventsQuery): Promise<EventDto[]> {
+  async list(query: EventsQuery): Promise<StoredEvent[]> {
     const [{ results }, { results: officialsRows }] = await Promise.all([
       this.db
         .prepare(
@@ -754,7 +794,7 @@ export class EventRepository {
     input: EventInput,
     proposal: OfficialsRequirement | null,
     attendance: AttendanceUpdate,
-  ): Promise<EventDto | null> {
+  ): Promise<StoredEvent | null> {
     const existing = await this.findById(id);
     if (!existing) return null;
     // Starting or ending as « Autre »: teams and roles are handled one by one,
@@ -869,18 +909,24 @@ export class EventRepository {
    * Decided atomically in one batch (D1 transaction), from `meta.changes`:
    * stamps the validation only if still pending (the first validator stays
    * the trace, never re-stamped), and writes the requirement only if
-   * unlocked.
+   * unlocked. `leadDays`, when given, is written while the match is not open.
    */
   async validateOfficials(
     id: string,
     requirement: OfficialsRequirement,
     userId: string,
+    leadDays?: number,
   ): Promise<ValidateOfficialsOutcome> {
     const [stamp, write] = await this.db.batch([
       this.db.prepare(STAMP_MATCH_OFFICIALS_VALIDATION).bind(userId, id),
       this.db
         .prepare(WRITE_MATCH_OFFICIALS_REQUIREMENT)
         .bind(...requirementParams(requirement), id),
+      ...(leadDays === undefined
+        ? []
+        : [
+            this.db.prepare(WRITE_MATCH_OFFICIALS_LEAD_DAYS).bind(leadDays, id),
+          ]),
     ]);
     if (write.meta.changes > 0)
       return stamp.meta.changes > 0 ? 'first' : 'updated';

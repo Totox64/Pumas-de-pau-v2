@@ -739,46 +739,45 @@ courant**, pas l'historique du raisonnement.
   bloquent une page qui ne suit pas le modèle.
 
 ### [DT-042] Convention « volet » d'évènement : satellite porteur de sa validation
-- 2026-10-11 · actée · liens : DF-010, DT-004, DT-006, DT-013, DT-034, DT-035, DT-038 · arbitrage humain
-- **Décision** : un volet = un id dans `EVENT_FACETS` (contrat), un rôle propriétaire, un
-  satellite 1:1 portant ses données **et** `validated_at`/`validated_by` (`NULL` = à valider), une
-  proposition serveur à la création par un non-propriétaire, une route de validation dédiée, et
-  une branche dans `pendingFacets(event)` — fonction **pure** du contrat, seul calcul de l'état
-  global « à valider » (badge de l'évènement), jamais stocké ; l'interface du propriétaire
-  (filtre, compteur, bandeau, choix du push) et l'API lisent l'indicateur du volet (officiels :
-  `officialsValidatedAt`, `validated` du résumé). Les champs d'un volet sortent du corps de
-  `PUT /events/:id`. Lignes antérieures réputées validées. Émetteurs push du volet dans
-  `apps/api/src/evenements/*-notification.ts`, via `runInBackground`, sans titre libre.
-  Un évènement se lit par `GET /events/:id` et des liens profonds `/evenements?evenement=<id>` /
-  `?effectif=a-valider`, émis par `eventsUrl` (push, notifications).
-- **Pourquoi** : chaque volet garde ses données chez lui ; une table générique ou une colonne
-  `status` sur `events` n'aurait rien à exploiter aujourd'hui.
-- **Écarté** : table `event_validations (event_id, facet, …)` (YAGNI, données éclatées) ; colonne
-  `status` sur `events` (ne dit pas quel volet attend qui) ; `validated_by` exposé au contrat.
+- 2026-10-11 · actée (révisée 2026-12-28) · liens : DF-010, DT-004, DT-006, DT-013, DT-034, DT-035, DT-038, DT-064 · arbitrage humain
+- **Décision** : un volet = un id dans `EVENT_FACETS`, un rôle propriétaire, un satellite 1:1 portant
+  ses données **et** `validated_at`/`validated_by` (`NULL` = à valider), une proposition serveur à la
+  création par un autre, une route de validation, et une branche dans `pendingFacets(event)`, fonction
+  **pure** du contrat, seul calcul de l'état « à valider », jamais stocké. Ses champs sortent du corps
+  de `PUT /events/:id`. Émetteurs push dans `apps/api/src/evenements/*-notification.ts`, sans titre
+  libre, liens émis par `eventsUrl`. L'interface du propriétaire et l'API lisent l'indicateur du volet
+  (`officialsValidatedAt`, `validated`). L'ouverture des officiels vit dans `match_officials` :
+  `open_lead_days` (0 = tout de suite) et `opened_at` (UTC, jamais remis à `NULL`). La date
+  d'ouverture est calculée (début − N jours), jamais stockée. Une seule règle SQL ouvre
+  (`officials-opening.ts`), par un `UPDATE` atomique, appelée par les routes et le Cron ; la marque est
+  posée avant l'envoi.
+- **Pourquoi** : chaque volet garde ses données chez lui ; la date calculée suit celle du match.
+- **Écarté** : table `event_validations` (YAGNI, données éclatées) ; colonne `status` sur `events`
+  (ne dit pas qui est attendu) ; `validated_by` exposé au contrat ; date d'ouverture stockée (à
+  recalculer à chaque modification).
 - **Impact** : fake D1 étendu par requêtes exactes ; un volet futur touche contrat, migration,
-  `pendingFacets`, fenêtre de consultation, sa route et l'interface de son propriétaire.
-  Les émetteurs du volet passent par la file d'envoi push (DT-043).
+  `pendingFacets`, consultation, route et interface du propriétaire. Une panne après la marque perd
+  une notification, sans jamais en envoyer deux (comme DT-064).
 
 ### [DT-043] File d'envoi push : `push_outbox` D1 + Cron Trigger
-- 2026-10-11 · actée (révisée 2026-11-21) · liens : DT-002, DT-003, DT-004, DT-006, DT-038, DT-042, DT-064, DF-008, DF-009, DF-010 · arbitrage humain
-- **Décision** : les émetteurs (`sendPush`) déposent une ligne `push_outbox` par
-  appareil, par `INSERT … SELECT` sur les abonnements à l'heure du Worker, puis
-  vident un premier lot dans leur `waitUntil` ; un Cron Trigger (`* * * * *`,
-  handler `scheduled`) exécute la passe des présences (DT-064) puis vide le reste. Lot de 40 réclamé par échéance puis id
-  (`UPDATE … RETURNING` atomique) ; chaque réclamation compte comme une tentative
-  (orpheline reprise après 2 min), fetch borné à 10 s. 2xx et échecs définitifs
-  (3xx, 4xx hors 429) soldent la ligne, 404/410 purgent l'abonnement, 429/5xx/
-  réseau rejouent en backoff 1 min × 4^(n-1) jusqu'à 24 h après le dépôt : 7
-  tentatives au plus, interruptions comprises ; le Cron purge au-delà de 24 h.
-  Endpoint passé à un autre compte : ligne jetée ; auto-test hors file.
-- **Pourquoi** : 50 sous-requêtes externes par invocation en free tier (DT-002) :
-  un émetteur broadcast ne tient pas dans une requête entrante ; Queues payantes.
-- **Écarté** : Queues (payant) ; alarme de Durable Object (un composant de plus) ;
-  Cron seul (un envoi unique attendrait 1 min) ; une ligne par compte (budget de
-  fetchs imprécis) ; barème de retry fixe (horizon décorrélé du TTL).
-- **Impact** : débit ~2 400 envois/h ; 1 Cron par env (5 en free), 1 440 invocations/jour/env
-  (~3 % du quota ; `*/5` si besoin) ; 10 ms CPU par Cron (baisser `OUTBOX_BATCH_SIZE`) ; index
-  d'échéance et `created_at` ; payload en clair en D1 (UE, jamais nominatif de mineur, DF-008).
+- 2026-10-11 · actée (révisée 2026-12-28) · liens : DT-002, DT-003, DT-004, DT-006, DT-038, DT-042, DT-064, DF-008, DF-009, DF-010 · arbitrage humain
+- **Décision** : les émetteurs (`sendPush`) déposent une ligne `push_outbox` par appareil, par
+  `INSERT … SELECT` sur les abonnements à l'heure du Worker, puis vident un premier lot dans leur
+  `waitUntil` ; un Cron Trigger (`* * * * *`, handler `scheduled`) exécute la passe des présences
+  (DT-064), ouvre aux officiels **un** match dû (DT-042), puis vide le reste. Lot de 40 réclamé par
+  échéance puis id (`UPDATE … RETURNING` atomique) ; chaque réclamation compte comme une tentative
+  (orpheline reprise après 2 min), fetch borné à 10 s. 2xx et échecs définitifs (3xx, 4xx hors 429)
+  soldent la ligne, 404/410 purgent l'abonnement, 429/5xx/réseau rejouent en backoff 1 min × 4^(n-1)
+  jusqu'à 24 h après le dépôt : 7 tentatives au plus ; le Cron purge au-delà. Endpoint passé à un autre
+  compte : ligne jetée ; auto-test hors file.
+- **Pourquoi** : 50 sous-requêtes par invocation en free tier (DT-002) : un envoi large ne tient pas
+  dans une requête entrante ; une ouverture coûte plusieurs lectures D1.
+- **Écarté** : Queues (payant) ; alarme de Durable Object (un composant de plus) ; Cron seul (un envoi
+  unique attendrait 1 min) ; une ligne par compte (budget de fetchs imprécis) ; barème de retry fixe
+  (horizon décorrélé du TTL) ; tous les matchs dus en une passe (budget D1).
+- **Impact** : ~2 400 envois/h ; matchs dus ouverts un par minute ; 1 Cron par env (5 en free) ;
+  10 ms CPU par Cron (baisser `OUTBOX_BATCH_SIZE`) ; payload en clair en D1 (UE, jamais nominatif de
+  mineur, DF-008).
 
 ### [DT-044] Diplômes : table `diplomas` amorcée, date d'obtention, diplômes effectifs
 - 2026-10-16 · actée · liens : DF-011, DT-004, DT-013, DT-035, DT-040 · arbitrage humain

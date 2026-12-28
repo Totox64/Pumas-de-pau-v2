@@ -51,6 +51,7 @@ const MATCH: EventDto = {
   locked: false,
   lockedAt: null,
   officialsValidatedAt: null,
+  officialsOpening: { leadDays: 0, openAt: null, openedAt: null },
 };
 const STARTED: EventDto = {
   ...UPCOMING,

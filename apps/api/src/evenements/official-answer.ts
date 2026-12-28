@@ -1,6 +1,7 @@
-import type { MatchEventDto, MyResponseDto } from '@pumas/shared-contracts';
+import type { MyResponseDto } from '@pumas/shared-contracts';
 import { callerEligiblePosts, reachesOfficials } from './access';
 import { EventRepository } from './events';
+import type { StoredMatch } from './events';
 import { OfficialResponseRepository } from './official-responses';
 import type { CallerAccess } from './scope';
 
@@ -17,13 +18,14 @@ export type OfficialAnswerRefusal =
   | 'EVENT_NOT_FOUND'
   | 'NOT_A_MATCH'
   | 'OFFICIALS_NOT_VALIDATED'
+  | 'OFFICIALS_NOT_OPEN'
   | 'VALIDATION_ERROR'
   | 'MATCH_LOCKED'
   | 'MATCH_STARTED'
   | 'NOT_ELIGIBLE';
 
 export type OfficialAnswerOutcome =
-  | { ok: true; event: MatchEventDto }
+  | { ok: true; event: StoredMatch }
   | { ok: false; refusal: OfficialAnswerRefusal };
 
 /**
@@ -54,6 +56,8 @@ export async function applyOfficialAnswer(
   if (event.type !== 'match') return { ok: false, refusal: 'NOT_A_MATCH' };
   if (event.officialsValidatedAt === null)
     return { ok: false, refusal: 'OFFICIALS_NOT_VALIDATED' };
+  if (!event.officialsOpening.openedAt)
+    return { ok: false, refusal: 'OFFICIALS_NOT_OPEN' };
   if (input === null) return { ok: false, refusal: 'VALIDATION_ERROR' };
   if (event.locked) return { ok: false, refusal: 'MATCH_LOCKED' };
   if (event.startsAt <= nowLocal)

@@ -45,6 +45,11 @@ const MATCH: MatchEventDto = {
   locked: false,
   lockedAt: null,
   officialsValidatedAt: '2026-09-20T10:00:00.000Z',
+  officialsOpening: {
+    leadDays: 0,
+    openAt: null,
+    openedAt: '2026-09-20T10:00:00.000Z',
+  },
   createdAt: '',
   updatedAt: '',
 };

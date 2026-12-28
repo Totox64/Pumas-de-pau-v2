@@ -75,7 +75,37 @@
   </p>
   } } }
 </section>
-@if (admin() && !pending() && !locked() && !noneRequired()) {
+@if (opening(); as o) { @if (showRequirementForm() || (!noneRequired() &&
+(openingText() || canOpenNow()))) {
+<section class="cons__section" data-testid="opening">
+  <h3 class="cons__h">Ouverture</h3>
+  @if (showRequirementForm() && !o.openedAt) {
+  <app-officials-opening-fields
+    [formControl]="leadDays"
+    [startsAt]="event().startsAt"
+  />
+  } @else {
+  <div class="cons__row">
+    @if (openingText(); as text) {
+    <p class="cons__opening" data-testid="opening-line">
+      <mat-icon inline>{{ o.openedAt ? 'event_available' : 'event' }}</mat-icon>
+      {{ text }}
+    </p>
+    } @if (canOpenNow() && !showRequirementForm()) {
+    <button
+      mat-stroked-button
+      type="button"
+      data-testid="open-now"
+      [disabled]="busy()"
+      (click)="openNow()"
+    >
+      Ouvrir maintenant
+    </button>
+    }
+  </div>
+  }
+</section>
+} } @if (admin() && !pending() && !locked() && !noneRequired()) {
 <section class="cons__section" data-testid="admin">
   <h3 class="cons__h">Affectation</h3>
   @for (p of posts; track p) { @if (detail()!.requirement[p].count > 0) {

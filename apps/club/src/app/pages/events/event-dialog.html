@@ -377,6 +377,11 @@
         formControlName="officials"
         (focusin)="markOfficialsTouched()"
       />
+      <app-officials-opening-fields
+        class="dlg__opening"
+        formControlName="officialsLeadDays"
+        [startsAt]="openingStart()"
+      />
     </mat-expansion-panel>
     } @else if (data.mode === 'edit' && locked) {
     <p class="dlg__span dlg__locked" data-testid="officials-locked">

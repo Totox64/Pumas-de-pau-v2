@@ -21,7 +21,9 @@ import type {
 import { ROLES, type Role } from './auth';
 import {
   parseRequirement,
+  validOfficialsLeadDays,
   type MatchOfficialsSummaryDto,
+  type OfficialsOpeningDto,
   type OfficialsRequirement,
 } from './officials';
 import type { TeamDto } from './referentiel';
@@ -89,6 +91,8 @@ export interface MatchEventDto extends TeamEventBase {
   readonly lockedAt: string | null;
   /** UTC timestamp of the officials facet validation by an `officiel-admin`; `null` = pending. */
   readonly officialsValidatedAt: string | null;
+  /** Opening settings, served to the `officiel-admin` only (`null` otherwise). */
+  readonly officialsOpening: OfficialsOpeningDto | null;
 }
 
 /** Training. */
@@ -231,6 +235,8 @@ interface TeamEventInputBase extends EventInputBase {
 export interface MatchEventInput extends TeamEventInputBase {
   readonly type: 'match';
   readonly officials?: OfficialsRequirement;
+  /** With `officials`, on creation only: `0` = at once; absent -> 15. */
+  readonly officialsLeadDays?: number;
 }
 
 /** Training: no officials requirement (an `officials` field is refused). */
@@ -254,16 +260,20 @@ export type EventInput = TeamEventInput | OtherEventInput;
 /** Body of `PUT /events/:id/officiels/besoin` (validation or later edit of the requirement). */
 export interface OfficialsRequirementInput {
   readonly officials: OfficialsRequirement;
+  /** `0` = open at once; absent -> unchanged. Ignored once the match is open. */
+  readonly officialsLeadDays?: number;
 }
 
 export function parseOfficialsRequirementInput(
   value: unknown,
 ): OfficialsRequirementInput | null {
   if (typeof value !== 'object' || value === null) return null;
-  const officials = parseRequirement(
-    (value as Record<string, unknown>)['officials'],
-  );
-  return officials ? { officials } : null;
+  const body = value as Record<string, unknown>;
+  const officials = parseRequirement(body['officials']);
+  if (!officials) return null;
+  if (body['officialsLeadDays'] === undefined) return { officials };
+  const officialsLeadDays = validOfficialsLeadDays(body['officialsLeadDays']);
+  return officialsLeadDays === null ? null : { officials, officialsLeadDays };
 }
 
 /**
@@ -375,6 +385,8 @@ export const EVENT_ERROR_CODES = {
   NOT_A_MATCH: 'NOT_A_MATCH',
   /** Officials facet still pending: lock and official responses refused. */
   OFFICIALS_NOT_VALIDATED: 'OFFICIALS_NOT_VALIDATED',
+  /** Match validated but not yet open to the officials: responses refused. */
+  OFFICIALS_NOT_OPEN: 'OFFICIALS_NOT_OPEN',
   /** Lock refused: the validated requirement asks for no official. */
   NO_OFFICIALS_REQUIRED: 'NO_OFFICIALS_REQUIRED',
   /** `/suivantes` route called on an event outside any series. */

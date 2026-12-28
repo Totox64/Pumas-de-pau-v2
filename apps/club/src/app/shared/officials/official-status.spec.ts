@@ -17,6 +17,8 @@ const SUMMARY: MatchOfficialsSummaryDto = {
   locked: false,
   lockedAt: null,
   validated: true,
+  opened: true,
+  opening: null,
   staffing: 'insufficient',
   counts: {
     arbitre: { present: 0, retained: 0 },

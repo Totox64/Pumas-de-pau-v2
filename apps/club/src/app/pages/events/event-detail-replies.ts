@@ -51,6 +51,11 @@ const STATE_REFUSALS: Readonly<Record<string, RefusalBanner>> = {
     text: 'Le besoin demande désormais un niveau supérieur au vôtre sur ce poste. Le match reste visible, votre réponse est conservée mais ne compte plus.',
     code: 'NOT_ELIGIBLE · 403',
   },
+  [EVENT_ERROR_CODES.OFFICIALS_NOT_OPEN]: {
+    title: 'Réponses pas encore ouvertes',
+    text: 'Les réponses ne sont pas encore ouvertes pour ce match.',
+    code: 'OFFICIALS_NOT_OPEN · 409',
+  },
   [EVENT_ERROR_CODES.OFFICIALS_NOT_VALIDATED]: {
     title: 'Besoin non validé',
     text: 'Validez d’abord le besoin en officiels : les présences ne sont pas ouvertes.',
