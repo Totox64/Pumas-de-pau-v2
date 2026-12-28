@@ -449,7 +449,9 @@ describe('Events — vue par défaut et chargement', () => {
     TestBed.resetTestingModule();
 
     const coach = setup({ roles: ['coach'], teams: [] });
-    expect(coach.el.textContent).toContain('Demandez au bureau');
+    expect(coach.el.textContent).toContain(
+      'Aucune équipe ne vous est rattachée',
+    );
   });
 
   it('vue mois : aucun « Chargement… » pendant le chargement, grille affichée, pas d’état vide', () => {
@@ -588,7 +590,15 @@ describe('Events — vue par défaut et chargement', () => {
     expect(el.querySelector('[data-testid="no-team"]')?.textContent).toContain(
       'Aucune équipe ne vous est rattachée',
     );
+    expect(el.querySelector('[data-testid="no-team"] p')).toBeNull();
     expect(el.querySelector('[data-testid="new"]')).toBeNull();
+  });
+
+  it('bureau-admin sans équipe : titre seul, sans phrase d’aide', () => {
+    const { el } = setup({ roles: ['bureau-admin'], teams: [] });
+    const state = el.querySelector('[data-testid="no-team"]');
+    expect(state?.textContent).toContain('Aucune équipe dans le référentiel');
+    expect(state?.querySelector('p')).toBeNull();
   });
 
   for (const role of ['officiel', 'officiel-admin'] as const) {
@@ -1227,8 +1237,9 @@ describe('Events — officiels', () => {
     expect(state?.textContent).toContain('Officiel sans diplôme');
     expect(state?.textContent).toContain('Aucun match ne vous attend');
     expect(state?.textContent).toContain(
-      "Vos diplômes ne sont pas enregistrés ou ne sont plus valides. Contactez l'admin officiels pour être éligible aux matchs.",
+      'Vos diplômes ne sont pas enregistrés ou ne sont plus valides.',
     );
+    expect(state?.textContent).not.toContain('Contactez');
     expect(el.querySelector('[data-testid="empty-month"]')).toBeNull();
     // The month navigation stays: a match answered in another month remains reachable.
     expect(el.querySelector('[data-testid="next"]')).not.toBeNull();
