@@ -93,7 +93,8 @@ export class FamilyRepository {
   }
 
   /**
-   * Links a parent to a child in one statement, so the limits hold under
+   * Links a parent to a child and gives the parent the `parent` role, in one
+   * batch. The link is a single statement, so the limits hold under
    * concurrency: at most `MAX_PARENTS` parents per child, at most
    * `MAX_CHILDREN` effective children per parent (minor at `cutoff`, or
    * without access). `false`: a limit is reached and nothing was inserted.
@@ -104,29 +105,31 @@ export class FamilyRepository {
     parentId: string,
     cutoff: string,
   ): Promise<boolean> {
-    const result = await this.db
-      .prepare(
-        `INSERT INTO user_parents (user_id, parent_id)
-         SELECT ?, ?
-         WHERE (SELECT COUNT(*) FROM user_parents WHERE user_id = ?) < ?
-           AND ${EFFECTIVE_CHILDREN_COUNT_SQL} < ?`,
-      )
-      .bind(
-        childId,
-        parentId,
-        childId,
-        MAX_PARENTS,
-        parentId,
-        cutoff,
-        MAX_CHILDREN,
-      )
-      .run();
-    return result.meta.changes > 0;
+    const [linked] = await this.db.batch([
+      this.db
+        .prepare(
+          `INSERT INTO user_parents (user_id, parent_id)
+           SELECT ?, ?
+           WHERE (SELECT COUNT(*) FROM user_parents WHERE user_id = ?) < ?
+             AND ${EFFECTIVE_CHILDREN_COUNT_SQL} < ?`,
+        )
+        .bind(
+          childId,
+          parentId,
+          childId,
+          MAX_PARENTS,
+          parentId,
+          cutoff,
+          MAX_CHILDREN,
+        ),
+      this.grantParentRole({ childId, parentId }),
+    ]);
+    return linked.meta.changes > 0;
   }
 
   /**
-   * Creates a child account (no email, no password, no role) and links it to
-   * `parentId` in one batch. The account insert carries the same effective
+   * Creates a child account (no email, no password, no role), links it to
+   * `parentId` and gives the parent the `parent` role, in one batch. The account insert carries the same effective
    * children count as {@link link}, so the `MAX_CHILDREN` limit holds under
    * concurrency; the link insert then follows the account row. Returns the new
    * account id, or `null` when the parent already has `MAX_CHILDREN`
@@ -162,6 +165,7 @@ export class FamilyRepository {
           'INSERT INTO user_parents (user_id, parent_id) SELECT id, ? FROM users WHERE id = ?',
         )
         .bind(input.parentId, id),
+      this.grantParentRole({ childId: id, parentId: input.parentId }),
     ]);
     return created.meta.changes > 0 ? id : null;
   }
@@ -306,6 +310,22 @@ export class FamilyRepository {
       ),
     ]);
     return written.meta.changes > 0;
+  }
+
+  /**
+   * Gives the parent of a link the `parent` role (DF-021), only when the link
+   * exists. Kept when already held; no link deletion removes it, and sessions
+   * are not revoked.
+   */
+  private grantParentRole({
+    childId,
+    parentId,
+  }: ParentLink): D1PreparedStatement {
+    return this.db
+      .prepare(
+        "INSERT OR IGNORE INTO user_roles (user_id, role) SELECT parent_id, 'parent' FROM user_parents WHERE user_id = ? AND parent_id = ?",
+      )
+      .bind(childId, parentId);
   }
 
   /** `sql` (ending with its `WHERE` clause) restricted to a live link. */

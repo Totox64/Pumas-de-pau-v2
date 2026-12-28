@@ -1503,6 +1503,23 @@ export class FakeStatement {
       removeAll(db.userRoles, (r) => r.user_id === a[0]);
       return { success: true };
     }
+    // Role of the parent of a link (FamilyRepository.grantParentRole).
+    if (
+      sql.startsWith(
+        "INSERT OR IGNORE INTO user_roles (user_id, role) SELECT parent_id, 'parent' FROM user_parents",
+      )
+    ) {
+      const [childId, parentId] = a as [string, string];
+      const linked = db.userParents.some(
+        (r) => r.user_id === childId && r.parent_id === parentId,
+      );
+      const held = db.userRoles.some(
+        (r) => r.user_id === parentId && r.role === 'parent',
+      );
+      if (!linked || held) return { success: true, meta: { changes: 0 } };
+      db.userRoles.push({ user_id: parentId, role: 'parent' });
+      return { success: true, meta: { changes: 1 } };
+    }
     if (sql.startsWith('INSERT INTO user_roles')) {
       const [userId, role] = a as [string, string];
       if (!db.userRoles.some((r) => r.user_id === userId && r.role === role)) {

@@ -66,6 +66,25 @@ describe('FamilyRepository.link sur le faux D1', () => {
     expect(await repo.link('kid', 'p1', cutoff)).toBe(false);
   });
 
+  it('pose le rôle « Parent » par les deux chemins, sans doublon', async () => {
+    await repo.link('kid', 'p1', cutoff);
+    await repo.createChild({
+      parentId: 'p1',
+      firstName: 'Lola',
+      lastName: 'Etcheverry',
+      birthDate: yearsAgo(8),
+      cutoff,
+    });
+    expect(fake.userRoles).toEqual([{ user_id: 'p1', role: 'parent' }]);
+  });
+
+  it('ne pose pas le rôle quand la limite est atteinte', async () => {
+    await repo.link('kid', 'p1', cutoff);
+    await repo.link('kid', 'p2', cutoff);
+    await repo.link('kid', 'p3', cutoff);
+    expect(fake.userRoles.map((r) => r.user_id)).toEqual(['p1', 'p2']);
+  });
+
   it('lève sur un lien vers soi-même et sur un doublon', async () => {
     await expect(repo.link('p1', 'p1', cutoff)).rejects.toThrow(/CHECK/);
     await repo.link('kid', 'p1', cutoff);

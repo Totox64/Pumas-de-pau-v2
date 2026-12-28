@@ -264,6 +264,107 @@ describe('FamilyRepository — SQL réel sur les migrations réelles', () => {
     expect(rows()).toEqual([]);
   });
 
+  describe('rôle « Parent » (DF-021)', () => {
+    const rolesOf = (id: string) =>
+      db
+        .prepare('SELECT role FROM user_roles WHERE user_id = ? ORDER BY role')
+        .all(id)
+        .map((r) => r['role']);
+    const addRole = (id: string, role: string) =>
+      db
+        .prepare('INSERT INTO user_roles (user_id, role) VALUES (?, ?)')
+        .run(id, role);
+    const generationOf = (id: string) =>
+      db
+        .prepare('SELECT session_generation AS g FROM users WHERE id = ?')
+        .get(id)?.['g'];
+    const lola = () => ({
+      parentId: 'p1',
+      firstName: 'Lola',
+      lastName: 'Etcheverry',
+      birthDate: yearsAgo(8),
+      cutoff,
+    });
+
+    it('link pose le rôle sur le seul parent, sans révoquer ses sessions', async () => {
+      await repo.link('kid', 'p1', cutoff);
+
+      expect(rolesOf('p1')).toEqual(['parent']);
+      expect(rolesOf('kid')).toEqual([]);
+      expect(rolesOf('p2')).toEqual([]);
+      expect(generationOf('p1')).toBe(0);
+    });
+
+    it('createChild pose le rôle sur le parent, pas sur l’enfant', async () => {
+      const id = await repo.createChild(lola());
+
+      expect(rolesOf('p1')).toEqual(['parent']);
+      expect(rolesOf(id as string)).toEqual([]);
+      expect(generationOf('p1')).toBe(0);
+    });
+
+    it('un parent déjà porteur du rôle n’a pas de doublon et rien n’échoue', async () => {
+      addRole('p1', 'parent');
+
+      expect(await repo.link('kid', 'p1', cutoff)).toBe(true);
+      expect(await repo.createChild(lola())).not.toBeNull();
+
+      expect(rolesOf('p1')).toEqual(['parent']);
+    });
+
+    it('les autres rôles sont conservés', async () => {
+      addRole('p1', 'coach');
+      addRole('p1', 'joueur');
+
+      await repo.link('kid', 'p1', cutoff);
+
+      expect(rolesOf('p1')).toEqual(['coach', 'joueur', 'parent']);
+    });
+
+    it('rien n’est posé quand la limite de parents est atteinte', async () => {
+      await repo.link('kid', 'p1', cutoff);
+      await repo.link('kid', 'p2', cutoff);
+
+      expect(await repo.link('kid', 'p3', cutoff)).toBe(false);
+      expect(rolesOf('p3')).toEqual([]);
+    });
+
+    it('rien n’est posé quand la limite d’enfants est atteinte', async () => {
+      await linkMinors(10);
+      db.prepare("DELETE FROM user_roles WHERE user_id = 'p1'").run();
+
+      expect(await repo.link('kid', 'p1', cutoff)).toBe(false);
+      expect(await repo.createChild(lola())).toBeNull();
+
+      expect(rolesOf('p1')).toEqual([]);
+    });
+
+    it('le rôle reste quand le dernier lien disparaît', async () => {
+      await repo.link('kid', 'p1', cutoff);
+      await repo.unlink('kid', 'p1');
+      expect(rolesOf('p1')).toEqual(['parent']);
+
+      await repo.link('kid', 'p1', cutoff);
+      await repo.deleteChild(kidLink);
+      expect(rolesOf('p1')).toEqual(['parent']);
+
+      addUser('adult', yearsAgo(20));
+      linkRow('adult', 'p1');
+      expect(await repo.purgeIneffectiveLinks(cutoff)).toBe(1);
+      expect(rolesOf('p1')).toEqual(['parent']);
+    });
+
+    it('un nouveau lien repose le rôle retiré', async () => {
+      await repo.link('kid', 'p1', cutoff);
+      db.prepare("DELETE FROM user_roles WHERE user_id = 'p1'").run();
+      addUser('sister', yearsAgo(8));
+
+      await repo.link('sister', 'p1', cutoff);
+
+      expect(rolesOf('p1')).toEqual(['parent']);
+    });
+  });
+
   describe('accès de l’enfant', () => {
     const password = { hash: 'h2', salt: 's2', iterations: 200 };
     const access = (id: string) =>

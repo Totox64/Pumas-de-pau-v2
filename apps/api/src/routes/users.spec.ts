@@ -1189,6 +1189,30 @@ describe('liens familiaux côté bureau', () => {
     expect(by('adult')?.parentIds).toEqual([]);
   });
 
+  it('retirer « Parent » laisse les liens en place (DF-021)', async () => {
+    const h = harness();
+    const cli = await admin(h);
+    await seedAccount(h.db, {
+      id: 'parent',
+      birthDate: yearsAgo(40),
+      roles: ['parent'],
+    });
+    await seedAccount(h.db, {
+      id: 'kid',
+      birthDate: yearsAgo(10),
+      email: null,
+    });
+    seedLink(h.db, 'kid', 'parent');
+
+    const res = await cli('/api/users/parent', json('PUT', BASE));
+
+    expect(res.status).toBe(200);
+    const { account } = (await res.json()) as { account: AccountDto };
+    expect(account.roles).toEqual([]);
+    expect(account.childIds).toEqual(['kid']);
+    expect(h.db.userParents).toHaveLength(1);
+  });
+
   describe('coordonnées (DF-024)', () => {
     const phoneOf = (
       h: ReturnType<typeof harness>,
