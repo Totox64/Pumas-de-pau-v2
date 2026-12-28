@@ -4,6 +4,7 @@
  */
 import { clubToday, type Role } from '@pumas/shared-contracts';
 import { formatMatchStart } from '../evenements/match-open-notification';
+import { runAttendancePass } from '../attendance/attendance-schedule';
 import { answerKey, signAnswerToken } from '../push/answer-token';
 import { sqliteHarness, type SqliteHarness } from '../testing/sqlite-harness';
 
@@ -264,5 +265,170 @@ describe('textes', () => {
       `Évènement U11, U13 · ${DATE} — vous n’êtes plus convoqué.`,
       `Évènement U11, U13 · ${DATE} — vous n’êtes plus convoqué.`,
     ]);
+  });
+});
+
+describe('rôle « Parent » invité', () => {
+  beforeEach(() => {
+    h.seed.account({ id: 'father', roles: ['parent'] });
+    h.seed.subscription('father');
+    h.seed.account({ id: 'mother', roles: ['parent'] });
+    h.seed.subscription('mother');
+    // The child of `father` is not invited: no team is.
+    h.seed.account({
+      id: 'kid',
+      roles: ['joueur'],
+      played: ['t-u13'],
+      email: null,
+      birthDate: '2016-01-01',
+    });
+    h.seed.link('kid', 'father');
+  });
+
+  const recipients = (type: string) =>
+    sent()
+      .filter((n) => n.type === type)
+      .map((n) => n.userId)
+      .sort();
+
+  const pass = (now: string) =>
+    runAttendancePass(h.env, { now: new Date(now), drain: false });
+
+  it('convocation au lancement, puis relance à qui n’a pas répondu', async () => {
+    seed({ teams: [], roles: ['parent'], launchedAt: null });
+
+    await pass(NOW);
+
+    expect(recipients('convocation')).toEqual(['father', 'mother']);
+    await answer('mother', 'mother', 'present');
+    h.db.exec('DELETE FROM sent');
+
+    await pass('2027-01-29T10:00:00Z');
+
+    expect(sent().map((n) => n.userId)).toEqual(['father']);
+  });
+
+  it('ajouter le rôle à un « Autre » lancé convoque les parents', async () => {
+    seed();
+
+    const res = await call('bureau', '/api/events/e1', 'PUT', {
+      type: 'autre',
+      title: 'Loto secret',
+      teamIds: ['t-u11', 't-u13'],
+      roles: ['officiel', 'parent'],
+      startsAt: STARTS_AT,
+      endsAt: '2027-01-30T11:00',
+      meetingAt: null,
+      location: null,
+      notes: null,
+    });
+
+    expect(res.status).toBe(200);
+    expect(recipients('convocation')).toEqual(['father', 'mother']);
+  });
+
+  it('le désistement d’un parent invité par son seul rôle prévient le bureau', async () => {
+    seed({ teams: [], roles: ['parent'] });
+
+    await withdraw('father');
+
+    expect(withdrawals()).toEqual(['bureau', 'bureau2']);
+  });
+});
+
+describe('convocation à la pose automatique du rôle « Parent »', () => {
+  const convened = () => sent().map((n) => n.userId);
+
+  beforeEach(() => {
+    seed({ teams: [], roles: ['parent'] });
+    h.seed.account({ id: 'dad' });
+    h.seed.subscription('dad');
+  });
+
+  const rolesOf = (id: string) =>
+    h.db
+      .prepare('SELECT role FROM user_roles WHERE user_id = ?')
+      .all(id)
+      .map((r) => r['role']);
+  const saveKid = (roles: string[]) =>
+    call('bureau', '/api/users/kid', 'PUT', {
+      firstName: 'Lola',
+      lastName: 'Etcheverry',
+      birthDate: '2018-05-01',
+      licenceNumber: null,
+      teamIds: [],
+      roles,
+    });
+  const linkedKid = () => {
+    h.seed.account({ id: 'kid', email: null, birthDate: '2018-05-01' });
+    h.seed.link('kid', 'dad');
+  };
+
+  it('créer un enfant ne donne pas le rôle et ne convoque pas', async () => {
+    const res = await call('dad', '/api/profil/enfants', 'POST', {
+      firstName: 'Lola',
+      lastName: 'Etcheverry',
+      birthDate: '2018-05-01',
+    });
+
+    expect(res.status).toBe(201);
+    expect(rolesOf('dad')).toEqual([]);
+    expect(convened()).not.toContain('dad');
+  });
+
+  it('poser un rôle sur l’enfant donne « Parent » au parent, convoqué une seule fois', async () => {
+    linkedKid();
+
+    expect((await saveKid(['joueur'])).status).toBe(200);
+    expect(rolesOf('dad')).toEqual(['parent']);
+    expect(convened()).toEqual(['dad']);
+
+    expect((await saveKid(['joueur'])).status).toBe(200);
+    expect(convened()).toEqual(['dad']);
+  });
+
+  it('enregistrer l’enfant sans nouveau rôle ne repose pas le rôle retiré', async () => {
+    linkedKid();
+    await saveKid(['joueur']);
+    h.db.exec("DELETE FROM user_roles WHERE user_id = 'dad'");
+
+    expect((await saveKid(['joueur'])).status).toBe(200);
+    expect(rolesOf('dad')).toEqual([]);
+
+    expect((await saveKid(['joueur', 'officiel'])).status).toBe(200);
+    expect(rolesOf('dad')).toEqual(['parent']);
+  });
+
+  it('un enfant majeur avec accès ne donne pas le rôle', async () => {
+    h.seed.account({ id: 'kid', birthDate: '2000-05-01' });
+    h.seed.link('kid', 'dad');
+
+    const res = await call('bureau', '/api/users/kid', 'PUT', {
+      firstName: 'Lola',
+      lastName: 'Etcheverry',
+      birthDate: '2000-05-01',
+      licenceNumber: null,
+      teamIds: [],
+      roles: ['joueur'],
+    });
+
+    expect(res.status).toBe(200);
+    expect(rolesOf('dad')).toEqual([]);
+  });
+
+  it('le parent relié par le bureau est convoqué, une seule fois', async () => {
+    h.seed.account({
+      id: 'kid',
+      roles: ['joueur'],
+      email: null,
+      birthDate: '2018-05-01',
+    });
+    const link = () => call('bureau', '/api/users/kid/parents/dad', 'PUT');
+
+    expect((await link()).status).toBe(200);
+    expect(convened()).toEqual(['dad']);
+
+    expect((await link()).status).toBe(200);
+    expect(convened()).toEqual(['dad']);
   });
 });

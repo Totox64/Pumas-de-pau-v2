@@ -67,7 +67,11 @@ Les règles ci-dessous valent aussi pour un « Autre » (voir
   même la création ([DF-006](../decisions/decisions-fonctionnelles.md)) ; un
   coach seulement s'il les coache toutes (`404` sinon).
 - **Lecture** : un invité, ou le parent d'un joueur invité, lit toute la liste,
-  noms des mineurs compris, y compris un officiel invité par son rôle.
+  noms des mineurs compris, y compris un officiel ou un parent invité par son
+  rôle.
+- **Rôle « Parent » invité** : chaque compte qui le porte est invité une fois,
+  pour lui-même et sans ses enfants. Son enfant sans accès invité comme joueur
+  au même « Autre » garde sa propre ligne, à laquelle le parent répond à part.
 - **Désistement** : coachs des équipes du joueur ; bureau pour un invité par rôle
   seulement. Au plus un avis par équipe (et un pour le bureau) par dix minutes.
 - Aucune présence d'un « Autre » n'entre dans les taux.
@@ -226,7 +230,15 @@ instruction** quel que soit le nombre de destinataires et de contenus
 bureau donne le rôle ou une équipe jouée à un compte (`PUT /users/:id`), il est
 invité aux évènements déjà lancés, à venir et non figés de ces équipes et reçoit **une seule
 convocation regroupée** (au plus 50 évènements, hors acteur ; un enfant sans accès
-est remplacé par ses parents). Perdre le rôle ou l'équipe ne notifie personne.
+est remplacé par ses parents). De même, un parent qui gagne le rôle « Parent » par
+son enfant (rôle posé sur l'enfant, ou rattachement d'un enfant qui en porte un)
+est convoqué aux « Autre » déjà lancés qui l'invitent. Perdre le rôle ou l'équipe
+ne notifie personne.
+
+Gagner « Parent » par son enfant ne renouvelle pas la session ouverte du parent
+(DT-032). Jusqu'à sa prochaine connexion (7 jours au plus), il reçoit la convocation
+et répond par ses boutons, mais l'évènement ouvert dans l'application s'affiche
+« Cet évènement n'est plus disponible. ».
 
 **Répondre depuis la notification** (DT-065) : la Convocation et la Relance portent
 deux boutons « Présent » / « Absent » quand la réponse est sans ambiguïté :

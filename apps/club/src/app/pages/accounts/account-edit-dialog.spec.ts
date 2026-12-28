@@ -118,6 +118,7 @@ describe('AccountEditDialog', () => {
         'officiel-admin': false,
         'bureau-admin': false,
         joueur: false,
+        parent: false,
       },
     });
     c['form'].controls.licenceNumber.setValue(null);
@@ -166,7 +167,7 @@ describe('AccountEditDialog', () => {
     expect(req.request.body).not.toHaveProperty('contactDetails');
   });
 
-  it('cinq rôles dans l’ordre de la charte, sans phrase de description', () => {
+  it('six rôles dans l’ordre de la charte, sans phrase de description', () => {
     const { el } = setup();
     const labels = Array.from(
       el.querySelectorAll('.account-edit__roles mat-checkbox strong'),
@@ -177,9 +178,34 @@ describe('AccountEditDialog', () => {
       'Coach',
       'Officiel',
       'Joueur',
+      'Parent',
     ]);
     expect(el.querySelector('.account-edit__help')).toBeNull();
   });
+
+  it.each([
+    ['coche', ['coach'], true, ['coach', 'parent']],
+    ['décoche', ['coach', 'parent'], false, ['coach']],
+  ] as const)(
+    '%s « Parent » : envoie les rôles en conséquence',
+    (_label, held, checked, sent) => {
+      const { fixture, http, el } = setup(false, vi.fn(), { roles: [...held] });
+      const boxes = Array.from(
+        el.querySelectorAll('.account-edit__roles mat-checkbox'),
+      );
+      const parent = boxes.find(
+        (b) => b.querySelector('strong')?.textContent?.trim() === 'Parent',
+      );
+      const input = parent?.querySelector('input') as HTMLInputElement;
+
+      input.click();
+      fixture.detectChanges();
+      expect(input.checked).toBe(checked);
+      fixture.componentInstance['save']();
+
+      expect(http.expectOne('/api/users/a').request.body.roles).toEqual(sent);
+    },
+  );
 
   it('chaque liste d’équipes vit sous son rôle', () => {
     const { fixture, el } = setup(false, vi.fn(), { roles: ['officiel'] });

@@ -63,6 +63,12 @@ describe('account-filters', () => {
     expect(matchesFilter(none, 'sans-role')).toBe(true);
     expect(matchesFilter(base, 'sans-role')).toBe(false);
   });
+  it('« Parent » liste ses porteurs, « Sans rôle » les exclut', () => {
+    const parent: AccountDto = { ...base, roles: ['parent'] };
+    expect(matchesFilter(parent, 'parent')).toBe(true);
+    expect(matchesFilter(base, 'parent')).toBe(false);
+    expect(matchesFilter(parent, 'sans-role')).toBe(false);
+  });
   it('filtre mot-de-passe-oublie : seuls les comptes avec une demande en attente', () => {
     const pending = {
       ...base,

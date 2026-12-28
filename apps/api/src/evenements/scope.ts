@@ -54,6 +54,8 @@ export interface CallerAccess {
    * (read it through `holdsRole`).
    */
   readonly teamlessCoach?: true;
+  /** `parent` role: no scope of its own (read it through `holdsRole`). */
+  readonly parent?: true;
   /**
    * **Editable** teams: `bureau-admin` → all; `coach` → their `user_teams`;
    * any other account → none. Never use it to mean "coach of the team".
@@ -94,6 +96,7 @@ export async function resolveAccess(
     ...(hasRole(session.roles, 'coach') && coachedTeamIds.size === 0
       ? { teamlessCoach: true as const }
       : {}),
+    ...(hasRole(session.roles, 'parent') ? { parent: true as const } : {}),
     teamScope: hasRole(session.roles, 'bureau-admin') ? 'all' : coachedTeamIds,
     coachedTeamIds,
     playedTeamIds,
@@ -189,6 +192,8 @@ export function holdsRole(access: CallerAccess, role: InvitableRole): boolean {
       return access.official !== null;
     case 'officiel-admin':
       return access.officialsAdmin;
+    case 'parent':
+      return access.parent === true;
   }
 }
 

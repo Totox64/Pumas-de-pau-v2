@@ -492,3 +492,79 @@ describe('GET /events/autre/joueurs', () => {
     expect((await players(who, query)).status).toBe(404);
   });
 });
+
+describe('rôle « Parent » invité', () => {
+  beforeEach(() => {
+    // `mother` is also a coach; her child without access plays in U13.
+    h.seed.account({
+      id: 'mother',
+      roles: ['coach', 'parent'],
+      firstName: 'mother',
+    });
+    h.seed.account({ id: 'father', roles: ['parent'], firstName: 'father' });
+    h.seed.account({
+      id: 'kid',
+      roles: ['joueur'],
+      played: ['t-u13'],
+      email: null,
+      firstName: 'kid',
+      birthDate: '2016-01-01',
+    });
+    h.seed.link('kid', 'mother');
+  });
+
+  const answer = (as: string, userId: string, status: string) =>
+    call(as, '/api/events/e1/presences/reponse', 'PUT', { userId, status });
+
+  it('chaque compte est invité une fois, pour lui-même et sans ses enfants', async () => {
+    seed({ teams: [], roles: ['coach', 'parent'] });
+
+    const response = await presences('bureau');
+
+    expect(served(response)).toMatchObject({
+      mother: '|coach,parent',
+      father: '|parent',
+    });
+    expect(served(response)).not.toHaveProperty('kid');
+    expect(
+      response.attendance.invitees.filter((i) => i.userId === 'mother'),
+    ).toHaveLength(1);
+  });
+
+  it('le parent répond pour lui et, séparément, pour son enfant sans accès', async () => {
+    seed({ teams: ['t-u13'], roles: ['parent'] });
+
+    expect(
+      (await presences('mother')).attendance.answers.map((a) => a.userId),
+    ).toEqual(['mother', 'kid']);
+    expect((await answer('mother', 'mother', 'absent')).status).toBe(200);
+    expect((await answer('mother', 'kid', 'present')).status).toBe(200);
+
+    expect(rows()).toEqual(['kid:0:present', 'mother:0:absent']);
+  });
+
+  it('il répond jusqu’au début, pas après', async () => {
+    seed({ teams: [], roles: ['parent'] });
+
+    expect((await answer('father', 'father', 'present')).status).toBe(200);
+    vi.setSystemTime(new Date('2027-01-30T11:00:00Z'));
+
+    expect((await answer('father', 'father', 'absent')).status).not.toBe(200);
+    expect(rows()).toEqual(['father:0:present']);
+  });
+
+  it('un parent invité lit les noms des autres invités', async () => {
+    seed({ teams: ['t-u13'], roles: ['parent'] });
+
+    const response = await presences('father');
+
+    expect(response.attendance.coach).toBeNull();
+    expect(Object.keys(served(response)).sort()).toEqual([
+      'both',
+      'father',
+      'kid',
+      'mother',
+      'p13',
+    ]);
+  });
+});

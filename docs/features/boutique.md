@@ -64,10 +64,10 @@ décrites ici une seule fois ; la page Inscription s'y réfère.
   partagé avec Inscription, une instance par clé de cache). Le navigateur ne
   garde rien : toutes les réponses sont `no-store`.
 - **Endpoint** (`apps/api/src/routes/shop.ts`) : `GET /api/shop`, réservé à
-  tout compte portant un rôle (`requireAnyRole(...ROLES)`). La garde passe
-  avant tout : sans session `401`, sans rôle `403`, et ni KV ni HelloAsso ne
-  sont lus. Toutes les réponses, erreurs de garde comprises, portent
-  `Cache-Control: no-store`. Réponse
+  tout compte portant un rôle (`requireAnyRole(...ROLES)`), « Parent »
+  compris. La garde passe avant tout : sans session `401`, sans rôle `403`,
+  et ni KV ni HelloAsso ne sont lus. Toutes les réponses, erreurs de garde
+  comprises, portent `Cache-Control: no-store`. Réponse
   `{ status: 'open', shop: { title, url, widgetUrl, salesEndAt? } }` ou
   `{ status: 'closed' }` ; `503` `SHOP_NOT_CONFIGURED` sans clé, sans slug
   d'association ou avec une URL d'API hors des hôtes HelloAsso ; `502`

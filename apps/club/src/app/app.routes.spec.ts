@@ -341,6 +341,62 @@ describe('appRoutes — navigation intégrée (critères US-001)', () => {
     });
   });
 
+  describe('compte portant le seul rôle « Parent »', () => {
+    const PARENT: UserDto = { ...COACH, id: 'u-parent', roles: ['parent'] };
+
+    it('atterrit sur /evenements', async () => {
+      const harness = await RouterTestingHarness.create();
+      await navigateWithSession(harness, httpMock, authService, '/', PARENT);
+      expect(router.url).toBe('/evenements');
+      httpMock.expectOne('/api/events/teams').flush({ teams: [] });
+    });
+
+    it.each([
+      '/comptes',
+      '/referentiel',
+      '/officiels',
+      '/mes-equipes',
+      '/notes-de-frais',
+      '/bureau-admin',
+      '/presences',
+      '/stats',
+    ])('se voit refuser %s sans enfant joueur', async (url) => {
+      const harness = await RouterTestingHarness.create();
+      await navigateWithSession(harness, httpMock, authService, url, PARENT);
+      expect(router.url).toBe('/access-denied');
+    });
+
+    it('ouvre /presences avec un enfant joueur', async () => {
+      const harness = await RouterTestingHarness.create();
+      await navigateWithSession(harness, httpMock, authService, '/presences', {
+        ...PARENT,
+        parentOfPlayer: true,
+      });
+      expect(router.url).toBe('/presences');
+      httpMock
+        .expectOne((r) => r.url === '/api/presences/taux')
+        .flush({ teams: [] });
+    });
+
+    it('ouvre /stats avec un enfant joueur', async () => {
+      const harness = await RouterTestingHarness.create();
+      const hydration = firstValueFrom(authService.ensureHydrated());
+      httpMock
+        .expectOne('/api/auth/me')
+        .flush({ user: { ...PARENT, parentOfPlayer: true } });
+      await hydration;
+      const navigation = harness.navigateByUrl('/stats');
+      await vi.waitFor(() =>
+        httpMock.expectOne('/api/stats/destinations').flush({
+          destinations: [{ kind: 'self', id: 'k1', label: 'Hugo' }],
+        }),
+      );
+      await navigation;
+      expect(router.url).toBe('/stats/joueur/k1');
+      httpMock.match((req) => req.url.startsWith('/api/stats'));
+    });
+  });
+
   describe('/boutique (DF-018)', () => {
     it('déclare son titre d’onglet', () => {
       expect(appRoutes.find((r) => r.path === 'boutique')?.title).toBe(

@@ -195,7 +195,6 @@ export const childrenRoute = new Hono<AppEnv>()
     // Same board notification as a registration (DF-009): best effort,
     // outside the response path.
     runInBackground(c, notifyBoardOfNewAccount(c.env));
-
     const child = await users.findById(childId);
     if (!child) throw new Error('Child creation failed: row not found');
     return c.json<ChildResponse>(

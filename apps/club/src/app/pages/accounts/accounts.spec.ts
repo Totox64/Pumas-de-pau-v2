@@ -633,6 +633,39 @@ describe('Comptes (page bureau-admin)', () => {
     expect(el.textContent).toContain('Paulo');
   });
 
+  it('un rôle donné à un enfant relié recharge la liste (rôle « Parent » des parents)', () => {
+    const child = { ...ACCOUNTS[0], parentIds: ['n'] };
+    const open = vi.fn().mockReturnValue(
+      editDialogRef(
+        of({
+          kind: 'updated',
+          account: { ...child, roles: [...child.roles, 'officiel'] },
+        }),
+      ),
+    );
+    const { fixture, http } = setup(open);
+    fixture.componentInstance['openEdit'](child);
+    http.expectOne('/api/users').flush({ accounts: ACCOUNTS });
+  });
+
+  it.each([
+    ['un rôle donné à un compte sans parent', [], ['officiel' as const]],
+    ['un enfant relié sans nouveau rôle', ['n'], []],
+  ])('%s ne recharge pas la liste', (_, parentIds, gained) => {
+    const account = { ...ACCOUNTS[0], parentIds };
+    const open = vi.fn().mockReturnValue(
+      editDialogRef(
+        of({
+          kind: 'updated',
+          account: { ...account, roles: [...account.roles, ...gained] },
+        }),
+      ),
+    );
+    const { fixture, http } = setup(open);
+    fixture.componentInstance['openEdit'](account);
+    http.expectNone('/api/users');
+  });
+
   it('recharge réellement la liste quand le dialogue signale une liste périmée (USER_NOT_FOUND)', () => {
     const open = vi.fn().mockReturnValue(editDialogRef(of({ kind: 'stale' })));
     const { fixture, http, el } = setup(open);
@@ -875,7 +908,7 @@ describe('Comptes — ?filtre= (clic sur la notification « nouveau compte »)',
     expect(selectedChip?.textContent).toContain('Sans rôle');
   });
 
-  it("affiche exactement les 8 chips, dans l'ordre", () => {
+  it("affiche exactement les 9 chips, dans l'ordre", () => {
     const { el } = setup();
 
     const labels = Array.from(el.querySelectorAll('mat-chip-option')).map((c) =>
@@ -888,10 +921,38 @@ describe('Comptes — ?filtre= (clic sur la notification « nouveau compte »)',
       'Admin officiels',
       'Bureau',
       'Joueur',
+      'Parent',
       'Sans rôle',
       'Mot de passe oublié',
     ]);
   });
+
+  it.each([
+    ['parent', 'Etchart', 'Sallaberry'],
+    ['sans-role', 'Sallaberry', 'Etchart'],
+  ])(
+    '?filtre=%s sépare les parents des comptes sans rôle',
+    (filtre, in_, out) => {
+      const parent = A({
+        id: 'p',
+        lastName: 'Etchart',
+        roles: ['parent'],
+        teamIds: [],
+      });
+      const { el } = setup(
+        vi.fn(),
+        { filtre },
+        { accounts: [...ACCOUNTS, parent] },
+      );
+
+      const rows = Array.from(
+        el.querySelectorAll('[data-testid="account-row"]'),
+      ).map((r) => r.textContent ?? '');
+      expect(rows.some((r) => r.includes(in_))).toBe(true);
+      expect(rows.some((r) => r.includes(out))).toBe(false);
+      if (filtre === 'parent') expect(rows[0]).toContain('Parent');
+    },
+  );
 
   it('valeur inconnue → « Tous », sans message', () => {
     const { el } = setup(vi.fn(), { filtre: 'inconnu' });

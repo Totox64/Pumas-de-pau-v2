@@ -25,6 +25,7 @@ describe('isAccountFilter', () => {
       'officiel-admin',
       'bureau-admin',
       'joueur',
+      'parent',
       'sans-role',
     ]) {
       expect(isAccountFilter(v), v).toBe(true);

@@ -17,6 +17,7 @@ import {
   PURGE_FORMER_GUEST_OF_OTHER_EVENTS,
   UNSELECT_FORMER_PLAYER_OF_OTHER_EVENTS,
 } from '../evenements/event-guests-sql';
+import { EFFECTIVE_CHILD_SQL } from '../family/family-rules';
 import type { StoredPassword } from './password';
 import { UPDATED_AT } from './updated-at';
 
@@ -453,7 +454,18 @@ export class UserRepository {
   async updateAccount(
     id: string,
     input: UpdateAccountInput,
-    { revokeSessions = false }: { readonly revokeSessions?: boolean } = {},
+    {
+      revokeSessions = false,
+      parentRoleCutoff,
+    }: {
+      readonly revokeSessions?: boolean;
+      /**
+       * Set when the account gains a role: its parents get `parent` if it is
+       * then an effective child (`adultBirthDateCutoff(now)`, DF-021), without
+       * their sessions being revoked.
+       */
+      readonly parentRoleCutoff?: string;
+    } = {},
   ): Promise<UserRecord | null> {
     const existing = await this.findById(id);
     if (!existing) return null;
@@ -479,6 +491,15 @@ export class UserRepository {
           .prepare('INSERT INTO user_roles (user_id, role) VALUES (?, ?)')
           .bind(id, role),
       ),
+      ...(parentRoleCutoff === undefined
+        ? []
+        : [
+            this.db
+              .prepare(
+                `INSERT OR IGNORE INTO user_roles (user_id, role) SELECT p.parent_id, 'parent' FROM user_parents p JOIN users c ON c.id = p.user_id WHERE p.user_id = ? AND ${EFFECTIVE_CHILD_SQL}`,
+              )
+              .bind(id, parentRoleCutoff),
+          ]),
       this.db.prepare('DELETE FROM user_teams WHERE user_id = ?').bind(id),
       ...teamIds.map((teamId) =>
         this.db

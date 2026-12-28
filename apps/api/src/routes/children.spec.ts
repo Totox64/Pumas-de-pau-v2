@@ -262,6 +262,23 @@ describe('POST /profil/enfants', () => {
   });
 });
 
+describe('POST /profil/enfants — rôle « Parent » (DF-021)', () => {
+  it('ne donne aucun rôle au parent et garde sa session', async () => {
+    const h = await parentHarness();
+    const before = h.session();
+
+    const res = await h.request(
+      '/api/profil/enfants',
+      send('POST', identity(yearsAgo(10))),
+    );
+
+    expect(res.status).toBe(201);
+    expect(h.db.userRoles).toEqual([]);
+    expect(h.session()).toBe(before);
+    expect((await h.request('/api/shop')).status).toBe(403);
+  });
+});
+
 describe('PUT /profil/enfants/:id', () => {
   async function withChild(
     h: H,

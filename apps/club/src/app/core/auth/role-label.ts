@@ -7,6 +7,7 @@ export const ROLE_LABELS: Readonly<Record<Role, string>> = {
   'officiel-admin': 'Admin officiels',
   'bureau-admin': 'Bureau',
   joueur: 'Joueur',
+  parent: 'Parent',
 };
 
 /**
@@ -19,6 +20,7 @@ export const ROLE_DISPLAY_ORDER: readonly Role[] = [
   'coach',
   'officiel',
   'joueur',
+  'parent',
 ];
 
 export function roleLabel(role: Role): string {

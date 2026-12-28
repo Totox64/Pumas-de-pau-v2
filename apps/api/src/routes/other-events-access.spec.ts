@@ -298,3 +298,51 @@ describe('« Autre » invitant les coachs', () => {
     expect(await listed('coach-free', event.id)).toBe(false);
   });
 });
+
+describe('rôle « Parent »', () => {
+  beforeEach(() => {
+    h.seed.account({ id: 'parent-only', roles: ['parent'] });
+    h.seed.account({ id: 'parent-of-player', roles: ['parent'] });
+    h.seed.link('child', 'parent-of-player');
+    for (const [id, teamId, type] of [
+      ['match-u13', 't-u13', 'match'],
+      ['training-u13', 't-u13', 'entrainement'],
+      ['match-u11', 't-u11', 'match'],
+    ] as const)
+      h.seed.event({ id, teamId, type, startsAt: '2027-01-30T14:00' });
+  });
+
+  async function listedIds(as: string): Promise<string[]> {
+    const res = await call(as, `/api/events?${WINDOW}`);
+    expect(res.status).toBe(200);
+    const { events } = (await res.json()) as { events: EventListItemDto[] };
+    return events.map((i) => i.event.id).sort();
+  }
+
+  it('seul, ne voit que les « Autre » qui invitent « Parent »', async () => {
+    const invited = await other([], ['parent']);
+    await other([], ['officiel']);
+    await other(['t-u13']);
+
+    expect(await listedIds('parent-only')).toEqual([invited.id]);
+    expect(await listed('parent-only', invited.id)).toBe(false);
+    expect((await call('parent-only', '/api/events/match-u13')).status).toBe(
+      404,
+    );
+  });
+
+  it('avec un enfant joueur, voit aussi les évènements de son équipe', async () => {
+    const invited = await other([], ['parent']);
+    const childTeam = await other(['t-u13']);
+
+    expect(await listedIds('parent-of-player')).toEqual(
+      [invited.id, childTeam.id, 'match-u13', 'training-u13'].sort(),
+    );
+  });
+
+  it('le lien sans le rôle n’ouvre pas les « Autre » qui invitent « Parent »', async () => {
+    const event = await other([], ['parent']);
+
+    expect(await listed('parent', event.id)).toBeNull();
+  });
+});

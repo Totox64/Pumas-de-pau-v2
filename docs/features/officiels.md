@@ -40,7 +40,7 @@ et pour qui une date manque, y compris pour les diplômes d'encadrement des
 coachs ([DF-011](../decisions/decisions-fonctionnelles.md#df-011-officiels--vue-densemble-des-diplômes-activité-annuelle-validité-réglable), modèle [DT-044](../decisions/decisions-techniques.md#dt-044-diplômes--table-diplomas-amorcée-date-dobtention-diplômes-effectifs)).
 
 ## Les rôles (indépendants, sans hiérarchie)
-Cinq rôles au total (dont `joueur`, voir [`presences.md`](presences.md)), cumulables, sans hiérarchie
+Six rôles au total (dont `joueur`, voir [`presences.md`](presences.md), et `parent`, voir [`identite-et-droits.md`](identite-et-droits.md)), cumulables, sans hiérarchie
 ([`libs/shared-contracts/src/lib/auth.ts`](../../libs/shared-contracts/src/lib/auth.ts)) :
 
 | Rôle | Accès |

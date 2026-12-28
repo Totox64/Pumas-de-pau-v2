@@ -1503,6 +1503,44 @@ export class FakeStatement {
       removeAll(db.userRoles, (r) => r.user_id === a[0]);
       return { success: true };
     }
+    // Role of the parent of a link (FamilyRepository.grantParentRole).
+    if (
+      sql.startsWith(
+        "INSERT OR IGNORE INTO user_roles (user_id, role) SELECT parent_id, 'parent' FROM user_parents",
+      )
+    ) {
+      const [childId, parentId] = a as [string, string];
+      const linked = db.userParents.some(
+        (r) => r.user_id === childId && r.parent_id === parentId,
+      );
+      // The child must hold a role.
+      if (!db.userRoles.some((r) => r.user_id === childId))
+        return { success: true, meta: { changes: 0 } };
+      const held = db.userRoles.some(
+        (r) => r.user_id === parentId && r.role === 'parent',
+      );
+      if (!linked || held) return { success: true, meta: { changes: 0 } };
+      db.userRoles.push({ user_id: parentId, role: 'parent' });
+      return { success: true, meta: { changes: 1 } };
+    }
+    // Role of the parents of a child gaining a role (updateAccount).
+    if (
+      sql.startsWith(
+        "INSERT OR IGNORE INTO user_roles (user_id, role) SELECT p.parent_id, 'parent'",
+      )
+    ) {
+      const [childId, cutoff] = a as [string, string];
+      const child = db.users.find((u) => u.id === childId);
+      if (child && (child.birth_date > cutoff || child.email === null))
+        for (const link of db.userParents.filter((r) => r.user_id === childId))
+          if (
+            !db.userRoles.some(
+              (r) => r.user_id === link.parent_id && r.role === 'parent',
+            )
+          )
+            db.userRoles.push({ user_id: link.parent_id, role: 'parent' });
+      return { success: true };
+    }
     if (sql.startsWith('INSERT INTO user_roles')) {
       const [userId, role] = a as [string, string];
       if (!db.userRoles.some((r) => r.user_id === userId && r.role === role)) {

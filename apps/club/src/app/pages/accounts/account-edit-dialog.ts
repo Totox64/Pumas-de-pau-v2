@@ -253,6 +253,7 @@ export class AccountEditDialog {
       officiel: this.data.account.roles.includes('officiel'),
       'officiel-admin': this.data.account.roles.includes('officiel-admin'),
       joueur: this.data.account.roles.includes('joueur'),
+      parent: this.data.account.roles.includes('parent'),
       'bureau-admin': this.fb.control({
         value: this.data.account.roles.includes('bureau-admin'),
         disabled: this.data.isSelf,
