@@ -1195,7 +1195,8 @@ courant**, pas l'historique du raisonnement.
   pour l'évènement : ce coach ne décoche pas un joueur d'une équipe non gérée en sélection (ou
   figée). Une passe unique, `runAttendancePass`, lance, relance et fige, rejouable, par le Cron et les routes. Les
   notifications d'un destinataire tiennent en une instruction (DT-002). Gagner `parent` par un lien
-  convoque aux « Autre » déjà lancés. Les noms ne sortent que de
+  convoque aux « Autre » déjà lancés, lisibles par le parent rattaché à sa prochaine connexion
+  (DT-032). Les noms ne sortent que de
   projections pures (DF-006). `attendance/` est testé sur SQLite réel (faux D1 : DT-028).
 - **Pourquoi** : « aussitôt » ne doit pas dépendre du Cron ; deux passes concurrentes ne convoquent
   qu'une fois ; le free tier borne instructions et CPU (DT-043).

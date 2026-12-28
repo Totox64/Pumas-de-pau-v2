@@ -234,6 +234,11 @@ est remplacé par ses parents). De même, un parent qui gagne le rôle « Parent
 un lien est convoqué aux « Autre » déjà lancés qui l'invitent. Perdre le rôle ou
 l'équipe ne notifie personne.
 
+Un rattachement par le bureau ne renouvelle pas la session ouverte du parent
+(DT-032). Jusqu'à sa prochaine connexion (7 jours au plus), il reçoit la convocation
+et répond par ses boutons, mais l'évènement ouvert dans l'application s'affiche
+« Cet évènement n'est plus disponible. ».
+
 **Répondre depuis la notification** (DT-065) : la Convocation et la Relance portent
 deux boutons « Présent » / « Absent » quand la réponse est sans ambiguïté :
 notification non regroupée (ou regroupée réduite à un évènement) et destinataire

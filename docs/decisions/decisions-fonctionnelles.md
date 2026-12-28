@@ -423,7 +423,8 @@ pas l'historique du raisonnement.
 - **Pourquoi** : le club doit savoir qui vient sans relancer chacun, et remplace SportEasy (DF-001).
 - **Écarté** : motif d'absence ; « peut-être » ; réponse après le début ; « tout
   de suite » sur une série ; taux des « Autre » ; choix nom par nom dans un rôle ; comptes sans rôle.
-- **Impact** : les noms suivent DF-006 ; notifications sans nom (DF-008) ; durée de conservation des
+- **Impact** : les noms suivent DF-006 ; notifications sans nom (DF-008) ; un parent rattaché par le
+  bureau, déjà connecté, n'ouvre l'« Autre » qu'à sa reconnexion (accepté) ; durée de conservation des
   états à arbitrer (PO-T12).
 
 ### [DF-023] Notes de frais
