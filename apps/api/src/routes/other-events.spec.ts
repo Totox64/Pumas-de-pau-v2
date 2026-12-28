@@ -116,8 +116,14 @@ describe('POST /events — « Autre »', () => {
     expect(count('event_roles')).toBe(2);
   });
 
-  it('le bureau crée avec des rôles seuls, les quatre proposés', async () => {
-    const roles = ['coach', 'officiel', 'officiel-admin', 'bureau-admin'];
+  it('le bureau crée avec des rôles seuls, les cinq proposés', async () => {
+    const roles = [
+      'coach',
+      'officiel',
+      'officiel-admin',
+      'bureau-admin',
+      'parent',
+    ];
 
     const event = await created('bureau', { teamIds: [], roles });
 

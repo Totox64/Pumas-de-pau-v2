@@ -4,6 +4,7 @@
  */
 import { clubToday, type Role } from '@pumas/shared-contracts';
 import { formatMatchStart } from '../evenements/match-open-notification';
+import { runAttendancePass } from '../attendance/attendance-schedule';
 import { answerKey, signAnswerToken } from '../push/answer-token';
 import { sqliteHarness, type SqliteHarness } from '../testing/sqlite-harness';
 
@@ -264,5 +265,73 @@ describe('textes', () => {
       `Évènement U11, U13 · ${DATE} — vous n’êtes plus convoqué.`,
       `Évènement U11, U13 · ${DATE} — vous n’êtes plus convoqué.`,
     ]);
+  });
+});
+
+describe('rôle « Parent » invité', () => {
+  beforeEach(() => {
+    h.seed.account({ id: 'father', roles: ['parent'] });
+    h.seed.subscription('father');
+    h.seed.account({ id: 'mother', roles: ['parent'] });
+    h.seed.subscription('mother');
+    // The child of `father` is not invited: no team is.
+    h.seed.account({
+      id: 'kid',
+      roles: ['joueur'],
+      played: ['t-u13'],
+      email: null,
+      birthDate: '2016-01-01',
+    });
+    h.seed.link('kid', 'father');
+  });
+
+  const recipients = (type: string) =>
+    sent()
+      .filter((n) => n.type === type)
+      .map((n) => n.userId)
+      .sort();
+
+  const pass = (now: string) =>
+    runAttendancePass(h.env, { now: new Date(now), drain: false });
+
+  it('convocation au lancement, puis relance à qui n’a pas répondu', async () => {
+    seed({ teams: [], roles: ['parent'], launchedAt: null });
+
+    await pass(NOW);
+
+    expect(recipients('convocation')).toEqual(['father', 'mother']);
+    await answer('mother', 'mother', 'present');
+    h.db.exec('DELETE FROM sent');
+
+    await pass('2027-01-29T10:00:00Z');
+
+    expect(sent().map((n) => n.userId)).toEqual(['father']);
+  });
+
+  it('ajouter le rôle à un « Autre » lancé convoque les parents', async () => {
+    seed();
+
+    const res = await call('bureau', '/api/events/e1', 'PUT', {
+      type: 'autre',
+      title: 'Loto secret',
+      teamIds: ['t-u11', 't-u13'],
+      roles: ['officiel', 'parent'],
+      startsAt: STARTS_AT,
+      endsAt: '2027-01-30T11:00',
+      meetingAt: null,
+      location: null,
+      notes: null,
+    });
+
+    expect(res.status).toBe(200);
+    expect(recipients('convocation')).toEqual(['father', 'mother']);
+  });
+
+  it('le désistement d’un parent invité par son seul rôle prévient le bureau', async () => {
+    seed({ teams: [], roles: ['parent'] });
+
+    await withdraw('father');
+
+    expect(withdrawals()).toEqual(['bureau', 'bureau2']);
   });
 });
