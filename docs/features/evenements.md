@@ -130,12 +130,15 @@ valables pour tous.
 - **Stockage** (migration `0027`) : `events.team_id` vide (`CHECK` :
   `(type = 'autre') = (team_id IS NULL)`), tables `event_teams` (mode
   d'invitation par équipe) et `event_roles`, colonne `event_invitees.as_player`.
-- **Écrans** : champ « Équipes et rôles » (« Tous » coche tout) dans le dialogue ;
-  badge « Autre » toujours affiché, « N équipes » et noms en liste et mois ;
-  filtre Type « Autre » ; lignes « Équipes » et « Rôles » en consultation.
-  Quand Match et Entraînement sont grisés, la raison est en infobulle.
-  `GET /events/teams` ajoute `invitedByRole` pour un compte sans équipe invité
-  par son rôle, afin que l'écran charge ses évènements.
+- **Écrans** : champ « Équipes et rôles » (« Tous » coche tout) dans le
+  dialogue ; en liste, badge « Autre » toujours affiché, « N équipes » et noms ;
+  en vue mois sur ordinateur, heure et titre sur une ligne comme les autres
+  types, le type et les équipes se lisant en consultation ; sur la carte du jour
+  du téléphone, badge et noms des équipes ; filtre Type « Autre » ; lignes
+  « Équipes » et « Rôles » en consultation. Quand Match et Entraînement sont
+  grisés, la raison est en infobulle. `GET /events/teams` ajoute `invitedByRole`
+  pour un compte sans équipe invité par son rôle, afin que l'écran charge ses
+  évènements.
 
 ## Contrat d'API
 Défini dans `libs/shared-contracts/src/lib/events.ts`, implémenté dans
@@ -642,7 +645,7 @@ de menu « Évènements » affichée dans les mêmes conditions. Consomme `apps/
   `apps/api/src/routes/public-events.ts`, `apps/api/src/evenements/`
   (`events.ts`, `scope.ts`, `access.ts`, `official-responses.ts`,
   `pending-match-notification.ts`, `match-open-notification.ts`),
-  `apps/api/src/middleware/auth.ts` (`requireAnyRole`),
+  `apps/api/src/middleware/auth.ts` (`requireAuth`),
   `migrations/0005_evenements.sql`, `migrations/0006_officiels.sql`,
   `migrations/0008_evenements_validation.sql`,
   `migrations/0014_evenements_prive.sql`, `migrations/0015_evenements_series.sql`,

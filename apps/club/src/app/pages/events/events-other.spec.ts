@@ -178,16 +178,35 @@ function month(items: EventListItemDto[], compact = false) {
 }
 
 describe('Mois — évènement « Autre »', () => {
-  it('une seule vignette, avec une seconde ligne « Autre · équipes »', () => {
+  it('une seule vignette d’une ligne : heure et titre, sans « Autre » ni équipes', () => {
     const el = month([SHARED]);
     expect(el.querySelectorAll('[data-testid="pill"]')).toHaveLength(1);
-    expect(text(el, '.month__line')).toContain('18:00 Titre shared');
-    expect(text(el, '.month__sub')).toBe('Autre · U11, U13, U15');
+    const pill = text(el, '[data-testid="pill"]');
+    expect(pill).toContain('18:00 Titre shared');
+    for (const hidden of ['Autre', 'U11', 'U13', 'U15']) {
+      expect(pill).not.toContain(hidden);
+    }
+    expect(el.querySelector('.month__sub')).toBeNull();
     expect(el.querySelector('.month__pill--autre')).not.toBeNull();
   });
 
-  it('sans équipe : « Autre » seulement', () => {
-    expect(text(month([ROLES_ONLY]), '.month__sub')).toBe('Autre');
+  it('sans équipe : heure et titre seulement', () => {
+    expect(text(month([ROLES_ONLY]), '[data-testid="pill"]')).toBe(
+      '18:00 Titre roles',
+    );
+  });
+
+  it('privé avec réponse : icônes privé puis statut, avant l’heure', () => {
+    const item = other('private', ['t1'], [], ANSWERED);
+    const el = month([{ ...item, event: { ...item.event, isPrivate: true } }]);
+    const icons = Array.from(
+      el.querySelectorAll('[data-testid="pill"] mat-icon'),
+      (icon) => icon.textContent?.trim(),
+    );
+    expect(icons).toEqual(['visibility_off', 'check']);
+    expect(text(el, '[data-testid="pill"]')).toMatch(
+      /^visibility_off\s*check\s*18:00 Titre private/,
+    );
   });
 
   it('téléphone : point en anneau, badge toujours visible et noms des équipes', () => {

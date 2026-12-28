@@ -164,15 +164,8 @@
     outline: var(--focus-ring);
   }
 }
-// Lines of an « Autre » pill (title cut) and teams of its day card.
-.month__line,
+// Team names of a day card.
 .month__sub {
-  display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.month__sub {
-  white-space: normal;
   font-size: 11.5px;
   color: var(--grey-700);
 }
