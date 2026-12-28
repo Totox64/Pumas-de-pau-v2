@@ -420,6 +420,8 @@ pas l'historique du raisonnement.
   n'en retire pas un joueur commun que retient une autre équipe. La liste est figée au début, sauf
   report à venir. Le désistement prévient les coachs, ou le bureau pour un invité par rôle seul. Le taux
   de présence se lit par joueur, matchs et entraînements seuls, depuis le 1er septembre par défaut.
+  Pour tout compte, compteur « À répondre » et filtre de statut n'apparaissent que si la période
+  affichée contient une réponse attendue ou donnée (un filtre actif reste retirable).
 - **Pourquoi** : le club doit savoir qui vient sans relancer chacun, et remplace SportEasy (DF-001).
 - **Écarté** : motif d'absence ; « peut-être » ; réponse après le début ; « tout
   de suite » sur une série ; taux des « Autre » ; choix nom par nom dans un rôle ; comptes sans rôle.
