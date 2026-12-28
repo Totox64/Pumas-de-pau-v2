@@ -348,8 +348,10 @@ de menu « Évènements » affichée dans les mêmes conditions. Consomme `apps/
 - **Chargement** : aucun libellé n'est affiché pendant un chargement (vues Mois
   et Liste) ; la page garde l'affichage précédent jusqu'à l'arrivée des données.
   Les états vides (mois vide, filtre sans résultat, liste vide de la période)
-  restent masqués tant que le chargement est en cours (`showList()`,
-  `emptyMonth`, `emptyFiltered`).
+  restent masqués tant que le chargement des évènements est en cours
+  (`showList()`, `emptyMonth`, `emptyFiltered`). Pendant le chargement des
+  équipes, la vue Liste n'en affiche aucun, tandis que la vue Mois affiche
+  « Mois vide ».
 - **Fenêtre chargée depuis l'API** : mois affiché en vue grille, ou fenêtre
   à venir/passée en vue liste (`GET /events?from&to`, sans `teamId`/`type`).
   Les **filtres équipe et type sont appliqués côté client**, sur les
