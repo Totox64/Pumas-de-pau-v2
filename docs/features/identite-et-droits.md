@@ -36,7 +36,7 @@ plusieurs ou aucun (source de vérité :
 | `officiel-admin` | Accède à l'écran `/officiels` (vue d'ensemble des diplômes, saisie des diplômes) et gère l'affectation des officiels sur les matchs. |
 | `bureau-admin` | Accède au référentiel, à la page comptes et à l'attribution des rôles. Ne donne **pas** automatiquement accès aux écrans `coach` : un `bureau-admin` sans `coach` reçoit `403` sur l'effectif. |
 | `joueur` | Lit en lecture seule les évènements des équipes où il joue, répond présent ou absent aux convocations et lit ses taux de présence (voir [`presences.md`](presences.md), DF-022). Porte ses propres **équipes jouées**, distinctes des équipes coachées du rôle `coach`. Peut être porté par un compte enfant sans accès. |
-| `parent` | Ouvre la boutique et l'écran Évènements, pour les évènements « Autre » qui invitent le rôle. Posé quand un enfant est relié au compte, modifiable par le bureau (voir « Comptes sans accès et liens parent ↔ enfant », DF-021). |
+| `parent` | Ouvre la boutique et l'écran Évènements, pour les évènements « Autre » qui invitent le rôle. Posé quand un enfant relié porte un rôle, modifiable par le bureau (voir « Comptes sans accès et liens parent ↔ enfant », DF-021). |
 
 Un compte fraîchement inscrit démarre **sans rôle** : `hasRole(roles,
 required)` est une simple appartenance à la liste (`roles.includes(required)`),
@@ -171,13 +171,15 @@ demande par `DELETE /users/:id/password-reset-request` (`bureau-admin`, voir
   [`presences.md`](presences.md)) : un compte avec accès répond lui-même, même
   s'il est mineur et relié ; pour un compte sans accès, ses parents répondent,
   l'un ou l'autre. Un enfant, avec ou sans accès, peut porter le rôle `joueur`.
-- **Rôle « Parent »** : relier un enfant (création depuis `/profil`, ou
-  rattachement par le bureau) pose `parent` sur le compte du parent, dans le même
-  `batch` D1 que le lien, ses autres rôles conservés. Aucune suppression de lien
-  ne le retire ; le bureau le retire ou le donne depuis `/comptes`, y compris à un
-  compte sans enfant. La pose ne révoque aucune session : à la création d'un
-  enfant, la session courante est remplacée si elle n'a pas le rôle ; après un
-  rattachement par le bureau, le rôle arrive à la connexion suivante du parent.
+- **Rôle « Parent »** : un enfant effectif qui porte un rôle donne `parent` à
+  ses parents, leurs autres rôles conservés : quand le bureau lui donne un rôle
+  (`PUT /users/:id`), ou quand il est relié alors qu'il en porte déjà un. La pose
+  est dans le même `batch` D1 que l'écriture qui la déclenche. Créer un enfant
+  depuis `/profil` ne la déclenche pas, l'enfant étant sans rôle : un compte que
+  le bureau n'a pas validé n'obtient donc rien seul. Retirer le rôle ou le lien
+  de l'enfant ne retire pas `parent` ; le bureau le retire ou le donne depuis
+  `/comptes`, y compris à un compte sans enfant. La pose ne révoque aucune
+  session : le rôle arrive à la connexion suivante du parent.
 - **Accès du parent aux évènements de ses enfants** : dérivé du lien, avec ou
   sans le rôle. Un
   parent voit les évènements des équipes de chaque enfant effectif qui porte

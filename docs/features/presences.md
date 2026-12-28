@@ -231,10 +231,10 @@ bureau donne le rôle ou une équipe jouée à un compte (`PUT /users/:id`), il 
 invité aux évènements déjà lancés, à venir et non figés de ces équipes et reçoit **une seule
 convocation regroupée** (au plus 50 évènements, hors acteur ; un enfant sans accès
 est remplacé par ses parents). De même, un parent qui gagne le rôle « Parent » par
-un lien est convoqué aux « Autre » déjà lancés qui l'invitent. Perdre le rôle ou
+son enfant (rôle posé sur l'enfant, ou rattachement d'un enfant qui en porte un) est convoqué aux « Autre » déjà lancés qui l'invitent. Perdre le rôle ou
 l'équipe ne notifie personne.
 
-Un rattachement par le bureau ne renouvelle pas la session ouverte du parent
+Gagner « Parent » par son enfant ne renouvelle pas la session ouverte du parent
 (DT-032). Jusqu'à sa prochaine connexion (7 jours au plus), il reçoit la convocation
 et répond par ses boutons, mais l'évènement ouvert dans l'application s'affiche
 « Cet évènement n'est plus disponible. ».

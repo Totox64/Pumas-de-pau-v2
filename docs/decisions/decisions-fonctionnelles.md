@@ -398,13 +398,13 @@ pas l'historique du raisonnement.
   l'enfant est mineur, ou majeur sans accès (à qui on ne peut plus que donner l'accès, ce qui efface
   ses liens) ; il est effacé à la majorité d'un enfant avec accès. Le bureau est alerté de chaque mineur
   non relié, et notifié à l'inscription d'un mineur seul. Un compte avec accès répond lui-même, pour un
-  compte sans accès ses parents (DF-022). Un enfant peut porter `joueur`. Relier un enfant pose le rôle
-  « Parent » (boutique, « Autre » par rôle), que le bureau retire ou donne à la main, jamais retiré
-  automatiquement ; l'accès aux évènements des enfants vient du lien, avec ou sans lui.
+  compte sans accès ses parents (DF-022). Un enfant peut porter `joueur`. Un enfant à rôle donne « Parent »
+  (boutique, « Autre » par rôle) à ses parents ; le bureau le retire ou le pose ; évènements : par le lien.
 - **Pourquoi** : les jeunes joueurs n'ont ni email ni téléphone ; un parent suit la vie du club pour eux,
   et le bureau doit le distinguer d'un compte en attente et l'inviter sans ses enfants.
 - **Écarté** : écran dédié à l'enfant ; envoi d'email ou vérification de l'adresse ; rattachement par le
-  parent ; création d'un enfant par le bureau ; « Parent » manuel seul (oublis) ou calqué sur le lien.
+  parent ; création d'un enfant par le bureau ; « Parent » manuel seul (oublis), dès le lien (compte non
+  validé) ou calqué sur lui.
 - **Impact** : risque accepté : le parent connaît le mot de passe fixé tant que l'enfant ne l'a pas
   changé, même majeur, et peut se connecter avec ses rôles.
 
@@ -423,8 +423,8 @@ pas l'historique du raisonnement.
 - **Pourquoi** : le club doit savoir qui vient sans relancer chacun, et remplace SportEasy (DF-001).
 - **Écarté** : motif d'absence ; « peut-être » ; réponse après le début ; « tout
   de suite » sur une série ; taux des « Autre » ; choix nom par nom dans un rôle ; comptes sans rôle.
-- **Impact** : les noms suivent DF-006 ; notifications sans nom (DF-008) ; un parent rattaché par le
-  bureau, déjà connecté, n'ouvre l'« Autre » qu'à sa reconnexion (accepté) ; durée de conservation des
+- **Impact** : les noms suivent DF-006 ; notifications sans nom (DF-008) ; un parent déjà connecté qui
+  gagne « Parent » n'ouvre l'« Autre » qu'à sa reconnexion (accepté) ; durée de conservation des
   états à arbitrer (PO-T12).
 
 ### [DF-023] Notes de frais

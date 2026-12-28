@@ -97,7 +97,7 @@ courant**, pas l'historique du raisonnement.
   rien (DT-062) : un compte sans accès ne se connecte pas. **Auto-inscription avec identité
   obligatoire** (prénom, nom, date de naissance), compte créé **sans rôle** ; le `bureau-admin`
   attribue les rôles depuis la page comptes (sessions révoquées au changement, DT-032 ; la pose de
-  `parent` par un lien ne révoque rien, la création d'un enfant remplace la session). Sessions =
+  `parent` par un enfant ne révoque rien). Sessions =
   cookie signé + KV ; chaque requête authentifiée compare la session à `users.session_generation`
   (copiée au login, 0 sans génération) : périmée ⇒ clé KV supprimée et 401, cookie gardé ; compte
   absent ⇒ 401, cookie effacé. Le mot de passe se change par `/profil` (DT-046) ou par un lien de
@@ -548,7 +548,7 @@ courant**, pas l'historique du raisonnement.
   `coach` ou diplômés, DF-011). Garde-fous : ni auto-retrait de `bureau-admin` ni
   auto-suppression ; jamais zéro `bureau-admin` avec accès. Changer les rôles par `PUT` incrémente
   `users.session_generation` dans le batch de `updateAccount`, la suppression invalide par la ligne
-  absente (DT-005) : la (dés)escalade est **immédiate** ; la pose de `parent` par un lien (DT-062) non.
+  absente (DT-005) : la (dés)escalade est **immédiate** ; la pose de `parent` par un enfant (DT-062) non.
 - **Pourquoi** : une personne cumule coach et officiel ; le cercle hiérarchique ne le
   représentait pas et donnait au bureau des accès coach implicites.
 - **Écarté** : rôles métier + cercle dérivé (gardait la hiérarchie) ; rôle unique ; colonnes JSON
@@ -1154,8 +1154,8 @@ courant**, pas l'historique du raisonnement.
   stocké. Le parent agit par `/profil/enfants` (liste blanche de champs, lien revérifié à chaque appel
   et dans l'écriture, compte non relié = `USER_NOT_FOUND`), le bureau par `PUT`/`DELETE
   /users/:id/parents/:parentId`. Les limites de deux parents et de dix enfants s'appliquent par
-  insertion conditionnelle en une seule instruction ; le même `batch` pose le rôle `parent` si le lien
-  existe, aucune suppression de lien ne le retire. « Jamais de compte sans accès sans parent » est tenu
+  insertion conditionnelle en une seule instruction. `parent` est posé dans le `batch` du lien (enfant
+  portant un rôle) ou du rôle ajouté à l'enfant, et jamais retiré automatiquement. « Jamais de compte sans accès sans parent » est tenu
   par les refus serveur (dernier parent, seul parent, majorité). Donner l'accès, changer l'email ou le
   retirer exige le mot de passe actuel du parent, vérifié avant l'unicité de l'email.
 - **Pourquoi** : l'identifiant d'un compte ne doit pas changer quand l'accès s'ouvre, et la règle
@@ -1163,7 +1163,7 @@ courant**, pas l'historique du raisonnement.
 - **Écarté** : table d'enfants séparée (identifiant qui change à l'ouverture de l'accès) ; triggers
   ou colonne `position` (ne savent pas compter les seuls liens effectifs) ; réutiliser `PUT /users/:id`.
 - **Impact** : reconstruire `users` impose de sauver puis restaurer ses tables liées
-  (`migrations/README.md`) ; `0028` pose `parent` aux parents déjà reliés ; « dernier » et « seul parent »
+  (`migrations/README.md`) ; `0028` pose `parent` aux parents d'enfants à rôle ; « dernier » et « seul parent »
   contrôlés avant l'écriture (course acceptée, DT-032) ; aucune limite d'essais sur le mot de passe.
 
 ### [DT-063] Intégration HelloAsso commune aux deux fronts : `libs/helloasso-embed`
@@ -1194,8 +1194,8 @@ courant**, pas l'historique du raisonnement.
   le bureau, et un coach d'une partie des équipes ne voit et n'écrit que ses joueurs. `as_player` vaut
   pour l'évènement : ce coach ne décoche pas un joueur d'une équipe non gérée en sélection (ou
   figée). Une passe unique, `runAttendancePass`, lance, relance et fige, rejouable, par le Cron et les routes. Les
-  notifications d'un destinataire tiennent en une instruction (DT-002). Gagner `parent` par un lien
-  convoque aux « Autre » déjà lancés, lisibles par le parent rattaché à sa prochaine connexion
+  notifications d'un destinataire tiennent en une instruction (DT-002). Gagner `parent` par un enfant
+  convoque aux « Autre » déjà lancés, lisibles par ce parent à sa prochaine connexion
   (DT-032). Les noms ne sortent que de
   projections pures (DF-006). `attendance/` est testé sur SQLite réel (faux D1 : DT-028).
 - **Pourquoi** : « aussitôt » ne doit pas dépendre du Cron ; deux passes concurrentes ne convoquent

@@ -621,8 +621,8 @@ touche au socle :
   La même passe est aussi lancée en tâche de fond par les routes d'évènements.
 - **Arrivée dans une équipe** : `team-joined-convocation.ts` dépose, à
   l'attribution du rôle ou d'une équipe jouée, une convocation regroupée pour les
-  évènements déjà lancés de ces équipes ; il en va de même quand un lien parent ↔
-  enfant donne le rôle « Parent », pour les « Autre » qui l'invitent.
+  évènements déjà lancés de ces équipes ; il en va de même quand un parent gagne
+  le rôle « Parent » par son enfant, pour les « Autre » qui l'invitent.
 - Les envois ne rejettent jamais et ne loggent que la classe de l'erreur, jamais
   un identifiant de compte ou d'évènement.
 
