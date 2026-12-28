@@ -2118,7 +2118,7 @@ describe('Events — « À répondre » selon les évènements chargés', () => 
 
   it('coach qui gère les présences sans être invité : pas de compteur', () => {
     const ctx = page({ roles: ['coach'] }, [
-      item({ id: 'managed' }, { attendance: attendance() }),
+      item({ id: 'managed' }, { attendance: { ...attendance(), tab: true } }),
     ]);
     expect(counter(ctx)).toBeNull();
     expect(find(ctx, 'filters')).toBeNull();
