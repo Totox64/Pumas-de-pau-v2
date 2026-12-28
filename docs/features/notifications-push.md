@@ -566,14 +566,16 @@ destinataires exclus de l'appelant) :
   `notifyEligibleOfficialsOfOpenMatch`) : type `match-a-pourvoir`, corps
   « Match <équipe> · <date> à <heure> — répondez présent ou absent. »
   (équipe et date seulement, **jamais le titre libre** saisi par un coach),
-  `url` `eventsUrl({ eventId })` (`/evenements?evenement=<id>`). Déclenché à la
-  **première validation** d'un besoin par `PUT /events/:id/officiels/besoin`, ou à
-  la création d'un match par un `officiel-admin` (né validé), uniquement si le
-  besoin est non vide et le match à venir. Destinataires : les comptes `officiel`
-  éligibles sur au moins un poste demandé (`eligiblePosts`, calculé sur les
-  diplômes non périmés), hors appelant ;
-  pas de fenêtre anti-rafale (groupe restreint par diplôme, validation match
-  par match). Pas de re-notification quand le besoin est modifié ensuite. Un
+  `url` `eventsUrl({ eventId })` (`/evenements?evenement=<id>`). Déclenché à
+  l'**ouverture du match aux officiels** (N jours avant, ou tout de suite ;
+  [`officiels.md`](officiels.md)) : par la route de validation ou de création
+  quand l'échéance est déjà atteinte, sinon par le Cron (`runOpeningPass`, un
+  match par minute), besoin non vide et match à venir. Destinataires : les
+  comptes `officiel` éligibles sur au moins un poste demandé (`eligiblePosts`,
+  calculé sur les
+  diplômes non périmés), hors appelant quand une requête ouvre le match ;
+  pas de fenêtre anti-rafale (groupe restreint par diplôme, une ouverture par
+  match). Pas de re-notification quand le besoin ou la date changent ensuite. Un
   officiel éligible sur un seul poste reçoit les boutons « Présent (poste) » /
   « Absent » (voir « Boutons de réponse » plus bas) ; le contenu étant propre à
   chaque destinataire, le dépôt passe par `enqueuePersonalDeliveries` et non par
@@ -615,8 +617,9 @@ touche au socle :
   (`push-desistement:<id>`, `WITHDRAWAL_MIN_INTERVAL_MS`) ; seul le passage de
   présent à absent fait par l'invité (ou son parent) avant le début le déclenche.
 - **Lancement et relance par le Cron** : `scheduled.ts` exécute d'abord la passe
-  des présences (`runAttendancePass`, lancement, relance, gel), puis vide la
-  file : une convocation part dans la minute. Chaque réclamation est atomique et
+  des présences (`runAttendancePass`, lancement, relance, gel), puis l'ouverture
+  d'un match aux officiels (`runOpeningPass`), puis vide la file : une
+  convocation ou un « Match à pourvoir » part dans la minute. Chaque réclamation est atomique et
   posée avant le dépôt (une panne perd une notification, jamais n'en double une).
   La même passe est aussi lancée en tâche de fond par les routes d'évènements.
 - **Arrivée dans une équipe** : `team-joined-convocation.ts` dépose, à
@@ -828,9 +831,9 @@ DT-003, au même titre que `SESSION_SECRET`).
   jours après le début de l'évènement mais la réponse reste refusée dès que
   l'évènement a commencé ou que la liste est verrouillée.
 - **« Match à pourvoir » sans fenêtre anti-rafale** : un `officiel-admin` qui
-  valide de nombreux matchs d'affilée envoie une notification par match aux
-  éligibles ; un besoin 0 × 0 validé ne notifie personne, et un changement de
-  besoin après la première validation ne re-notifie pas.
+  ouvre de nombreux matchs d'affilée envoie une notification par match aux
+  éligibles ; un besoin 0 × 0 ne notifie personne, et un changement de besoin
+  après l'ouverture ne re-notifie pas.
 - **Alerte « nouveau compte » best effort** : au plus une notification par
   fenêtre de 10 min (KV à cohérence éventuelle, donc une fenêtre franchie de
   justesse reste possible) ; un `bureau-admin` sans appareil abonné n'est pas
@@ -939,7 +942,8 @@ DT-003, au même titre que `SESSION_SECRET`).
   `libs/shared-contracts/src/lib/events.ts` (`eventsUrl`).
 - Back (volet officiels) : `apps/api/src/evenements/pending-match-notification.ts`,
   `apps/api/src/evenements/match-open-notification.ts`,
-  `apps/api/src/routes/events.ts` (déclenchement).
+  `apps/api/src/evenements/officials-opening.ts`,
+  `apps/api/src/routes/events.ts`, `apps/api/src/scheduled.ts` (déclenchement).
 - Back : `apps/api/src/auth/new-account-notification.ts` (premier
   émetteur), `apps/api/src/auth/unlinked-minor-notification.ts` (« mineur sans
   parent »), `apps/api/src/routes/children.ts` (création d'un enfant), `apps/api/src/push/kv-window.ts` (`reserveKvSlot`, fenêtre
@@ -995,4 +999,4 @@ DT-003, au même titre que `SESSION_SECRET`).
   `ios-not-installed` et le guide de déblocage).
 
 ## Dernière mise à jour
-2026-12-27
+2026-12-28
