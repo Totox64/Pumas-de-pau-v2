@@ -64,19 +64,19 @@ décrites ici une seule fois ; la page Inscription s'y réfère.
   partagé avec Inscription, une instance par clé de cache). Le navigateur ne
   garde rien : toutes les réponses sont `no-store`.
 - **Endpoint** (`apps/api/src/routes/shop.ts`) : `GET /api/shop`, réservé à
-  tout compte portant un rôle (`requireAnyRole(...ROLES)`).
-  La garde passe avant tout : sans session `401`, sans rôle
-  `403`, et ni KV ni HelloAsso ne sont lus. Toutes les réponses, erreurs de
-  garde comprises, portent `Cache-Control: no-store`. Réponse `{ status:
-  'open', shop: { title, url, widgetUrl, salesEndAt? } }` ou `{ status:
-  'closed' }` ; `503` `SHOP_NOT_CONFIGURED` sans clé, sans slug d'association
-  ou avec une URL d'API hors des hôtes HelloAsso ; `502`
+  tout compte portant un rôle (`requireAnyRole(...ROLES)`). La garde passe
+  avant tout : sans session `401`, sans rôle `403`, et ni KV ni HelloAsso ne
+  sont lus. Toutes les réponses, erreurs de garde comprises, portent
+  `Cache-Control: no-store`. Réponse
+  `{ status: 'open', shop: { title, url, widgetUrl, salesEndAt? } }` ou
+  `{ status: 'closed' }` ; `503` `SHOP_NOT_CONFIGURED` sans clé, sans slug
+  d'association ou avec une URL d'API hors des hôtes HelloAsso ; `502`
   `SHOP_UPSTREAM_UNAVAILABLE` sinon (contrat `OpenShop` / `ShopDto` dans
   `libs/shared-contracts/src/lib/shop.ts`).
 - **Page** (`apps/club/src/app/pages/shop/`) : route `/boutique` gardée par
-  `roleGuard(ROLES)`, dans le modèle de page `app-page`
-  (titre « Boutique »). Entrée « Boutique » de la navigation. Un seul appel
-  à l'ouverture (`ShopService.current()`, avec le cookie de session), ni
+  `roleGuard(ROLES)`, dans le modèle de page `app-page` (titre
+  « Boutique »). Entrée « Boutique » de la navigation. Un seul appel à
+  l'ouverture (`ShopService.current()`, avec le cookie de session), ni
   rafraîchissement ni nouvel essai. Quatre états :
   - chargement : deux blocs gris (campagne et boutique), `aria-busy` ;
   - ouverte : sur-titre « Campagne en cours », titre HelloAsso, ligne
