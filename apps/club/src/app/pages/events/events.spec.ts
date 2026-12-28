@@ -2025,3 +2025,84 @@ describe('Events — vue Liste : filtre sans résultat', () => {
     });
   }
 });
+
+describe('Events — vue Liste : filtre sans résultat, cas limites', () => {
+  const UPCOMING = '/api/events?from=2026-09-21&to=2027-09-21';
+  const PAST = '/api/events?from=2025-09-21&to=2026-09-20';
+  const EMPTY_PERIOD = 'Aucun évènement sur cette période.';
+  const state = (el: HTMLElement, id: string) =>
+    el.querySelector(`[data-testid="${id}"]`);
+  const READ_ONLY = TEAMS.map((t) => ({ ...t, editable: false }));
+
+  it('lien ?reponse=a-repondre sans rien à répondre : filtre sans résultat', () => {
+    const { http, el, fixture } = setup({
+      roles: ['joueur'],
+      teams: READ_ONLY,
+      queryParams: { reponse: 'a-repondre' },
+    });
+    http.expectOne(UPCOMING).flush({ events: [item({ id: 'a' })] });
+    fixture.detectChanges();
+    expect(state(el, 'empty-list-filtered')).not.toBeNull();
+    expect(el.textContent).not.toContain(EMPTY_PERIOD);
+  });
+
+  it('lien ?effectif=a-valider sans match à valider : filtre sans résultat', () => {
+    const { http, el, fixture } = setup({
+      roles: ['officiel-admin'],
+      queryParams: { effectif: 'a-valider' },
+    });
+    http.expectOne(UPCOMING).flush({ events: EVENTS });
+    fixture.detectChanges();
+    expect(state(el, 'empty-list-filtered')).not.toBeNull();
+    expect(el.textContent).not.toContain(EMPTY_PERIOD);
+  });
+
+  it('période réellement vide, avec ou sans filtre : message de période, sans bouton', () => {
+    const { http, el, fixture, c } = setup({ storedView: 'liste' });
+    http.expectOne(UPCOMING).flush({ events: [] });
+    fixture.detectChanges();
+    for (const type of [null, 'match'] as const) {
+      c['setFilterType'](type);
+      fixture.detectChanges();
+      expect(state(el, 'empty')?.textContent).toContain(EMPTY_PERIOD);
+      expect(state(el, 'empty-list-filtered')).toBeNull();
+      expect(el.textContent).not.toContain('Réinitialiser les filtres');
+    }
+  });
+
+  it('pendant un chargement : aucun état vide ; en erreur : seul l’état d’erreur', () => {
+    const { http, el, fixture, c } = setup({ storedView: 'liste' });
+    http.expectOne(UPCOMING).flush({ events: EVENTS });
+    c['setFilterType']('autre');
+    fixture.detectChanges();
+    c['setPeriod']('past');
+    fixture.detectChanges();
+    expect(state(el, 'empty-list-filtered')).toBeNull();
+    expect(state(el, 'empty')).toBeNull();
+    http
+      .expectOne(PAST)
+      .flush(
+        { error: { code: 'X', message: 'x' } },
+        { status: 500, statusText: 'Error' },
+      );
+    fixture.detectChanges();
+    expect(state(el, 'load-error')).not.toBeNull();
+    expect(state(el, 'empty-list-filtered')).toBeNull();
+    expect(state(el, 'empty')).toBeNull();
+  });
+
+  it('officiel sans diplôme, période vide, filtre actif : seul son état dédié', () => {
+    const { http, el, fixture, c } = setup({
+      roles: ['officiel'],
+      diplomas: [],
+      storedView: 'liste',
+      teams: READ_ONLY,
+    });
+    http.expectOne(UPCOMING).flush({ events: [] });
+    c['setFilterStatus']('to-answer');
+    fixture.detectChanges();
+    expect(state(el, 'no-diplomas')).not.toBeNull();
+    expect(state(el, 'empty-list-filtered')).toBeNull();
+    expect(state(el, 'empty')).toBeNull();
+  });
+});
