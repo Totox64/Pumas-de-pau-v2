@@ -116,7 +116,9 @@ colonnes de `users`, les contacts effectifs étant calculés à la lecture
   naissance (âge en aide) ; la date doit faire de l'enfant un mineur (« Votre
   enfant doit avoir moins de 18 ans. »). Il rappelle qu'un enfant qui a déjà un
   compte ne doit pas être recréé : « Demandez au bureau de le relier au vôtre. ».
-  Le compte est créé sans accès, sans rôle, relié au parent, et le bureau en
+  Le compte est créé sans accès, sans rôle, relié au parent, qui gagne le rôle
+  « Parent » (menu et « Informations du club » à jour aussitôt, sans
+  reconnexion ni toucher à la saisie en cours), et le bureau en
   est prévenu comme pour une inscription (voir
   [`notifications-push.md`](notifications-push.md)).
 - **Dialogue de gestion d'un enfant** (`child-dialog`, « Compte de mon
@@ -190,7 +192,7 @@ Les endpoints `/profil` agissent toujours sur le compte de la session
 | `GET /profil` | `200 {profile}` : identité, `age`, `minor`, rôles, licence, équipes coachées (`teams`), équipes jouées (`playedTeams`), diplômes (avec validité), `contactDetails` (téléphone, adresse, contacts saisis et contacts d'urgence effectifs), `parents` (prénom et nom, pour un mineur relié) et `children` (`ChildDto`, pour un majeur, avec ses `contactDetails`, `null` pour un majeur sans accès). |
 | `PUT /profil` | Remplacement complet de `firstName`, `lastName`, `birthDate`, `email` (+ `currentPassword` si l'email change). Groupe `contactDetails` (`phone`, `address`, `enteredContacts`) facultatif : absent = coordonnées inchangées, présent = remplacement complet. Liste blanche de champs. `200 {profile}`. |
 | `PUT /profil/mot-de-passe` | `{currentPassword, newPassword}` ; `204` sans corps. |
-| `POST /profil/enfants` | `{firstName, lastName, birthDate}` : crée un enfant mineur sans accès, relié au parent. `201 {child}`. |
+| `POST /profil/enfants` | `{firstName, lastName, birthDate}` : crée un enfant mineur sans accès, relié au parent, qui gagne le rôle `parent`. Si la session courante ne l'a pas, le `201` porte un nouveau cookie (l'ancienne session est détruite) et le parent est convoqué aux « Autre » déjà lancés qui invitent le rôle. `201 {child}`. |
 | `PUT /profil/enfants/:id` | Corrige prénom, nom, date de naissance d'un enfant mineur relié, et, si le groupe `contactDetails` est présent, remplace ses coordonnées (absent = inchangées), dans la même écriture. `200 {child}`. |
 | `DELETE /profil/enfants/:id` | Supprime le compte d'un enfant mineur relié ; `204`. |
 | `PUT /profil/enfants/:id/acces` | `{email, password, currentPassword}` : donne l'accès (email et mot de passe de l'enfant). `200 {child}`, ou `204` pour un enfant majeur, dont les liens sont effacés. |

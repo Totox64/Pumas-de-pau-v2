@@ -178,6 +178,7 @@ texte 15 px, padding 12/14 px.
 capitales, padding 6/12 px. Un rôle = un traitement fixe :
 - **Bureau** : fond noir, texte or.
 - **Coach** : fond or, texte encre.
+- **Joueur** et **Parent** : fond or pâle, texte or, bordure or clair.
 - **Visiteur** : fond `--grey-50`, texte `--grey-400`, bordure `--grey-200`.
 - **Présent** / **Absent** : fond `--win` / `--loss`, texte blanc.
 

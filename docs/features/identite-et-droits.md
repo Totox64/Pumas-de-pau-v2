@@ -4,7 +4,7 @@
 Chaque personne qui utilise le site (visiteur, coach, officiel,
 membre du bureau, enfant d'un adhérent) dispose d'un compte optionnel et d'un **jeu de rôles
 indépendants et cumulables** (`coach` / `officiel` /
-`officiel-admin` / `bureau-admin` / `joueur`, liste vide autorisée) ; toute page ou
+`officiel-admin` / `bureau-admin` / `joueur` / `parent`, liste vide autorisée) ; toute page ou
 action interne n'est accessible qu'aux comptes portant l'un des rôles
 requis, la décision d'accès étant **toujours vérifiée par le serveur**. Un
 membre qui a perdu son mot de passe le signale depuis la connexion et le
@@ -24,7 +24,7 @@ avec la page comptes ([DT-032](../decisions/decisions-techniques.md#dt-032-rôle
 détail dans [`comptes.md`](comptes.md)).
 
 ## Les rôles
-Cinq rôles indépendants ([DF-013](../decisions/decisions-fonctionnelles.md#df-013-pas-daccueil--atterrissage-sur-évènements)), **sans hiérarchie**, un compte peut en porter
+Six rôles indépendants ([DF-013](../decisions/decisions-fonctionnelles.md#df-013-pas-daccueil--atterrissage-sur-évènements)), **sans hiérarchie**, un compte peut en porter
 plusieurs ou aucun (source de vérité :
 [`libs/shared-contracts/src/lib/auth.ts`](../../libs/shared-contracts/src/lib/auth.ts)) :
 
@@ -36,6 +36,7 @@ plusieurs ou aucun (source de vérité :
 | `officiel-admin` | Accède à l'écran `/officiels` (vue d'ensemble des diplômes, saisie des diplômes) et gère l'affectation des officiels sur les matchs. |
 | `bureau-admin` | Accède au référentiel, à la page comptes et à l'attribution des rôles. Ne donne **pas** automatiquement accès aux écrans `coach` : un `bureau-admin` sans `coach` reçoit `403` sur l'effectif. |
 | `joueur` | Lit en lecture seule les évènements des équipes où il joue, répond présent ou absent aux convocations et lit ses taux de présence (voir [`presences.md`](presences.md), DF-022). Porte ses propres **équipes jouées**, distinctes des équipes coachées du rôle `coach`. Peut être porté par un compte enfant sans accès. |
+| `parent` | Ouvre la boutique et l'écran Évènements, pour les évènements « Autre » qui invitent le rôle. Posé quand un enfant est relié au compte, modifiable par le bureau (voir « Comptes sans accès et liens parent ↔ enfant », DF-021). |
 
 Un compte fraîchement inscrit démarre **sans rôle** : `hasRole(roles,
 required)` est une simple appartenance à la liste (`roles.includes(required)`),
@@ -170,7 +171,15 @@ demande par `DELETE /users/:id/password-reset-request` (`bureau-admin`, voir
   [`presences.md`](presences.md)) : un compte avec accès répond lui-même, même
   s'il est mineur et relié ; pour un compte sans accès, ses parents répondent,
   l'un ou l'autre. Un enfant, avec ou sans accès, peut porter le rôle `joueur`.
-- **Accès du parent aux évènements** : sans rôle à attribuer, dérivé du lien. Un
+- **Rôle « Parent »** : relier un enfant (création depuis `/profil`, ou
+  rattachement par le bureau) pose `parent` sur le compte du parent, dans le même
+  `batch` D1 que le lien, ses autres rôles conservés. Aucune suppression de lien
+  ne le retire ; le bureau le retire ou le donne depuis `/comptes`, y compris à un
+  compte sans enfant. La pose ne révoque aucune session : à la création d'un
+  enfant, la session courante est remplacée si elle n'a pas le rôle ; après un
+  rattachement par le bureau, le rôle arrive à la connexion suivante du parent.
+- **Accès du parent aux évènements de ses enfants** : dérivé du lien, avec ou
+  sans le rôle. Un
   parent voit les évènements des équipes de chaque enfant effectif qui porte
   `joueur` (`loadPlayerChildren`, relu à chaque requête, donc sans reconnexion) ;
   `UserDto.parentOfPlayer` l'expose au front, qui l'utilise pour l'atterrissage,

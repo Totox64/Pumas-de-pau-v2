@@ -108,12 +108,12 @@ pas l'historique du raisonnement.
   implicitement inclus.
 
 ### [DF-006] Aucun joueur nominatif en public — le nominatif réservé aux coachs de l'équipe (et au bureau pour le rapprochement et les « Autre »)
-- 2026-09-04 · actée (révisée 2026-12-27) · liens : DF-001, DF-004, DF-022, DF-023, DF-025, DT-006, US-002, US-010 · arbitrage humain
+- 2026-09-04 · actée (révisée 2026-12-28) · liens : DF-001, DF-004, DF-022, DF-023, DF-025, DT-006, US-002, US-010 · arbitrage humain
 - **Décision** : aucune donnée nominative de joueur (mineur **ou majeur**) en public ; l'effectif nominatif
   d'une équipe n'est servi, **côté API**, qu'au coach de l'équipe (ou au `bureau-admin`, dans le seul
   rapprochement, DF-025, et pour les « Autre »). Reste permise une forme publique **non-nominative** (structure, effectifs
   agrégés). Hors public, les noms des invités d'un évènement (DF-022) sont lus par les coachs de l'équipe,
-  les invités (dont ceux invités par rôle à un « Autre ») et les parents d'un invité ; sur un « Autre »,
+  les invités (dont ceux invités par rôle à un « Autre », parents compris) et les parents d'un invité ; sur un « Autre »,
   aussi par le bureau, et un coach d'une partie des équipes ne lit que ses joueurs. Pour composer la
   sélection d'un « Autre », le bureau lit aussi l'effectif de toute équipe, même avant sa création.
   Les stats nominatives (DF-025) sont lues par les joueurs, coachs et parents de l'équipe. Hors « Autre »
@@ -122,8 +122,8 @@ pas l'historique du raisonnement.
 - **Pourquoi** : aucun nom en public évite base légale et consentement ; un « Autre » n'a pas forcément de coach.
 - **Écarté** : exposer le nominatif des majeurs (disproportionné) ; interdire toute vue publique de la
   structure (aucune donnée personnelle, valeur vitrine).
-- **Impact** : aucun nom de joueur sur une surface publique, back ET front ; un officiel invité par rôle lit
-  des noms de mineurs ; un `bureau-admin` non coach ne voit ni effectif (hors rapprochement et « Autre »),
+- **Impact** : aucun nom de joueur sur une surface publique, back ET front ; un officiel ou un parent invité
+  par rôle lit des noms de mineurs ; un `bureau-admin` non coach ne voit ni effectif (hors rapprochement et « Autre »),
   ni présences des matchs et entraînements, ni stats ; l'identité des *comptes* reste visible.
 
 ### [DF-007] Officiels : éligibilité par diplôme, réponse sur un poste, verrouillage par l'admin
@@ -251,20 +251,21 @@ pas l'historique du raisonnement.
   majeur qui se rend mineur confirme d'abord (retour à majeur réservé au bureau).
 
 ### [DF-013] Pas d'accueil : atterrissage sur Évènements
-- 2026-10-23 · actée (révisée 2026-11-27) · liens : DF-001, DF-010, DF-012, DF-022, DT-032, DT-034 · arbitrage humain
+- 2026-10-23 · actée (révisée 2026-12-28) · liens : DF-001, DF-010, DF-012, DF-021, DF-022, DT-032, DT-034 · arbitrage humain
 - **Décision** : la racine `/` de l'espace club n'affiche aucune page et redirige : le visiteur
   vers `/login`, tout compte portant au moins un rôle **ou** parent d'un enfant joueur vers
   `/evenements`, le compte sans rôle ni enfant joueur vers `/en-attente` (page réservée, bandeau
   d'attente des accès). Aucune entrée de menu « Accueil » ; les entrées de la navigation sont
-  triées par ordre alphabétique français, accents ignorés. Cinq rôles attribuables, `joueur`
-  compris : il ouvre l'écran Évènements en lecture seule et les présences (DF-022).
+  triées par ordre alphabétique français, accents ignorés. Six rôles attribuables : `joueur`
+  ouvre l'écran Évènements en lecture seule et les présences (DF-022), « Parent » (DF-021) la boutique
+  et les évènements qui concernent le compte.
 - **Pourquoi** : une page d'accueil n'apporte rien à l'espace club ; les événements sont l'écran
   utile de chacun ; le compte sans rôle n'a accès à aucun écran métier et doit savoir qu'il attend le
   bureau ; un joueur et le parent d'un joueur doivent répondre à leurs convocations ; l'ordre
   alphabétique fait retrouver une entrée sans chercher, quels que soient les rôles.
 - **Écarté** : envoyer le compte sans rôle sur `/evenements` (accès refusé, bandeau perdu) ou sur
   `/profil` (bandeau mêlé au profil) ; un écran d'accueil propre au joueur (second écran à
-  maintenir) ; un rôle `parent` stocké (déduit du lien, DF-021) ; un menu par usage,
+  maintenir) ; un menu par usage,
   Évènements en tête (ordre à re-trancher à chaque nouvelle entrée).
 - **Impact** : la connexion, la déconnexion et `retour` par défaut passent par `/` ; le
   bureau attribue `joueur` (et les équipes jouées) depuis `/comptes` ; les routes d'évènements sont
@@ -386,31 +387,32 @@ pas l'historique du raisonnement.
   n'importe quel compte, sans trace (risque accepté, pas d'élévation : DT-032).
 
 ### [DF-021] Comptes enfant reliés à un compte parent
-- 2026-11-20 · actée (révisée 2026-11-21) · liens : DF-004, DF-008, DF-009, DF-012, DF-020, DF-022, DT-062 · arbitrage humain
+- 2026-11-20 · actée (révisée 2026-12-28) · liens : DF-004, DF-008, DF-009, DF-012, DF-020, DF-022, DT-062 · arbitrage humain
 - **Décision** : un majeur crée depuis son profil des comptes enfant mineurs, sans accès (ni email ni
-  mot de passe), sans rôle, reliés à lui ; le bureau est notifié comme pour une inscription. Un enfant
-  a deux parents au plus, un parent dix enfants au plus ; les deux parents ont les mêmes pouvoirs.
-  Le parent corrige l'identité de l'enfant mineur, lit ses informations club, donne l'accès (email +
-  mot de passe, le sien exigé), change l'email, retire l'accès, ou supprime le compte (confirmation
-  explicite) ; il ne change pas le mot de passe d'un enfant avec accès. Seul le bureau relie un compte
-  mineur existant (deux parents au plus, effet immédiat) ou délie : jamais de compte sans accès sans
-  parent, ni mineur rendu avec enfants. Un lien ne compte que si l'enfant est mineur, ou majeur sans
-  accès (qui ne peut plus qu'être doté d'un accès, ce qui efface ses liens) ; il est effacé à la
-  majorité d'un enfant avec accès. Le bureau voit une alerte sur chaque mineur non relié et reçoit une
-  notification dédiée à l'inscription d'un mineur seul. Règle « qui répond » (construite, DF-022) :
-  un compte avec accès répond lui-même, pour un compte sans accès ses parents répondent. Un enfant
-  peut porter `joueur` ; l'accès du parent à l'écran Évènements vient du lien, sans rôle.
-- **Pourquoi** : les jeunes joueurs n'ont ni email ni téléphone ; un parent suit la vie du club pour eux.
-- **Écarté** : écran dédié à l'enfant ; envoi d'email ou vérification de l'adresse ;
-  rattachement d'un compte existant par le parent ; création d'un enfant par le bureau.
-- **Impact** : risque accepté : le parent connaît le mot de passe qu'il a fixé tant que l'enfant ne l'a
-  pas changé, même après ses 18 ans, et peut se connecter avec les rôles du compte.
+  mot de passe), sans rôle, reliés à lui ; le bureau est notifié comme pour une inscription. Deux
+  parents au plus par enfant, dix enfants au plus par parent, aux mêmes pouvoirs : corriger l'identité
+  de l'enfant mineur, lire ses informations club, donner l'accès (email + mot de passe, le sien exigé),
+  changer l'email, retirer l'accès, supprimer le compte (confirmation explicite) ; pas le mot de passe
+  d'un enfant avec accès. Seul le bureau relie un compte mineur existant (effet immédiat) ou délie :
+  jamais de compte sans accès sans parent, ni mineur rendu avec enfants. Un lien ne compte que si
+  l'enfant est mineur, ou majeur sans accès (à qui on ne peut plus que donner l'accès, ce qui efface
+  ses liens) ; il est effacé à la majorité d'un enfant avec accès. Le bureau est alerté de chaque mineur
+  non relié, et notifié à l'inscription d'un mineur seul. Un compte avec accès répond lui-même, pour un
+  compte sans accès ses parents (DF-022). Un enfant peut porter `joueur`. Relier un enfant pose le rôle
+  « Parent » (boutique, « Autre » par rôle), que le bureau retire ou donne à la main, jamais retiré
+  automatiquement ; l'accès aux évènements des enfants vient du lien, avec ou sans lui.
+- **Pourquoi** : les jeunes joueurs n'ont ni email ni téléphone ; un parent suit la vie du club pour eux,
+  et le bureau doit le distinguer d'un compte en attente et l'inviter sans ses enfants.
+- **Écarté** : écran dédié à l'enfant ; envoi d'email ou vérification de l'adresse ; rattachement par le
+  parent ; création d'un enfant par le bureau ; « Parent » manuel seul (oublis) ou calqué sur le lien.
+- **Impact** : risque accepté : le parent connaît le mot de passe fixé tant que l'enfant ne l'a pas
+  changé, même majeur, et peut se connecter avec ses rôles.
 
 ### [DF-022] Présences aux évènements
-- 2026-11-21 · actée (révisée 2026-12-27) · liens : DF-006, DF-008, DF-013, DF-016, DF-021, DT-064, DT-065 · arbitrage humain
+- 2026-11-21 · actée (révisée 2026-12-28) · liens : DF-006, DF-008, DF-013, DF-016, DF-021, DT-064, DT-065 · arbitrage humain
 - **Décision** : les joueurs d'une équipe sont invités à ses évènements, et un « Autre » invite les joueurs
   de plusieurs équipes et les comptes de rôles choisis par le bureau (coach, officiel, officiel-admin,
-  bureau), une seule fois chacun. Convocation N jours avant à la même heure (1 à 365, 7 par défaut), ou
+  bureau, parent), une seule fois chacun. Convocation N jours avant à la même heure (1 à 365, 7 par défaut), ou
   tout de suite par une case, sauf pour une série ; une relance unique à mi-intervalle, aucune sous 24 h.
   L'invité, ou ses parents s'il n'a pas d'accès (DF-021), répond jusqu'au début, aussi depuis la
   notification (DT-065). Le coach saisit ou efface l'état sans limite de temps et peut limiter
@@ -419,7 +421,7 @@ pas l'historique du raisonnement.
   report à venir. Le désistement prévient les coachs, ou le bureau pour un invité par rôle seul. Le taux
   de présence se lit par joueur, matchs et entraînements seuls, depuis le 1er septembre par défaut.
 - **Pourquoi** : le club doit savoir qui vient sans relancer chacun, et remplace SportEasy (DF-001).
-- **Écarté** : motif d'absence ; « peut-être » ; rôle `parent` stocké ; réponse après le début ; « tout
+- **Écarté** : motif d'absence ; « peut-être » ; réponse après le début ; « tout
   de suite » sur une série ; taux des « Autre » ; choix nom par nom dans un rôle ; comptes sans rôle.
 - **Impact** : les noms suivent DF-006 ; notifications sans nom (DF-008) ; durée de conservation des
   états à arbitrer (PO-T12).

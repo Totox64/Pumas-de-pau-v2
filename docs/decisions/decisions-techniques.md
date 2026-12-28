@@ -92,11 +92,12 @@ courant**, pas l'historique du raisonnement.
 - **Impact** : modèle relationnel centralisé (pas de silos) ; quotas confortables.
 
 ### [DT-005] Authentification maison sur Hono/D1
-- 2026-08-09 · actée (révisée 2026-11-27) · liens : DF-001, DT-004, DT-006, DT-012, DT-032, DT-046, DT-048, DT-059, DT-062, DT-065
+- 2026-08-09 · actée (révisée 2026-12-28) · liens : DF-001, DT-004, DT-006, DT-012, DT-032, DT-046, DT-048, DT-059, DT-062, DT-065
 - **Décision** : auth implémentée dans le Worker. Email et mot de passe sont facultatifs, tout ou
   rien (DT-062) : un compte sans accès ne se connecte pas. **Auto-inscription avec identité
   obligatoire** (prénom, nom, date de naissance), compte créé **sans rôle** ; le `bureau-admin`
-  attribue les rôles depuis la page comptes (sessions révoquées au changement, DT-032). Sessions =
+  attribue les rôles depuis la page comptes (sessions révoquées au changement, DT-032 ; la pose de
+  `parent` par un lien ne révoque rien, la création d'un enfant remplace la session). Sessions =
   cookie signé + KV ; chaque requête authentifiée compare la session à `users.session_generation`
   (copiée au login, 0 sans génération) : périmée ⇒ clé KV supprimée et 401, cookie gardé ; compte
   absent ⇒ 401, cookie effacé. Le mot de passe se change par `/profil` (DT-046) ou par un lien de
@@ -537,17 +538,17 @@ courant**, pas l'historique du raisonnement.
   contraste dans `libs/theme/src/theme.spec.ts`. À confirmer : densité, accent M3.
 
 ### [DT-032] Rôles cumulables indépendants, page comptes et garde-fous admin
-- 2026-09-06 · actée (révisée 2026-11-21) · liens : DF-001, DF-005, DF-006, DF-011, DF-013, DF-022, DT-005, DT-006, DT-028, DT-048 · arbitrage humain
+- 2026-09-06 · actée (révisée 2026-12-28) · liens : DF-001, DF-005, DF-006, DF-011, DF-013, DF-022, DT-005, DT-006, DT-028, DT-048 · arbitrage humain
 - **Décision** : les droits sont un **jeu de rôles indépendants** (`coach`, `officiel`,
-  `officiel-admin`, `bureau-admin`, `joueur`) en table `user_roles` (CHECK aligné sur le contrat) ;
+  `officiel-admin`, `bureau-admin`, `joueur`, `parent`) en table `user_roles` (CHECK aligné sur le contrat) ;
   `hasRole` = appartenance, sans hiérarchie. Chaque rôle porte ses équipes : `user_teams` (coachées),
   `user_played_teams` (jouées) ; identité obligatoire sur `users`. API
   `GET/PUT/DELETE /users` (`PUT` = remplacement complet) et page `/comptes` réservées au
   `bureau-admin` ; `officiel-admin` écrit seulement `PUT /users/:id/diplomas` (comptes `officiel`,
   `coach` ou diplômés, DF-011). Garde-fous : ni auto-retrait de `bureau-admin` ni
-  auto-suppression ; jamais zéro `bureau-admin` avec accès. Changer les rôles incrémente
+  auto-suppression ; jamais zéro `bureau-admin` avec accès. Changer les rôles par `PUT` incrémente
   `users.session_generation` dans le batch de `updateAccount`, la suppression invalide par la ligne
-  absente (DT-005) : la (dés)escalade est **immédiate**.
+  absente (DT-005) : la (dés)escalade est **immédiate** ; la pose de `parent` par un lien (DT-062) non.
 - **Pourquoi** : une personne cumule coach et officiel ; le cercle hiérarchique ne le
   représentait pas et donnait au bureau des accès coach implicites.
 - **Écarté** : rôles métier + cercle dérivé (gardait la hiérarchie) ; rôle unique ; colonnes JSON
@@ -583,7 +584,7 @@ courant**, pas l'historique du raisonnement.
 ---
 
 ### [DT-034] Événements sportifs : table unique typée, heure locale, périmètre par équipes
-- 2026-09-21 · actée (révisée 2026-12-27) · liens : DF-003, DF-013, DF-022, DT-004, DT-006, DT-013, DT-022, DT-032, DT-042, DT-055, DT-064 · arbitrage humain
+- 2026-09-21 · actée (révisée 2026-12-28) · liens : DF-003, DF-013, DF-022, DT-004, DT-006, DT-013, DT-022, DT-032, DT-042, DT-055, DT-064 · arbitrage humain
 - **Décision** : table `events` unique, contrat `events.ts` en union discriminée sur `type` (`match`,
   `entrainement`, `autre`), champs de match en colonnes `NULL`, données d'une autre entité en
   **satellite 1:1** (`match_officials`). Match et entraînement : une équipe (`team_id`). « Autre » :
@@ -599,7 +600,7 @@ courant**, pas l'historique du raisonnement.
 - **Écarté** : satellites par type ou JSON (rien à y mettre) ; UTC (pièges DST) ; fuseau du navigateur
   (diverge de l'API) ; équipes en session ; première équipe dans `team_id` (un « Autre » peut n'en
   avoir aucune) ; lib calendrier (grille maison).
-- **Impact** : `evenements/` (api + web), `routes/events.ts`, migrations `0005` et `0027` ; le `CHECK`
+- **Impact** : `evenements/` (api + web), `routes/events.ts`, migrations `0005`, `0027` et `0028` (rôle `parent`) ; le `CHECK`
   lie `type` et `team_id` ; officiels : DT-035 ; séries (entraînements seuls) : DT-053.
 
 ### [DT-035] Modèle officiels : diplômes codés, satellites 1:1, périmètre union
@@ -1145,25 +1146,25 @@ courant**, pas l'historique du raisonnement.
 ---
 
 ### [DT-062] Comptes sans identifiants et liens parent ↔ enfant
-- 2026-11-20 · actée · liens : DF-021, DT-005, DT-006, DT-028, DT-032, DT-043, DT-046 · arbitrage humain
+- 2026-11-20 · actée (révisée 2026-12-28) · liens : DF-021, DT-005, DT-006, DT-028, DT-032, DT-043, DT-046 · arbitrage humain
 - **Décision** : un enfant est une ligne de `users` dont `email`, `password_hash`, `password_salt`
   et `password_iterations` sont facultatifs sous un `CHECK` tout ou rien. Table `user_parents`
   (`user_id` = enfant, `parent_id`, PK des deux, `CHECK` pas son propre parent, cascade des deux
   côtés). Le lien effectif (enfant mineur, ou majeur sans accès) est lu à chaque requête, jamais
-  stocké. Les actions du parent passent par `/profil/enfants` (liste blanche de champs, lien
-  revérifié à chaque appel, existence du lien revérifiée dans l'écriture, compte non relié =
-  `USER_NOT_FOUND`), celles du bureau par `PUT`/`DELETE /users/:id/parents/:parentId`. Les limites de deux parents et de dix
-  enfants s'appliquent par insertion conditionnelle en une seule instruction. L'invariant « jamais
-  de compte sans accès sans parent » est tenu par les refus serveur (dernier parent, seul parent,
-  majorité). Donner l'accès, changer l'email ou le retirer exige le mot de passe actuel du parent,
-  vérifié avant l'unicité de l'email.
+  stocké. Le parent agit par `/profil/enfants` (liste blanche de champs, lien revérifié à chaque appel
+  et dans l'écriture, compte non relié = `USER_NOT_FOUND`), le bureau par `PUT`/`DELETE
+  /users/:id/parents/:parentId`. Les limites de deux parents et de dix enfants s'appliquent par
+  insertion conditionnelle en une seule instruction ; le même `batch` pose le rôle `parent` si le lien
+  existe, aucune suppression de lien ne le retire. « Jamais de compte sans accès sans parent » est tenu
+  par les refus serveur (dernier parent, seul parent, majorité). Donner l'accès, changer l'email ou le
+  retirer exige le mot de passe actuel du parent, vérifié avant l'unicité de l'email.
 - **Pourquoi** : l'identifiant d'un compte ne doit pas changer quand l'accès s'ouvre, et la règle
   « qui répond » (DF-021) se lit sur le compte lui-même.
 - **Écarté** : table d'enfants séparée (identifiant qui change à l'ouverture de l'accès) ; triggers
   ou colonne `position` (ne savent pas compter les seuls liens effectifs) ; réutiliser `PUT /users/:id`.
 - **Impact** : reconstruire `users` impose de sauver puis restaurer ses tables liées
-  (`migrations/README.md`) ; contrôles « dernier parent » et « seul parent » avant l'écriture, course
-  acceptée comme en DT-032 ; aucune limite d'essais sur le mot de passe du parent.
+  (`migrations/README.md`) ; `0028` pose `parent` aux parents déjà reliés ; « dernier » et « seul parent »
+  contrôlés avant l'écriture (course acceptée, DT-032) ; aucune limite d'essais sur le mot de passe.
 
 ### [DT-063] Intégration HelloAsso commune aux deux fronts : `libs/helloasso-embed`
 - 2026-11-21 · actée · liens : DF-017, DF-018, DT-006, DT-013, DT-052, DT-055, DT-057 · arbitrage humain
@@ -1184,7 +1185,7 @@ courant**, pas l'historique du raisonnement.
 ---
 
 ### [DT-064] Présences : invitation portée par l'évènement, liste figée au début
-- 2026-11-21 · actée (révisée 2026-12-27) · liens : DF-006, DF-008, DF-021, DF-022, DT-002, DT-006, DT-028, DT-032, DT-034, DT-043, DT-053 · arbitrage humain
+- 2026-11-21 · actée (révisée 2026-12-28) · liens : DF-006, DF-008, DF-021, DF-022, DT-002, DT-006, DT-028, DT-032, DT-034, DT-043, DT-053 · arbitrage humain
 - **Décision** : l'évènement porte ses colonnes d'invitation en heure locale (DT-034) et
   `event_invitees` l'état de chacun. La liste se lit sur les équipes, et pour un « Autre » sur ses
   rôles, tant qu'elle n'est pas figée, puis sur les lignes. Le mode `team`/`selection` d'un « Autre »
@@ -1193,14 +1194,15 @@ courant**, pas l'historique du raisonnement.
   le bureau, et un coach d'une partie des équipes ne voit et n'écrit que ses joueurs. `as_player` vaut
   pour l'évènement : ce coach ne décoche pas un joueur d'une équipe non gérée en sélection (ou
   figée). Une passe unique, `runAttendancePass`, lance, relance et fige, rejouable, par le Cron et les routes. Les
-  notifications d'un destinataire tiennent en une instruction (DT-002). Les noms ne sortent que de
+  notifications d'un destinataire tiennent en une instruction (DT-002). Gagner `parent` par un lien
+  convoque aux « Autre » déjà lancés. Les noms ne sortent que de
   projections pures (DF-006). `attendance/` est testé sur SQLite réel (faux D1 : DT-028).
 - **Pourquoi** : « aussitôt » ne doit pas dépendre du Cron ; deux passes concurrentes ne convoquent
   qu'une fois ; le free tier borne instructions et CPU (DT-043).
 - **Écarté** : invités écrits à la création (budget D1) ; liste jamais figée (taux passés modifiés) ;
   mode unique par « Autre » (un coach écraserait le choix des autres) ; notification déposée
   d'avance (non annulable) ; Queues (payant, DT-043).
-- **Impact** : migrations `0019`, `0025`, `0027` ; contrat `attendance.ts` ; perdre son équipe ou son
+- **Impact** : migrations `0019`, `0025`, `0027`, `0028` ; contrat `attendance.ts` ; perdre son équipe ou son
   rôle purge les lignes non figées ou à venir sans autre titre ; taux : matchs et entraînements seuls.
 
 ---

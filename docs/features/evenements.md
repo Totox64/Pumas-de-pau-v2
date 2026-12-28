@@ -2,7 +2,7 @@
 
 ## Résumé
 Un écran `/evenements`, ouvert à tout compte portant au moins un rôle (et au
-parent d'un enfant joueur, sans rôle), où `coach` et `bureau-admin` planifient et consultent
+parent d'un enfant joueur, même sans rôle), où `coach` et `bureau-admin` planifient et consultent
 les **matchs et entraînements** d'une équipe (grille mois maison ou liste
 chronologique, création/édition/suppression par dialogue), et où `officiel`
 et `officiel-admin` consultent les matchs et gèrent les officiels. Un match
@@ -115,7 +115,7 @@ Rendez-vous du club (assemblée, photo, réunion, formation) partagé : **un seu
 valables pour tous.
 
 - **Participants** : au moins une équipe **ou** un rôle (`coach`, `officiel`,
-  `officiel-admin`, `bureau-admin`). `eventTeamIds(event)` donne les équipes
+  `officiel-admin`, `bureau-admin`, `parent`). `eventTeamIds(event)` donne les équipes
   quel que soit le type. Titre obligatoire ; ni officiels ni série.
 - **Qui crée et modifie** : le bureau, tous les « Autre » ; un coach seulement si
   l'évènement n'invite aucun rôle, a au moins une équipe et qu'il les coache
