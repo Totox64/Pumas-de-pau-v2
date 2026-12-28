@@ -642,7 +642,7 @@ de menu « Évènements » affichée dans les mêmes conditions. Consomme `apps/
   `apps/api/src/routes/public-events.ts`, `apps/api/src/evenements/`
   (`events.ts`, `scope.ts`, `access.ts`, `official-responses.ts`,
   `pending-match-notification.ts`, `match-open-notification.ts`),
-  `apps/api/src/middleware/auth.ts` (`requireAnyRole`),
+  `apps/api/src/middleware/auth.ts` (`requireAuth`),
   `migrations/0005_evenements.sql`, `migrations/0006_officiels.sql`,
   `migrations/0008_evenements_validation.sql`,
   `migrations/0014_evenements_prive.sql`, `migrations/0015_evenements_series.sql`,
