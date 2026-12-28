@@ -17,8 +17,8 @@ import {
   PURGE_FORMER_GUEST_OF_OTHER_EVENTS,
   UNSELECT_FORMER_PLAYER_OF_OTHER_EVENTS,
 } from '../evenements/event-guests-sql';
-import type { StoredPassword } from './password';
 import { EFFECTIVE_CHILD_SQL } from '../family/family-rules';
+import type { StoredPassword } from './password';
 import { UPDATED_AT } from './updated-at';
 
 /**
