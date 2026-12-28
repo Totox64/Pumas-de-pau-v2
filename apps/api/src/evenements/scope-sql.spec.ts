@@ -1,4 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite';
+import { adultBirthDateCutoff, addDays } from '@pumas/shared-contracts';
 import { asD1, migratedDatabase } from '../testing/sqlite-d1';
 import { loadPlayerChildren } from './scope';
 
@@ -82,5 +83,37 @@ describe('loadPlayerChildren — SQL réel sur les migrations réelles', () => {
       hasAccess: true,
       playedTeamIds: new Set(),
     });
+  });
+
+  it('rend l’enfant joueur majeur sans accès', async () => {
+    db.exec(`
+      INSERT INTO users (id, email, password_hash, password_salt, password_iterations, first_name, last_name, birth_date) VALUES
+        ('grown', NULL, NULL, NULL, NULL, 'Gr', 'Own', '2000-01-01');
+      INSERT INTO user_roles (user_id, role) VALUES ('grown', 'joueur');
+      INSERT INTO user_parents (user_id, parent_id) VALUES ('grown', 'parent');
+    `);
+    const children = await loadPlayerChildren(asD1(db), 'parent', NOW);
+    expect(children.find((c) => c.id === 'grown')).toEqual({
+      id: 'grown',
+      firstName: 'Gr',
+      hasAccess: false,
+      playedTeamIds: new Set(),
+    });
+  });
+
+  it('exclut l’enfant avec accès le jour de sa majorité, pas la veille', async () => {
+    const cutoff = adultBirthDateCutoff(NOW);
+    const isListed = async () =>
+      (await loadPlayerChildren(asD1(db), 'parent', NOW)).some(
+        (c) => c.id === 'minor',
+      );
+    const setBirthDate = db.prepare(
+      `UPDATE users SET birth_date = ? WHERE id = 'minor'`,
+    );
+
+    setBirthDate.run(cutoff);
+    expect(await isListed()).toBe(false);
+    setBirthDate.run(addDays(cutoff, 1));
+    expect(await isListed()).toBe(true);
   });
 });

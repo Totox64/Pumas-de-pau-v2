@@ -313,7 +313,7 @@ de menu « Évènements » affichée dans les mêmes conditions. Consomme `apps/
 | `event-dialog.ts` / `.html` | Dialogue création/édition (`EventInput`), formulaire réactif, validateurs alignés sur `checkEventTimes`/`validLocalDateTime`, ouvert depuis la consultation (« Modifier ») ou directement à la création. Le panneau « Officiels » de la **création** d'un match n'est proposé qu'à l'`officiel-admin` (le match naît validé) ; les autres rôles n'y voient pas de panneau. Le besoin n'est jamais modifiable depuis ce dialogue en édition. La case à cocher « Évènement privé » (`isPrivate`, décochée par défaut) se place entre le titre et les dates : un événement privé n'apparaît pas sur le site public. Un panneau « Présences » règle « Inviter N jours avant le début » (1 à 365, 7 par défaut, ou case « Envoyer les convocations maintenant » = délai 0, absente pour une série) et, pour un coach de l'équipe, les invités (toute l'équipe ou sélection) ; quand un évènement lancé change de date, d'heure ou de lieu et porte déjà des états, une confirmation propose « Garder les réponses » ou « Remettre à zéro » (`attendance-reset-choice.ts`). Pour un « Autre », le champ « Équipe » laisse place à `event-participants-field.ts`, les joueurs de la sélection sont groupés par équipe et un encadré (`event-change-notes.ts`) annonce les effets d'une modification sur les invités. |
 | `event-repeat-fields.ts` | Bloc « Répéter chaque semaine » du dialogue de création, juste au-dessus des notes : jours (boutons L M M J V S D, lundi d'abord), « Jusqu'au » (obligatoire) et compteur en direct calculé avec le même `seriesDates` que l'API. |
 | `event-delete-confirmation.ts` | Données de la confirmation de suppression (`eventDeleteConfirmation`) passées au dialogue partagé `ConfirmDialog` ([DT-047](../decisions/decisions-techniques.md)) : carte de l'événement, `DELETE` exécuté par le dialogue, `EVENT_NOT_FOUND` traité comme un succès, `MATCH_LOCKED` expliqué (déverrouiller la liste des officiels), message générique sinon. Accessible depuis la consultation ou le dialogue d'édition, par la ligne « Supprimer » du menu « Autres actions ». Pour une séance de série, le dialogue propose le choix de portée (voir « Comportements clés ») ; en « Cette séance et les suivantes », `EVENT_NOT_FOUND` affiche un message invitant à recharger, car les suivantes existent peut-être encore. |
-| `events-filters-dialog.ts` / `.html` | Dialogue de filtres ouvert par le bouton ⋮ : plein écran avec **Équipe**/**Type**/**Statut**/**Effectif** en compact ; sur desktop, réservé à un `officiel`/`officiel-admin` (ou à un compte qui répond à des présences, pour **Statut**) et réduit à **Statut**/**Effectif** (équipe et type restent en chips inline) — voir [`officiels.md`](officiels.md). Application en direct. |
+| `events-filters-dialog.ts` / `.html` | Dialogue de filtres ouvert par le bouton ⋮ : plein écran avec **Équipe**/**Type**/**Statut**/**Effectif** en compact ; sur desktop, réduit à **Statut**/**Effectif** (équipe et type restent en chips inline). **Statut** suit la règle « Filtre et compteur À répondre » ci-dessous, **Effectif** est réservé à l'`officiel-admin` — voir [`officiels.md`](officiels.md). Application en direct. |
 | `shared/dialog/choice-cards.ts` | Cartes radio (`ChoiceCards`, radios natifs) : un choix dont chaque option demande une ligne d'explication. Utilisées par le dialogue d'édition (portée) et par `ConfirmDialog` (`choice`, DT-047 : texte, libellé du bouton et action suivent le choix). |
 | Icône « Privé » | Un événement privé porte une icône `visibility_off` (libellé accessible « Privé ») dans la liste (compacte et étendue), dans la grille mois (pastille, et détail du jour sélectionné) et dans l'en-tête de la fenêtre de consultation. |
 | `calendar.ts` | Utilitaires **purs** propres à l'écran (fenêtres « À venir » / « Passé », libellé court de type, `addMinutes`, regroupement par jour de l'écran), sans lire l'horloge ni le fuseau du navigateur. Les helpers de dates et de format du calendrier (`monthCells`, `monthBounds`, `addMonths`, `formatDay*`, `WEEKDAYS_*`…) vivent dans `libs/shared-contracts/src/lib/calendar.ts`, partagés avec l'API et la vitrine (DT-051). |
@@ -361,7 +361,8 @@ de menu « Évènements » affichée dans les mêmes conditions. Consomme `apps/
   s'appliquant en direct (callbacks `onTeam`/`onType`/`onStatus`/
   `onStaffing` branchés sur les setters de la page, bouton plein « Voir les
   résultats » qui ferme seulement, sans « Appliquer » : le filtrage reste en
-  direct). Sur desktop, un `officiel`/`officiel-admin` a en plus un
+  direct). Sur desktop, l'`officiel-admin`, et tout compte à qui « Mon
+  statut » est proposé (voir « Filtre et compteur À répondre »), a en plus un
   bouton ⋮ ouvrant le même dialogue réduit à Statut/Effectif (équipe et type
   restent en chips inline) — voir [`officiels.md`](officiels.md). Une
   pastille or (`--pumas-gold`) signale, sur le ⋮, un filtre actif parmi ceux
@@ -487,11 +488,19 @@ de menu « Évènements » affichée dans les mêmes conditions. Consomme `apps/
   avec la croix pour fermer dans les deux cas.
 - **Filtre et compteur « À répondre »** : le filtre Statut « À répondre » et le
   compteur « À répondre · n » comptent un évènement dès qu'**une** réponse
-  manque au lecteur, de joueur (invitation lancée, évènement à venir, aucun
-  état pour lui ou un enfant dont il répond) ou d'officiel. Le lien de la
-  notification regroupée, `/evenements?reponse=a-repondre`, ouvre la liste « À
-  venir » ainsi filtrée ; `/evenements?evenement=<id>`
-  ouvre la modale sur Détail.
+  manque au lecteur, de présence (invitation lancée, évènement à venir, aucun
+  état pour lui ou un enfant dont il répond) ou d'officiel (match au besoin
+  validé, non verrouillé, à venir, où il est éligible). Compteur et filtre
+  « Mon statut » ne dépendent pas des rôles : ils s'affichent si au moins un
+  évènement de la période chargée (mois, « À venir » ou « Passé ») attend une
+  réponse que le compte peut donner ou en a déjà reçu une, pour lui ou un
+  enfant, en présence ou comme officiel — le compteur vaut alors 0 quand tout
+  est répondu. Les filtres posés n'y changent rien. Si le chargement de la
+  période échoue, ni l'un ni l'autre ne s'affichent. Tant qu'un filtre de statut
+  est actif, « Mon statut » et le ⋮ restent accessibles pour le retirer. Le
+  lien de la notification regroupée, `/evenements?reponse=a-repondre`, ouvre
+  pour tout compte la liste « À venir » filtrée sur « À répondre » ;
+  `/evenements?evenement=<id>` ouvre la modale sur Détail.
 - **Aucune équipe rattachée** : état dédié (« Aucune équipe dans le
   référentiel » pour `bureau-admin`, « Aucune équipe ne vous est rattachée »
   pour `coach`), création désactivée.
@@ -528,9 +537,10 @@ de menu « Évènements » affichée dans les mêmes conditions. Consomme `apps/
 - **Retrouver les matchs à valider** (`officiel-admin`) : lien de la
   notification « Officiels à valider », ou filtre Effectif « À valider ».
 - **Filtrer par équipe/type** : chips inline (desktop et compact, ces
-  dernières via le dialogue ⋮ en compact). **Par statut/effectif**
-  (officiels) : bouton ⋮ → dialogue de filtres, desktop comme compact,
-  sélection appliquée immédiatement.
+  dernières via le dialogue ⋮ en compact). **Par statut**
+  (compte concerné par une réponse) **ou par effectif** (`officiel-admin`) :
+  bouton ⋮ → dialogue de filtres, desktop comme compact, sélection appliquée
+  immédiatement.
 - **Garder un événement hors du site public** : cocher « Évènement privé »
   dans le dialogue de création ou d'édition (`isPrivate` dans le corps de
   `POST` / `PUT /events`, booléen ; toute autre valeur donne `400
@@ -673,4 +683,4 @@ de menu « Évènements » affichée dans les mêmes conditions. Consomme `apps/
   [`presences.md`](presences.md) (convocations, réponses, taux).
 
 ## Dernière mise à jour
-2026-12-27
+2026-12-28

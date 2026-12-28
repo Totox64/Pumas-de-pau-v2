@@ -23,6 +23,21 @@ export function needsAnswer(item: EventListItemDto): boolean {
   return readerStatuses(item).includes('to-answer');
 }
 
+/**
+ * The event asks the reader for an answer they can give, or already holds one:
+ * attendance (theirs or a child's) or officials. Not derived from
+ * `readerStatuses`, which merges several people into one status and ignores
+ * whether an answer can still be given.
+ */
+export function concernsReader(item: EventListItemDto): boolean {
+  const mine = item.officials?.mine;
+  return (
+    (item.attendance?.answers.some((a) => a.canAnswer || a.status !== null) ??
+      false) ||
+    (!!mine && (mine.canRespond || mine.response !== null))
+  );
+}
+
 /** Match whose officials facet is still pending (the facet's own indicator). */
 export function awaitsValidation(item: EventListItemDto): boolean {
   return !!item.officials && !item.officials.validated;

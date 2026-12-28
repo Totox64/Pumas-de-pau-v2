@@ -46,6 +46,7 @@ import type {
 } from '../../shared/officials/officials-display';
 import {
   awaitsValidation,
+  concernsReader,
   needsAnswer,
   readerStatuses,
 } from './reader-statuses';
@@ -150,16 +151,6 @@ export class Events {
   protected readonly isOfficialAdmin = computed(() =>
     hasRole(this.auth.roles(), 'officiel-admin'),
   );
-  /** Player or parent of a player child (answers attendance invitations). */
-  protected readonly isPlayerSide = computed(
-    () =>
-      hasRole(this.auth.roles(), 'joueur') ||
-      (this.auth.currentUser()?.parentOfPlayer ?? false),
-  );
-  /** Whoever has something to answer: an official, a player or a parent of a player child. */
-  protected readonly canAnswer = computed(
-    () => this.isOfficial() || this.isPlayerSide(),
-  );
   /** No role other than « Parent »: the account's teams are its children's. */
   protected readonly seesOnlyChildrenTeams = computed(() =>
     this.auth.roles().every((role) => role === 'parent'),
@@ -223,6 +214,19 @@ export class Events {
       .join(', '),
   );
 
+  /**
+   * An event of the loaded window asks the reader for an answer, or already
+   * holds one: whatever their roles, and whatever the filters hide. After a
+   * failed load, the events still held belong to the previous window.
+   */
+  protected readonly concerned = computed(
+    () => !this.loadError() && this.events().some(concernsReader),
+  );
+  /** An active status filter stays offered, so that it can be removed. */
+  protected readonly showStatusFilter = computed(
+    () => this.concerned() || this.filterStatus() !== null,
+  );
+
   /** At least one editable team in scope: only a coach/bureau-admin can create/edit. */
   protected readonly canEdit = computed(() =>
     this.teams().some((t) => t.editable),
@@ -246,13 +250,11 @@ export class Events {
       !this.canEdit() &&
       !this.isOfficialAdmin(),
   );
-  /** ⋮ button: all filters in compact; on desktop, only when it carries status/staffing (and a match is shown or can be offered). */
+  /** ⋮ button: all filters in compact; on desktop, only when it carries status/staffing. */
   protected readonly showFiltersButton = computed(
     () =>
       !this.noTeams() &&
-      (this.isCompact() ||
-        ((this.canAnswer() || this.isOfficialAdmin()) &&
-          !(this.withoutDiploma() && this.events().length === 0))),
+      (this.isCompact() || this.isOfficialAdmin() || this.showStatusFilter()),
   );
   /**
    * Dedicated state of an official without diploma, once the window is loaded
@@ -402,7 +404,8 @@ export class Events {
   /**
    * Deep links written by push notifications (DF-010): `?evenement=<id>` opens
    * one event on its Détail tab (month view, its month), `?effectif=a-valider`
-   * preselects the staffing filter (officiel-admin only). Every query
+   * preselects the staffing filter (officiel-admin only), `?reponse=a-repondre`
+   * the « À répondre » status filter (any role). Every query
    * parameter, including an obsolete `?onglet=`, is removed from the URL once
    * read so a reload does not replay them. An `?evenement=` value that is not
    * a UUID is shown as a missing event without calling the API.
@@ -420,7 +423,7 @@ export class Events {
       this.chosenView.set('liste');
       this.period.set('upcoming');
     }
-    if (answer === EVENTS_ANSWER_PENDING && this.canAnswer()) {
+    if (answer === EVENTS_ANSWER_PENDING) {
       this.filterStatus.set('to-answer');
       this.chosenView.set('liste');
       this.period.set('upcoming');
@@ -528,7 +531,7 @@ export class Events {
       onType: (t) => this.setFilterType(t),
       onStatus: (s) => this.setFilterStatus(s),
       onStaffing: (s) => this.setFilterStaffing(s),
-      showStatus: this.canAnswer(),
+      showStatus: this.showStatusFilter(),
       officialStatuses: this.isOfficial(),
       showStaffing: this.isOfficialAdmin(),
       showTeam: compact,

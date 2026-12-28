@@ -376,8 +376,11 @@ sa seule ligne par équipe jouée, un parent les lignes de ses enfants joueurs.
 (`EventAttendanceSummaryDto`) : `tab`, `answers` (ses réponses attendues : `userId`, `childFirstName`, `status`, `canAnswer`)
 et `hasStatuses` (évènement lancé, commencé compris, ayant au moins un état),
 **`null` pour un non-éditeur sans onglet**. Le front en tire le
-filtre et le compteur « **À répondre · n** » (une réponse de joueur ou d'officiel
-manque : les deux comptent) et le lien profond `/evenements?reponse=a-repondre`.
+filtre et le compteur « **À répondre · n** » (une réponse de présence ou
+d'officiel manque : les deux comptent) et le lien profond
+`/evenements?reponse=a-repondre`. Compteur et filtre ne s'affichent, quel que
+soit le rôle, que si la période chargée contient une réponse attendue ou donnée
+(`canAnswer` ou `status` posé ; voir [`evenements.md`](evenements.md)).
 
 ## Périmètre & limites connues
 - **Hors périmètre** : motif d'absence, « peut-être » / « en retard », invité
@@ -429,4 +432,4 @@ manque : les deux comptent) et le lien profond `/evenements?reponse=a-repondre`.
   [`profil.md`](profil.md), [`notifications-push.md`](notifications-push.md).
 
 ## Dernière mise à jour
-2026-12-27
+2026-12-28

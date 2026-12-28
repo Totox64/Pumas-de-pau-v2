@@ -354,7 +354,8 @@ Composants partagés (`apps/club/src/app/shared/officials/`) :
 - `officials-display.ts`, sans dépendance Angular, testable isolément :
   libellés de poste/diplôme, résumé de besoin (`requirementSummary`), statut
   personnel (`myStatus` : `to-answer`/`present`/`absent`/`retained`/
-  `not-retained`) et son libellé complet (`myStatusLabel(s, qualifier)`, poste
+  `not-retained` ; `to-answer` seulement tant que la réponse est possible,
+  `canRespond`, donc plus après le verrouillage ni le début du match) et son libellé complet (`myStatusLabel(s, qualifier)`, poste
   précisé une fois présent, ex. « Présent · Arbitre »), son libellé court
   (`myStatusShortLabel(s, qualifier)` : le poste une fois présent ou retenu,
   sinon le qualificatif), filtres statut/effectif, ligne
@@ -389,12 +390,13 @@ Composants partagés (`apps/club/src/app/shared/officials/`) :
   (besoin par poste, `ControlValueAccessor`), utilisé par le dialogue
   d'événement (besoin du match) et l'écran Équipes (défaut d'équipe).
 
-Page Évènements (`events.ts`) : filtres **Statut** (à un `officiel`, sur
-son propre statut) et **Effectif** (à l'`officiel-admin`, sur
+Page Évènements (`events.ts`) : filtres **Statut** (sur son propre statut,
+avec « Retenu » et « Non retenu » pour un `officiel`) et **Effectif** (à l'`officiel-admin`, sur
 `a-valider`/`insufficient`/`complete`/`locked`/`unlocked`) sont portés par le
 dialogue de filtres derrière le bouton ⋮, desktop comme mobile (équipe et
 type restent en chips inline sur desktop) ; un compteur « À répondre · n »
-accompagne le ⋮ pour un `officiel`, et « À valider · n » pour un
+accompagne le ⋮ quand la période chargée attend ou a reçu une réponse du compte
+(règle dans [`evenements.md`](evenements.md)), et « À valider · n » pour un
 `officiel-admin` (desktop : dans la barre ; compact : sur une ligne sous la
 bascule Mois/Liste) ; le lien de la notification « Officiels
 à valider » (`/evenements?effectif=a-valider`) ouvre la liste « À venir »
@@ -629,4 +631,4 @@ visible au seul `officiel-admin`, entrée de menu « Comptes » visible du seul
   (rôles indépendants, `requireAnyRole`/`roleGuard` en liste).
 
 ## Dernière mise à jour
-2026-12-16
+2026-12-28
