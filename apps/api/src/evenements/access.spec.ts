@@ -5,11 +5,13 @@ import {
   buildSummary,
   canSee,
   countsFor,
+  eventForReader,
   indexOfficials,
   isEditable,
   isEligiblePresent,
   seesOfficials,
 } from './access';
+import type { StoredMatch } from './events';
 import type { OfficialResponseRow } from './official-responses';
 import type { CallerAccess } from './scope';
 
@@ -17,7 +19,7 @@ const REQ = {
   arbitre: { count: 2, minLevel: 1 },
   scoreur: { count: 1, minLevel: 2 },
 };
-const MATCH: MatchEventDto = {
+const MATCH: StoredMatch = {
   id: 'e1',
   teamId: 't1',
   type: 'match',
@@ -316,7 +318,7 @@ describe('buildDetail', () => {
   });
 });
 
-const PENDING: MatchEventDto = { ...MATCH, officialsValidatedAt: null };
+const PENDING: StoredMatch = { ...MATCH, officialsValidatedAt: null };
 
 describe('canSee — volet officiels à valider', () => {
   const official: CallerAccess = {
@@ -426,7 +428,7 @@ describe('joueurs et parents : lecture seule', () => {
 });
 
 describe('volet validé, pas encore ouvert', () => {
-  const notOpen: MatchEventDto = {
+  const notOpen: StoredMatch = {
     ...MATCH,
     officialsOpening: {
       leadDays: 2,
@@ -471,5 +473,18 @@ describe('volet validé, pas encore ouvert', () => {
     expect(
       canSee(eligible, { ...notOpen, officialsValidatedAt: null }, undefined),
     ).toBe(false);
+  });
+});
+
+describe('eventForReader', () => {
+  it('un match servi au lecteur ne repasse pas par les règles (contrôle de typage)', () => {
+    const coach = access({ userId: 'coach', teamScope: new Set(['t1']) });
+    const served = eventForReader(coach, MATCH) as MatchEventDto;
+    // Never called: only `typecheck:specs` reads it.
+    const readAgain = () =>
+      // @ts-expect-error the served opening is nullable, the rules need the stored one
+      buildSummary(coach, served, [], officials, NOW);
+    expect(readAgain).toBeTypeOf('function');
+    expect(served.officialsOpening).toBeNull();
   });
 });

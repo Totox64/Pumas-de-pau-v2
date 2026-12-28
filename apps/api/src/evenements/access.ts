@@ -19,6 +19,7 @@ import type {
   OfficialsCounts,
   OtherEventDto,
 } from '@pumas/shared-contracts';
+import type { StoredEvent, StoredMatch } from './events';
 import type { OfficialResponseRow } from './official-responses';
 import {
   holdsRole,
@@ -203,7 +204,7 @@ function isRetained(
 
 export function buildMine(
   access: CallerAccess,
-  event: MatchEventDto,
+  event: StoredMatch,
   myResponse: OfficialResponseRow | undefined,
   nowLocal: string,
 ): MyOfficialStatusDto | null {
@@ -216,7 +217,7 @@ export function buildMine(
     canRespond:
       posts.length > 0 &&
       event.officialsValidatedAt !== null &&
-      !!event.officialsOpening?.openedAt &&
+      !!event.officialsOpening.openedAt &&
       !event.locked &&
       event.startsAt > nowLocal,
   };
@@ -224,7 +225,7 @@ export function buildMine(
 
 export function buildSummary(
   access: CallerAccess,
-  event: MatchEventDto,
+  event: StoredMatch,
   responses: readonly OfficialResponseRow[],
   officials: OfficialsIndex,
   nowLocal: string,
@@ -233,7 +234,7 @@ export function buildSummary(
   const counts = countsFor(event, responses, officials);
   return {
     validated: event.officialsValidatedAt !== null,
-    opened: !!event.officialsOpening?.openedAt,
+    opened: !!event.officialsOpening.openedAt,
     opening: access.officialsAdmin ? event.officialsOpening : null,
     requirement: event.officials,
     locked: event.locked,
@@ -251,7 +252,7 @@ export function buildSummary(
  */
 export function eventForReader(
   access: CallerAccess,
-  event: EventDto,
+  event: StoredEvent,
 ): EventDto {
   return event.type === 'match' && !access.officialsAdmin
     ? { ...event, officialsOpening: null }
@@ -269,7 +270,7 @@ const byName = (a: OfficialRecord, b: OfficialRecord): number =>
 /** Named retained officials only once locked; candidates for the officials admin only. */
 export function buildDetail(
   access: CallerAccess,
-  event: MatchEventDto,
+  event: StoredMatch,
   responses: readonly OfficialResponseRow[],
   officials: OfficialsIndex,
   nowLocal: string,

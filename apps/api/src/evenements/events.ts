@@ -170,6 +170,17 @@ const INSERT_PLAYER_INVITEES =
 
 const byTeamName = new Intl.Collator('fr', { numeric: true });
 
+/**
+ * A match as read from the database, its opening settings included. The served
+ * `MatchEventDto` may hide them (`eventForReader`): the rules that read them
+ * take this type, so a served event cannot come back to them.
+ */
+export type StoredMatch = MatchEventDto & {
+  readonly officialsOpening: OfficialsOpeningDto;
+};
+
+export type StoredEvent = StoredMatch | TrainingEventDto | OtherEventDto;
+
 /** The opening date is computed from the start, never stored (DT-042). */
 function toOfficialsOpening(
   startsAt: string,
@@ -191,7 +202,7 @@ export function toEventDto(
   row: EventRow,
   officials: MatchOfficialsRow | null,
   links: OtherEventLinks = NO_LINKS,
-): EventDto {
+): StoredEvent {
   // An « Autre » event carries a mode per team: `selection` as soon as one is.
   const selection =
     row.type === 'autre'
@@ -232,7 +243,7 @@ export function toEventDto(
   // The schema gives every match and training a team.
   const team = { teamId: row.team_id as string, title: row.title };
   if (row.type === 'match') {
-    const match: MatchEventDto = {
+    const match: StoredMatch = {
       ...base,
       ...team,
       type: 'match',
@@ -429,7 +440,7 @@ export class EventRepository {
     input: EventInput,
     seed: MatchOfficialsSeed | null,
     invitation: InvitationSeed,
-  ): Promise<EventDto> {
+  ): Promise<StoredEvent> {
     if (input.type === 'match' && !seed)
       throw new Error('A match needs an officials seed');
     const id = crypto.randomUUID();
@@ -721,7 +732,7 @@ export class EventRepository {
     );
   }
 
-  async findById(id: string): Promise<EventDto | null> {
+  async findById(id: string): Promise<StoredEvent | null> {
     const row = await this.db
       .prepare('SELECT * FROM events WHERE id = ?')
       .bind(id)
@@ -738,7 +749,7 @@ export class EventRepository {
   }
 
   /** Window `[from 00:00, to 23:59]`, then team / type filters. The scope is applied by the caller (`access.ts`). */
-  async list(query: EventsQuery): Promise<EventDto[]> {
+  async list(query: EventsQuery): Promise<StoredEvent[]> {
     const [{ results }, { results: officialsRows }] = await Promise.all([
       this.db
         .prepare(
@@ -783,7 +794,7 @@ export class EventRepository {
     input: EventInput,
     proposal: OfficialsRequirement | null,
     attendance: AttendanceUpdate,
-  ): Promise<EventDto | null> {
+  ): Promise<StoredEvent | null> {
     const existing = await this.findById(id);
     if (!existing) return null;
     // Starting or ending as « Autre »: teams and roles are handled one by one,
