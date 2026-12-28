@@ -7,6 +7,12 @@
 --
 -- Matches validated before this migration have been open to the officials
 -- since their validation: they are marked so, and nothing is notified again.
+--
+-- Accepted risk: the deployment runs this before shipping the Worker. A need
+-- validated by the previous code in between stays unopened: its answers are
+-- refused until it opens, and the officials are then notified a second time.
+-- Should the Worker deployment fail and last, set `opened_at = validated_at`
+-- by hand on the matches validated since this migration.
 
 ALTER TABLE match_officials ADD COLUMN open_lead_days INTEGER NOT NULL DEFAULT 15 CHECK (open_lead_days BETWEEN 0 AND 365);
 ALTER TABLE match_officials ADD COLUMN opened_at TEXT NULL;
