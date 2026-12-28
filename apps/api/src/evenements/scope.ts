@@ -11,6 +11,7 @@ import type {
 } from '@pumas/shared-contracts';
 import type { SessionData } from '../auth/session';
 import { UserRepository } from '../auth/users';
+import { EFFECTIVE_CHILD_SQL } from '../family/family-rules';
 import type { EffectiveDiplomasLoader } from '../officials/effective-diplomas';
 import type { TeamScope } from './events';
 
@@ -135,7 +136,7 @@ export async function loadPlayerChildren(
        JOIN users c ON c.id = p.user_id
        JOIN user_roles r ON r.user_id = c.id AND r.role = 'joueur'
        LEFT JOIN user_played_teams t ON t.user_id = c.id
-       WHERE p.parent_id = ? AND (c.birth_date > ? OR c.email IS NULL)
+       WHERE p.parent_id = ? AND ${EFFECTIVE_CHILD_SQL}
        ORDER BY p.created_at, p.rowid`,
     )
     .bind(parentId, adultBirthDateCutoff(now))
