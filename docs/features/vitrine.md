@@ -164,13 +164,26 @@ partenaires : DF-019.
     date du jour : un onglet resté ouvert après le changement de mois ne demande
     jamais le mois écoulé.
   - **Grille** (`CalendarGrid`) : lundi → dimanche, un événement reste sur son
-    jour de début. Les jours passés du mois courant sont atténués. En format
-    étendu, chaque cellule liste ses événements (horaire, titre, type, équipe
-    si absente du titre) ; au-delà de 3, deux événements puis « +N », qui
+    jour de début. En format étendu, chaque événement est un bloc : horaire de
+    début, nom de l'équipe (toujours écrit, sur 4 lignes au plus), puis titre
+    (une ligne pour un entraînement, deux sinon) ; le titre automatique
+    « <type> <équipe> » est réduit au type. Sans équipe, le titre prend la place
+    de l'équipe. La forme du bloc dit le type : fond gris et barre noire à
+    gauche pour un entraînement, bloc plein doré pour un match, contour noir sur
+    fond blanc pour « Autre ». Au-delà de 3 événements, deux puis « +N », qui
     sélectionne le jour. Un clic sur un événement ouvre le détail **et**
-    sélectionne son jour. En format compact, la cellule ne montre qu'un
-    point par événement, coloré selon son type (jusqu'à 3, sinon 2 puis « +N ») ; toucher un jour le
-    sélectionne. Pendant le chargement, des squelettes occupent la grille en largeur étendue.
+    sélectionne son jour. Pendant le chargement, des squelettes occupent la
+    grille en format étendu.
+  - **Grille compacte** : la cellule ne montre qu'un point par événement, doré
+    pour un match, noir pour un entraînement, en anneau pour « Autre » (jusqu'à
+    3, sinon 2 puis « +N ») ; toucher un jour le sélectionne.
+  - **États des jours** : en format étendu, aujourd'hui porte un bandeau noir et
+    un numéro doré en tête de case ; en compact, sa case est noire. Le jour
+    sélectionné a un fond or pâle et un filet doré en bas, et ses blocs
+    d'entraînement passent sur fond blanc. Les jours passés du mois courant ont
+    des teintes atténuées (numéro, blocs, points), sans transparence ; sur le
+    jour sélectionné, le bloc d'un match passé garde sa forme par un contour
+    doré.
   - **Comportement clavier des cases** : fourni par la directive `MonthDayCell`
     de `libs/event-calendar` (voir « Calendrier partagé » plus bas) : rôle
     `gridcell`, sélection au clic, à Entrée et à Espace, flèches dans le mois,
