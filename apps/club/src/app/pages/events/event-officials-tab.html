@@ -91,6 +91,7 @@
         selection()[p].length > 1 ? 's' : '' }}</span
       >
     </div>
+    @if (candidatesOf(p).length) {
     <ul class="cons__candidates">
       @for (c of candidatesOf(p); track c.userId) {
       <li
@@ -118,6 +119,9 @@
       </li>
       }
     </ul>
+    } @else {
+    <p class="cons__muted" data-testid="no-candidate">Aucun candidat</p>
+    }
   </div>
   } }
 </section>

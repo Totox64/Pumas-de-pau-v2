@@ -327,6 +327,78 @@ describe('EventOfficialsTab — admin officiels', () => {
     );
     http.expectOne('/api/events/e1/officiels').flush({ officials: ADMIN });
   });
+
+  const postBlocks = (el: HTMLElement) =>
+    Array.from(el.querySelectorAll('[data-testid="admin"] .cons__post'));
+  const textOf = (node: Element | null) =>
+    node?.textContent?.replace(/\s+/g, ' ').trim();
+  const rowsOf = (block: Element) =>
+    block.querySelectorAll('[data-testid="candidate"]');
+  const noCandidateOf = (block: Element) =>
+    block.querySelector('[data-testid="no-candidate"]');
+
+  it('un poste sans candidat : « Aucun candidat » à la place de la liste, l’autre poste garde la sienne', () => {
+    const { el, c } = setup({
+      ...DETAIL,
+      admin: {
+        candidates: CANDIDATES.filter((x) =>
+          x.eligiblePosts.includes('arbitre'),
+        ),
+      },
+    });
+    const [referees, scorers] = postBlocks(el);
+    expect(textOf(noCandidateOf(scorers))).toBe('Aucun candidat');
+    expect(scorers.querySelector('.cons__candidates')).toBeNull();
+    expect(textOf(scorers)).toContain('Scoreurs — besoin 1 × SF1');
+    expect(textOf(scorers)).toContain('0 présent · 0 retenu');
+    expect(referees.querySelector('.cons__candidates')).not.toBeNull();
+    expect(rowsOf(referees)).toHaveLength(2);
+    expect(noCandidateOf(referees)).toBeNull();
+    expect(c.primaryAction()?.testId).toBe('lock');
+    expect(c.primaryAction()?.label).toBe('Verrouiller la liste');
+    expect(c.primaryAction()?.disabled).toBeFalsy();
+  });
+
+  it('deux postes sans candidat : la mention sous chacun', () => {
+    const { el } = setup({ ...DETAIL, admin: { candidates: [] } });
+    const blocks = postBlocks(el);
+    expect(blocks).toHaveLength(2);
+    for (const block of blocks) {
+      expect(textOf(noCandidateOf(block))).toBe('Aucun candidat');
+      expect(block.querySelector('.cons__candidates')).toBeNull();
+    }
+  });
+
+  it('candidats tous absents ou sans réponse : ils restent listés, sans mention', () => {
+    const { el } = setup({
+      ...DETAIL,
+      admin: {
+        candidates: CANDIDATES.filter((x) => x.userId !== 'helene'),
+      },
+    });
+    const blocks = postBlocks(el);
+    expect(blocks).toHaveLength(2);
+    for (const block of blocks) {
+      expect(rowsOf(block)).toHaveLength(1);
+      expect(noCandidateOf(block)).toBeNull();
+    }
+  });
+
+  it('poste non demandé : ni titre ni mention dans « Affectation »', () => {
+    const { el } = setup({
+      ...DETAIL,
+      requirement: { ...REQ, scoreur: EMPTY_REQUIREMENT.scoreur },
+      admin: {
+        candidates: CANDIDATES.filter((x) =>
+          x.eligiblePosts.includes('arbitre'),
+        ),
+      },
+    });
+    const admin = el.querySelector('[data-testid="admin"]')!;
+    expect(postBlocks(el)).toHaveLength(1);
+    expect(textOf(admin)).not.toContain('Scoreurs');
+    expect(textOf(admin)).not.toContain('Aucun candidat');
+  });
 });
 
 const PENDING_EVENT: MatchEventDto = { ...EVENT, officialsValidatedAt: null };
