@@ -157,7 +157,7 @@ describe('CalendarGrid', () => {
     expect(cell('2026-11-05').textContent).not.toContain('+');
   });
 
-  it('étendu : un événement montre son heure, son point de type et son titre', () => {
+  it('étendu : un événement montre son heure, son équipe puis son titre, et porte son type', () => {
     const byDate = new Map([
       [
         '2026-11-05',
@@ -175,9 +175,13 @@ describe('CalendarGrid', () => {
     expect(button?.querySelector('.cell-event-time')?.textContent).toContain(
       '14:00',
     );
-    expect(button?.querySelector('.dot')?.getAttribute('data-type')).toBe(
-      'match',
-    );
+    expect(button?.getAttribute('data-type')).toBe('match');
+    expect(button?.querySelector('.dot')).toBeNull();
+    expect(Array.from(button?.children ?? [], (c) => c.className)).toEqual([
+      'cell-event-time',
+      'cell-event-team',
+      'cell-event-title',
+    ]);
     expect(button?.querySelector('.cell-event-title')?.textContent).toBe(
       'Pumas – Anglet',
     );
@@ -189,7 +193,7 @@ describe('CalendarGrid', () => {
     );
   });
 
-  it('étendu : l’équipe déjà dans le titre n’est pas répétée', () => {
+  it('étendu : l’équipe a sa ligne même quand le titre la contient', () => {
     const byDate = new Map([
       [
         '2026-11-05',
@@ -197,12 +201,59 @@ describe('CalendarGrid', () => {
       ],
     ]);
     const { cell } = setup({ byDate });
-    expect(cell('2026-11-05').querySelector('.cell-event-team')).toBeNull();
+    const button = cell('2026-11-05').querySelector('.cell-event');
+    expect(button?.querySelector('.cell-event-team')?.textContent).toBe('12U');
+    expect(button?.querySelector('.cell-event-title')?.textContent).toBe(
+      'Entraînement',
+    );
+    expect(button?.getAttribute('aria-label')).toBe(
+      '18:00, Entraînement 12U, Entraînement',
+    );
+  });
+
+  it('étendu : sans équipe, le titre prend la place de l’équipe', () => {
+    const byDate = new Map([
+      [
+        '2026-11-05',
+        [
+          event('a', '2026-11-05T18:00', {
+            type: 'autre',
+            title: 'Assemblée générale',
+            teamName: '',
+          }),
+        ],
+      ],
+    ]);
+    const { cell } = setup({ byDate });
+    const button = cell('2026-11-05').querySelector('.cell-event');
     expect(
-      cell('2026-11-05')
-        .querySelector('.cell-event')
-        ?.getAttribute('aria-label'),
-    ).toBe('18:00, Entraînement 12U, Entraînement');
+      button?.querySelector('.cell-event-title.is-main')?.textContent,
+    ).toBe('Assemblée générale');
+    expect(button?.querySelector('.cell-event-team')).toBeNull();
+  });
+
+  it('étendu : deux équipes le même jour, chacune avec son horaire', () => {
+    const byDate = new Map([
+      [
+        '2026-11-07',
+        [
+          event('a', '2026-11-07T10:00', { teamName: '12U' }),
+          event('b', '2026-11-07T14:00', { teamName: '15U' }),
+        ],
+      ],
+    ]);
+    const { cell } = setup({ byDate });
+    const lines = Array.from(
+      cell('2026-11-07').querySelectorAll('.cell-event'),
+      (button) => [
+        button.querySelector('.cell-event-time')?.textContent?.trim(),
+        button.querySelector('.cell-event-team')?.textContent,
+      ],
+    );
+    expect(lines).toEqual([
+      ['10:00', '12U'],
+      ['14:00', '15U'],
+    ]);
   });
 
   it('étendu : 4 événements donnent 2 événements et « +2 », la case sélectionne le jour', () => {

@@ -7,7 +7,7 @@ import {
   typeLabel,
   type PublicEventDto,
 } from '@pumas/shared-contracts';
-import { showTeam } from '../../shared/event-format';
+import { showTeam, titleBesideTeam } from '../../shared/event-format';
 
 const NO_EVENTS: readonly PublicEventDto[] = [];
 
@@ -36,7 +36,7 @@ export class CalendarGrid {
     })),
   );
   protected readonly timeOf = timeOf;
-  protected readonly showTeam = showTeam;
+  protected readonly titleBesideTeam = titleBesideTeam;
 
   protected readonly weeks = computed(() =>
     monthWeeks(this.month(), this.today(), this.selectedDay()).map((week) =>
