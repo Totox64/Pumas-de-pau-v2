@@ -167,30 +167,15 @@ export class Profile {
    * so an identity edit in progress is not reset.
    */
   protected upsertChild(child: ChildDto): void {
-    const known = this.profile()?.children.some((c) => c.id === child.id);
     this.profile.update((current) => {
       if (!current) return current;
+      const known = current.children.some((c) => c.id === child.id);
       return {
         ...current,
         children: known
           ? current.children.map((c) => (c.id === child.id ? child : c))
           : [child, ...current.children],
       };
-    });
-    if (!known) this.showParentRole();
-  }
-
-  /**
-   * A new child gives the account the role « Parent »: refreshes the session
-   * (menu, navigation) and reports its roles, the profile form left alone. A
-   * failed refresh replays the previous user, without the role: nothing moves.
-   */
-  private showParentRole(): void {
-    this.auth.refresh().subscribe((user) => {
-      if (!user?.roles.includes('parent')) return;
-      this.profile.update((current) =>
-        current ? { ...current, roles: user.roles } : current,
-      );
     });
   }
 

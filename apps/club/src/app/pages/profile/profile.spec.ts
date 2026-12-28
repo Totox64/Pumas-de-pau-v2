@@ -69,9 +69,7 @@ function setup(profile: ProfileDto = ADULT) {
     update: vi.fn().mockReturnValue(of(profile)),
   };
   const auth = {
-    refresh: vi
-      .fn()
-      .mockReturnValue(of({ id: profile.id, roles: profile.roles })),
+    refresh: vi.fn().mockReturnValue(of({ id: profile.id })),
     clearLocalSession: vi.fn(),
   };
   const snack = { show: vi.fn(() => EMPTY) };
@@ -543,48 +541,8 @@ describe('Profile (page /profil)', () => {
       expect(saveStatus(compiled)).not.toBe('Aucune modification');
     });
 
-    const clubRoles = (compiled: HTMLElement) =>
-      compiled.querySelector('app-profile-club-info')?.textContent;
-
-    function addChild(ctx: ReturnType<typeof setup>): void {
-      ctx.dialog.open.mockReturnValue({ afterClosed: () => of(CHILD) });
-      setInput(ctx.compiled, '[formControlName="firstName"]', 'Jules');
-      ctx.fixture.detectChanges();
-      (byTestId(ctx.compiled, 'add-child') as HTMLButtonElement).click();
-      ctx.fixture.detectChanges();
-    }
-
-    it('après une création, le rôle « Parent » s’affiche sans toucher à la saisie', () => {
-      const ctx = setup();
-      ctx.auth.refresh.mockReturnValue(
-        of({ id: ADULT.id, roles: [...ADULT.roles, 'parent'] }),
-      );
-      expect(clubRoles(ctx.compiled)).not.toContain('Parent');
-
-      addChild(ctx);
-
-      expect(ctx.auth.refresh).toHaveBeenCalledTimes(1);
-      expect(ctx.profileService.get).toHaveBeenCalledTimes(1);
-      expect(clubRoles(ctx.compiled)).toContain('Parent');
-      expect(firstNameValue(ctx.compiled)).toBe('Jules');
-      expect(saveStatus(ctx.compiled)).toBe('Modifications non enregistrées');
-    });
-
-    it('un rafraîchissement de session en échec laisse la page intacte', () => {
-      const ctx = setup();
-      // `refresh` never throws: it replays the previous user.
-      ctx.auth.refresh.mockReturnValue(of({ id: ADULT.id, roles: [] }));
-      const before = clubRoles(ctx.compiled);
-
-      addChild(ctx);
-
-      expect(clubRoles(ctx.compiled)).toBe(before);
-      expect(childNames(ctx.compiled)).toEqual(['Hugo Aguirre']);
-      expect(firstNameValue(ctx.compiled)).toBe('Jules');
-    });
-
     it('un enfant enregistré remplace sa ligne sans rechargement', () => {
-      const { fixture, compiled, profileService, dialog, auth } = setup({
+      const { fixture, compiled, profileService, dialog } = setup({
         ...ADULT,
         children: [CHILD, OLDER],
       });
@@ -598,7 +556,6 @@ describe('Profile (page /profil)', () => {
 
       expect(profileService.get).toHaveBeenCalledTimes(1);
       expect(childNames(compiled)).toEqual(['Hugues Aguirre', 'Léa Aguirre']);
-      expect(auth.refresh).not.toHaveBeenCalled();
     });
 
     it('un autre changement recharge la liste sans toucher au formulaire en cours', () => {

@@ -8,7 +8,6 @@ import {
 } from '@pumas/shared-contracts';
 import { Subject, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
-import { AuthService } from '../../core/auth/auth.service';
 import { ChildrenService } from '../../core/profile/children.service';
 import { ChildAddDialog } from './child-add-dialog';
 
@@ -39,20 +38,18 @@ function httpError(code: string, status = 400): unknown {
 function setup() {
   const close = vi.fn();
   const children = { create: vi.fn().mockReturnValue(of(CHILD)) };
-  const auth = { sessionRenewed: vi.fn() };
   TestBed.configureTestingModule({
     imports: [ChildAddDialog],
     providers: [
       provideNoopAnimations(),
       { provide: ChildrenService, useValue: children },
-      { provide: AuthService, useValue: auth },
       { provide: MatDialogRef, useValue: { close, disableClose: false } },
     ],
   });
   const fixture = TestBed.createComponent(ChildAddDialog);
   fixture.detectChanges();
   const el = fixture.nativeElement as HTMLElement;
-  return { fixture, el, close, children, auth };
+  return { fixture, el, close, children };
 }
 
 function setInput(el: HTMLElement, name: string, value: string): void {
@@ -161,23 +158,5 @@ describe('ChildAddDialog', () => {
       birthDate: MINOR_DATE,
     });
     expect(close).toHaveBeenCalledWith(CHILD);
-  });
-
-  // The first child rotates the session server side (role « Parent »).
-  it('le marqueur de session change avant l’envoi puis au succès', () => {
-    const { fixture, el, children, auth } = setup();
-    const pending = new Subject<ChildDto>();
-    children.create.mockReturnValue(pending);
-    fill(el);
-    fixture.detectChanges();
-    create(fixture, el);
-
-    expect(auth.sessionRenewed).toHaveBeenCalledTimes(1);
-    expect(auth.sessionRenewed.mock.invocationCallOrder[0]).toBeLessThan(
-      children.create.mock.invocationCallOrder[0],
-    );
-
-    pending.next(CHILD);
-    expect(auth.sessionRenewed).toHaveBeenCalledTimes(2);
   });
 });

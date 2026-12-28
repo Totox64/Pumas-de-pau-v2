@@ -19,7 +19,6 @@ import {
   type ChildDto,
 } from '@pumas/shared-contracts';
 import { map, type Observable } from 'rxjs';
-import { AuthService } from '../../core/auth/auth.service';
 import { apiErrorCode, isUnauthorized } from '../../core/http/api-error';
 import { ChildrenService } from '../../core/profile/children.service';
 import type {
@@ -137,7 +136,6 @@ export class ChildAddDialog {
   private readonly ref =
     inject<MatDialogRef<ChildAddDialog, ChildDto>>(MatDialogRef);
   private readonly children = inject(ChildrenService);
-  private readonly auth = inject(AuthService);
   private readonly fb = inject(NonNullableFormBuilder);
 
   protected readonly saving = signal(false);
@@ -185,10 +183,6 @@ export class ChildAddDialog {
     const raw = this.form.getRawValue();
     this.setSaving(true);
     this.error.set(null);
-    // A first child rotates the session (role « Parent »): a 401 of a request
-    // sent with the old cookie must be ignored, before and after the answer
-    // (DT-048, same as the password change).
-    this.auth.sessionRenewed();
     this.children
       .create({
         firstName: raw.firstName.trim(),
@@ -197,7 +191,6 @@ export class ChildAddDialog {
       })
       .subscribe({
         next: (child) => {
-          this.auth.sessionRenewed();
           this.setSaving(false);
           this.ref.close(child);
         },
