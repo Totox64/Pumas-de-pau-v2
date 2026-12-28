@@ -40,6 +40,11 @@ const EVENT: MatchEventDto = {
   locked: false,
   lockedAt: null,
   officialsValidatedAt: '2026-09-01T10:00:00.000Z',
+  officialsOpening: {
+    leadDays: 0,
+    openAt: null,
+    openedAt: '2026-09-01T10:00:00.000Z',
+  },
   createdAt: '',
   updatedAt: '',
 };
@@ -48,6 +53,8 @@ const SUMMARY: MatchOfficialsSummaryDto = {
   locked: false,
   lockedAt: null,
   validated: true,
+  opened: true,
+  opening: null,
   staffing: 'insufficient',
   counts: {
     arbitre: { present: 1, retained: 0 },
@@ -333,10 +340,14 @@ const PENDING_EVENT: MatchEventDto = { ...EVENT, officialsValidatedAt: null };
 const PENDING_SUMMARY: MatchOfficialsSummaryDto = {
   ...SUMMARY,
   validated: false,
+  opened: false,
+  opening: null,
 };
 const PENDING_DETAIL: MatchOfficialsDetailDto = {
   ...DETAIL,
   validated: false,
+  opened: false,
+  opening: null,
   admin: { candidates: [] },
 };
 const VALIDATED_ADMIN_DETAIL: MatchOfficialsDetailDto = {
@@ -507,6 +518,8 @@ describe('volet officiels à valider (DF-010)', () => {
 const EMPTY_ADMIN_DETAIL: MatchOfficialsDetailDto = {
   ...DETAIL,
   validated: true,
+  opened: true,
+  opening: null,
   requirement: EMPTY_REQUIREMENT,
   staffing: 'none',
   locked: false,

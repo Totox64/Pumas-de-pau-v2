@@ -158,6 +158,8 @@ const SUMMARY = {
   locked: false,
   lockedAt: null,
   validated: true,
+  opened: true,
+  opening: null,
   staffing: 'insufficient' as const,
   counts: {
     arbitre: { present: 1, retained: 0 },
@@ -183,6 +185,8 @@ describe('EventsList — officiels', () => {
             locked: true,
             lockedAt: 'x',
             validated: true,
+            opened: true,
+            opening: null,
             staffing: 'complete',
             counts: {
               arbitre: { present: 2, retained: 2 },
@@ -247,6 +251,7 @@ describe('EventsList — à valider', () => {
           id: 'g',
           type: 'match',
           officialsValidatedAt: null,
+          officialsOpening: { leadDays: 0, openAt: null, openedAt: null },
         } as Partial<EventDto>,
         { officials: { ...SUMMARY, validated: true, locked: true } },
       ),

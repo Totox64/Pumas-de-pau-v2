@@ -160,6 +160,8 @@ export interface MatchOfficialsRow {
   locked_at: string | null;
   validated_at: string | null;
   validated_by: string | null;
+  open_lead_days: number;
+  opened_at: string | null;
 }
 export interface OfficialResponseRow {
   event_id: string;
@@ -2065,6 +2067,8 @@ export class FakeStatement {
         locked_at: null,
         validated_at: ts,
         validated_by: validatedBy,
+        open_lead_days: 15,
+        opened_at: null,
       });
       return { success: true };
     }
@@ -2095,6 +2099,8 @@ export class FakeStatement {
           locked_at: null,
           validated_at: null,
           validated_by: null,
+          open_lead_days: 15,
+          opened_at: null,
         });
       return { success: true };
     }

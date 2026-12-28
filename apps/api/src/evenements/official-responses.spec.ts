@@ -27,6 +27,8 @@ function make() {
     locked_at: null,
     validated_at: '2026-09-01T10:00:00.000Z',
     validated_by: null,
+    open_lead_days: 15,
+    opened_at: '2026-09-01T10:00:00.000Z',
   });
   return {
     db,

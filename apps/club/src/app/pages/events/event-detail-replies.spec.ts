@@ -40,6 +40,7 @@ const EVENT: EventDto = {
   locked: false,
   lockedAt: null,
   officialsValidatedAt: null,
+  officialsOpening: { leadDays: 0, openAt: null, openedAt: null },
 };
 
 const ATTENDANCE: EventAttendanceSummaryDto = {
@@ -56,6 +57,8 @@ const OFFICIALS = {
   locked: false,
   lockedAt: null,
   validated: true,
+  opened: true,
+  opening: null,
   staffing: 'insufficient',
   counts: {
     arbitre: { present: 0, retained: 0 },

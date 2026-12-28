@@ -92,6 +92,8 @@ const SUMMARY = {
   locked: false,
   lockedAt: null,
   validated: true,
+  opened: true,
+  opening: null,
   staffing: 'insufficient' as const,
   counts: {
     arbitre: { present: 1, retained: 0 },
@@ -1427,6 +1429,7 @@ describe('officiel-admin — « À valider »', () => {
       startsAt: '2026-09-27T13:00',
       endsAt: '2026-09-27T15:00',
       officialsValidatedAt: null,
+      officialsOpening: { leadDays: 0, openAt: null, openedAt: null },
     } as Partial<EventDto>,
     { editable: false, officials: { ...SUMMARY, validated: false } },
   );
@@ -1472,6 +1475,11 @@ describe('officiel-admin — « À valider »', () => {
         startsAt: '2026-09-29T13:00',
         endsAt: '2026-09-29T15:00',
         officialsValidatedAt: '2026-09-01T10:00:00.000Z',
+        officialsOpening: {
+          leadDays: 0,
+          openAt: null,
+          openedAt: '2026-09-01T10:00:00.000Z',
+        },
       } as Partial<EventDto>,
       { editable: false, officials: { ...SUMMARY, validated: false } },
     );
@@ -1951,6 +1959,7 @@ describe('Events — présences', () => {
             startsAt: '2026-09-26T13:00',
             endsAt: '2026-09-26T15:00',
             officialsValidatedAt: null,
+            officialsOpening: { leadDays: 0, openAt: null, openedAt: null },
           } as Partial<EventDto>,
           { editable: false },
         ),

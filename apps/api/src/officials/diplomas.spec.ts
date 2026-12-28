@@ -72,6 +72,8 @@ describe('DiplomaRepository — durées de validité', () => {
         locked_at: lockedAt,
         validated_at: null,
         validated_by: null,
+        open_lead_days: 15,
+        opened_at: null,
       });
     const resp = (
       eventId: string,

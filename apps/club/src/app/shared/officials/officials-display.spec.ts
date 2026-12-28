@@ -41,6 +41,8 @@ const sum = (
   locked: false,
   lockedAt: null,
   validated: true,
+  opened: true,
+  opening: null,
   staffing: 'insufficient',
   counts: {
     arbitre: { present: 1, retained: 0 },
@@ -190,6 +192,8 @@ describe('officials-display', () => {
       myStatus(
         sum({
           validated: false,
+          opened: false,
+          opening: null,
           mine: {
             eligiblePosts: ['arbitre'],
             response: null,
@@ -326,6 +330,7 @@ describe('eventStateIcon : statut personnel > état global « à valider » > ve
     locked: false,
     lockedAt: null,
     officialsValidatedAt: validatedAt,
+    officialsOpening: { leadDays: 0, openAt: null, openedAt: validatedAt },
   });
   const row = (
     event: EventListItemDto['event'],

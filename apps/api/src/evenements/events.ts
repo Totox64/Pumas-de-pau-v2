@@ -1,6 +1,7 @@
 import {
   EMPTY_REQUIREMENT,
   INVITABLE_ROLES,
+  OFFICIALS_LEAD_DAYS,
   addDays,
   dayOffset,
   eventLabel,
@@ -18,6 +19,7 @@ import type {
   InvitableRole,
   InviteesMode,
   MatchEventDto,
+  OfficialsOpeningDto,
   OfficialsRequirement,
   OtherEventDto,
   OtherEventTeamDto,
@@ -97,6 +99,8 @@ export interface MatchOfficialsRow extends RequirementColumns {
   locked_at: string | null;
   validated_at: string | null;
   validated_by: string | null;
+  open_lead_days: number;
+  opened_at: string | null;
 }
 
 /**
@@ -160,6 +164,19 @@ const INSERT_PLAYER_INVITEES =
 
 const byTeamName = new Intl.Collator('fr', { numeric: true });
 
+/** The opening date is computed from the start, never stored (DT-042). */
+function toOfficialsOpening(
+  startsAt: string,
+  officials: MatchOfficialsRow | null,
+): OfficialsOpeningDto {
+  const leadDays = officials?.open_lead_days ?? OFFICIALS_LEAD_DAYS.default;
+  return {
+    leadDays,
+    openAt: leadDays === 0 ? null : inviteAt(startsAt, leadDays),
+    openedAt: officials?.opened_at ?? null,
+  };
+}
+
 /**
  * A match without a satellite row reads as 0 x 0, unlocked, pending. `links`
  * only matters to an « Autre » event.
@@ -217,6 +234,7 @@ export function toEventDto(
       locked: officials?.locked_at != null,
       lockedAt: officials?.locked_at ?? null,
       officialsValidatedAt: officials?.validated_at ?? null,
+      officialsOpening: toOfficialsOpening(row.starts_at, officials),
     };
     return match;
   }

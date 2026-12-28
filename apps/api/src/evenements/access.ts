@@ -216,6 +216,7 @@ export function buildMine(
     canRespond:
       posts.length > 0 &&
       event.officialsValidatedAt !== null &&
+      event.officialsOpening.openedAt !== null &&
       !event.locked &&
       event.startsAt > nowLocal,
   };
@@ -232,6 +233,8 @@ export function buildSummary(
   const counts = countsFor(event, responses, officials);
   return {
     validated: event.officialsValidatedAt !== null,
+    opened: event.officialsOpening.openedAt !== null,
+    opening: access.officialsAdmin ? event.officialsOpening : null,
     requirement: event.officials,
     locked: event.locked,
     lockedAt: event.lockedAt,

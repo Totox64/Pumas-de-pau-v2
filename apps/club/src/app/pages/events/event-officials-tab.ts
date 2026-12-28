@@ -45,7 +45,18 @@ import {
 function toSummary(d: MatchOfficialsSummaryDto): MatchOfficialsSummaryDto {
   const { requirement, locked, lockedAt, validated, staffing, counts, mine } =
     d;
-  return { requirement, locked, lockedAt, validated, staffing, counts, mine };
+  const { opened, opening } = d;
+  return {
+    requirement,
+    locked,
+    lockedAt,
+    validated,
+    opened,
+    opening,
+    staffing,
+    counts,
+    mine,
+  };
 }
 
 /**

@@ -69,6 +69,7 @@ const MATCH: EventDto = {
   locked: false,
   lockedAt: null,
   officialsValidatedAt: null,
+  officialsOpening: { leadDays: 0, openAt: null, openedAt: null },
 };
 
 async function setup(

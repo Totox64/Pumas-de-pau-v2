@@ -31,6 +31,11 @@ const EVENT: EventDto = {
   locked: false,
   lockedAt: null,
   officialsValidatedAt: '2026-09-01T10:00:00.000Z',
+  officialsOpening: {
+    leadDays: 0,
+    openAt: null,
+    openedAt: '2026-09-01T10:00:00.000Z',
+  },
 };
 const INPUT: EventInput = {
   teamId: 't1',
@@ -137,6 +142,8 @@ describe('EventsService', () => {
       locked: false,
       lockedAt: null,
       validated: true,
+      opened: true,
+      opening: null,
       staffing: 'none',
       counts: {
         arbitre: { present: 0, retained: 0 },

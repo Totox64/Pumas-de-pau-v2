@@ -338,6 +338,33 @@ export function computeStaffing(
   return covered ? 'complete' : 'insufficient';
 }
 
+// ── Opening to the officials ──
+
+/**
+ * Days before the start a validated match opens to the officials (DF-010):
+ * `min` to `max` when typed, and `0` for « at once ».
+ */
+export const OFFICIALS_LEAD_DAYS = { min: 1, max: 365, default: 15 } as const;
+
+/** An integer from `0` (at once) to `OFFICIALS_LEAD_DAYS.max`; `null` otherwise. */
+export function validOfficialsLeadDays(value: unknown): number | null {
+  return typeof value === 'number' &&
+    Number.isInteger(value) &&
+    value >= 0 &&
+    value <= OFFICIALS_LEAD_DAYS.max
+    ? value
+    : null;
+}
+
+/** Opening state of the officials facet of a match. */
+export interface OfficialsOpeningDto {
+  readonly leadDays: number;
+  /** Club local time, `leadDays` before the start; `null` when « at once ». */
+  readonly openAt: string | null;
+  /** UTC; `null` until the match is open, then never cleared. */
+  readonly openedAt: string | null;
+}
+
 // ── Responses, summary, detail ────────────────────────────────────────────────
 
 /** An official's response: « present » on **one** post, or « absent ». */
@@ -361,7 +388,7 @@ export interface MyOfficialStatusDto {
   readonly eligiblePosts: readonly OfficialPost[];
   readonly response: MyResponseDto | null;
   readonly retained: boolean;
-  /** Eligible for at least one post, match unlocked and not started. */
+  /** Eligible for at least one post, match open, unlocked and not started. */
   readonly canRespond: boolean;
 }
 
@@ -373,6 +400,10 @@ export interface MatchOfficialsSummaryDto {
   readonly lockedAt: string | null;
   /** Officials facet validated by an `officiel-admin` (mirror of `MatchEventDto.officialsValidatedAt !== null`). */
   readonly validated: boolean;
+  /** Whether the officials may answer (the match has been opened to them). */
+  readonly opened: boolean;
+  /** Opening settings, for the `officiel-admin` only. */
+  readonly opening: OfficialsOpeningDto | null;
   readonly staffing: Staffing;
   readonly counts: OfficialsCounts;
   readonly mine: MyOfficialStatusDto | null;

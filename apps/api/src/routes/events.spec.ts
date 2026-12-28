@@ -62,6 +62,12 @@ const validated = (requirement: OfficialsRequirement): MatchOfficialsSeed => ({
   validatedBy: 'seed-admin',
 });
 
+/** Marks a validated match as open to the officials (they may answer). */
+function openToOfficials(h: ReturnType<typeof harness>, eventId: string) {
+  const row = h.db.matchOfficials.find((r) => r.event_id === eventId);
+  if (row) row.opened_at = '2026-09-01T10:00:00.000Z';
+}
+
 export function harness() {
   const app = createApp();
   const db = new FakeD1Database();
@@ -1076,6 +1082,7 @@ describe('GET /events — union des périmètres', () => {
       validated(REQ),
       TEAM_INVITATION,
     );
+    openToOfficials(h, m1.id);
     const m2 = await h.events.create(
       {
         ...INPUT,
