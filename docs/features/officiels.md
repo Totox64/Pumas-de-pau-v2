@@ -222,7 +222,8 @@ l'`officiel-admin`).
 `libs/shared-contracts/src/lib/officials.ts` (diplômes, besoin, effectif,
 DTO réponse/résumé/détail/verrou) et `events.ts` (`MatchEventDto.officials`,
 `EventListItemDto.officials`). Implémenté dans `apps/api/src/routes/events.ts`,
-ouvert à **tout rôle** (`requireAnyRole(...ROLES)`, DF-013) :
+ouvert à **tout compte connecté** (`requireAuth`), le périmètre de chacun étant
+filtré ensuite :
 
 | Endpoint | Effet |
 |----------|-------|

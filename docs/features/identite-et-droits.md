@@ -97,12 +97,14 @@ demande par `DELETE /users/:id/password-reset-request` (`bureau-admin`, voir
 - **L'autorisation côté serveur fait seule autorité** (DT-006) : chaque route
   interne de l'API passe par un middleware d'autorisation (`requireRole(role)`
   pour un rôle précis, `requireAnyRole(...roles)` pour « au moins un des
-  rôles listés » — écran ouvert à plusieurs rôles indépendants, ex. l'écran
-  Évènements ouvert à `coach` **ou** `bureau-admin`, voir
-  [`evenements.md`](evenements.md)) **avant** son handler ; le front ne fait
-  strictement que refléter cet état pour l'UX (affichage conditionnel,
-  redirection). Un contrôle uniquement côté client serait contournable et
-  n'a jamais été considéré comme suffisant.
+  rôles listés » — écran ouvert à plusieurs rôles indépendants, ex. les notes
+  de frais ouvertes à `coach` **ou** `bureau-admin`, voir
+  [`notes-de-frais.md`](notes-de-frais.md)) **avant** son handler. Certaines
+  routes n'exigent qu'une session (`requireAuth`), ex. les évènements, où le
+  périmètre de chaque compte fait foi (voir [`evenements.md`](evenements.md)).
+  Le front ne fait strictement que refléter cet état pour l'UX (affichage
+  conditionnel, redirection). Un contrôle uniquement côté client serait
+  contournable et n'a jamais été considéré comme suffisant.
 - **Sécurité du mot de passe** (DT-012) : hachage **PBKDF2-HMAC-SHA256** via
   WebCrypto (natif au runtime Cloudflare Worker, pas de dépendance), sel
   16 octets par utilisateur, 100 000 itérations stockées par utilisateur
@@ -292,8 +294,9 @@ compte au plus, supprimées avec le compte).
   route paramétrée, **alignée 1:1** sur `requireRole`/`requireAnyRole` côté
   API (même fonction `hasRole` du contrat partagé). Accepte un rôle unique
   ou une **liste** de rôles (`roleGuard(['coach', 'bureau-admin'])`) : avec
-  une liste, un seul des rôles suffit — c'est ainsi que l'écran Évènements
-  s'ouvre à `coach` **ou** `bureau-admin` (voir [`evenements.md`](evenements.md)).
+  une liste, un seul des rôles suffit — c'est ainsi que l'écran Boutique
+  s'ouvre à tout compte portant un rôle (`roleGuard(ROLES)`, voir
+  [`boutique.md`](boutique.md)).
   Hydrate paresseusement la session (couvre un deep-link direct) puis
   redirige :
   - non connecté (`public`) → `/login?retour=<URL demandée>` ;
@@ -532,7 +535,7 @@ compte au plus, supprimées avec le compte).
   `apps/club/src/app/app.ts` / `app.html` (shell de navigation),
   `apps/club/src/app/core/navigation/page-title.strategy.ts`.
 - Voir aussi [`comptes.md`](comptes.md) pour la page d'administration des
-  comptes et rôles, [`evenements.md`](evenements.md) pour un exemple d'écran
+  comptes et rôles, [`boutique.md`](boutique.md) pour un exemple d'écran
   ouvert à plusieurs rôles indépendants (`requireAnyRole`, `roleGuard` en
   liste), [`officiels.md`](officiels.md) pour les rôles
   `officiel`/`officiel-admin`, et [`installation-pwa.md`](installation-pwa.md)
