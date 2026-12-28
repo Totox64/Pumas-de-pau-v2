@@ -26,7 +26,7 @@ while [ $# -gt 0 ]; do
     --base)   base="$2"; shift 2 ;;
     --staged) mode="staged"; shift ;;
     --files)  mode="files"; shift; files=("$@"); break ;;
-    -h|--help) sed -n '2,17p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,/^set -euo/{/^set -euo/!p;}' "$0"; exit 0 ;;
     *) echo "option inconnue : $1" >&2; exit 2 ;;
   esac
 done

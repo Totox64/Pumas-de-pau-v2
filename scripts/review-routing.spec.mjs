@@ -179,6 +179,24 @@ describe('review-routing — base de comparaison par défaut', () => {
       expect(listed(route())).toEqual(['apps/club/src/app/own.ts']);
     });
 
+    it('ne liste que le non commité sans main local ni origin/main', () => {
+      git('checkout', '-q', '-b', 'ticket');
+      git('branch', '-q', '-D', 'main');
+      git('update-ref', '-d', 'refs/remotes/origin/main');
+      commit('apps/club/src/app/committed.ts');
+      write('apps/club/src/app/untracked.ts');
+
+      expect(listed(route())).toEqual(['apps/club/src/app/untracked.ts']);
+    });
+
+    it('part du vrai départ de la branche en HEAD détaché', () => {
+      branchFromOriginWithStaleMain();
+      commit('apps/club/src/app/own.ts');
+      git('checkout', '-q', '--detach');
+
+      expect(listed(route())).toEqual(['apps/club/src/app/own.ts']);
+    });
+
     it('ne liste que le non commité sur la branche main', () => {
       commit('apps/club/src/app/unpushed.ts');
       write('apps/club/src/app/untracked.ts');
@@ -225,6 +243,7 @@ describe('review-routing — base de comparaison par défaut', () => {
 
     expect(output).toContain('origin/main');
     expect(output).toContain('--files');
+    expect(output).toContain('neither of them exists');
     expect(output).not.toContain('set -euo pipefail');
   });
 });
