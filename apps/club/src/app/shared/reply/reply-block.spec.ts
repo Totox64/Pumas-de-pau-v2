@@ -202,13 +202,13 @@ describe('ReplyBlock', () => {
         choices: [
           {
             id: 'present:arbitre',
-            label: 'Présent · Arbitre',
+            label: 'Présent Arbitre',
             tone: 'present',
             on: false,
           },
           {
             id: 'present:scoreur',
-            label: 'Présent · Scoreur',
+            label: 'Présent Scoreur',
             tone: 'present',
             on: true,
           },
@@ -227,7 +227,8 @@ describe('ReplyBlock', () => {
     expect(scss).not.toMatch(/\.reply__choice \{[^}]*\sflex: 1 1 auto;/);
   });
 
-  // Without it, « Présent Scoreur » wraps in the 592 px card of the dialog.
+  // Keeps « Présent Scoreur » on one line in cards narrower than the 592 px of
+  // the dialog, down to about 550 px (scrollbar, viewport near 600 px).
   it('trois choix : marges latérales resserrées, pour des libellés sur une ligne', () => {
     const scss = readFileSync(join(__dirname, 'reply-block.scss'), 'utf-8');
     expect(scss).toMatch(

@@ -167,7 +167,8 @@
     }
   }
 }
-// Three equal widths: tighter sides, so that no label wraps in the dialog.
+// Three equal widths: tighter sides, to keep a margin before a label wraps
+// (scrollbar, viewport near 600 px).
 .reply__choices--stack .reply__choice {
   padding-inline: var(--space-3);
 }

@@ -199,7 +199,7 @@ describe('EventDetailReplies', () => {
     expect(out.attendance).toEqual([body]);
   });
 
-  it('« Présent · Scoreur » envoie le poste en un clic', () => {
+  it('« Présent Scoreur » envoie le poste en un clic', () => {
     const { http, click, out } = setup();
     click('reply-officials', 'present:scoreur');
     const req = http.expectOne('/api/events/e1/officiels/reponse');
