@@ -212,6 +212,13 @@ function officialAnswerRefused(
         EVENT_ERROR_CODES.OFFICIALS_NOT_VALIDATED,
         'Le besoin en officiels n’est pas encore validé.',
       );
+    case 'OFFICIALS_NOT_OPEN':
+      return error(
+        c,
+        409,
+        EVENT_ERROR_CODES.OFFICIALS_NOT_OPEN,
+        'Les réponses ne sont pas encore ouvertes pour ce match.',
+      );
     case 'VALIDATION_ERROR':
       return error(
         c,

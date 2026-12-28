@@ -1410,7 +1410,7 @@ describe('PUT /events/:id/officiels/reponse', () => {
     h: ReturnType<typeof harness>,
     startsAt = '2099-09-26T13:00',
   ) {
-    return h.events.create(
+    const created = await h.events.create(
       {
         ...INPUT,
         type: 'match',
@@ -1420,6 +1420,8 @@ describe('PUT /events/:id/officiels/reponse', () => {
       validated(REQ),
       TEAM_INVITATION,
     );
+    openToOfficials(h, created.id);
+    return created;
   }
   const respond = (
     cli: Awaited<ReturnType<typeof loginAs>>,
@@ -1566,6 +1568,7 @@ describe('PUT / DELETE /events/:id/officiels/verrou', () => {
       }),
       TEAM_INVITATION,
     );
+    openToOfficials(h, m.id);
     const a = await loginOfficial(h, 'a@x.fr', ['AF2_B']);
     const b = await loginOfficial(h, 'b@x.fr', ['AF1']);
     const s = await loginOfficial(h, 's@x.fr', ['SF1']);
@@ -1902,6 +1905,41 @@ describe('volet à valider — verrou et réponse refusés', () => {
   });
 });
 
+describe('volet validé, pas encore ouvert — réponse refusée', () => {
+  it.each([{ response: 'present', post: 'arbitre' }, { response: 'absent' }])(
+    'PUT …/reponse ($response) → 409 OFFICIALS_NOT_OPEN, rien d’enregistré',
+    async (answer) => {
+      const h = harness();
+      const match = await h.events.create(
+        {
+          ...INPUT,
+          type: 'match',
+          startsAt: '2027-01-10T15:00',
+          endsAt: '2027-01-10T17:00',
+        },
+        {
+          requirement: {
+            arbitre: { count: 1, minLevel: 1 },
+            scoreur: { count: 0, minLevel: null },
+          },
+          validatedBy: 'seed-admin',
+        },
+        TEAM_INVITATION,
+      );
+      const { cli } = await loginOfficial(h, 'o@x.fr', ['AF2_B']);
+      const res = await cli(
+        `/api/events/${match.id}/officiels/reponse`,
+        json('PUT', answer),
+      );
+      expect(res.status).toBe(409);
+      expect((await body<{ error: { code: string } }>(res)).error.code).toBe(
+        'OFFICIALS_NOT_OPEN',
+      );
+      expect(h.db.officialResponses).toEqual([]);
+    },
+  );
+});
+
 describe('besoin validé vide — verrou refusé, déverrouillage permis', () => {
   const EMPTY_LOCK = { retained: { arbitre: [], scoreur: [] } };
   const createEmptyMatch = (h: ReturnType<typeof harness>) =>
@@ -1967,6 +2005,7 @@ describe('diplômes périmés', () => {
       validated(ONE_UMPIRE),
       TEAM_INVITATION,
     );
+    openToOfficials(h, m.id);
     const a = await loginOfficial(h, 'a@x.fr', []);
     await h.users.replaceDiplomas(a.id, [
       { code: 'AF1', obtainedAt: '2000-01-01' },

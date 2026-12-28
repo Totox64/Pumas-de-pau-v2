@@ -148,8 +148,8 @@ describe('route de réponse depuis la notification', () => {
       launchedAt: '2026-11-29T15:00',
     });
     h.db.exec(
-      `INSERT INTO match_officials (event_id, arbitres_count, arbitres_min_level, scoreurs_count, scoreurs_min_level, validated_at)
-         VALUES ('m1', 1, 1, 0, NULL, '2026-11-01T00:00:00.000Z');
+      `INSERT INTO match_officials (event_id, arbitres_count, arbitres_min_level, scoreurs_count, scoreurs_min_level, validated_at, opened_at)
+         VALUES ('m1', 1, 1, 0, NULL, '2026-11-01T00:00:00.000Z', '2026-11-01T00:00:00.000Z');
        INSERT INTO user_diplomas (user_id, diploma) VALUES ('o1', 'AF1'), ('o1', 'SF1');`,
     );
   });
@@ -374,6 +374,14 @@ describe('route de réponse depuis la notification', () => {
       arrange: () =>
         h.db.exec(
           `UPDATE match_officials SET validated_at = NULL WHERE event_id = 'm1'`,
+        ),
+    },
+    {
+      name: 'pas encore ouvert',
+      status: 409,
+      arrange: () =>
+        h.db.exec(
+          `UPDATE match_officials SET opened_at = NULL WHERE event_id = 'm1'`,
         ),
     },
     {

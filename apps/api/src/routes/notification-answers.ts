@@ -38,6 +38,7 @@ function officialRefusalStatus(refusal: OfficialAnswerRefusal): AnswerStatus {
       return 403;
     case 'NOT_A_MATCH':
     case 'OFFICIALS_NOT_VALIDATED':
+    case 'OFFICIALS_NOT_OPEN':
     case 'VALIDATION_ERROR':
     case 'MATCH_LOCKED':
     case 'MATCH_STARTED':

@@ -17,6 +17,7 @@ export type OfficialAnswerRefusal =
   | 'EVENT_NOT_FOUND'
   | 'NOT_A_MATCH'
   | 'OFFICIALS_NOT_VALIDATED'
+  | 'OFFICIALS_NOT_OPEN'
   | 'VALIDATION_ERROR'
   | 'MATCH_LOCKED'
   | 'MATCH_STARTED'
@@ -54,6 +55,8 @@ export async function applyOfficialAnswer(
   if (event.type !== 'match') return { ok: false, refusal: 'NOT_A_MATCH' };
   if (event.officialsValidatedAt === null)
     return { ok: false, refusal: 'OFFICIALS_NOT_VALIDATED' };
+  if (event.officialsOpening.openedAt === null)
+    return { ok: false, refusal: 'OFFICIALS_NOT_OPEN' };
   if (input === null) return { ok: false, refusal: 'VALIDATION_ERROR' };
   if (event.locked) return { ok: false, refusal: 'MATCH_LOCKED' };
   if (event.startsAt <= nowLocal)
