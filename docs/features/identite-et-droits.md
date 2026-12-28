@@ -99,13 +99,12 @@ demande par `DELETE /users/:id/password-reset-request` (`bureau-admin`, voir
   pour un rôle précis, `requireAnyRole(...roles)` pour « au moins un des
   rôles listés » — écran ouvert à plusieurs rôles indépendants, ex. les notes
   de frais ouvertes à `coach` **ou** `bureau-admin`, voir
-  [`notes-de-frais.md`](notes-de-frais.md)) **avant** son handler. Les routes
-  d'évènements font exception aux gardes par rôle : `requireAuth` seul, le
-  périmètre de chaque compte faisant foi (voir
-  [`evenements.md`](evenements.md)). Le front ne fait strictement que refléter
-  cet état pour l'UX (affichage conditionnel, redirection). Un contrôle
-  uniquement côté client serait contournable et n'a jamais été considéré comme
-  suffisant.
+  [`notes-de-frais.md`](notes-de-frais.md)) **avant** son handler. Certaines
+  routes n'exigent qu'une session (`requireAuth`), ex. les évènements, où le
+  périmètre de chaque compte fait foi (voir [`evenements.md`](evenements.md)).
+  Le front ne fait strictement que refléter cet état pour l'UX (affichage
+  conditionnel, redirection). Un contrôle uniquement côté client serait
+  contournable et n'a jamais été considéré comme suffisant.
 - **Sécurité du mot de passe** (DT-012) : hachage **PBKDF2-HMAC-SHA256** via
   WebCrypto (natif au runtime Cloudflare Worker, pas de dépendance), sel
   16 octets par utilisateur, 100 000 itérations stockées par utilisateur
