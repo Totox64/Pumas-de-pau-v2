@@ -53,7 +53,7 @@ un verdict `✅ VERT` / `⛔ BLOQUÉ`. Le `doc-writer` n'écrit pas de code.
 le travail terminé), tu exécutes **systématiquement** :
 
 ```
-scripts/review-routing.sh          # diff vs main + non commité
+scripts/review-routing.sh          # diff vs départ de la branche + non commité
 scripts/review-routing.sh --staged # ou uniquement l'index
 ```
 

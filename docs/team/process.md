@@ -149,6 +149,9 @@ est routé vers `docs`** (ou `process` pour `.claude/**`, `CLAUDE.md`, ou
 
 Règles complémentaires :
 
+- **Base de comparaison par défaut** : le point de départ de la branche, calculé
+  depuis `main` et `origin/main` tels que connus localement (aucun `fetch`), ou
+  `HEAD` sur `main` ou quand aucune des deux n'existe.
 - **`doc-writer?`** : signalé dès que du code applicatif (`api`, `front`, `libs`,
   `wiring`, `contracts`) a bougé. La session principale le lance **si et
   seulement si** le changement livre une feature nouvelle ou modifie une
