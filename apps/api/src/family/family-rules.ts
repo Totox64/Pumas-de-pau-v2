@@ -16,6 +16,7 @@ export function isEffectiveLink(
 /**
  * SQL mirror of {@link isEffectiveLink}, on a child row of `users` aliased
  * `c`. Binds `adultBirthDateCutoff(now)` (minor ⇔ `birth_date > cutoff`).
+ * `listPayees` numbers this single `?`: adding a placeholder means adapting it.
  */
 export const EFFECTIVE_CHILD_SQL = '(c.birth_date > ? OR c.email IS NULL)';
 
