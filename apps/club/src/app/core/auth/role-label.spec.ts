@@ -13,6 +13,7 @@ describe('role-label', () => {
     expect(roleLabel('officiel-admin')).toBe('Admin officiels');
     expect(roleLabel('bureau-admin')).toBe('Bureau');
     expect(roleLabel('joueur')).toBe('Joueur');
+    expect(roleLabel('parent')).toBe('Parent');
   });
 
   it('couvre exactement les rôles du contrat partagé', () => {
@@ -20,16 +21,24 @@ describe('role-label', () => {
     expect([...ROLE_DISPLAY_ORDER].sort()).toEqual([...ROLES].sort());
   });
 
-  it('ordonne les libellés Bureau · Admin officiels · Coach · Officiel quel que soit l’ordre reçu', () => {
+  it('ordonne les libellés Bureau · Admin officiels · Coach · Officiel · Joueur · Parent quel que soit l’ordre reçu', () => {
     expect(
       orderedRoleLabels([
+        'parent',
         'officiel',
         'coach',
         'officiel-admin',
         'bureau-admin',
         'joueur',
       ]),
-    ).toEqual(['Bureau', 'Admin officiels', 'Coach', 'Officiel', 'Joueur']);
+    ).toEqual([
+      'Bureau',
+      'Admin officiels',
+      'Coach',
+      'Officiel',
+      'Joueur',
+      'Parent',
+    ]);
   });
 
   it('ne renvoie que les rôles portés, et rien sans rôle', () => {

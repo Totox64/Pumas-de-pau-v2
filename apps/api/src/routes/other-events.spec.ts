@@ -175,7 +175,7 @@ describe('POST /events — « Autre »', () => {
 
   it.each([
     ['le rôle joueur', { roles: ['joueur'] }],
-    ['un rôle inconnu', { roles: ['parent'] }],
+    ['un rôle inconnu', { roles: ['visiteur'] }],
     ['des rôles absents', { roles: undefined }],
     ['des équipes absentes', { teamIds: undefined }],
     ['une équipe vide', { teamIds: [''] }],

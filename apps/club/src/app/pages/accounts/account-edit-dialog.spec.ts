@@ -118,6 +118,7 @@ describe('AccountEditDialog', () => {
         'officiel-admin': false,
         'bureau-admin': false,
         joueur: false,
+        parent: false,
       },
     });
     c['form'].controls.licenceNumber.setValue(null);
@@ -166,7 +167,7 @@ describe('AccountEditDialog', () => {
     expect(req.request.body).not.toHaveProperty('contactDetails');
   });
 
-  it('cinq rôles dans l’ordre de la charte, sans phrase de description', () => {
+  it('six rôles dans l’ordre de la charte, sans phrase de description', () => {
     const { el } = setup();
     const labels = Array.from(
       el.querySelectorAll('.account-edit__roles mat-checkbox strong'),
@@ -177,6 +178,7 @@ describe('AccountEditDialog', () => {
       'Coach',
       'Officiel',
       'Joueur',
+      'Parent',
     ]);
     expect(el.querySelector('.account-edit__help')).toBeNull();
   });

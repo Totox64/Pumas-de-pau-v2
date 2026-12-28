@@ -286,6 +286,7 @@ describe('évènement « Autre »', () => {
       'officiel',
       'officiel-admin',
       'bureau-admin',
+      'parent',
     ]);
   });
 });

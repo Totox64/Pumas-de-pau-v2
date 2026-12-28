@@ -12,13 +12,14 @@ import type { DiplomaCode } from './officials';
  * session. Authorisation is always enforced **server side** (DT-006).
  */
 
-/** The five roles the board can grant: independent and cumulative. */
+/** The six roles the board can grant: independent and cumulative. */
 export const ROLES = [
   'coach',
   'officiel',
   'officiel-admin',
   'bureau-admin',
   'joueur',
+  'parent',
 ] as const;
 
 /** One of the grantable roles. */

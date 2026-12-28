@@ -91,6 +91,7 @@ const ALL_ROLES: InvitableRole[] = [
   'officiel-admin',
   'coach',
   'officiel',
+  'parent',
 ];
 
 describe('EventParticipantsField', () => {
@@ -108,6 +109,7 @@ describe('EventParticipantsField', () => {
       'Admin officiels',
       'Coach',
       'Officiel',
+      'Parent',
     ]);
     const titles = Array.from(
       ctx.overlay.querySelectorAll('.mat-mdc-optgroup-label'),
@@ -140,7 +142,9 @@ describe('EventParticipantsField', () => {
     await ctx.pick('U13');
     expect(ctx.state()).toBe('partial');
     expect(ctx.all().getAttribute('aria-checked')).toBe('mixed');
-    expect(ctx.shown()).toBe('U11 · Bureau, Admin officiels, Coach, Officiel');
+    expect(ctx.shown()).toBe(
+      'U11 · Bureau, Admin officiels, Coach, Officiel, Parent',
+    );
 
     await ctx.pick('U13');
     expect(ctx.state()).toBe('checked');
