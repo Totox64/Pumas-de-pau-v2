@@ -116,10 +116,15 @@
     background: var(--pumas-gold-pale);
   }
   @media (max-width: 520px) {
-    grid-template-columns: 1fr auto;
-    .cons__chips,
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    .cons__name {
+      grid-column: 2 / -1;
+    }
+    .cons__chips {
+      grid-column: 1 / 3;
+    }
     .cons__answer {
-      grid-column: 1 / -1;
+      white-space: nowrap;
     }
   }
 }
