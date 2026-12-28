@@ -173,7 +173,7 @@ partenaires : DF-019.
     fond blanc pour « Autre ». Au-delà de 3 événements, deux puis « +N », qui
     sélectionne le jour. Un clic sur un événement ouvre le détail **et**
     sélectionne son jour. Pendant le chargement, des squelettes occupent la
-    grille.
+    grille en format étendu.
   - **Grille compacte** : la cellule ne montre qu'un point par événement, doré
     pour un match, noir pour un entraînement, en anneau pour « Autre » (jusqu'à
     3, sinon 2 puis « +N ») ; toucher un jour le sélectionne.
