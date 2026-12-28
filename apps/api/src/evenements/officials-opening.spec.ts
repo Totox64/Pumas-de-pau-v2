@@ -3,6 +3,7 @@ import {
   CLAIM_DUE_OPENING,
   claimDueOpening,
   openIfDue,
+  runOpeningPass,
 } from './officials-opening';
 
 /** The opening rule, over real SQLite. */
@@ -153,6 +154,62 @@ describe('ouverture des matchs aux officiels', () => {
         .join('\n');
       expect(plan).toContain('idx_match_officials_unopened');
       expect(plan).not.toContain('idx_events_starts');
+    });
+  });
+
+  describe('runOpeningPass', () => {
+    /** 2027-02-05 14:00 club local time (winter: UTC+1). */
+    const AT = new Date('2027-02-05T13:00:00.000Z');
+    const pass = () => runOpeningPass(h.env, { now: AT });
+    const official = (id: string) => {
+      h.seed.account({ id, roles: ['officiel'] });
+      h.db
+        .prepare(
+          `INSERT INTO user_diplomas (user_id, diploma) VALUES (?, 'AF2_B')`,
+        )
+        .run(id);
+      h.seed.subscription(id);
+    };
+    const notified = () =>
+      h.outbox().map(({ userId, notification }) => ({
+        userId,
+        type: notification.type,
+        url: notification.url,
+        buttons: notification.actions?.length ?? 0,
+      }));
+    const toFor = (eventId: string, userId: string) => ({
+      userId,
+      type: 'match-a-pourvoir',
+      url: `/evenements?evenement=${eventId}`,
+      buttons: 2,
+    });
+
+    it('un match dû par passe, chaque officiel éligible prévenu une seule fois, boutons compris', async () => {
+      official('o1');
+      official('o2');
+      match('first', '2027-02-18T14:00');
+      match('second', '2027-02-19T14:00');
+
+      await pass();
+      expect(openedAt('second')).toBeNull();
+      expect(notified()).toEqual([toFor('first', 'o1'), toFor('first', 'o2')]);
+
+      await pass();
+      await pass();
+      expect(notified()).toEqual([
+        toFor('first', 'o1'),
+        toFor('first', 'o2'),
+        toFor('second', 'o1'),
+        toFor('second', 'o2'),
+      ]);
+    });
+
+    it('aucun match dû : ni ouverture ni notification', async () => {
+      official('o1');
+      match('m1', '2027-06-20T14:00');
+      await pass();
+      expect(openedAt('m1')).toBeNull();
+      expect(notified()).toEqual([]);
     });
   });
 });

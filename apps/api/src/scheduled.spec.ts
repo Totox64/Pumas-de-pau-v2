@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { runAttendancePass } from './attendance/attendance-schedule';
 import type { Bindings } from './bindings';
+import { runOpeningPass } from './evenements/officials-opening';
 import { drainOutbox } from './push/send';
 import { FakeD1Database } from './testing/fake-bindings';
 import { seedAccount, seedLink, yearsAgo } from './testing/family-seed';
@@ -14,6 +15,7 @@ vi.mock('./federation-stats/stats-repository', () => ({
 }));
 
 vi.mock('./push/send', () => ({ drainOutbox: vi.fn() }));
+vi.mock('./evenements/officials-opening', () => ({ runOpeningPass: vi.fn() }));
 vi.mock('./attendance/attendance-schedule', () => ({
   runAttendancePass: vi.fn(),
 }));
@@ -21,6 +23,7 @@ vi.mock('./attendance/attendance-schedule', () => ({
 describe('handler scheduled (Cron Trigger, DT-043)', () => {
   const drainMock = vi.mocked(drainOutbox);
   const passMock = vi.mocked(runAttendancePass);
+  const openingMock = vi.mocked(runOpeningPass);
   let fake: FakeD1Database;
   let env: Bindings;
   function at(iso: string) {
@@ -36,6 +39,7 @@ describe('handler scheduled (Cron Trigger, DT-043)', () => {
   beforeEach(async () => {
     purgeSnapshots.mockReset().mockResolvedValue(0);
     passMock.mockReset().mockResolvedValue(undefined);
+    openingMock.mockReset().mockResolvedValue(undefined);
     drainMock.mockReset().mockResolvedValue({
       claimed: 0,
       delivered: 0,
@@ -102,6 +106,49 @@ describe('handler scheduled (Cron Trigger, DT-043)', () => {
     expect(spy).toHaveBeenCalled();
     spy.mockRestore();
   });
+
+  it('l’ouverture aux officiels passe entre les présences et le vidage', async () => {
+    const calls: string[] = [];
+    passMock.mockImplementation(async () => {
+      await Promise.resolve();
+      calls.push('pass');
+    });
+    openingMock.mockImplementation(async () => {
+      await Promise.resolve();
+      calls.push('opening');
+    });
+    drainMock.mockImplementation(async () => {
+      calls.push('drain');
+      return { claimed: 0, delivered: 0, retried: 0, abandoned: 0 };
+    });
+
+    await scheduled(controller, env);
+
+    expect(calls).toEqual(['pass', 'opening', 'drain']);
+    expect(openingMock).toHaveBeenCalledWith(env, {
+      now: new Date('2026-10-19T12:01:00Z'),
+    });
+  });
+
+  it.each(['présences', 'ouverture'])(
+    'l’échec de la passe (%s) n’empêche ni l’autre passe ni le vidage',
+    async (failing) => {
+      (failing === 'présences' ? passMock : openingMock).mockRejectedValue(
+        new Error('boom'),
+      );
+      const spy = vi
+        .spyOn(console, 'error')
+        .mockImplementation(() => undefined);
+
+      await expect(scheduled(controller, env)).resolves.toBeUndefined();
+
+      expect(passMock).toHaveBeenCalledTimes(1);
+      expect(openingMock).toHaveBeenCalledTimes(1);
+      expect(drainMock).toHaveBeenCalledTimes(1);
+      expect(spy).toHaveBeenCalled();
+      spy.mockRestore();
+    },
+  );
 
   it('à la minute 0, efface le lien d’un enfant majeur avec accès et garde les autres', async () => {
     await scheduled(at('2026-10-19T12:00:00Z'), env);

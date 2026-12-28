@@ -11,6 +11,12 @@
  * club local time; `opened_at` is UTC.
  */
 
+import { clubNow } from '@pumas/shared-contracts';
+import type { Bindings } from '../bindings';
+import { TeamRepository } from '../referentiel/teams';
+import { EventRepository } from './events';
+import { notifyEligibleOfficialsOfOpenMatch } from './match-open-notification';
+
 /** `CROSS JOIN` keeps `match_officials` first, on its partial index. */
 const DUE_MATCHES = `SELECT m.event_id FROM match_officials m CROSS JOIN events e ON e.id = m.event_id
   WHERE m.validated_at IS NOT NULL AND m.opened_at IS NULL AND m.locked_at IS NULL
@@ -46,4 +52,30 @@ export async function claimDueOpening(
     .bind(now, now)
     .first<{ event_id: string }>();
   return row?.event_id ?? null;
+}
+
+/**
+ * Cron pass: opens at most one due match and queues the notification of every
+ * eligible official, left to the drain that follows. One match per minute: a
+ * notification takes several D1 reads, out of 50 per invocation.
+ */
+export async function runOpeningPass(
+  env: Bindings,
+  { now }: { readonly now: Date },
+): Promise<void> {
+  const local = clubNow(now);
+  const eventId = await claimDueOpening(env.DB, local);
+  if (eventId === null) return;
+  const event = await new EventRepository(env.DB).findById(eventId);
+  if (event?.type !== 'match') return;
+  const team = await new TeamRepository(env.DB).findById(event.teamId);
+  if (!team) return;
+  await notifyEligibleOfficialsOfOpenMatch(
+    env,
+    event,
+    team.name,
+    null,
+    local,
+    false,
+  );
 }
