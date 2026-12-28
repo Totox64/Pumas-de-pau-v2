@@ -103,21 +103,29 @@ async function rejectWrongParentPassword(
  * Replaces the current session when it lacks the `parent` role the account
  * just gained: roles are frozen at login (DT-005), and the parent stays
  * signed in. A session revoked meanwhile is left as is.
+ *
+ * Never rejects: the child is already written, so a failure must not turn the
+ * response into a 500 (the parent would create it twice). The current session
+ * is kept and the role comes with the next login.
  */
 async function renewSessionWithParentRole(c: ChildContext): Promise<void> {
   const session = c.get('session');
   if (hasRole(session.roles, 'parent')) return;
-  const fresh = await new UserRepository(c.env.DB).findById(session.userId);
-  if (
-    !fresh ||
-    !hasAccess(fresh) ||
-    fresh.sessionGeneration !== session.generation
-  )
-    return;
-  // `requireAuth` guarantees a valid cookie, hence a session id.
-  const oldSessionId = await readSessionCookie(c);
-  await setSessionCookie(c, await createSession(c.env.SESSIONS, fresh));
-  if (oldSessionId) await destroySession(c.env.SESSIONS, oldSessionId);
+  try {
+    const fresh = await new UserRepository(c.env.DB).findById(session.userId);
+    if (
+      !fresh ||
+      !hasAccess(fresh) ||
+      fresh.sessionGeneration !== session.generation
+    )
+      return;
+    // `requireAuth` guarantees a valid cookie, hence a session id.
+    const oldSessionId = await readSessionCookie(c);
+    await setSessionCookie(c, await createSession(c.env.SESSIONS, fresh));
+    if (oldSessionId) await destroySession(c.env.SESSIONS, oldSessionId);
+  } catch (cause) {
+    console.error('profil: session non renouvelée', cause);
+  }
 }
 
 /**

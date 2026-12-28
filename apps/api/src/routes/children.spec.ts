@@ -314,6 +314,22 @@ describe('POST /profil/enfants — rôle « Parent » (DF-021)', () => {
     expect(h.session()).toBe(before);
     expect((await h.request('/api/auth/me')).status).toBe(401);
   });
+
+  it('répond 201 et garde la session quand son remplacement échoue', async () => {
+    const h = await parentHarness();
+    const before = h.session();
+    vi.spyOn(FakeKVNamespace.prototype, 'put').mockRejectedValueOnce(
+      new Error('KV indisponible'),
+    );
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+    expect((await create(h)).status).toBe(201);
+
+    expect(h.db.userParents).toHaveLength(1);
+    expect(h.session()).toBe(before);
+    expect((await h.request('/api/auth/me')).status).toBe(200);
+    expect(log).toHaveBeenCalledOnce();
+  });
 });
 
 describe('PUT /profil/enfants/:id', () => {
