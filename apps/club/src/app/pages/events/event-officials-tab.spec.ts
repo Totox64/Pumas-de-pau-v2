@@ -336,6 +336,10 @@ describe('EventOfficialsTab — admin officiels', () => {
     block.querySelectorAll('[data-testid="candidate"]');
   const noCandidateOf = (block: Element) =>
     block.querySelector('[data-testid="no-candidate"]');
+  const NOBODY_PRESENT: MatchOfficialsSummaryDto['counts'] = {
+    arbitre: { present: 0, retained: 0 },
+    scoreur: { present: 0, retained: 0 },
+  };
 
   it('un poste sans candidat : « Aucun candidat » à la place de la liste, l’autre poste garde la sienne', () => {
     const { el, c } = setup({
@@ -360,7 +364,11 @@ describe('EventOfficialsTab — admin officiels', () => {
   });
 
   it('deux postes sans candidat : la mention sous chacun', () => {
-    const { el } = setup({ ...DETAIL, admin: { candidates: [] } });
+    const { el } = setup({
+      ...DETAIL,
+      counts: NOBODY_PRESENT,
+      admin: { candidates: [] },
+    });
     const blocks = postBlocks(el);
     expect(blocks).toHaveLength(2);
     for (const block of blocks) {
@@ -372,6 +380,7 @@ describe('EventOfficialsTab — admin officiels', () => {
   it('candidats tous absents ou sans réponse : ils restent listés, sans mention', () => {
     const { el } = setup({
       ...DETAIL,
+      counts: NOBODY_PRESENT,
       admin: {
         candidates: CANDIDATES.filter((x) => x.userId !== 'helene'),
       },

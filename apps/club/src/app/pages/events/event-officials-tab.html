@@ -80,6 +80,7 @@
   <h3 class="cons__h">Affectation</h3>
   @for (p of posts; track p) { @if (detail()!.requirement[p].count > 0) {
   <div class="cons__post">
+    @let candidates = candidatesOf(p);
     <div class="cons__row">
       <strong
         >{{ postLabels[p].plural }} — besoin {{ detail()!.requirement[p].count
@@ -91,9 +92,9 @@
         selection()[p].length > 1 ? 's' : '' }}</span
       >
     </div>
-    @if (candidatesOf(p).length) {
+    @if (candidates.length) {
     <ul class="cons__candidates">
-      @for (c of candidatesOf(p); track c.userId) {
+      @for (c of candidates; track c.userId) {
       <li
         class="cons__candidate"
         data-testid="candidate"
