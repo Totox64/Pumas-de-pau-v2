@@ -229,6 +229,13 @@
   }
 }
 
+// A light gold block fades into the pale gold cell: its outline keeps the shape.
+// Border and padding add up to those of the other blocks, so nothing moves.
+.is-past.is-selected .cell-event[data-type='match'] {
+  padding: 3px 3px 3px 7px;
+  border: 1px solid var(--pumas-gold);
+}
+
 .cell-event-time {
   font-size: 13px;
   line-height: 18px;
@@ -251,6 +258,7 @@
   font-size: 13px;
   color: var(--grey-700);
 
+  // One line only for a training: the two-line clamp above does not apply.
   [data-type='entrainement'] & {
     display: block;
     white-space: nowrap;
