@@ -1,0 +1,37 @@
+// Same layout as the « Inviter » block of the match dialog.
+.opening {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.opening__label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--grey-700);
+}
+.opening__stepper {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.opening__days {
+  width: 96px;
+}
+.opening__unit {
+  color: var(--grey-700);
+}
+.opening__unit--off {
+  color: var(--grey-400);
+}
+.opening__now {
+  align-self: flex-start;
+}
+.opening__error {
+  font: var(--mat-sys-body-small);
+  color: var(--loss);
+}
+.opening__hint {
+  font: var(--mat-sys-body-small);
+  color: var(--grey-400);
+}

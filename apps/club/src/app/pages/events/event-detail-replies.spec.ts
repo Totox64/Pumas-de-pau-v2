@@ -371,6 +371,20 @@ describe('EventDetailReplies', () => {
     expect(out.reloaded.length).toBe(1);
   });
 
+  it('réponses pas encore ouvertes : bannière et relecture', () => {
+    const { http, click, el, out, fixture } = setup();
+    click('reply-officials', 'absent');
+    refuse(http, '/api/events/e1/officiels/reponse', 'OFFICIALS_NOT_OPEN', 409);
+    fixture.detectChanges();
+    const banner = text(el.querySelector('[data-testid="replies-banner"]'));
+    expect(banner).toContain(
+      'Les réponses ne sont pas encore ouvertes pour ce match.',
+    );
+    expect(banner).toContain('OFFICIALS_NOT_OPEN · 409');
+    http.expectOne('/api/events/e1').flush({ event: EVENT });
+    expect(out.reloaded.length).toBe(1);
+  });
+
   it('relecture en échec : snack, sans bannière de rechargement menteuse', () => {
     const { http, click, out, el, fixture } = setup();
     click('reply-officials', 'absent');

@@ -248,6 +248,11 @@ describe('EventsService', () => {
     expect(call.request.body).toEqual({ officials: requirement });
     call.flush({ event: EVENT, officials: { validated: true } });
     expect(got).toEqual({ validated: true });
+
+    service.validateOfficials('e1', requirement, 0).subscribe();
+    expect(
+      http.expectOne('/api/events/e1/officiels/besoin').request.body,
+    ).toEqual({ officials: requirement, officialsLeadDays: 0 });
   });
 
   const SESSION = {

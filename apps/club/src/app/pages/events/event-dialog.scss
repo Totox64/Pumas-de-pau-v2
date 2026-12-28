@@ -92,6 +92,10 @@
   flex-direction: column;
   gap: var(--space-4);
 }
+.dlg__opening {
+  display: block;
+  margin-top: var(--space-4);
+}
 .dlg__section {
   display: flex;
   flex-direction: column;

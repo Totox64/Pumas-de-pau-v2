@@ -187,15 +187,19 @@ export class EventsService {
       .pipe(map((r) => r.officials));
   }
 
-  /** Validates (first call) or edits the officials requirement — `officiel-admin` only. */
+  /**
+   * Validates (first call) or edits the officials requirement — `officiel-admin`
+   * only. `officialsLeadDays` (`0` = open at once) is left unchanged without it.
+   */
   validateOfficials(
     id: string,
     officials: OfficialsRequirement,
+    officialsLeadDays?: number,
   ): Observable<MatchOfficialsDetailDto> {
     return this.http
       .put<{ officials: MatchOfficialsDetailDto }>(
         `${this.baseUrl}/events/${this.segment(id)}/officiels/besoin`,
-        { officials },
+        { officials, officialsLeadDays },
         { withCredentials: true },
       )
       .pipe(map((r) => r.officials));

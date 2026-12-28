@@ -12,6 +12,9 @@ import {
   eventStateIcon,
   formatLockedAt,
   matchesStaffing,
+  openedLine,
+  openingHint,
+  openingLine,
   myStatus,
   myStatusLabel,
   myStatusShortLabel,
@@ -349,6 +352,30 @@ describe('eventStateIcon : statut personnel > état global « à valider » > ve
     canRespond: true,
   };
 
+  it('officiel avant l’ouverture : pas de triangle ; admin officiels et éditeur le gardent', () => {
+    const mine = { ...answered, response: null, canRespond: false };
+    const official = sum({ opened: false, mine });
+    expect(eventStateIcon(row(match(VALIDATED), official))).toBeNull();
+    expect(
+      eventStateIcon({
+        ...row(match(VALIDATED), official),
+        editable: true,
+      }),
+    ).toBe('warning');
+    expect(
+      eventStateIcon(
+        row(
+          match(VALIDATED),
+          sum({
+            opened: false,
+            opening: { leadDays: 15, openAt: null, openedAt: null },
+            mine,
+          }),
+        ),
+      ),
+    ).toBe('warning');
+  });
+
   it('un statut personnel l’emporte (aucune icône d’état), même verrouillé', () => {
     expect(
       eventStateIcon(
@@ -587,5 +614,39 @@ describe('myStatusShortLabel', () => {
   });
   it('null sans statut', () => {
     expect(myStatusShortLabel(sum({ mine: null }), 'Officiel')).toBeNull();
+  });
+});
+
+describe('textes de l’ouverture aux officiels', () => {
+  const NOW = '2026-12-28T10:00';
+  const START = '2027-02-20T14:00';
+
+  it('openingHint : date calculée, ou dès l’enregistrement', () => {
+    expect(openingHint(START, 15, NOW)).toBe(
+      'Ouverture le ven. 5 févr. à 14:00',
+    );
+    expect(openingHint(START, 0, NOW)).toBe('Ouverture dès l’enregistrement');
+    expect(openingHint(START, 90, NOW)).toBe('Ouverture dès l’enregistrement');
+  });
+
+  it('openingLine : date à venir et délai, rien une fois passée ou sans date', () => {
+    const planned = {
+      leadDays: 15,
+      openAt: '2027-02-05T14:00',
+      openedAt: null,
+    };
+    expect(openingLine(planned, NOW)).toBe(
+      'Ouverture le ven. 5 févr. à 14:00 · 15 jours avant',
+    );
+    expect(openingLine(planned, '2027-02-05T14:00')).toBeNull();
+    expect(
+      openingLine({ leadDays: 0, openAt: null, openedAt: null }, NOW),
+    ).toBeNull();
+  });
+
+  it('openedLine : l’instant UTC en heure du club', () => {
+    expect(openedLine('2026-12-28T09:00:00.000Z')).toBe(
+      'Ouvert aux officiels depuis le lun. 28 déc. à 10:00',
+    );
   });
 });

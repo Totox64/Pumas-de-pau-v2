@@ -34,6 +34,7 @@ import {
   EMPTY_REQUIREMENT,
   EVENT_ERROR_CODES,
   EVENT_TEXT_MAX,
+  OFFICIALS_LEAD_DAYS,
   EVENT_TYPES,
   INVITE_LEAD_DAYS,
   checkEventTimes,
@@ -80,6 +81,7 @@ import {
 } from '../../shared/attendance/attendance-display';
 import { InviteesPicker } from '../../shared/attendance/invitees-picker';
 import { OfficialsNeedFields } from '../../shared/officials/officials-need-fields';
+import { OfficialsOpeningFields } from '../../shared/officials/officials-opening-fields';
 import { requirementSummary } from '../../shared/officials/officials-display';
 import { addMinutes } from './calendar';
 import { eventTeamNames } from './event-teams';
@@ -328,6 +330,7 @@ function meetingDayGapLabel(event: EventDto): string | null {
     MatSelectModule,
     MatTooltip,
     OfficialsNeedFields,
+    OfficialsOpeningFields,
   ],
   templateUrl: './event-dialog.html',
   styleUrl: './event-dialog.scss',
@@ -428,6 +431,10 @@ export class EventDialog {
       this.data.event?.type === 'match'
         ? this.data.event.officials
         : EMPTY_REQUIREMENT,
+    ),
+    /** Days before the start a created match opens; `0` at once, `null` invalid. */
+    officialsLeadDays: this.fb.control<number | null>(
+      OFFICIALS_LEAD_DAYS.default,
     ),
     /** Enabled for the "this session and the following ones" scope only. */
     followingTimes: this.fb.group({
@@ -722,15 +729,30 @@ export class EventDialog {
     return parts.join(' · ');
   });
 
-  /** "2 AF1 · 1 SF1 — défaut U15" if the value is still the team default, otherwise the summary alone. */
+  /** Start the opening date is computed from, `null` while invalid. */
+  protected readonly openingStart = computed(() =>
+    validLocalDateTime(this.startsAt()),
+  );
+  private readonly officialsLeadDays = toSignal(
+    this.form.controls.officialsLeadDays.valueChanges,
+    { initialValue: this.form.controls.officialsLeadDays.value },
+  );
+  /**
+   * "2 AF1 · 1 SF1 — défaut U15" if the value is still the team default,
+   * otherwise the requirement alone; then when the match opens.
+   */
   protected readonly officialsSummary = computed(() => {
     const team = this.data.teams.find((t) => t.id === this.teamId());
     const value = this.officials();
     const fromDefault =
       team?.officialDefaults && sameRequirement(team.officialDefaults, value);
-    return fromDefault
+    const requirement = fromDefault
       ? `${requirementSummary(value)} — défaut ${team.name}`
       : requirementSummary(value);
+    const days = this.officialsLeadDays();
+    return days === null
+      ? requirement
+      : `${requirement} · ${leadDaysLabel(days)}`;
   });
 
   /**
@@ -858,6 +880,15 @@ export class EventDialog {
       untracked(() => {
         const control = this.form.controls.inviteLeadDays;
         if (enabled) control.enable();
+        else control.disable();
+      });
+    });
+    // A hidden opening delay must not block the save.
+    effect(() => {
+      const shown = this.showOfficials();
+      untracked(() => {
+        const control = this.form.controls.officialsLeadDays;
+        if (shown) control.enable();
         else control.disable();
       });
     });
@@ -1201,7 +1232,12 @@ export class EventDialog {
     const base = { ...common, teamId: raw.teamId, title: text(raw.title) };
     if (raw.type === 'match') {
       return this.showOfficials()
-        ? { ...base, type: 'match', officials: raw.officials }
+        ? {
+            ...base,
+            type: 'match',
+            officials: raw.officials,
+            officialsLeadDays: raw.officialsLeadDays ?? undefined,
+          }
         : { ...base, type: 'match' };
     }
     return { ...base, type: 'entrainement' };
