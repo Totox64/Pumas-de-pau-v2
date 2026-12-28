@@ -1739,15 +1739,45 @@ describe('Events — présences', () => {
     navigate.mockRestore();
   });
 
-  it('le lien regroupé filtre À répondre en vue Liste', () => {
+  it.each([
+    'coach',
+    'bureau-admin',
+    'officiel-admin',
+    'parent',
+    'joueur',
+    'officiel',
+  ])('le lien regroupé filtre À répondre en vue Liste (rôle %s)', (role) => {
+    const navigate = vi.spyOn(Router.prototype, 'navigate');
+    navigate.mockResolvedValue(true);
     const { http, c } = setup({
-      roles: ['joueur'],
+      roles: [role],
+      storedView: null,
       queryParams: { reponse: 'a-repondre' },
     });
     http.expectOne(UPCOMING).flush({ events: pendingList() });
     expect(c['view']()).toBe('liste');
     expect(c['period']()).toBe('upcoming');
     expect(c['filterStatus']()).toBe('to-answer');
+    expect(localStorage.getItem('evenements.vue')).toBeNull();
+    expect(navigate).toHaveBeenCalledWith(
+      [],
+      expect.objectContaining({ queryParams: {}, replaceUrl: true }),
+    );
+  });
+
+  it('lien regroupé sans rien à répondre : liste vide, filtre retirable', () => {
+    const { http, c, el, fixture, dialogOpen } = setup({
+      roles: ['coach'],
+      queryParams: { reponse: 'a-repondre' },
+    });
+    http.expectOne(UPCOMING).flush({ events: [pendingList()[2]] });
+    fixture.detectChanges();
+    expect(c['visible']()).toEqual([]);
+    (el.querySelector('[data-testid="filters"]') as HTMLButtonElement).click();
+    const data = dialogOpen.mock.calls[0][1].data;
+    expect(data).toMatchObject({ showStatus: true });
+    data.onStatus(null);
+    expect(c['visible']().map((i) => i.event.id)).toEqual(['ok']);
   });
 
   it('une réponse donnée dans la modale met à jour la ligne et le compteur', () => {

@@ -151,12 +151,6 @@ export class Events {
   protected readonly isOfficialAdmin = computed(() =>
     hasRole(this.auth.roles(), 'officiel-admin'),
   );
-  /** Player or parent of a player child (answers attendance invitations). */
-  protected readonly isPlayerSide = computed(
-    () =>
-      hasRole(this.auth.roles(), 'joueur') ||
-      (this.auth.currentUser()?.parentOfPlayer ?? false),
-  );
   /** No role other than « Parent »: the account's teams are its children's. */
   protected readonly seesOnlyChildrenTeams = computed(() =>
     this.auth.roles().every((role) => role === 'parent'),
@@ -402,7 +396,8 @@ export class Events {
   /**
    * Deep links written by push notifications (DF-010): `?evenement=<id>` opens
    * one event on its Détail tab (month view, its month), `?effectif=a-valider`
-   * preselects the staffing filter (officiel-admin only). Every query
+   * preselects the staffing filter (officiel-admin only), `?reponse=a-repondre`
+   * the « À répondre » status filter (any role). Every query
    * parameter, including an obsolete `?onglet=`, is removed from the URL once
    * read so a reload does not replay them. An `?evenement=` value that is not
    * a UUID is shown as a missing event without calling the API.
@@ -420,10 +415,7 @@ export class Events {
       this.chosenView.set('liste');
       this.period.set('upcoming');
     }
-    if (
-      answer === EVENTS_ANSWER_PENDING &&
-      (this.isOfficial() || this.isPlayerSide())
-    ) {
+    if (answer === EVENTS_ANSWER_PENDING) {
       this.filterStatus.set('to-answer');
       this.chosenView.set('liste');
       this.period.set('upcoming');
