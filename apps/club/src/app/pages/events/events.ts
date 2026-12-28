@@ -270,11 +270,13 @@ export class Events {
 
   /**
    * The list is shown unless the official-without-diploma state replaces it,
-   * or while a load has nothing to show yet (no empty-period message before
-   * the answer). During a reload the previous events stay displayed.
+   * before a first window has been received (teams still loading included), or
+   * while a load has nothing to show yet: no empty-period message before the
+   * answer. During a reload the previous events stay displayed.
    */
   protected readonly showList = computed(
     () =>
+      this.eventsLoaded() &&
       !(this.withoutDiploma() && this.events().length === 0) &&
       !(this.loading() && this.visible().length === 0),
   );

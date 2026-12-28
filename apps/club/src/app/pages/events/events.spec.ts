@@ -2105,4 +2105,26 @@ describe('Events — vue Liste : filtre sans résultat, cas limites', () => {
     expect(state(el, 'empty-list-filtered')).toBeNull();
     expect(state(el, 'empty')).toBeNull();
   });
+
+  for (const compact of [false, true]) {
+    it(`équipes en cours de chargement, ${compact ? 'compact' : 'ordinateur'} : aucun état vide, avec ou sans filtre`, () => {
+      const { http, el, fixture, c } = setup({
+        storedView: 'liste',
+        compact,
+        flushTeams: false,
+      });
+      for (const type of [null, 'autre'] as const) {
+        c['setFilterType'](type);
+        fixture.detectChanges();
+        expect(state(el, 'empty')).toBeNull();
+        expect(state(el, 'empty-list-filtered')).toBeNull();
+      }
+      http.expectOne('/api/events/teams').flush({ teams: TEAMS });
+      fixture.detectChanges();
+      expect(state(el, 'empty')).toBeNull();
+      http.expectOne(UPCOMING).flush({ events: [] });
+      fixture.detectChanges();
+      expect(state(el, 'empty')?.textContent).toContain(EMPTY_PERIOD);
+    });
+  }
 });
