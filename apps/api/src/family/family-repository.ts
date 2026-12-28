@@ -129,12 +129,12 @@ export class FamilyRepository {
 
   /**
    * Creates a child account (no email, no password, no role), links it to
-   * `parentId` and gives the parent the `parent` role, in one batch. The account insert carries the same effective
-   * children count as {@link link}, so the `MAX_CHILDREN` limit holds under
-   * concurrency; the link insert then follows the account row. Returns the new
-   * account id, or `null` when the parent already has `MAX_CHILDREN`
-   * effective children (nothing was inserted). `cutoff` is
-   * `adultBirthDateCutoff(now)`.
+   * `parentId` and gives the parent the `parent` role, in one batch. The
+   * account insert carries the same effective children count as {@link link},
+   * so the `MAX_CHILDREN` limit holds under concurrency; the link insert then
+   * follows the account row. Returns the new account id, or `null` when the
+   * parent already has `MAX_CHILDREN` effective children (nothing was
+   * inserted). `cutoff` is `adultBirthDateCutoff(now)`.
    */
   async createChild(input: {
     parentId: string;
