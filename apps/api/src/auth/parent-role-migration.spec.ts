@@ -4,7 +4,7 @@ import { applyMigration, migratedDatabase } from '../testing/sqlite-d1';
 /**
  * Runs the real migration 0028 on a populated database: it rebuilds
  * `user_roles` and `event_roles` to accept `parent`, then gives the role to
- * the accounts already linked to a child.
+ * the parents of an effective child holding a role.
  */
 describe('migration 0028 — SQL réel sur une base peuplée', () => {
   let db: DatabaseSync;
@@ -31,13 +31,19 @@ describe('migration 0028 — SQL réel sur une base peuplée', () => {
     const user = db.prepare(
       `INSERT INTO users (id, first_name, last_name, birth_date) VALUES (?, 'F', 'L', ?)`,
     );
-    for (const id of ['mother', 'coach', 'alone']) user.run(id, '1987-07-02');
+    for (const id of ['mother', 'coach', 'alone', 'newcomer', 'former'])
+      user.run(id, '1987-07-02');
     for (const id of ['kid1', 'kid2']) user.run(id, '2014-03-01');
+    user.run('grown', '2000-03-01');
+    db.exec(`UPDATE users SET email = 'grown@x.fr', password_hash = 'h',
+      password_salt = 's', password_iterations = 100 WHERE id = 'grown'`);
     db.exec(`
       INSERT INTO user_parents (user_id, parent_id) VALUES
-        ('kid1', 'mother'), ('kid2', 'mother'), ('kid1', 'coach');
+        ('kid1', 'mother'), ('kid2', 'mother'), ('kid1', 'coach'),
+        ('kid2', 'newcomer'), ('grown', 'former');
       INSERT INTO user_roles (user_id, role) VALUES
-        ('coach', 'coach'), ('kid1', 'joueur'), ('alone', 'bureau-admin');
+        ('coach', 'coach'), ('kid1', 'joueur'), ('alone', 'bureau-admin'),
+        ('grown', 'joueur');
       INSERT INTO events (id, team_id, type, title, starts_at, ends_at) VALUES
         ('ev1', NULL, 'autre', 'AG', '2027-01-30T10:00', '2027-01-30T12:00');
       INSERT INTO event_roles (event_id, role) VALUES ('ev1', 'coach'), ('ev1', 'officiel');
@@ -62,12 +68,15 @@ describe('migration 0028 — SQL réel sur une base peuplée', () => {
     expect(db.prepare('PRAGMA foreign_key_check').all()).toEqual([]);
   });
 
-  it('donne « parent » une seule fois aux comptes reliés à un enfant, et à eux seuls', () => {
+  it('donne « parent » une seule fois aux parents d’un enfant qui porte un rôle, et à eux seuls', () => {
     expect(rolesOf('mother')).toEqual(['parent']);
     expect(rolesOf('coach')).toEqual(['coach', 'parent']);
     expect(rolesOf('alone')).toEqual(['bureau-admin']);
     expect(rolesOf('kid1')).toEqual(['joueur']);
     expect(rolesOf('kid2')).toEqual([]);
+    // A child without any role, and an adult child with access (ineffective).
+    expect(rolesOf('newcomer')).toEqual([]);
+    expect(rolesOf('former')).toEqual([]);
   });
 
   it('event_roles accepte « parent » et refuse « joueur »', () => {

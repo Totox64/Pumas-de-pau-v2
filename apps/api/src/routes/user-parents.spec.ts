@@ -201,6 +201,7 @@ describe('rôle « Parent » posé par le bureau (DF-021)', () => {
   it('garde la session ouverte du parent, le rôle arrive à la connexion suivante', async () => {
     const h = harness();
     await setup(h);
+    h.db.userRoles.push({ user_id: 'kid', role: 'joueur' });
     await h.loginAs('p1');
     const parentSession = h.session();
     await h.loginAs('admin');

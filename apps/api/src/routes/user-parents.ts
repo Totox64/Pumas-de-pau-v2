@@ -59,8 +59,9 @@ async function linkOnce(
 /**
  * Parent links of an account, `bureau-admin` only. Both routes are
  * idempotent and answer the child account with its effective links (DF-021).
- * A new link gives the parent the `parent` role without revoking their
- * sessions, and convenes them when the role invites them to an « Autre ».
+ * Linking a child who holds a role gives the parent the `parent` role without
+ * revoking their sessions, and convenes them when it invites them to an
+ * « Autre ».
  */
 export const userParentsRoute = new Hono<AppEnv>()
   .use('/users/:id/parents/:parentId', noStore)
@@ -92,7 +93,7 @@ export const userParentsRoute = new Hono<AppEnv>()
         );
       if (!(await family.isLinked(id, parentId))) {
         // Read before the write, like `PUT /users/:id`: only a parent who
-        // gains the role is convened.
+        // gains the role is convened (none when the child has no role).
         const invitedBefore = hasRole(parent.roles, 'parent')
           ? null
           : await otherEventsInviting(c.env.DB, parentId);

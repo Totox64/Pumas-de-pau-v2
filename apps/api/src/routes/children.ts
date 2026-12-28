@@ -5,21 +5,14 @@ import {
   MAX_CHILDREN,
   MIN_PASSWORD_LENGTH,
   adultBirthDateCutoff,
-  hasRole,
   isMinorAt,
 } from '@pumas/shared-contracts';
 import type { ChildResponse } from '@pumas/shared-contracts';
-import {
-  convenePlayerOfGainedTeams,
-  otherEventsInviting,
-} from '../attendance/team-joined-convocation';
 import type { AppEnv } from '../bindings';
 import { isLastAdmin, lastAdminForbidden } from '../auth/last-admin';
-import { readSessionCookie, setSessionCookie } from '../auth/cookies';
 import { notifyBoardOfNewAccount } from '../auth/new-account-notification';
 import { rejectOrphanedSession } from '../auth/orphaned-session';
 import { hashPassword, verifyPassword } from '../auth/password';
-import { createSession, destroySession } from '../auth/session';
 import {
   EmailAlreadyUsedError,
   UserRepository,
@@ -100,35 +93,6 @@ async function rejectWrongParentPassword(
 }
 
 /**
- * Replaces the current session when it lacks the `parent` role the account
- * just gained: roles are frozen at login (DT-005), and the parent stays
- * signed in. A session revoked meanwhile is left as is.
- *
- * Never rejects: the child is already written, so a failure must not turn the
- * response into a 500 (the parent would create it twice). The current session
- * is kept and the role comes with the next login.
- */
-async function renewSessionWithParentRole(c: ChildContext): Promise<void> {
-  const session = c.get('session');
-  if (hasRole(session.roles, 'parent')) return;
-  try {
-    const fresh = await new UserRepository(c.env.DB).findById(session.userId);
-    if (
-      !fresh ||
-      !hasAccess(fresh) ||
-      fresh.sessionGeneration !== session.generation
-    )
-      return;
-    // `requireAuth` guarantees a valid cookie, hence a session id.
-    const oldSessionId = await readSessionCookie(c);
-    await setSessionCookie(c, await createSession(c.env.SESSIONS, fresh));
-    if (oldSessionId) await destroySession(c.env.SESSIONS, oldSessionId);
-  } catch (cause) {
-    console.error('profil: session non renouvelée', cause);
-  }
-}
-
-/**
  * Response to a write that changed nothing: the link was deleted after the
  * check (404), otherwise `ifLinked` (the access changed meanwhile).
  */
@@ -167,8 +131,7 @@ async function childResponse(
  *
  * - `POST`: body (400), parent present (401) and adult (403), minor birth
  *   date (400 `CHILD_MUST_BE_MINOR`), `createChild` (409 limit), board
- *   notification and parent's convocation in the background, session renewed
- *   when it lacks `parent`, 201.
+ *   notification in the background, 201.
  * - `PUT /:id`: body (400, the optional contact details group included),
  *   linked child (404), adult child (403), no minor → adult date (403),
  *   identity and, when given, contact details written together, 200.
@@ -216,12 +179,6 @@ export const childrenRoute = new Hono<AppEnv>()
         'L’enfant doit être mineur.',
       );
 
-    // Read before the write, like `PUT /users/:id`: only an account that
-    // gains the role is convened.
-    const invitedBefore = hasRole(parent.roles, 'parent')
-      ? null
-      : await otherEventsInviting(c.env.DB, parentId);
-
     const childId = await new FamilyRepository(c.env.DB).createChild({
       parentId,
       ...input,
@@ -238,13 +195,6 @@ export const childrenRoute = new Hono<AppEnv>()
     // Same board notification as a registration (DF-009): best effort,
     // outside the response path.
     runInBackground(c, notifyBoardOfNewAccount(c.env));
-    // The parent gained the role by their own action: they are convened too.
-    runInBackground(
-      c,
-      convenePlayerOfGainedTeams(c.env, parentId, [], undefined, invitedBefore),
-    );
-    await renewSessionWithParentRole(c);
-
     const child = await users.findById(childId);
     if (!child) throw new Error('Child creation failed: row not found');
     return c.json<ChildResponse>(

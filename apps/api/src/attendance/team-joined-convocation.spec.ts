@@ -64,12 +64,12 @@ describe('convocation d’un compte qui gagne le rôle « Parent »', () => {
     vi.useRealTimers();
   });
 
-  it('envoie la convocation au parent, sans acteur à exclure', async () => {
+  it('envoie la convocation au parent, sauf s’il est l’acteur', async () => {
     const { h, grant, recipients } = await launchedForParents();
     const before = await otherEventsInviting(h.env.DB, 'p1');
     grant();
 
-    await convenePlayerOfGainedTeams(h.env, 'p1', [], undefined, before);
+    await convenePlayerOfGainedTeams(h.env, 'p1', [], 'bureau', before);
 
     expect(recipients()).toEqual(['p1']);
     h.db.close();
@@ -80,7 +80,7 @@ describe('convocation d’un compte qui gagne le rôle « Parent »', () => {
     grant();
     const before = await otherEventsInviting(h.env.DB, 'p1');
 
-    await convenePlayerOfGainedTeams(h.env, 'p1', [], undefined, before);
+    await convenePlayerOfGainedTeams(h.env, 'p1', [], 'bureau', before);
 
     expect(recipients()).toEqual([]);
     h.db.close();

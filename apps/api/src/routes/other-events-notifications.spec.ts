@@ -345,24 +345,84 @@ describe('convocation à la pose automatique du rôle « Parent »', () => {
     h.seed.subscription('dad');
   });
 
-  it('le parent qui crée son enfant est convoqué, une seule fois', async () => {
-    const child = {
+  const rolesOf = (id: string) =>
+    h.db
+      .prepare('SELECT role FROM user_roles WHERE user_id = ?')
+      .all(id)
+      .map((r) => r['role']);
+  const saveKid = (roles: string[]) =>
+    call('bureau', '/api/users/kid', 'PUT', {
       firstName: 'Lola',
       lastName: 'Etcheverry',
       birthDate: '2018-05-01',
-    };
+      licenceNumber: null,
+      teamIds: [],
+      roles,
+    });
+  const linkedKid = () => {
+    h.seed.account({ id: 'kid', email: null, birthDate: '2018-05-01' });
+    h.seed.link('kid', 'dad');
+  };
 
-    expect(
-      (await call('dad', '/api/profil/enfants', 'POST', child)).status,
-    ).toBe(201);
-    expect(convened().filter((id) => id === 'dad')).toEqual(['dad']);
+  it('créer un enfant ne donne pas le rôle et ne convoque pas', async () => {
+    const res = await call('dad', '/api/profil/enfants', 'POST', {
+      firstName: 'Lola',
+      lastName: 'Etcheverry',
+      birthDate: '2018-05-01',
+    });
 
-    await call('dad', '/api/profil/enfants', 'POST', child);
-    expect(convened().filter((id) => id === 'dad')).toEqual(['dad']);
+    expect(res.status).toBe(201);
+    expect(rolesOf('dad')).toEqual([]);
+    expect(convened()).not.toContain('dad');
+  });
+
+  it('poser un rôle sur l’enfant donne « Parent » au parent, convoqué une seule fois', async () => {
+    linkedKid();
+
+    expect((await saveKid(['joueur'])).status).toBe(200);
+    expect(rolesOf('dad')).toEqual(['parent']);
+    expect(convened()).toEqual(['dad']);
+
+    expect((await saveKid(['joueur'])).status).toBe(200);
+    expect(convened()).toEqual(['dad']);
+  });
+
+  it('enregistrer l’enfant sans nouveau rôle ne repose pas le rôle retiré', async () => {
+    linkedKid();
+    await saveKid(['joueur']);
+    h.db.exec("DELETE FROM user_roles WHERE user_id = 'dad'");
+
+    expect((await saveKid(['joueur'])).status).toBe(200);
+    expect(rolesOf('dad')).toEqual([]);
+
+    expect((await saveKid(['joueur', 'officiel'])).status).toBe(200);
+    expect(rolesOf('dad')).toEqual(['parent']);
+  });
+
+  it('un enfant majeur avec accès ne donne pas le rôle', async () => {
+    h.seed.account({ id: 'kid', birthDate: '2000-05-01' });
+    h.seed.link('kid', 'dad');
+
+    const res = await call('bureau', '/api/users/kid', 'PUT', {
+      firstName: 'Lola',
+      lastName: 'Etcheverry',
+      birthDate: '2000-05-01',
+      licenceNumber: null,
+      teamIds: [],
+      roles: ['joueur'],
+    });
+
+    expect(res.status).toBe(200);
+    expect(rolesOf('dad')).toEqual([]);
   });
 
   it('le parent relié par le bureau est convoqué, une seule fois', async () => {
-    h.seed.account({ id: 'kid', email: null, birthDate: '2018-05-01' });
+    h.seed.account({
+      id: 'kid',
+      roles: ['joueur'],
+      email: null,
+      birthDate: '2018-05-01',
+    });
     const link = () => call('bureau', '/api/users/kid/parents/dad', 'PUT');
 
     expect((await link()).status).toBe(200);

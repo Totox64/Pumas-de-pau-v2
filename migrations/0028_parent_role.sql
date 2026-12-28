@@ -3,8 +3,8 @@
 --
 -- `user_roles` and `event_roles` are rebuilt to widen their CHECK to `parent`
 -- (SQLite cannot alter a CHECK). No table references them: no foreign key to
--- defer. Every row is copied, then each account already linked to a child is
--- given the role.
+-- defer. Every row is copied, then the parents of an effective child (minor,
+-- or without access) holding any role are given the role.
 
 CREATE TABLE user_roles_new (
   user_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
@@ -34,4 +34,8 @@ ALTER TABLE event_roles_new RENAME TO event_roles;
 CREATE INDEX idx_event_roles_role ON event_roles (role);
 
 INSERT OR IGNORE INTO user_roles (user_id, role)
-  SELECT DISTINCT parent_id, 'parent' FROM user_parents;
+  SELECT DISTINCT p.parent_id, 'parent'
+  FROM user_parents p
+  JOIN users c ON c.id = p.user_id
+  WHERE (c.email IS NULL OR c.birth_date > date('now', '-18 years'))
+    AND EXISTS (SELECT 1 FROM user_roles r WHERE r.user_id = c.id);

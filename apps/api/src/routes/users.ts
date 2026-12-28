@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import {
   AUTH_ERROR_CODES,
   EMPTY_CONTACT_DETAILS,
+  adultBirthDateCutoff,
   clubToday,
   hasRole,
   isMinorAt,
@@ -56,6 +57,22 @@ function sameRoles(a: readonly Role[], b: readonly Role[]): boolean {
   if (a.length !== b.length) return false;
   const set = new Set(a);
   return b.every((r) => set.has(r));
+}
+
+/** Parents of the account lacking `parent`, with the events inviting them now. */
+async function parentsWithoutRole(db: D1Database, childId: string) {
+  const users = new UserRepository(db);
+  const parentIds = await new FamilyRepository(db).parentIdsOf(childId);
+  const parents = await Promise.all(parentIds.map((id) => users.findById(id)));
+  return Promise.all(
+    parents
+      .filter((p) => p !== null)
+      .filter((p) => !hasRole(p.roles, 'parent'))
+      .map(async (p) => ({
+        id: p.id,
+        invitedBefore: await otherEventsInviting(db, p.id),
+      })),
+  );
 }
 
 /** `playedTeamIds` absent from the body stays `undefined` (unchanged). */
@@ -240,10 +257,14 @@ export const usersRoute = new Hono<AppEnv>()
     );
     // Read before the write: the « Autre » events the account is already a
     // guest of are not convened again.
+    const gainsRole = input.roles.some((r) => !hasRole(existing.roles, r));
     const invitedBefore =
-      gained.length > 0 || input.roles.some((r) => !hasRole(existing.roles, r))
+      gained.length > 0 || gainsRole
         ? await otherEventsInviting(c.env.DB, id)
         : null;
+    // A role given to a child gives `parent` to their parents: same reading
+    // for those who do not hold it yet.
+    const newParents = gainsRole ? await parentsWithoutRole(c.env.DB, id) : [];
 
     try {
       // Roles are frozen at login (DT-005): a role change would only take
@@ -252,6 +273,7 @@ export const usersRoute = new Hono<AppEnv>()
       // deletion, DT-032).
       const updated = await users.updateAccount(id, input, {
         revokeSessions: !sameRoles(existing.roles, [...new Set(input.roles)]),
+        parentRoleCutoff: gainsRole ? adultBirthDateCutoff() : undefined,
       });
       if (!updated)
         return error(
@@ -278,6 +300,19 @@ export const usersRoute = new Hono<AppEnv>()
           invitedBefore,
         ),
       );
+      // A parent who did not get the role (ineffective link) is invited to
+      // nothing new.
+      for (const parent of newParents)
+        runInBackground(
+          c,
+          convenePlayerOfGainedTeams(
+            c.env,
+            parent.id,
+            [],
+            session.userId,
+            parent.invitedBefore,
+          ),
+        );
       return c.json({ account }, 200);
     } catch (err) {
       if (err instanceof LicenceAlreadyUsedError) {

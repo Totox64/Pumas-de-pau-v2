@@ -15,7 +15,6 @@ import {
   hashResetToken,
 } from '../auth/password-reset-token';
 import { seedAccount, seedLink, yearsAgo } from '../testing/family-seed';
-import { FamilyRepository } from '../family/family-repository';
 import { genererClesAbonnement, genererClesVapid } from '../testing/push-keys';
 
 async function harness() {
@@ -264,71 +263,19 @@ describe('POST /profil/enfants', () => {
 });
 
 describe('POST /profil/enfants — rôle « Parent » (DF-021)', () => {
-  const create = (h: H) =>
-    h.request('/api/profil/enfants', send('POST', identity(yearsAgo(10))));
-  const sessionRoles = async (h: H) => {
-    const res = await h.request('/api/auth/me');
-    return ((await res.json()) as { user: { roles: Role[] } }).user.roles;
-  };
-
-  it('remplace la session au premier enfant : le rôle est actif sans reconnexion', async () => {
+  it('ne donne aucun rôle au parent et garde sa session', async () => {
     const h = await parentHarness();
     const before = h.session();
+
+    const res = await h.request(
+      '/api/profil/enfants',
+      send('POST', identity(yearsAgo(10))),
+    );
+
+    expect(res.status).toBe(201);
+    expect(h.db.userRoles).toEqual([]);
+    expect(h.session()).toBe(before);
     expect((await h.request('/api/shop')).status).toBe(403);
-
-    expect((await create(h)).status).toBe(201);
-
-    const after = h.session();
-    expect(after).not.toBe(before);
-    expect(await sessionRoles(h)).toEqual(['parent']);
-    expect((await h.request('/api/shop')).status).not.toBe(403);
-    h.resume(before);
-    expect((await h.request('/api/auth/me')).status).toBe(401);
-  });
-
-  it('garde la session quand elle porte déjà le rôle', async () => {
-    const h = await parentHarness();
-    await create(h);
-    const before = h.session();
-
-    expect((await create(h)).status).toBe(201);
-
-    expect(h.session()).toBe(before);
-  });
-
-  it('ne remplace pas une session révoquée pendant la création', async () => {
-    const h = await parentHarness();
-    const before = h.session();
-    const createChild = FamilyRepository.prototype.createChild;
-    vi.spyOn(FamilyRepository.prototype, 'createChild').mockImplementationOnce(
-      async function (this: FamilyRepository, input) {
-        const id = await createChild.call(this, input);
-        const row = h.db.users.find((u) => u.id === 'p1');
-        if (row) row.session_generation += 1;
-        return id;
-      },
-    );
-
-    expect((await create(h)).status).toBe(201);
-
-    expect(h.session()).toBe(before);
-    expect((await h.request('/api/auth/me')).status).toBe(401);
-  });
-
-  it('répond 201 et garde la session quand son remplacement échoue', async () => {
-    const h = await parentHarness();
-    const before = h.session();
-    vi.spyOn(FakeKVNamespace.prototype, 'put').mockRejectedValueOnce(
-      new Error('KV indisponible'),
-    );
-    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-
-    expect((await create(h)).status).toBe(201);
-
-    expect(h.db.userParents).toHaveLength(1);
-    expect(h.session()).toBe(before);
-    expect((await h.request('/api/auth/me')).status).toBe(200);
-    expect(log).toHaveBeenCalledOnce();
   });
 });
 

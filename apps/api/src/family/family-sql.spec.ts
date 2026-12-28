@@ -286,21 +286,31 @@ describe('FamilyRepository — SQL réel sur les migrations réelles', () => {
       cutoff,
     });
 
-    it('link pose le rôle sur le seul parent, sans révoquer ses sessions', async () => {
+    beforeEach(() => {
+      addRole('kid', 'joueur');
+    });
+
+    it('link d’un enfant qui a un rôle le pose sur le seul parent, sans révoquer ses sessions', async () => {
       await repo.link('kid', 'p1', cutoff);
 
       expect(rolesOf('p1')).toEqual(['parent']);
-      expect(rolesOf('kid')).toEqual([]);
+      expect(rolesOf('kid')).toEqual(['joueur']);
       expect(rolesOf('p2')).toEqual([]);
       expect(generationOf('p1')).toBe(0);
     });
 
-    it('createChild pose le rôle sur le parent, pas sur l’enfant', async () => {
-      const id = await repo.createChild(lola());
+    it('link d’un enfant sans rôle ne pose rien', async () => {
+      db.prepare("DELETE FROM user_roles WHERE user_id = 'kid'").run();
 
-      expect(rolesOf('p1')).toEqual(['parent']);
-      expect(rolesOf(id as string)).toEqual([]);
-      expect(generationOf('p1')).toBe(0);
+      expect(await repo.link('kid', 'p1', cutoff)).toBe(true);
+
+      expect(rolesOf('p1')).toEqual([]);
+    });
+
+    it('createChild ne pose rien : l’enfant créé n’a pas de rôle', async () => {
+      expect(await repo.createChild(lola())).not.toBeNull();
+
+      expect(rolesOf('p1')).toEqual([]);
     });
 
     it('un parent déjà porteur du rôle n’a pas de doublon et rien n’échoue', async () => {
@@ -358,6 +368,7 @@ describe('FamilyRepository — SQL réel sur les migrations réelles', () => {
       await repo.link('kid', 'p1', cutoff);
       db.prepare("DELETE FROM user_roles WHERE user_id = 'p1'").run();
       addUser('sister', yearsAgo(8));
+      addRole('sister', 'joueur');
 
       await repo.link('sister', 'p1', cutoff);
 
