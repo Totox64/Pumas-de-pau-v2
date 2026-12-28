@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ReplyBadge } from './reply-badge';
@@ -216,6 +218,13 @@ describe('ReplyBlock', () => {
     ]);
     fixture.detectChanges();
     expect(el.querySelector('.reply__choices--stack')).not.toBeNull();
+  });
+
+  // jsdom does not resolve `flex`: the rule is checked in the style sheet.
+  it('trois choix : largeurs égales, comme avec deux choix', () => {
+    const scss = readFileSync(join(__dirname, 'reply-block.scss'), 'utf-8');
+    expect(scss).toMatch(/^\.reply__choice \{[^}]*\sflex: 1 1 0;/m);
+    expect(scss).not.toMatch(/\.reply__choice \{[^}]*\sflex: 1 1 auto;/);
   });
 
   it('réponse enregistrée sans choix courant : badge dans l’en-tête, boutons conservés', () => {
