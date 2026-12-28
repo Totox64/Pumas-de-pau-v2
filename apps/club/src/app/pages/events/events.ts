@@ -355,9 +355,14 @@ export class Events {
       !this.loadError() &&
       this.visible().length === 0,
   );
-  /** The displayed month is not empty, but the current team/type filter hides all of its events. */
-  protected readonly emptyMonthFiltered = computed(
-    () => this.emptyMonth() && this.filtersActive() && this.events().length > 0,
+  /** The loaded window holds events, but the active filters hide all of them (month and list views). */
+  protected readonly emptyFiltered = computed(
+    () =>
+      !this.loading() &&
+      !this.loadError() &&
+      this.filtersActive() &&
+      this.events().length > 0 &&
+      this.visible().length === 0,
   );
 
   constructor() {

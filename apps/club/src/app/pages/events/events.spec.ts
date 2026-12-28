@@ -1934,3 +1934,94 @@ describe('Events — « À traiter »', () => {
     ]);
   });
 });
+
+describe('Events — vue Liste : filtre sans résultat', () => {
+  const UPCOMING = '/api/events?from=2026-09-21&to=2027-09-21';
+  const PAST = '/api/events?from=2025-09-21&to=2026-09-20';
+  const filteredState = (el: HTMLElement) =>
+    el.querySelector('[data-testid="empty-list-filtered"]');
+
+  function list(options: Options = {}) {
+    const ctx = setup({ storedView: 'liste', ...options });
+    ctx.http.expectOne(UPCOMING).flush({ events: EVENTS });
+    ctx.fixture.detectChanges();
+    return ctx;
+  }
+
+  function past(options: Options = {}) {
+    const ctx = list(options);
+    ctx.c['setPeriod']('past');
+    ctx.fixture.detectChanges();
+    ctx.http.expectOne(PAST).flush({ events: EVENTS });
+    ctx.fixture.detectChanges();
+    return ctx;
+  }
+
+  for (const compact of [false, true]) {
+    for (const [tab, open] of [
+      ['À venir', list],
+      ['Passé', past],
+    ] as const) {
+      it(`${tab}, ${compact ? 'compact' : 'ordinateur'} : étiquette, titre et bouton, sans message de période vide`, () => {
+        const { c, el, fixture } = open({ compact });
+        c['setFilterType']('autre');
+        fixture.detectChanges();
+        const text = filteredState(el)?.textContent;
+        expect(text).toContain('Filtre actif');
+        expect(text).toContain('Aucun évènement ne correspond au filtre');
+        expect(
+          filteredState(el)?.querySelector('button')?.textContent,
+        ).toContain('Réinitialiser les filtres');
+        expect(el.querySelector('[data-testid="empty"]')).toBeNull();
+        expect(el.textContent).not.toContain(
+          'Aucun évènement sur cette période.',
+        );
+      });
+    }
+  }
+
+  it.each<[string, (c: Events) => void]>([
+    ['Équipe', (c) => c['setFilterTeam']('inconnue')],
+    ['Type', (c) => c['setFilterType']('autre')],
+    ['Statut', (c) => c['setFilterStatus']('to-answer')],
+    ['Effectif', (c) => c['setFilterStaffing']('a-valider')],
+    [
+      'Équipe et Type combinés',
+      (c) => {
+        c['setFilterTeam']('t1');
+        c['setFilterType']('match');
+      },
+    ],
+  ])('tout masqué par le filtre %s', (_name, apply) => {
+    const { c, el, fixture } = list();
+    apply(c);
+    fixture.detectChanges();
+    expect(filteredState(el)).not.toBeNull();
+    expect(el.querySelector('[data-testid="empty"]')).toBeNull();
+  });
+
+  for (const [tab, period, open] of [
+    ['À venir', 'upcoming', list],
+    ['Passé', 'past', past],
+  ] as const) {
+    it(`${tab} : « Réinitialiser les filtres » lève les quatre filtres sans changer de vue ni d’onglet`, () => {
+      const { c, el, fixture, http } = open();
+      c['setFilterTeam']('t1');
+      c['setFilterType']('match');
+      c['setFilterStatus']('to-answer');
+      c['setFilterStaffing']('a-valider');
+      fixture.detectChanges();
+      (filteredState(el)?.querySelector('button') as HTMLButtonElement).click();
+      fixture.detectChanges();
+      expect(c['filterTeam']()).toBeNull();
+      expect(c['filterType']()).toBeNull();
+      expect(c['filterStatus']()).toBeNull();
+      expect(c['filterStaffing']()).toBeNull();
+      expect(c['view']()).toBe('liste');
+      expect(c['period']()).toBe(period);
+      expect(filteredState(el)).toBeNull();
+      expect(el.querySelectorAll('[data-testid="row"]')).toHaveLength(2);
+      http.expectNone(() => true);
+    });
+  }
+});
