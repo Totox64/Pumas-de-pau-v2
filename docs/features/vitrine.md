@@ -181,7 +181,9 @@ partenaires : DF-019.
     un numéro doré en tête de case ; en compact, sa case est noire. Le jour
     sélectionné a un fond or pâle et un filet doré en bas, et ses blocs
     d'entraînement passent sur fond blanc. Les jours passés du mois courant ont
-    des teintes atténuées (numéro, blocs, points), sans transparence.
+    des teintes atténuées (numéro, blocs, points), sans transparence ; sur le
+    jour sélectionné, le bloc d'un match passé garde sa forme par un contour
+    doré.
   - **Comportement clavier des cases** : fourni par la directive `MonthDayCell`
     de `libs/event-calendar` (voir « Calendrier partagé » plus bas) : rôle
     `gridcell`, sélection au clic, à Entrée et à Espace, flèches dans le mois,
