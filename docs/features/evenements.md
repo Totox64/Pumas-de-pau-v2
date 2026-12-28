@@ -79,7 +79,7 @@ point d'accroche des champs propres aux matchs :
 | `isPrivate` | `boolean` | `true` = retiré de l'agenda public de la vitrine (DF-014). Faux par défaut. En écriture (`EventInput`) le champ est optionnel : absent, il vaut `false` à la création et conserve la valeur existante à la modification (compatibilité des PWA déjà installées). |
 | `seriesId` | `string \| null` | Série d'une séance d'entraînement (DF-016) : les séances d'une série partagent le même identifiant. `null` hors série et **toujours `null` sur un match**. Absent de `PublicEventDto`. Jamais fourni en écriture : il est posé par `POST /events/series` et retiré par `PUT /events/:id` (voir « Séries d'entraînements »). |
 | `createdAt`, `updatedAt` | `string` | Horodatage UTC (comme le reste du schéma). |
-| `officials`, `locked`, `lockedAt`, `officialsValidatedAt`, `officialsOpening` (servi au seul `officiel-admin`, `null` sinon) (`MatchEventDto` seulement) | — | Besoin en officiels, verrou et horodatage de validation du volet officiels (`null` = à valider), portés par le satellite 1:1 `match_officials` (pas des colonnes de `events`) — voir [`officiels.md`](officiels.md). |
+| `officials`, `locked`, `lockedAt`, `officialsValidatedAt`, `officialsOpening` (`MatchEventDto` seulement) | — | Besoin en officiels, verrou, horodatage de validation du volet officiels (`null` = à valider) et réglage de l'ouverture aux officiels (délai, date prévue, date d'ouverture ; servi au seul `officiel-admin`, `null` sinon), portés par le satellite 1:1 `match_officials` (pas des colonnes de `events`) — voir [`officiels.md`](officiels.md). |
 
 **Volets et état « à valider »** : `EVENT_FACETS` (aujourd'hui `officials`) liste
 les volets ; `pendingFacets(event)` (contrat partagé, **fonction pure** lue par le
