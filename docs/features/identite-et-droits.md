@@ -532,7 +532,7 @@ compte au plus, supprimées avec le compte).
   `apps/club/src/app/app.ts` / `app.html` (shell de navigation),
   `apps/club/src/app/core/navigation/page-title.strategy.ts`.
 - Voir aussi [`comptes.md`](comptes.md) pour la page d'administration des
-  comptes et rôles, [`evenements.md`](evenements.md) pour un exemple d'écran
+  comptes et rôles, [`boutique.md`](boutique.md) pour un exemple d'écran
   ouvert à plusieurs rôles indépendants (`requireAnyRole`, `roleGuard` en
   liste), [`officiels.md`](officiels.md) pour les rôles
   `officiel`/`officiel-admin`, et [`installation-pwa.md`](installation-pwa.md)
