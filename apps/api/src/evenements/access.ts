@@ -216,7 +216,7 @@ export function buildMine(
     canRespond:
       posts.length > 0 &&
       event.officialsValidatedAt !== null &&
-      event.officialsOpening.openedAt !== null &&
+      !!event.officialsOpening?.openedAt &&
       !event.locked &&
       event.startsAt > nowLocal,
   };
@@ -233,7 +233,7 @@ export function buildSummary(
   const counts = countsFor(event, responses, officials);
   return {
     validated: event.officialsValidatedAt !== null,
-    opened: event.officialsOpening.openedAt !== null,
+    opened: !!event.officialsOpening?.openedAt,
     opening: access.officialsAdmin ? event.officialsOpening : null,
     requirement: event.officials,
     locked: event.locked,
@@ -242,6 +242,20 @@ export function buildSummary(
     counts,
     mine: buildMine(access, event, mine, nowLocal),
   };
+}
+
+/**
+ * The event as served to the caller: the opening settings of a match are for
+ * the `officiel-admin` only (DF-010). To apply to every event of a response,
+ * never before the rules above, which read them.
+ */
+export function eventForReader(
+  access: CallerAccess,
+  event: EventDto,
+): EventDto {
+  return event.type === 'match' && !access.officialsAdmin
+    ? { ...event, officialsOpening: null }
+    : event;
 }
 
 function person(o: OfficialRecord): OfficialPersonDto {

@@ -355,48 +355,48 @@ describe('eventStateIcon : statut personnel > état global « à valider » > ve
   it('officiel avant l’ouverture : pas de triangle ; admin officiels et éditeur le gardent', () => {
     const mine = { ...answered, response: null, canRespond: false };
     const official = sum({ opened: false, mine });
-    expect(eventStateIcon(row(match(VALIDATED), official))).toBeNull();
-    expect(
-      eventStateIcon({
-        ...row(match(VALIDATED), official),
-        editable: true,
-      }),
-    ).toBe('warning');
+    expect(eventStateIcon(row(match(VALIDATED), official), false)).toBeNull();
     expect(
       eventStateIcon(
-        row(
-          match(VALIDATED),
-          sum({
-            opened: false,
-            opening: { leadDays: 15, openAt: null, openedAt: null },
-            mine,
-          }),
-        ),
+        { ...row(match(VALIDATED), official), editable: true },
+        false,
       ),
     ).toBe('warning');
+    expect(eventStateIcon(row(match(VALIDATED), official), true)).toBe(
+      'warning',
+    );
   });
 
   it('un statut personnel l’emporte (aucune icône d’état), même verrouillé', () => {
     expect(
       eventStateIcon(
         row(match(VALIDATED), sum({ mine: answered, locked: true })),
+        false,
       ),
     ).toBeNull();
   });
 
   it('état global « à valider » (pendingFacets) avant verrou et effectif', () => {
     expect(
-      eventStateIcon(row(match(null), sum({ validated: false, locked: true }))),
+      eventStateIcon(
+        row(match(null), sum({ validated: false, locked: true })),
+        false,
+      ),
     ).toBe('pending_actions');
   });
 
   it('puis verrou, puis effectif insuffisant, sinon rien', () => {
-    expect(eventStateIcon(row(match(VALIDATED), sum({ locked: true })))).toBe(
-      'lock',
-    );
-    expect(eventStateIcon(row(match(VALIDATED), sum({})))).toBe('warning');
     expect(
-      eventStateIcon(row(match(VALIDATED), sum({ staffing: 'complete' }))),
+      eventStateIcon(row(match(VALIDATED), sum({ locked: true })), false),
+    ).toBe('lock');
+    expect(eventStateIcon(row(match(VALIDATED), sum({})), false)).toBe(
+      'warning',
+    );
+    expect(
+      eventStateIcon(
+        row(match(VALIDATED), sum({ staffing: 'complete' })),
+        false,
+      ),
     ).toBeNull();
   });
 
@@ -417,7 +417,7 @@ describe('eventStateIcon : statut personnel > état global « à valider » > ve
       createdAt: '',
       updatedAt: '',
     };
-    expect(eventStateIcon(row(training, null))).toBeNull();
+    expect(eventStateIcon(row(training, null), false)).toBeNull();
   });
 });
 

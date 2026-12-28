@@ -2014,10 +2014,10 @@ describe('ouverture aux officiels à la validation et à la création (DF-010)',
       const res = await besoin(oa, m.id, { officials: REQ, ...extra });
       expect(res.status).toBe(200);
       const event = await eventOf(res);
-      expect(event.officialsOpening.openedAt).not.toBeNull();
+      expect(event.officialsOpening!.openedAt).not.toBeNull();
       expect(openMock).toHaveBeenCalledTimes(1);
       const [, notified, teamName, caller] = openMock.mock.calls[0];
-      expect(notified.officialsOpening.openedAt).not.toBeNull();
+      expect(notified.officialsOpening!.openedAt).not.toBeNull();
       expect(teamName).toBe('U13');
       expect(caller).toBe(h.db.users.find((u) => u.email === 'oa@x.fr')?.id);
     },
@@ -2033,16 +2033,16 @@ describe('ouverture aux officiels à la validation et à la création (DF-010)',
       officials: REQ,
       officialsLeadDays: 30,
     });
-    expect((await eventOf(longer)).officialsOpening.leadDays).toBe(30);
+    expect((await eventOf(longer)).officialsOpening!.leadDays).toBe(30);
     const kept = await besoin(oa, m.id, { officials: REQ });
-    expect((await eventOf(kept)).officialsOpening.leadDays).toBe(30);
+    expect((await eventOf(kept)).officialsOpening!.leadDays).toBe(30);
     expect(openMock).not.toHaveBeenCalled();
 
     const now = await besoin(oa, m.id, {
       officials: REQ,
       officialsLeadDays: 0,
     });
-    expect((await eventOf(now)).officialsOpening.openedAt).not.toBeNull();
+    expect((await eventOf(now)).officialsOpening!.openedAt).not.toBeNull();
     expect(openMock).toHaveBeenCalledTimes(1);
 
     const next = { ...REQ, scoreur: { count: 1, minLevel: 1 } };
@@ -2053,7 +2053,7 @@ describe('ouverture aux officiels à la validation et à la création (DF-010)',
     expect(after.status).toBe(200);
     const event = await eventOf(after);
     expect(event.officials).toEqual(next);
-    expect(event.officialsOpening.leadDays).toBe(0);
+    expect(event.officialsOpening!.leadDays).toBe(0);
     expect(openMock).toHaveBeenCalledTimes(1);
   });
 
@@ -2112,11 +2112,49 @@ describe('ouverture aux officiels à la validation et à la création (DF-010)',
       '/api/events',
       json('POST', { ...INPUT, ...SOON, type: 'match' }),
     );
-    expect((await eventOf(created)).officialsOpening).toMatchObject({
-      leadDays: 15,
-      openedAt: null,
+    const { id, officialsOpening } = await eventOf(created);
+    expect(officialsOpening).toBeNull();
+    expect(rowOf(h, id)).toMatchObject({
+      open_lead_days: 15,
+      opened_at: null,
     });
     expect(openMock).not.toHaveBeenCalled();
+  });
+
+  it('réglage de l’ouverture absent de l’évènement servi sans le rôle officiel-admin', async () => {
+    const h = harness();
+    const m = await pendingMatch(h);
+    const oa = await loginAs(h, 'oa@x.fr', ['officiel-admin']);
+    await besoin(oa, m.id, { officials: REQ });
+    const coach = await loginAs(h, 'c@x.fr', ['coach'], ['t1']);
+    const openingsSeenBy = async (cli: typeof coach) => {
+      const list = await body<{ events: EventListItemDto[] }>(
+        await cli('/api/events?from=2099-09-01&to=2099-09-30'),
+      );
+      const one = await body<EventListItemDto>(
+        await cli(`/api/events/${m.id}`),
+      );
+      const written = await cli(
+        `/api/events/${m.id}`,
+        json('PUT', { ...INPUT, ...FUTURE, type: 'match' }),
+      );
+      return [list.events[0].event, one.event, await eventOf(written)].map(
+        (e) => (e.type === 'match' ? e.officialsOpening : undefined),
+      );
+    };
+    expect(await openingsSeenBy(coach)).toEqual([null, null, null]);
+    const setting = {
+      leadDays: 15,
+      openAt: '2099-09-08T18:00',
+      openedAt: null,
+    };
+    const admin = await loginAs(
+      h,
+      'both@x.fr',
+      ['coach', 'officiel-admin'],
+      ['t1'],
+    );
+    expect(await openingsSeenBy(admin)).toEqual([setting, setting, setting]);
   });
 
   const create = async (slot: typeof FUTURE, extra: object) => {
@@ -2164,7 +2202,7 @@ describe('ouverture aux officiels à la validation et à la création (DF-010)',
     async ({ slot, extra }) => {
       const { h, res } = await create(slot, extra);
       expect(res.status).toBe(201);
-      expect((await eventOf(res)).officialsOpening.openedAt).not.toBeNull();
+      expect((await eventOf(res)).officialsOpening!.openedAt).not.toBeNull();
       expect(openMock).toHaveBeenCalledTimes(1);
       expect(openMock.mock.calls[0][3]).toBe(
         h.db.users.find((u) => u.email === 'b@x.fr')?.id,

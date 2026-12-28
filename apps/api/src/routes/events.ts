@@ -55,6 +55,7 @@ import {
   buildDetail,
   buildSummary,
   canSee,
+  eventForReader,
   indexOfficials,
   isEditable,
   isEligiblePresent,
@@ -893,7 +894,7 @@ export const eventsRoute = new Hono<AppEnv>()
       if (!canSee(access, event, mine)) continue;
       const editable = isEditable(access, event);
       items.push({
-        event,
+        event: eventForReader(access, event),
         editable,
         officials:
           event.type === 'match' && seesOfficials(access, event, mine)
@@ -1058,7 +1059,7 @@ export const eventsRoute = new Hono<AppEnv>()
         : Promise.resolve(new Set<string>()),
     ]);
     const item: EventListItemDto = {
-      event,
+      event: eventForReader(access, event),
       editable,
       officials:
         event.type === 'match' && seesOfficials(access, event, mine)
@@ -1147,7 +1148,7 @@ export const eventsRoute = new Hono<AppEnv>()
           await announceOpening(c, event, access.userId);
       }
     }
-    return c.json({ event }, 201);
+    return c.json({ event: eventForReader(access, event) }, 201);
   })
   .post('/events/series', signedIn, async (c) => {
     const raw = await readJson(c);
@@ -1308,7 +1309,7 @@ export const eventsRoute = new Hono<AppEnv>()
         EVENT_ERROR_CODES.EVENT_NOT_FOUND,
         'Évènement introuvable.',
       );
-    return c.json({ event, count }, 200);
+    return c.json({ event: eventForReader(access, event), count }, 200);
   })
   .delete('/events/:id/suivantes', signedIn, async (c) => {
     const target = await loadSeriesSession(c);
@@ -1523,7 +1524,7 @@ export const eventsRoute = new Hono<AppEnv>()
     if (becomesMatch && event.type === 'match')
       askForValidation(c, event, access.userId);
     const written = invitees ? await events.findById(id) : event;
-    return c.json({ event: written ?? event }, 200);
+    return c.json({ event: eventForReader(access, written ?? event) }, 200);
   })
   .delete('/events/:id', signedIn, async (c) => {
     const id = c.req.param('id');

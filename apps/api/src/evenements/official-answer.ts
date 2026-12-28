@@ -55,7 +55,7 @@ export async function applyOfficialAnswer(
   if (event.type !== 'match') return { ok: false, refusal: 'NOT_A_MATCH' };
   if (event.officialsValidatedAt === null)
     return { ok: false, refusal: 'OFFICIALS_NOT_VALIDATED' };
-  if (event.officialsOpening.openedAt === null)
+  if (!event.officialsOpening?.openedAt)
     return { ok: false, refusal: 'OFFICIALS_NOT_OPEN' };
   if (input === null) return { ok: false, refusal: 'VALIDATION_ERROR' };
   if (event.locked) return { ok: false, refusal: 'MATCH_LOCKED' };

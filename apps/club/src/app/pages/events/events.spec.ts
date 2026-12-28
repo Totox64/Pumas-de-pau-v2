@@ -2541,3 +2541,45 @@ describe('Events — « À répondre » selon les évènements chargés', () => 
     expect(find(ctx, 'filters')).toBeNull();
   });
 });
+
+describe('match pas encore ouvert aux officiels — triangle d’effectif', () => {
+  const unopened = item(
+    {
+      id: 'u',
+      type: 'match',
+      startsAt: '2026-09-28T13:00',
+      endsAt: '2026-09-28T15:00',
+      officialsValidatedAt: '2026-09-01T10:00:00.000Z',
+    } as Partial<EventDto>,
+    {
+      editable: false,
+      officials: {
+        ...SUMMARY,
+        opened: false,
+        mine: {
+          eligiblePosts: ['arbitre'],
+          response: null,
+          retained: false,
+          canRespond: false,
+        },
+      },
+    },
+  );
+
+  it.each([
+    { storedView: 'liste', roles: ['officiel'], shown: false },
+    { storedView: 'liste', roles: ['officiel', 'officiel-admin'], shown: true },
+    { storedView: 'mois', roles: ['officiel'], shown: false },
+    { storedView: 'mois', roles: ['officiel', 'officiel-admin'], shown: true },
+  ])(
+    'vue $storedView, rôles $roles : affiché = $shown',
+    ({ storedView, roles, shown }) => {
+      const { http, el, fixture } = setup({ roles, storedView });
+      http
+        .expectOne((r) => r.urlWithParams.startsWith('/api/events?from='))
+        .flush({ events: [unopened] });
+      fixture.detectChanges();
+      expect(el.textContent?.includes('warning')).toBe(shown);
+    },
+  );
+});

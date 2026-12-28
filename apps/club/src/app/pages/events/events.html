@@ -181,6 +181,7 @@
       [teamName]="teamName"
       [selectedDay]="selectedDay()"
       [compact]="isCompact()"
+      [officialsAdmin]="isOfficialAdmin()"
       (monthChange)="setMonth($event)"
       (select)="openConsult($event)"
       (dayClick)="onDayClick($event)"
@@ -233,6 +234,7 @@
       [today]="today"
       [teamName]="teamName"
       [compact]="isCompact()"
+      [officialsAdmin]="isOfficialAdmin()"
       (select)="openConsult($event)"
     />
     } } @if (noDiplomas()) {

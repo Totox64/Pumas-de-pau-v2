@@ -91,8 +91,8 @@ export interface MatchEventDto extends TeamEventBase {
   readonly lockedAt: string | null;
   /** UTC timestamp of the officials facet validation by an `officiel-admin`; `null` = pending. */
   readonly officialsValidatedAt: string | null;
-  /** When the officials may answer, once validated. */
-  readonly officialsOpening: OfficialsOpeningDto;
+  /** Opening settings, served to the `officiel-admin` only (`null` otherwise). */
+  readonly officialsOpening: OfficialsOpeningDto | null;
 }
 
 /** Training. */

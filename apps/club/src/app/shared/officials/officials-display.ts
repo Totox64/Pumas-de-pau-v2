@@ -159,15 +159,17 @@ export type EventStateIcon = typeof PENDING_ICON | 'lock' | 'warning';
  * (`pendingFacets`, any facet), then lock, then insufficient staffing. An
  * official who does not run the match sees no staffing warning before it opens.
  */
-export function eventStateIcon(item: EventListItemDto): EventStateIcon | null {
+export function eventStateIcon(
+  item: EventListItemDto,
+  officialsAdmin: boolean,
+): EventStateIcon | null {
   const s = item.officials;
   // Officials-state markers are for a reader with officials access only.
   if (!s || myStatus(s)) return null;
   if (pendingFacets(item.event).length > 0) return PENDING_ICON;
   if (s.locked) return 'lock';
-  // `opening` is served to the officials admin only.
   const awaitsOpening =
-    !s.opened && !!s.mine && s.opening === null && !item.editable;
+    !s.opened && !!s.mine && !officialsAdmin && !item.editable;
   return s.staffing === 'insufficient' && !awaitsOpening ? 'warning' : null;
 }
 

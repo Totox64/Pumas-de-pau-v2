@@ -13,6 +13,7 @@ import {
 } from '@pumas/shared-contracts';
 import {
   eventStateIcon,
+  type EventStateIcon,
   myStatus,
   officialsLine as officialsLineOf,
 } from '../../shared/officials/officials-display';
@@ -41,6 +42,7 @@ export class EventsList {
   readonly today = input.required<string>();
   readonly teamName = input.required<(id: string) => string>();
   readonly compact = input(false);
+  readonly officialsAdmin = input(false);
   // eslint-disable-next-line @angular-eslint/no-output-native -- imposed interface (task 13 brief): selection of a row/card, not the DOM `select` event.
   readonly select = output<EventListItemDto>();
 
@@ -83,7 +85,8 @@ export class EventsList {
     readerStatuses(i).length > 0;
   /** Role suffixes of the badges when the reader has both. */
   protected readonly qualifiers = badgeQualifiers;
-  protected readonly iconOf = eventStateIcon;
+  protected readonly iconOf = (i: EventListItemDto): EventStateIcon | null =>
+    eventStateIcon(i, this.officialsAdmin());
   protected readonly officialsLine = (i: EventListItemDto): string =>
     i.officials ? officialsLineOf(i.officials) : '';
 }

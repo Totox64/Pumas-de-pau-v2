@@ -250,7 +250,7 @@ filtré ensuite :
 
 | Endpoint | Effet |
 |----------|-------|
-| `GET /events`, `GET /events/:id` | `EventListItemDto` : événement, `editable`, résumé officiels **non nominatif** (`MatchOfficialsSummaryDto`, `null` pour un entraînement, avec `validated`, `opened` et `opening`, ce dernier pour le seul `officiel-admin`) filtré par visibilité (`canSee`) ; `GET /events/:id` renvoie `404 EVENT_NOT_FOUND` identique pour un évènement inexistant ou invisible. |
+| `GET /events`, `GET /events/:id` | `EventListItemDto` : événement, `editable`, résumé officiels **non nominatif** (`MatchOfficialsSummaryDto`, `null` pour un entraînement, avec `validated`, `opened` et `opening` ; `opening`, comme `officialsOpening` de l'évènement dans toute réponse, n'est servi qu'à l'`officiel-admin`, `null` sinon) filtré par visibilité (`canSee`) ; `GET /events/:id` renvoie `404 EVENT_NOT_FOUND` identique pour un évènement inexistant ou invisible. |
 | `PUT /events/:id/officiels/besoin` | Valide ou modifie le besoin (`{ officials, officialsLeadDays? }`, `officiel-admin` requis sinon `403 FORBIDDEN`) ; renvoie `{ event, officials }`. `404 EVENT_NOT_FOUND` (inexistant ou invisible), `400 NOT_A_MATCH` (entraînement), `400 VALIDATION_ERROR` (besoin ou délai invalide), `409 MATCH_LOCKED` (déverrouiller d'abord). Ouvre le match s'il est dû et notifie alors « Match à pourvoir ». |
 | `GET /events/:id/officiels` | Détail projeté par rôle (`MatchOfficialsDetailDto`) : `retained` nominatif seulement si verrouillé, `admin.candidates` (nominatif, diplômes, éligibilité, réponse) seulement pour `officiel-admin`. `404 EVENT_NOT_FOUND` si inexistant ou invisible ; `400 NOT_A_MATCH` sur un entraînement. |
 | `PUT /events/:id/officiels/reponse` | Réponse de l'appelant (`officiel` requis, sinon `403 FORBIDDEN`). Erreurs : `409 OFFICIALS_NOT_VALIDATED`, `409 OFFICIALS_NOT_OPEN`, `409 MATCH_LOCKED`, `409 MATCH_STARTED`, `403 NOT_ELIGIBLE`, `400 VALIDATION_ERROR`. |
@@ -315,7 +315,8 @@ calée sur la 0010, doit alors suivre la nouvelle migration.
 
 `migrations/0029_officials_opening.sql` ajoute `open_lead_days` et `opened_at` à
 `match_officials` (un besoin déjà validé est réputé ouvert à sa date de
-validation) et un index partiel sur les matchs validés non ouverts.
+validation) et un index partiel sur les matchs qui peuvent encore s'ouvrir
+(validés, non vides, non verrouillés, non ouverts).
 
 ## Écran front
 `apps/club/src/app/pages/events/event-consultation-dialog.ts` est la
@@ -350,7 +351,8 @@ de création) : « Ouvrir aux officiels » N jours avant le début, case « Ouvr
 maintenant », date calculée ; une saisie hors de 1 à 365 bloque
 l'enregistrement. Sous le besoin, pour le seul `officiel-admin` : les champs tant
 que le match n'est pas ouvert et que le formulaire est affiché ; sinon la date
-prévue et son délai (si elle est à venir) avec « Ouvrir maintenant » (absent si
+prévue et son délai (si elle est à venir ; « en attente du déverrouillage » si la
+liste est verrouillée) avec « Ouvrir maintenant » (absent si
 la liste est verrouillée ou le match commencé ; confirmation `ConfirmDialog`,
 puis le besoin affiché est envoyé avec un délai 0), ou « Ouvert aux officiels
 depuis le … ». Jusqu'à l'ouverture, le menu propose « Modifier le besoin et
@@ -448,7 +450,7 @@ attend » (diplômes non enregistrés ou plus valides) remplace la liste ou le
 message de mois vide, la navigation mois / À venir–Passé restant disponible,
 sans ⋮ ni compteur sur desktop. Dans la grille
 mensuelle (format étendu) comme en liste, un match affiche une seule icône
-Material, choisie par `eventStateIcon(item)` (`officials-display.ts`, partagée
+Material, choisie par `eventStateIcon(item, officialsAdmin)` (`officials-display.ts`, partagée
 par la liste et le mois) : le statut personnel de l'officiel en priorité
 (`MY_STATUS_ICONS` : `to-answer` `schedule`, `present` `check`, `absent`
 `close`, `retained` `verified`, `not-retained` `remove_circle`), sinon « à valider »
