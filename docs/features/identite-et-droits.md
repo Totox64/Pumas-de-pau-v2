@@ -292,8 +292,9 @@ compte au plus, supprimées avec le compte).
   route paramétrée, **alignée 1:1** sur `requireRole`/`requireAnyRole` côté
   API (même fonction `hasRole` du contrat partagé). Accepte un rôle unique
   ou une **liste** de rôles (`roleGuard(['coach', 'bureau-admin'])`) : avec
-  une liste, un seul des rôles suffit — c'est ainsi que l'écran Évènements
-  s'ouvre à `coach` **ou** `bureau-admin` (voir [`evenements.md`](evenements.md)).
+  une liste, un seul des rôles suffit — c'est ainsi que l'écran Boutique
+  s'ouvre à tout compte portant un rôle (`roleGuard(ROLES)`, voir
+  [`boutique.md`](boutique.md)).
   Hydrate paresseusement la session (couvre un deep-link direct) puis
   redirige :
   - non connecté (`public`) → `/login?retour=<URL demandée>` ;
