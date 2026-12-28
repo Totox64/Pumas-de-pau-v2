@@ -19,10 +19,12 @@ import {
   parseResponse,
   reminderAt,
   requiresOfficials,
+  OFFICIALS_LEAD_DAYS,
   seriesOccurrences,
   seriesUntilMax,
   validLocalDate,
   validLocalDateTime,
+  validOfficialsLeadDays,
   windowDays,
 } from '@pumas/shared-contracts';
 import type {
@@ -60,6 +62,7 @@ import {
   seesOfficials,
   type OfficialsIndex,
 } from '../evenements/access';
+import { openIfDue } from '../evenements/officials-opening';
 import { buildAttendanceSummary } from '../attendance/attendance-access';
 import {
   errorKind,
@@ -187,6 +190,14 @@ async function invitedByRole(
 }
 
 const NOT_A_MATCH_MESSAGE = 'Seul un match porte des officiels.';
+const OFFICIALS_LEAD_DAYS_MESSAGE = `Le délai d’ouverture va de ${OFFICIALS_LEAD_DAYS.min} à ${OFFICIALS_LEAD_DAYS.max} jours.`;
+
+/** A lead given in a body but neither « at once » (`0`) nor within the bounds. */
+function hasInvalidOfficialsLeadDays(body: unknown): boolean {
+  if (typeof body !== 'object' || body === null) return false;
+  const days = (body as Record<string, unknown>)['officialsLeadDays'];
+  return days !== undefined && validOfficialsLeadDays(days) === null;
+}
 
 /** The response to a refused official answer, in the order of the checks. */
 function officialAnswerRefused(
@@ -516,25 +527,31 @@ function updateNotices(
 }
 
 /**
- * Schedules the right emitter after a match was written (never on the response
- * path), chosen by the **officials facet** itself: pending → its owners
- * (officiel-admin) are asked to validate; validated → eligible officials.
- * A pending match already started stays pending but triggers no push (nothing
- * left to validate in time).
+ * A match written with its officials facet pending asks its owners
+ * (officiel-admin) to validate it, off the response path. Already started, it
+ * stays pending but triggers no push (nothing left to validate in time).
  */
-function notifyAfterMatchWrite(
+function askForValidation(
   c: Context<AppEnv>,
   event: MatchEventDto,
-  teamName: string,
   callerId: string,
 ): void {
-  if (event.officialsValidatedAt === null) {
-    if (event.startsAt > clubNow())
-      runInBackground(c, notifyOfficialsAdminsOfPendingMatch(c.env, callerId));
-  } else
+  if (event.officialsValidatedAt === null && event.startsAt > clubNow())
+    runInBackground(c, notifyOfficialsAdminsOfPendingMatch(c.env, callerId));
+}
+
+/** Tells the eligible officials, but the caller, of a match just opened. */
+async function announceOpening(
+  c: Context<AppEnv>,
+  event: MatchEventDto,
+  callerId: string,
+): Promise<void> {
+  const team = await new TeamRepository(c.env.DB).findById(event.teamId);
+  // Unknown team: skip the push rather than send a nameless notification.
+  if (team)
     runInBackground(
       c,
-      notifyEligibleOfficialsOfOpenMatch(c.env, event, teamName, callerId),
+      notifyEligibleOfficialsOfOpenMatch(c.env, event, team.name, callerId),
     );
 }
 
@@ -595,6 +612,7 @@ function inputRefusal(body: unknown): string {
     string,
     unknown
   >;
+  if (hasInvalidOfficialsLeadDays(body)) return OFFICIALS_LEAD_DAYS_MESSAGE;
   if (b['type'] !== 'autre') return 'Champs invalides.';
   if (
     uniqueIds(b['teamIds'])?.length === 0 &&
@@ -620,6 +638,16 @@ function parseInput(
 ): EventInput | null {
   if (typeof body !== 'object' || body === null) return null;
   const b = body as Record<string, unknown>;
+  // The opening lead goes with the requirement of a match being created.
+  const leadDays = b['officialsLeadDays'];
+  if (
+    leadDays !== undefined &&
+    (!options.allowOfficials ||
+      b['type'] !== 'match' ||
+      b['officials'] === undefined ||
+      validOfficialsLeadDays(leadDays) === null)
+  )
+    return null;
   const type = isEventType(b['type']) ? b['type'] : null;
   const startsAt = validLocalDateTime(b['startsAt']);
   const endsAt = validLocalDateTime(b['endsAt']);
@@ -674,7 +702,12 @@ function parseInput(
     if (!options.allowOfficials) return null;
     const officials = parseRequirement(b['officials']);
     if (!officials) return null;
-    return { ...base, type: 'match', officials };
+    return {
+      ...base,
+      type: 'match',
+      officials,
+      officialsLeadDays: leadDays as number | undefined,
+    };
   }
   if (b['officials'] !== undefined) return null;
   return { ...base, type: 'entrainement' };
@@ -938,13 +971,16 @@ export const eventsRoute = new Hono<AppEnv>()
       );
     if (event.type !== 'match')
       return error(c, 400, EVENT_ERROR_CODES.NOT_A_MATCH, NOT_A_MATCH_MESSAGE);
-    const input = parseOfficialsRequirementInput(await readJson(c));
+    const body = await readJson(c);
+    const input = parseOfficialsRequirementInput(body);
     if (!input)
       return error(
         c,
         400,
         EVENT_ERROR_CODES.VALIDATION_ERROR,
-        'Besoin invalide.',
+        hasInvalidOfficialsLeadDays(body)
+          ? OFFICIALS_LEAD_DAYS_MESSAGE
+          : 'Besoin invalide.',
       );
     // Lock and "first validation" are decided atomically by the write itself
     // (a concurrent lock or validation since the read above is honoured).
@@ -952,6 +988,7 @@ export const eventsRoute = new Hono<AppEnv>()
       id,
       input.officials,
       access.userId,
+      input.officialsLeadDays,
     );
     if (outcome === 'locked')
       return error(
@@ -960,6 +997,9 @@ export const eventsRoute = new Hono<AppEnv>()
         EVENT_ERROR_CODES.MATCH_LOCKED,
         'Match verrouillé : déverrouillez la liste des officiels avant de changer le besoin.',
       );
+    // Atomic: a single writer (this request or the Cron) opens and notifies.
+    const opened =
+      outcome !== 'missing' && (await openIfDue(c.env.DB, id, clubNow()));
     const updated = outcome === 'missing' ? null : await events.findById(id);
     if (!updated || updated.type !== 'match')
       return error(
@@ -968,20 +1008,7 @@ export const eventsRoute = new Hono<AppEnv>()
         EVENT_ERROR_CODES.EVENT_NOT_FOUND,
         'Évènement introuvable.',
       );
-    if (outcome === 'first') {
-      const team = await new TeamRepository(c.env.DB).findById(updated.teamId);
-      // Unknown team: skip the push rather than send a nameless notification.
-      if (team)
-        runInBackground(
-          c,
-          notifyEligibleOfficialsOfOpenMatch(
-            c.env,
-            updated,
-            team.name,
-            access.userId,
-          ),
-        );
-    }
+    if (opened) await announceOpening(c, updated, access.userId);
     const responses = new OfficialResponseRepository(c.env.DB);
     return c.json(
       {
@@ -1091,13 +1118,18 @@ export const eventsRoute = new Hono<AppEnv>()
             AUTH_ERROR_CODES.FORBIDDEN,
             'Rôle officiel-admin requis pour renseigner le besoin en officiels.',
           );
-        seed = { requirement: input.officials, validatedBy: access.userId };
+        seed = {
+          requirement: input.officials,
+          validatedBy: access.userId,
+          leadDays: input.officialsLeadDays,
+        };
       } else seed = { requirement: teamProposal(team), validatedBy: null };
     }
     const invitees = inviteesRequest(input);
     const refused = await refuseInvitees(c, access, input.teamId, invitees);
     if (refused) return refused;
-    const event = await new EventRepository(c.env.DB).create(input, seed, {
+    const events = new EventRepository(c.env.DB);
+    let event = await events.create(input, seed, {
       leadDays: input.inviteLeadDays ?? INVITE_LEAD_DAYS.default,
       mode: invitees?.mode ?? 'team',
       inviteeIds: invitees?.inviteeIds ?? [],
@@ -1107,8 +1139,14 @@ export const eventsRoute = new Hono<AppEnv>()
       c,
       settleAttendance(c.env, access.userId, { eventIds: [event.id] }),
     );
-    if (event.type === 'match')
-      notifyAfterMatchWrite(c, event, team.name, access.userId);
+    if (event.type === 'match') {
+      askForValidation(c, event, access.userId);
+      if (await openIfDue(c.env.DB, event.id, clubNow())) {
+        event = (await events.findById(event.id)) ?? event;
+        if (event.type === 'match')
+          await announceOpening(c, event, access.userId);
+      }
+    }
     return c.json({ event }, 201);
   })
   .post('/events/series', signedIn, async (c) => {
@@ -1481,8 +1519,9 @@ export const eventsRoute = new Hono<AppEnv>()
       c,
       settleAttendance(c.env, access.userId, { eventIds: [id] }, deliveries),
     );
-    if (becomesMatch && event.type === 'match' && team)
-      notifyAfterMatchWrite(c, event, team.name, access.userId);
+    // A training turned into a match is born pending: nothing to open.
+    if (becomesMatch && event.type === 'match')
+      askForValidation(c, event, access.userId);
     const written = invitees ? await events.findById(id) : event;
     return c.json({ event: written ?? event }, 200);
   })

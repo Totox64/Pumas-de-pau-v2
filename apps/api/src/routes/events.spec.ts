@@ -853,7 +853,13 @@ describe('POST /events — volet officiels (DF-010)', () => {
     );
     const res = await both(
       '/api/events',
-      json('POST', { ...INPUT, type: 'match', officials: REQ }),
+      json('POST', {
+        ...INPUT,
+        ...FUTURE,
+        type: 'match',
+        officials: REQ,
+        officialsLeadDays: 0,
+      }),
     );
     expect(res.status).toBe(201);
     const { event } = await body<{ event: MatchEventDto }>(res);
@@ -1669,14 +1675,14 @@ describe('PUT /events/:id/officiels/besoin (DF-010)', () => {
   it('officiel-admin seul valide un match à valider : besoin enregistré, validé, officiels notifiés sans l’appelant', async () => {
     const h = harness();
     const pending = await h.events.create(
-      { ...INPUT, type: 'match' },
+      { ...INPUT, ...FUTURE, type: 'match' },
       { requirement: EMPTY_REQUIREMENT, validatedBy: null },
       TEAM_INVITATION,
     );
     const oa = await loginAs(h, 'oa@x.fr', ['officiel-admin']);
     const res = await oa(
       `/api/events/${pending.id}/officiels/besoin`,
-      json('PUT', { officials: REQ }),
+      json('PUT', { officials: REQ, officialsLeadDays: 0 }),
     );
     expect(res.status).toBe(200);
     const b = await body<{
@@ -1756,7 +1762,7 @@ describe('PUT /events/:id/officiels/besoin (DF-010)', () => {
   it('deux validations concurrentes d’un match à valider : une seule notification (la première validation)', async () => {
     const h = harness();
     const pending = await h.events.create(
-      { ...INPUT, type: 'match' },
+      { ...INPUT, ...FUTURE, type: 'match' },
       { requirement: EMPTY_REQUIREMENT, validatedBy: null },
       TEAM_INVITATION,
     );
@@ -1774,14 +1780,14 @@ describe('PUT /events/:id/officiels/besoin (DF-010)', () => {
         spy.mockRestore();
         const first = await oa1(
           `/api/events/${pending.id}/officiels/besoin`,
-          json('PUT', { officials: REQ }),
+          json('PUT', { officials: REQ, officialsLeadDays: 0 }),
         );
         expect(first.status).toBe(200);
         return original.apply(this, args);
       });
     const second = await oa2(
       `/api/events/${pending.id}/officiels/besoin`,
-      json('PUT', { officials: REQ }),
+      json('PUT', { officials: REQ, officialsLeadDays: 0 }),
     );
     expect(second.status).toBe(200);
     expect(openMock).toHaveBeenCalledTimes(1);
@@ -1938,6 +1944,256 @@ describe('volet validé, pas encore ouvert — réponse refusée', () => {
       expect(h.db.officialResponses).toEqual([]);
     },
   );
+});
+
+describe('ouverture aux officiels à la validation et à la création (DF-010)', () => {
+  const REQ = {
+    arbitre: { count: 1, minLevel: 1 },
+    scoreur: { count: 0, minLevel: null },
+  } as const;
+  const BOUNDS = 'Le délai d’ouverture va de 1 à 365 jours.';
+  /** Within the default 15 days of the frozen clock below. */
+  const SOON = {
+    startsAt: '2027-01-05T15:00',
+    endsAt: '2027-01-05T17:00',
+  };
+  type Harness = ReturnType<typeof harness>;
+  type Refusal = { error: { code: string; message: string } };
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-28T10:00:00.000Z'));
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const pendingMatch = (h: Harness, slot = FUTURE) =>
+    h.events.create(
+      { ...INPUT, ...slot, type: 'match' },
+      { requirement: EMPTY_REQUIREMENT, validatedBy: null },
+      TEAM_INVITATION,
+    );
+  const rowOf = (h: Harness, id: string) =>
+    h.db.matchOfficials.find((r) => r.event_id === id);
+  const besoin = (
+    cli: Awaited<ReturnType<typeof loginAs>>,
+    id: string,
+    payload: object,
+  ) => cli(`/api/events/${id}/officiels/besoin`, json('PUT', payload));
+  const eventOf = async (res: Response) =>
+    (await body<{ event: MatchEventDto }>(res)).event;
+
+  it('validation loin de l’échéance : délai 15 gardé, pas ouvert, aucune notification', async () => {
+    const h = harness();
+    const m = await pendingMatch(h);
+    const oa = await loginAs(h, 'oa@x.fr', ['officiel-admin']);
+    const res = await besoin(oa, m.id, { officials: REQ });
+    expect(res.status).toBe(200);
+    expect((await eventOf(res)).officialsOpening).toEqual({
+      leadDays: 15,
+      openAt: '2099-09-08T18:00',
+      openedAt: null,
+    });
+    expect(openMock).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { name: 'échéance passée', slot: SOON, extra: {} },
+    {
+      name: 'ouverture immédiate',
+      slot: FUTURE,
+      extra: { officialsLeadDays: 0 },
+    },
+  ])(
+    'validation, $name : ouvert dans la réponse, une notification sans l’appelant',
+    async ({ slot, extra }) => {
+      const h = harness();
+      const m = await pendingMatch(h, slot);
+      const oa = await loginAs(h, 'oa@x.fr', ['officiel-admin']);
+      const res = await besoin(oa, m.id, { officials: REQ, ...extra });
+      expect(res.status).toBe(200);
+      const event = await eventOf(res);
+      expect(event.officialsOpening.openedAt).not.toBeNull();
+      expect(openMock).toHaveBeenCalledTimes(1);
+      const [, notified, teamName, caller] = openMock.mock.calls[0];
+      expect(notified.officialsOpening.openedAt).not.toBeNull();
+      expect(teamName).toBe('U13');
+      expect(caller).toBe(h.db.users.find((u) => u.email === 'oa@x.fr')?.id);
+    },
+  );
+
+  it('avant l’ouverture, le délai change puis l’ouverture immédiate ouvre et notifie une fois ; ensuite le délai est ignoré', async () => {
+    const h = harness();
+    const m = await pendingMatch(h);
+    const oa = await loginAs(h, 'oa@x.fr', ['officiel-admin']);
+    await besoin(oa, m.id, { officials: REQ });
+
+    const longer = await besoin(oa, m.id, {
+      officials: REQ,
+      officialsLeadDays: 30,
+    });
+    expect((await eventOf(longer)).officialsOpening.leadDays).toBe(30);
+    const kept = await besoin(oa, m.id, { officials: REQ });
+    expect((await eventOf(kept)).officialsOpening.leadDays).toBe(30);
+    expect(openMock).not.toHaveBeenCalled();
+
+    const now = await besoin(oa, m.id, {
+      officials: REQ,
+      officialsLeadDays: 0,
+    });
+    expect((await eventOf(now)).officialsOpening.openedAt).not.toBeNull();
+    expect(openMock).toHaveBeenCalledTimes(1);
+
+    const next = { ...REQ, scoreur: { count: 1, minLevel: 1 } };
+    const after = await besoin(oa, m.id, {
+      officials: next,
+      officialsLeadDays: 40,
+    });
+    expect(after.status).toBe(200);
+    const event = await eventOf(after);
+    expect(event.officials).toEqual(next);
+    expect(event.officialsOpening.leadDays).toBe(0);
+    expect(openMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('besoin validé vide : pas ouvert, puis complété après l’échéance : ouvert et notifié', async () => {
+    const h = harness();
+    const m = await pendingMatch(h, SOON);
+    const oa = await loginAs(h, 'oa@x.fr', ['officiel-admin']);
+    await besoin(oa, m.id, { officials: EMPTY_REQUIREMENT });
+    expect(rowOf(h, m.id)?.opened_at).toBeNull();
+    expect(openMock).not.toHaveBeenCalled();
+    await besoin(oa, m.id, { officials: REQ });
+    expect(rowOf(h, m.id)?.opened_at).not.toBeNull();
+    expect(openMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('délai hors bornes → 400 avec les bornes, rien d’écrit', async () => {
+    const h = harness();
+    const m = await pendingMatch(h);
+    const oa = await loginAs(h, 'oa@x.fr', ['officiel-admin']);
+    for (const officialsLeadDays of [-1, 366, 1.5, '15', null]) {
+      const res = await besoin(oa, m.id, {
+        officials: REQ,
+        officialsLeadDays,
+      });
+      expect(res.status).toBe(400);
+      expect((await body<Refusal>(res)).error.message).toBe(BOUNDS);
+    }
+    expect(rowOf(h, m.id)?.validated_at).toBeNull();
+    expect(rowOf(h, m.id)?.open_lead_days).toBe(15);
+  });
+
+  it('coach ou bureau-admin : délai refusé (403), match créé avec 15 jours', async () => {
+    const h = harness();
+    const m = await pendingMatch(h);
+    const coach = await loginAs(h, 'c@x.fr', ['coach'], ['t1']);
+    const admin = await loginAs(h, 'a@x.fr', ['bureau-admin']);
+    for (const cli of [coach, admin]) {
+      expect(
+        (await besoin(cli, m.id, { officials: REQ, officialsLeadDays: 0 }))
+          .status,
+      ).toBe(403);
+      const refused = await cli(
+        '/api/events',
+        json('POST', {
+          ...INPUT,
+          ...SOON,
+          type: 'match',
+          officials: REQ,
+          officialsLeadDays: 0,
+        }),
+      );
+      expect(refused.status).toBe(403);
+    }
+    expect(rowOf(h, m.id)?.opened_at).toBeNull();
+    const created = await coach(
+      '/api/events',
+      json('POST', { ...INPUT, ...SOON, type: 'match' }),
+    );
+    expect((await eventOf(created)).officialsOpening).toMatchObject({
+      leadDays: 15,
+      openedAt: null,
+    });
+    expect(openMock).not.toHaveBeenCalled();
+  });
+
+  const create = async (slot: typeof FUTURE, extra: object) => {
+    const h = harness();
+    const oa = await loginAs(h, 'b@x.fr', ['coach', 'officiel-admin'], ['t1']);
+    const res = await oa(
+      '/api/events',
+      json('POST', {
+        ...INPUT,
+        ...slot,
+        type: 'match',
+        officials: REQ,
+        ...extra,
+      }),
+    );
+    return { h, oa, res };
+  };
+
+  it.each([
+    { name: 'sans délai (15 par défaut)', extra: {}, leadDays: 15 },
+    { name: 'délai 30', extra: { officialsLeadDays: 30 }, leadDays: 30 },
+  ])(
+    'création loin de l’échéance, $name : pas ouvert, aucune notification',
+    async ({ extra, leadDays }) => {
+      const { res } = await create(FUTURE, extra);
+      expect(res.status).toBe(201);
+      expect((await eventOf(res)).officialsOpening).toMatchObject({
+        leadDays,
+        openedAt: null,
+      });
+      expect(openMock).not.toHaveBeenCalled();
+      expect(pendingMock).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    { name: 'échéance passée', slot: SOON, extra: {} },
+    {
+      name: 'ouverture immédiate',
+      slot: FUTURE,
+      extra: { officialsLeadDays: 0 },
+    },
+  ])(
+    'création, $name : ouvert dans la réponse, une notification sans l’appelant',
+    async ({ slot, extra }) => {
+      const { h, res } = await create(slot, extra);
+      expect(res.status).toBe(201);
+      expect((await eventOf(res)).officialsOpening.openedAt).not.toBeNull();
+      expect(openMock).toHaveBeenCalledTimes(1);
+      expect(openMock.mock.calls[0][3]).toBe(
+        h.db.users.find((u) => u.email === 'b@x.fr')?.id,
+      );
+    },
+  );
+
+  it('création : délai hors bornes, sans officials ou hors match → 400 ; PUT /events/:id aussi', async () => {
+    const { h, oa, res } = await create(FUTURE, { officialsLeadDays: 366 });
+    expect(res.status).toBe(400);
+    expect((await body<Refusal>(res)).error.message).toBe(BOUNDS);
+    for (const payload of [
+      { ...INPUT, type: 'match', officialsLeadDays: 3 },
+      { ...INPUT, officialsLeadDays: 3 },
+    ])
+      expect((await oa('/api/events', json('POST', payload))).status).toBe(400);
+    expect(h.db.events).toHaveLength(0);
+    const m = await pendingMatch(h);
+    const update = await oa(
+      `/api/events/${m.id}`,
+      json('PUT', {
+        ...INPUT,
+        ...FUTURE,
+        type: 'match',
+        officialsLeadDays: 3,
+      }),
+    );
+    expect(update.status).toBe(400);
+  });
 });
 
 describe('besoin validé vide — verrou refusé, déverrouillage permis', () => {

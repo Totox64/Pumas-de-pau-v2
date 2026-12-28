@@ -110,6 +110,8 @@ export interface MatchOfficialsRow extends RequirementColumns {
 export interface MatchOfficialsSeed {
   readonly requirement: OfficialsRequirement;
   readonly validatedBy: string | null;
+  /** Of a validated facet (`0` = at once); absent -> 15. */
+  readonly leadDays?: number;
 }
 
 /**
@@ -122,7 +124,7 @@ const UPSERT_MATCH_OFFICIALS =
 
 /** Creation by an `officiel-admin`: born validated. */
 const INSERT_MATCH_OFFICIALS_VALIDATED =
-  "INSERT INTO match_officials (event_id, arbitres_count, arbitres_min_level, scoreurs_count, scoreurs_min_level, validated_at, validated_by) VALUES (?, ?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), ?)";
+  "INSERT INTO match_officials (event_id, arbitres_count, arbitres_min_level, scoreurs_count, scoreurs_min_level, validated_at, validated_by, open_lead_days) VALUES (?, ?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), ?, ?)";
 
 /** First validation only (pending and unlocked): `changes = 1` iff this call validated. */
 const STAMP_MATCH_OFFICIALS_VALIDATION =
@@ -131,6 +133,10 @@ const STAMP_MATCH_OFFICIALS_VALIDATION =
 /** Requirement of an unlocked match: `changes = 0` iff locked or no row. */
 const WRITE_MATCH_OFFICIALS_REQUIREMENT =
   'UPDATE match_officials SET arbitres_count = ?, arbitres_min_level = ?, scoreurs_count = ?, scoreurs_min_level = ? WHERE event_id = ? AND locked_at IS NULL';
+
+/** Lead days of an unlocked match not open yet: once open, it stays as it is. */
+const WRITE_MATCH_OFFICIALS_LEAD_DAYS =
+  'UPDATE match_officials SET open_lead_days = ? WHERE event_id = ? AND opened_at IS NULL AND locked_at IS NULL';
 
 /**
  * Outcome of `validateOfficials`: `first` = this call validated the facet,
@@ -411,7 +417,12 @@ export class EventRepository {
           .bind(id, ...requirementParams(seed.requirement))
       : this.db
           .prepare(INSERT_MATCH_OFFICIALS_VALIDATED)
-          .bind(id, ...requirementParams(seed.requirement), seed.validatedBy);
+          .bind(
+            id,
+            ...requirementParams(seed.requirement),
+            seed.validatedBy,
+            seed.leadDays ?? OFFICIALS_LEAD_DAYS.default,
+          );
   }
 
   async create(
@@ -887,18 +898,24 @@ export class EventRepository {
    * Decided atomically in one batch (D1 transaction), from `meta.changes`:
    * stamps the validation only if still pending (the first validator stays
    * the trace, never re-stamped), and writes the requirement only if
-   * unlocked.
+   * unlocked. `leadDays`, when given, is written while the match is not open.
    */
   async validateOfficials(
     id: string,
     requirement: OfficialsRequirement,
     userId: string,
+    leadDays?: number,
   ): Promise<ValidateOfficialsOutcome> {
     const [stamp, write] = await this.db.batch([
       this.db.prepare(STAMP_MATCH_OFFICIALS_VALIDATION).bind(userId, id),
       this.db
         .prepare(WRITE_MATCH_OFFICIALS_REQUIREMENT)
         .bind(...requirementParams(requirement), id),
+      ...(leadDays === undefined
+        ? []
+        : [
+            this.db.prepare(WRITE_MATCH_OFFICIALS_LEAD_DAYS).bind(leadDays, id),
+          ]),
     ]);
     if (write.meta.changes > 0)
       return stamp.meta.changes > 0 ? 'first' : 'updated';
