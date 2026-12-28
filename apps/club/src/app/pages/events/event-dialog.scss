@@ -87,6 +87,12 @@
   border: 1px solid var(--grey-200);
   border-radius: var(--radius-input);
 }
+// A summary wrapping on a phone grows its header instead of spilling out.
+.dlg__panel mat-expansion-panel-header {
+  height: auto;
+  min-height: 48px;
+  padding-block: var(--space-2);
+}
 .dlg__attendance {
   display: flex;
   flex-direction: column;
