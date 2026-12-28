@@ -633,6 +633,21 @@ describe('Comptes (page bureau-admin)', () => {
     expect(el.textContent).toContain('Paulo');
   });
 
+  it('un rôle donné à un enfant relié recharge la liste (rôle « Parent » des parents)', () => {
+    const child = { ...ACCOUNTS[0], parentIds: ['n'] };
+    const open = vi.fn().mockReturnValue(
+      editDialogRef(
+        of({
+          kind: 'updated',
+          account: { ...child, roles: [...child.roles, 'officiel'] },
+        }),
+      ),
+    );
+    const { fixture, http } = setup(open);
+    fixture.componentInstance['openEdit'](child);
+    http.expectOne('/api/users').flush({ accounts: ACCOUNTS });
+  });
+
   it('recharge réellement la liste quand le dialogue signale une liste périmée (USER_NOT_FOUND)', () => {
     const open = vi.fn().mockReturnValue(editDialogRef(of({ kind: 'stale' })));
     const { fixture, http, el } = setup(open);

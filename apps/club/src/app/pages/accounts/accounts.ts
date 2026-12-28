@@ -412,6 +412,11 @@ export class Accounts implements OnInit {
         this.accounts.update((list) =>
           list.map((a) => (a.id === result.account.id ? result.account : a)),
         );
+        // A role given to a child gives « Parent » to their parents: their
+        // rows are stale, and saving one would drop the role.
+        const { parentIds, roles } = result.account;
+        if (parentIds.length && roles.some((r) => !account.roles.includes(r)))
+          this.loadAccounts();
       } else if (result.kind === 'self-roles-updated') {
         this.logoutAfterSelfRolesChange();
       } else if (result.kind === 'deleted') {
