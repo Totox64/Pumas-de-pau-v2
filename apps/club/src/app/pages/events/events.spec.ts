@@ -624,11 +624,15 @@ describe('Events — vue par défaut et chargement', () => {
 });
 
 describe('Events — mois vide', () => {
+  const SEPTEMBER = '/api/events?from=2026-09-01&to=2026-09-30';
+  const FAILURE = { status: 500, statusText: 'Error' };
+  const state = (el: HTMLElement, id: string) =>
+    el.querySelector(`[data-testid="${id}"]`);
   const emptyMonth = (el: HTMLElement) =>
-    el.querySelector('[data-testid="empty-month"]') as HTMLElement;
+    state(el, 'empty-month') as HTMLElement;
   const expectNoEmptyState = (el: HTMLElement) => {
     expect(emptyMonth(el)).toBeNull();
-    expect(el.querySelector('[data-testid="empty-month-filtered"]')).toBeNull();
+    expect(state(el, 'empty-month-filtered')).toBeNull();
   };
 
   it('équipes en attente : grille seule, sans état vide ni libellé de chargement', () => {
@@ -672,18 +676,16 @@ describe('Events — mois vide', () => {
     expect(emptyMonth(el).textContent).toContain('Revenir à aujourd');
   });
 
-  const SEPTEMBER = '/api/events?from=2026-09-01&to=2026-09-30';
-  const FAILURE = { status: 500, statusText: 'Error' };
-  const state = (el: HTMLElement, id: string) =>
-    el.querySelector(`[data-testid="${id}"]`);
-
-  it('équipes en erreur : seul le message d’erreur des équipes', () => {
+  // In the tests below, only the check made while teams are pending fails
+  // without the `eventsLoaded()` guard; the later ones are non-regression checks.
+  it('équipes en erreur : message d’erreur, sans grille ni état vide', () => {
     const { http, el, fixture } = setup({ flushTeams: false });
     expectNoEmptyState(el);
 
     http.expectOne('/api/events/teams').flush(null, FAILURE);
     fixture.detectChanges();
     expect(el.textContent).toContain('Impossible de charger vos équipes.');
+    expect(el.querySelector('app-events-month')).toBeNull();
     expectNoEmptyState(el);
   });
 
@@ -740,6 +742,7 @@ describe('Events — mois vide', () => {
     expect(emptyMonth(el)).not.toBeNull();
   });
 
+  // Covered by `loading()`, not by `eventsLoaded()`.
   it('changement de mois : aucun état vide avant la réponse du nouveau mois', () => {
     const { http, c, el, fixture } = setup();
     http.expectOne(SEPTEMBER).flush({ events: [] });
