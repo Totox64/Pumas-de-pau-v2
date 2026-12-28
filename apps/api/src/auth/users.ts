@@ -18,6 +18,7 @@ import {
   UNSELECT_FORMER_PLAYER_OF_OTHER_EVENTS,
 } from '../evenements/event-guests-sql';
 import type { StoredPassword } from './password';
+import { EFFECTIVE_CHILD_SQL } from '../family/family-rules';
 import { UPDATED_AT } from './updated-at';
 
 /**
@@ -495,7 +496,7 @@ export class UserRepository {
         : [
             this.db
               .prepare(
-                "INSERT OR IGNORE INTO user_roles (user_id, role) SELECT p.parent_id, 'parent' FROM user_parents p JOIN users c ON c.id = p.user_id WHERE p.user_id = ? AND (c.birth_date > ? OR c.email IS NULL)",
+                `INSERT OR IGNORE INTO user_roles (user_id, role) SELECT p.parent_id, 'parent' FROM user_parents p JOIN users c ON c.id = p.user_id WHERE p.user_id = ? AND ${EFFECTIVE_CHILD_SQL}`,
               )
               .bind(id, parentRoleCutoff),
           ]),

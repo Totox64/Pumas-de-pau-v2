@@ -94,8 +94,8 @@ export class FamilyRepository {
 
   /**
    * Links a parent to a child and, when the child holds a role, gives the
-   * parent the `parent` role, in one batch. The link is a single statement, so the limits hold under
-   * concurrency: at most `MAX_PARENTS` parents per child, at most
+   * parent the `parent` role, in one batch. The link is a single statement,
+   * so the limits hold under concurrency: at most `MAX_PARENTS` parents per child, at most
    * `MAX_CHILDREN` effective children per parent (minor at `cutoff`, or
    * without access). `false`: a limit is reached and nothing was inserted.
    * `cutoff` is `adultBirthDateCutoff(now)`.
@@ -313,8 +313,8 @@ export class FamilyRepository {
 
   /**
    * Gives the parent of a link the `parent` role (DF-021), only when the link
-   * exists and the child holds a role. Kept when already held; no link deletion removes it, and sessions
-   * are not revoked.
+   * exists and the child holds a role. Kept when already held; no link
+   * deletion removes it, and sessions are not revoked.
    */
   private grantParentRole({
     childId,

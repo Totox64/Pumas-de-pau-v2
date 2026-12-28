@@ -648,6 +648,24 @@ describe('Comptes (page bureau-admin)', () => {
     http.expectOne('/api/users').flush({ accounts: ACCOUNTS });
   });
 
+  it.each([
+    ['un rôle donné à un compte sans parent', [], ['officiel' as const]],
+    ['un enfant relié sans nouveau rôle', ['n'], []],
+  ])('%s ne recharge pas la liste', (_, parentIds, gained) => {
+    const account = { ...ACCOUNTS[0], parentIds };
+    const open = vi.fn().mockReturnValue(
+      editDialogRef(
+        of({
+          kind: 'updated',
+          account: { ...account, roles: [...account.roles, ...gained] },
+        }),
+      ),
+    );
+    const { fixture, http } = setup(open);
+    fixture.componentInstance['openEdit'](account);
+    http.expectNone('/api/users');
+  });
+
   it('recharge réellement la liste quand le dialogue signale une liste périmée (USER_NOT_FOUND)', () => {
     const open = vi.fn().mockReturnValue(editDialogRef(of({ kind: 'stale' })));
     const { fixture, http, el } = setup(open);

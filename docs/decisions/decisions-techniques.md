@@ -1155,9 +1155,9 @@ courant**, pas l'historique du raisonnement.
   et dans l'écriture, compte non relié = `USER_NOT_FOUND`), le bureau par `PUT`/`DELETE
   /users/:id/parents/:parentId`. Les limites de deux parents et de dix enfants s'appliquent par
   insertion conditionnelle en une seule instruction. `parent` est posé dans le `batch` du lien (enfant
-  portant un rôle) ou du rôle ajouté à l'enfant, et jamais retiré automatiquement. « Jamais de compte sans accès sans parent » est tenu
-  par les refus serveur (dernier parent, seul parent, majorité). Donner l'accès, changer l'email ou le
-  retirer exige le mot de passe actuel du parent, vérifié avant l'unicité de l'email.
+  avec un rôle) ou du rôle ajouté à l'enfant, jamais retiré automatiquement. « Jamais de compte sans
+  accès sans parent » est tenu par les refus serveur (dernier parent, seul parent, majorité). Donner
+  l'accès, changer l'email ou le retirer exige le mot de passe actuel du parent, vérifié avant l'unicité de l'email.
 - **Pourquoi** : l'identifiant d'un compte ne doit pas changer quand l'accès s'ouvre, et la règle
   « qui répond » (DF-021) se lit sur le compte lui-même.
 - **Écarté** : table d'enfants séparée (identifiant qui change à l'ouverture de l'accès) ; triggers

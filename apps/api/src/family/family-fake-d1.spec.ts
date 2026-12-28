@@ -1,4 +1,5 @@
 import { adultBirthDateCutoff } from '@pumas/shared-contracts';
+import { UserRepository } from '../auth/users';
 import { FakeD1Database } from '../testing/fake-bindings';
 import { seedAccount, seedLink, yearsAgo } from '../testing/family-seed';
 import { FamilyRepository } from './family-repository';
@@ -72,13 +73,9 @@ describe('FamilyRepository.link sur le faux D1', () => {
 
     fake.userRoles.push({ user_id: 'kid', role: 'joueur' });
     await repo.link('kid', 'p2', cutoff);
-    await repo.createChild({
-      parentId: 'p2',
-      firstName: 'Lola',
-      lastName: 'Etcheverry',
-      birthDate: yearsAgo(8),
-      cutoff,
-    });
+    await seedAccount(fake, { id: 'sister', birthDate: yearsAgo(8) });
+    fake.userRoles.push({ user_id: 'sister', role: 'joueur' });
+    await repo.link('sister', 'p2', cutoff);
 
     expect(fake.userRoles.filter((r) => r.role === 'parent')).toEqual([
       { user_id: 'p2', role: 'parent' },
@@ -99,6 +96,55 @@ describe('FamilyRepository.link sur le faux D1', () => {
     await expect(repo.link('p1', 'p1', cutoff)).rejects.toThrow(/CHECK/);
     await repo.link('kid', 'p1', cutoff);
     await expect(repo.link('kid', 'p1', cutoff)).rejects.toThrow(/UNIQUE/);
+  });
+});
+
+describe('UserRepository.updateAccount sur le faux D1', () => {
+  let fake: FakeD1Database;
+  const cutoff = adultBirthDateCutoff();
+
+  beforeEach(async () => {
+    fake = new FakeD1Database();
+    await seedAccount(fake, { id: 'p1', birthDate: yearsAgo(40) });
+  });
+
+  function giveRole(id: string, birthDate: string) {
+    return new UserRepository(fake as unknown as D1Database).updateAccount(
+      id,
+      {
+        firstName: 'Lola',
+        lastName: 'Etcheverry',
+        birthDate,
+        licenceNumber: null,
+        roles: ['joueur'],
+        teamIds: [],
+        playedTeamIds: [],
+      },
+      { parentRoleCutoff: cutoff },
+    );
+  }
+
+  const parentRoles = () => fake.userRoles.filter((r) => r.role === 'parent');
+
+  it('pose « Parent » au parent d’un enfant mineur, sans doublon', async () => {
+    const birthDate = yearsAgo(10);
+    await seedAccount(fake, { id: 'kid', birthDate });
+    seedLink(fake, 'kid', 'p1');
+
+    await giveRole('kid', birthDate);
+    expect(parentRoles()).toEqual([{ user_id: 'p1', role: 'parent' }]);
+
+    await giveRole('kid', birthDate);
+    expect(parentRoles()).toEqual([{ user_id: 'p1', role: 'parent' }]);
+  });
+
+  it('ne pose rien pour un enfant majeur avec accès', async () => {
+    const birthDate = yearsAgo(20);
+    await seedAccount(fake, { id: 'grown', birthDate });
+    seedLink(fake, 'grown', 'p1');
+
+    await giveRole('grown', birthDate);
+    expect(parentRoles()).toEqual([]);
   });
 });
 
