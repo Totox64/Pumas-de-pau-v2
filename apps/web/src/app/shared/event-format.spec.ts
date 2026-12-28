@@ -28,6 +28,7 @@ describe('event-format', () => {
   it.each([
     ['Entraînement 15U', 'entrainement', '15U', 'Entraînement'],
     ['Match R1 Baseball', 'match', 'R1 Baseball', 'Match'],
+    ['Autre 12U, 15U', 'autre', '12U, 15U', 'Autre'],
     ['Pumas - Toulouse', 'match', 'R1 Baseball', 'Pumas - Toulouse'],
     [
       'Entraînement 15U au gymnase',
