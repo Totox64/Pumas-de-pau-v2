@@ -272,11 +272,13 @@ export class Events {
 
   /**
    * The list is shown unless the official-without-diploma state replaces it,
-   * or while a load has nothing to show yet (no empty-period message before
-   * the answer). During a reload the previous events stay displayed.
+   * before a first window has been received (teams still loading included), or
+   * while a load has nothing to show yet: no empty-period message before the
+   * answer. During a reload the previous events stay displayed.
    */
   protected readonly showList = computed(
     () =>
+      this.eventsLoaded() &&
       !(this.withoutDiploma() && this.events().length === 0) &&
       !(this.loading() && this.visible().length === 0),
   );
@@ -358,9 +360,14 @@ export class Events {
       !this.loadError() &&
       this.visible().length === 0,
   );
-  /** The displayed month is not empty, but the current team/type filter hides all of its events. */
-  protected readonly emptyMonthFiltered = computed(
-    () => this.emptyMonth() && this.filtersActive() && this.events().length > 0,
+  /** The loaded window holds events, but the active filters hide all of them (month and list views). */
+  protected readonly emptyFiltered = computed(
+    () =>
+      !this.loading() &&
+      !this.loadError() &&
+      this.filtersActive() &&
+      this.events().length > 0 &&
+      this.visible().length === 0,
   );
 
   constructor() {
