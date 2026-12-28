@@ -1,5 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { addDays, adultBirthDateCutoff } from '@pumas/shared-contracts';
+import { EFFECTIVE_CHILD_SQL } from '../family/family-rules';
 import { asD1, migratedDatabase } from '../testing/sqlite-d1';
 import { listPayees } from './form-options';
 
@@ -32,6 +33,11 @@ describe('listPayees — parents au lien effectif, sur SQL réel', () => {
 
   afterEach(() => {
     db.close();
+  });
+
+  // `listPayees` renumbers one `?`; a second would stay NULL without error.
+  it('ne reçoit qu’un paramètre du fragment « enfant effectif »', () => {
+    expect(EFFECTIVE_CHILD_SQL.split('?')).toHaveLength(2);
   });
 
   it('propose le parent d’un enfant majeur sans accès', async () => {
