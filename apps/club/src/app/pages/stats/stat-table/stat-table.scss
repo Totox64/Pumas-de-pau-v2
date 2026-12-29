@@ -12,9 +12,12 @@
   padding: var(--space-1) 20px 0;
 }
 .stat-table__scroll {
+  // Keeps the absolutely positioned header label inside the scroll area.
+  position: relative;
   overflow-x: auto;
   &:focus-visible {
     outline: var(--focus-ring);
+    outline-offset: -2px;
   }
 }
 .stat-table {
@@ -41,9 +44,19 @@
     text-transform: uppercase;
     color: var(--grey-700);
   }
-  th:first-child,
+  // Stat cells keep on their left the room the sort arrow needs.
+  td {
+    padding: 11px 4px 11px 16px;
+  }
+  // The sort button fills the header cell, and carries its padding.
+  th:has(> .stat-table__sort) {
+    padding: 0;
+  }
   td:first-child {
     padding-left: var(--space-4);
+  }
+  td:last-child {
+    padding-right: var(--space-4);
   }
   // Lead columns shrink to their content (nowrap); the spare width of the
   // table goes to the stat columns, so a lead column keeps its width
@@ -53,7 +66,15 @@
     text-align: left;
   }
   td.stat-table__lead {
+    padding-right: 9px;
+    padding-left: 9px;
     font-weight: 500;
+  }
+  td.stat-table__lead:first-child {
+    padding-left: var(--space-4);
+  }
+  td.stat-table__lead:last-child {
+    padding-right: var(--space-4);
   }
   .stat-table__stick {
     position: sticky;
@@ -78,6 +99,62 @@
     border-top: 1.5px solid var(--ink);
     border-bottom: 0;
   }
+}
+.stat-table__sort {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 4px 0 16px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  cursor: pointer;
+  &:hover {
+    background: var(--grey-200);
+    color: var(--ink);
+  }
+  &:focus-visible {
+    outline: var(--focus-ring);
+    outline-offset: -2px;
+  }
+}
+th[aria-sort] > .stat-table__sort {
+  color: var(--ink);
+}
+// The arrow sits in the padding, so sorting moves nothing.
+.stat-table__sort-label {
+  position: relative;
+}
+.stat-table__sort-icon {
+  position: absolute;
+  top: 50%;
+  right: 100%;
+  width: 14px;
+  height: 14px;
+  margin: -7px 1px 0 0;
+  font-size: 14px;
+  color: var(--ink);
+}
+.stat-table__lead > .stat-table__sort {
+  justify-content: flex-start;
+  padding: 0 20px 0 9px;
+  .stat-table__sort-icon {
+    right: auto;
+    left: 100%;
+    margin: -7px 0 0 2px;
+  }
+}
+th:first-child > .stat-table__sort {
+  padding-left: var(--space-4);
+}
+th:last-child > .stat-table__sort {
+  padding-right: var(--space-4);
 }
 // A long press on a header shows its tooltip: it must not select its text.
 @media (pointer: coarse) {

@@ -28,18 +28,44 @@
             scope="col"
             class="stat-table__lead"
             [class.stat-table__stick]="$first"
+            [attr.aria-sort]="ariaSort($index)"
           >
-            {{ header }}
+            <button
+              type="button"
+              class="stat-table__sort"
+              (click)="sortBy($index)"
+            >
+              <span class="stat-table__sort-label">
+                {{ header }} @if (sortDir($index); as dir) {
+                <mat-icon class="stat-table__sort-icon" aria-hidden="true"
+                  >{{ dir === 'asc' ? 'arrow_upward' : 'arrow_downward'
+                  }}</mat-icon
+                >
+                }
+              </span>
+            </button>
           </th>
-          } @for (column of t.columns; track column.key) {
-          <th
-            scope="col"
-            [matTooltip]="column.title ?? ''"
-            [matTooltipDisabled]="column.title === null"
-            matTooltipTouchGestures="off"
-            appLongPressTooltip
-          >
-            {{ column.label }}
+          } @for (column of t.columns; track column.key) { @let index =
+          leadHeaders().length + $index;
+          <th scope="col" [attr.aria-sort]="ariaSort(index)">
+            <button
+              type="button"
+              class="stat-table__sort"
+              [matTooltip]="column.title ?? ''"
+              [matTooltipDisabled]="column.title === null"
+              matTooltipTouchGestures="off"
+              appLongPressTooltip
+              (click)="sortBy(index)"
+            >
+              <span class="stat-table__sort-label">
+                {{ column.label }} @if (sortDir(index); as dir) {
+                <mat-icon class="stat-table__sort-icon" aria-hidden="true"
+                  >{{ dir === 'asc' ? 'arrow_upward' : 'arrow_downward'
+                  }}</mat-icon
+                >
+                }
+              </span>
+            </button>
           </th>
           } @if (hasSheets()) {
           <th scope="col" class="stat-table__lead">
@@ -51,7 +77,7 @@
         </tr>
       </thead>
       <tbody>
-        @for (row of body(); track row.key) {
+        @for (row of sortedBody(); track row.key) {
         <tr
           [class.stat-table__row--highlight]="row.highlight"
           [class.stat-table__row--toggle]="row.expanded !== undefined"

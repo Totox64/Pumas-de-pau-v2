@@ -134,6 +134,15 @@ championnats suivis reste supprimable : ils partent avec elle.
   nôtre repérable, sans aucun nom de joueur). Les lignes sans rapprochement
   n'apparaissent pas : le tableau peut compter moins de lignes que celui du
   site et sa somme différer du total de l'équipe.
+- **Tri** : chaque tableau des deux pages se trie par ses en-têtes, sur une
+  colonne à la fois. Chiffres : décroissant, croissant, puis ordre d'origine ;
+  texte (Joueur, Équipe, Club, Rencontre, POS) et « Date » ou « Saison » : A→Z
+  ou du plus ancien au plus récent, l'inverse, puis ordre d'origine. « Joueur »
+  se trie par nom puis prénom, « Date » par la date du match. Les cases vides
+  ou « - » restent en bas dans les deux sens, les égalités gardent l'ordre
+  d'origine et la ligne Total reste la dernière. Le tri se fait dans le
+  navigateur, sans relecture, et n'est pas conservé au changement d'onglet ou
+  de données. La colonne de la feuille de match ne se trie pas.
 - **États** : « Aucun championnat suivi » (équipe sans championnat), « Aucune
   statistique » (compte `joueur` sans rapprochement, ses équipes restant
   accessibles ; ou niveau affiché sans aucune ligne), « Données du JJ/MM à
@@ -248,8 +257,9 @@ championnats suivis reste supprimable : ils partent avec elle.
 - Contrat : `libs/shared-contracts/src/lib/player-stats.ts`.
 - Front : `apps/club/src/app/pages/stats/` (`stats-landing.guard`,
   `stats-destinations`, `stats-empty`, `player-stats`, `team-stats`,
-  `stat-table`), `apps/club/src/app/shared/long-press-tooltip/` (appui long des
-  en-têtes), `apps/club/src/app/core/stats/` (`stats.service.ts`,
+  `stat-table`, dont `stat-sort.ts` pour le tri),
+  `apps/club/src/app/shared/long-press-tooltip/` (appui long des en-têtes),
+  `apps/club/src/app/core/stats/` (`stats.service.ts`,
   `stats-entry.service.ts`, `stats-format.ts`),
   `apps/club/src/app/pages/reference-data/roster/matching-dialog.*`,
   `apps/club/src/app/pages/reference-data/teams/followed-championships-dialog.*`,
@@ -262,4 +272,4 @@ championnats suivis reste supprimable : ils partent avec elle.
 - Décisions : DF-025, DF-006, DF-021, DT-073, DT-006, DT-004, DT-039.
 
 ## Dernière mise à jour
-2026-12-12
+2026-12-29
