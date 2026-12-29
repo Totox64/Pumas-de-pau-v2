@@ -11,6 +11,7 @@ import { MatTooltip } from '@angular/material/tooltip';
 import { RouterLink } from '@angular/router';
 import type { StatFamily, StatFamilyTables } from '@pumas/shared-contracts';
 import { familyTabs } from '../../../core/stats/stats-format';
+import { LongPressTooltip } from '../../../shared/long-press-tooltip/long-press-tooltip';
 import { TabBar } from '../../../shared/tabs/tab-bar';
 
 export interface StatLeadCell {
@@ -40,7 +41,7 @@ export interface StatTableRow {
  */
 @Component({
   selector: 'app-stat-table',
-  imports: [TabBar, MatIconModule, MatTooltip, RouterLink],
+  imports: [TabBar, MatIconModule, MatTooltip, LongPressTooltip, RouterLink],
   templateUrl: './stat-table.html',
   styleUrl: './stat-table.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

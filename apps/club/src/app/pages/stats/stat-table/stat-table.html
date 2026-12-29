@@ -36,6 +36,8 @@
             scope="col"
             [matTooltip]="column.title ?? ''"
             [matTooltipDisabled]="column.title === null"
+            matTooltipTouchGestures="off"
+            appLongPressTooltip
           >
             {{ column.label }}
           </th>

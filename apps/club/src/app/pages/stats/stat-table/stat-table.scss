@@ -79,6 +79,14 @@
     border-bottom: 0;
   }
 }
+// A long press on a header shows its tooltip: it must not select its text.
+@media (pointer: coarse) {
+  .stat-table th {
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+  }
+}
 .stat-table__link {
   color: var(--ink);
   font-weight: 600;

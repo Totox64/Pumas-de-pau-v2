@@ -1,7 +1,9 @@
+import type { DebugElement } from '@angular/core';
 import { By } from '@angular/platform-browser';
 import { MatTooltip } from '@angular/material/tooltip';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { LongPressTooltip } from '../../../shared/long-press-tooltip/long-press-tooltip';
 import type { StatFamilyTables } from '@pumas/shared-contracts';
 import { StatTable, type StatTableRow } from './stat-table';
 
@@ -96,6 +98,55 @@ describe('StatTable', () => {
     expect(tip(ab)?.disabled).toBe(false);
     const x = ths.find((th) => th.textContent?.trim() === 'X');
     expect(tip(x)?.disabled).toBe(true);
+  });
+
+  const abHeader = () => {
+    const { fixture } = setup();
+    const ab = fixture.debugElement
+      .queryAll(By.css('thead th'))
+      .find((d) => d.nativeElement.textContent.trim() === 'AB') as DebugElement;
+    return {
+      el: ab.nativeElement as HTMLElement,
+      tooltip: ab.injector.get(MatTooltip),
+      longPress: ab.injector.get(LongPressTooltip, null),
+    };
+  };
+
+  it('laisse le navigateur défiler depuis un en-tête à infobulle, avec un appui long à la place', () => {
+    const { el, tooltip, longPress } = abHeader();
+    expect(tooltip.touchGestures).toBe('off');
+    expect(longPress).not.toBeNull();
+    expect(el.style.touchAction).not.toBe('none');
+  });
+
+  it('affiche l’infobulle d’un en-tête après un appui long', () => {
+    vi.useFakeTimers();
+    try {
+      const { el, tooltip } = abHeader();
+      const show = vi
+        .spyOn(tooltip, 'show')
+        .mockImplementation(() => undefined);
+      const event = new Event('touchstart');
+      Object.defineProperty(event, 'touches', {
+        value: [{ clientX: 0, clientY: 0 }],
+      });
+      el.dispatchEvent(event);
+      vi.advanceTimersByTime(500);
+      expect(show).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('affiche l’infobulle au survol d’un en-tête et la masque en le quittant', () => {
+    const { el, tooltip } = abHeader();
+    const show = vi.spyOn(tooltip, 'show');
+    const hide = vi.spyOn(tooltip, 'hide');
+    el.dispatchEvent(new MouseEvent('mouseenter'));
+    expect(show).toHaveBeenCalled();
+    expect(tooltip.message).toBe('At bats');
+    el.dispatchEvent(new MouseEvent('mouseleave'));
+    expect(hide).toHaveBeenCalled();
   });
 
   it('repère la ligne marquée et affiche la ligne Total', () => {
