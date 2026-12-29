@@ -453,6 +453,26 @@ describe('EventDialog — « Autre »', () => {
     );
   });
 
+  it('lignes ajoutées puis retirées : l’encadré suit, puis disparaît', async () => {
+    const ctx = await setup({ mode: 'edit', event: OTHER });
+    const notes = () =>
+      Array.from(ctx.el.querySelectorAll('.dlg__note'), (note) =>
+        note.textContent?.trim(),
+      );
+    const teamNote = 'U15 : ses joueurs seront invités.';
+    const roleNote = 'Coach : tous les comptes de ce rôle seront invités.';
+
+    await ctx.set({ teamIds: ['t1', 't2', 't3'] });
+    await ctx.set({ roles: ['coach'] });
+    expect(notes()).toEqual([teamNote, roleNote]);
+
+    await ctx.set({ teamIds: ['t1', 't2'] });
+    expect(notes()).toEqual([roleNote]);
+
+    await ctx.set({ roles: [] });
+    expect(ctx.q('[data-testid="change-notes"]')).toBeNull();
+  });
+
   it('séance de série : les équipes et les joueurs choisis reviennent avec « Cette séance »', async () => {
     const ctx = await setup({
       mode: 'edit',
