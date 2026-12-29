@@ -58,7 +58,9 @@ export class MatchingDialog {
   /** True while a request is in flight: actions are disabled. */
   protected readonly busy = signal(false);
   /** Player chosen for each unmatched row, by site row id. */
-  protected readonly chosen = signal<Readonly<Record<string, string>>>({});
+  protected readonly chosen = signal<Readonly<Partial<Record<string, string>>>>(
+    {},
+  );
   protected readonly showSelect = computed(
     () => (this.matching()?.championships.length ?? 0) > 1,
   );
@@ -152,7 +154,8 @@ export class MatchingDialog {
         this.chosen.update((chosen) =>
           Object.fromEntries(
             Object.entries(chosen).filter(
-              ([rowId, userId]) => rows.has(rowId) && players.has(userId),
+              ([rowId, userId]) =>
+                rows.has(rowId) && userId !== undefined && players.has(userId),
             ),
           ),
         );

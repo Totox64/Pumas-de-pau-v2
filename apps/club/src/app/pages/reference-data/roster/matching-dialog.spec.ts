@@ -328,4 +328,100 @@ describe('MatchingDialog (rapprochement du coach)', () => {
     fixture.detectChanges();
     expect(fixture.componentInstance['chosen']()).toEqual({ 'row-2': 'u-2' });
   });
+
+  describe('affichage des sélecteurs « Joueur de l’effectif »', () => {
+    async function render(
+      fixture: ReturnType<typeof setup>['fixture'],
+    ): Promise<void> {
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+    }
+
+    /** Displayed player and « Relier » state of one unmatched row. */
+    function row(el: HTMLElement, siteRowId: string) {
+      const button = el.querySelector<HTMLButtonElement>(
+        `[data-testid="link-${siteRowId}"]`,
+      )!;
+      const shown = button
+        .closest('.matching__row')!
+        .querySelector('.mat-mdc-select-value')!
+        .textContent!.trim();
+      return { shown, disabled: button.disabled };
+    }
+
+    const EMPTY = { shown: '', disabled: true };
+
+    function linkRow1(
+      { el, httpMock }: ReturnType<typeof setup>,
+      unmatchedPlayers: MatchingDto['unmatchedPlayers'],
+    ): void {
+      el.querySelector<HTMLButtonElement>(
+        '[data-testid="link-row-1"]',
+      )!.click();
+      httpMock.expectOne(ROW_URL).flush({
+        ...MATCHING,
+        unmatchedRows: [MATCHING.unmatchedRows[1]],
+        unmatchedPlayers,
+      });
+    }
+
+    it('à l’ouverture, chaque sélecteur est vide et « Relier » désactivé', async () => {
+      const { fixture, el } = setup();
+      await render(fixture);
+
+      expect(row(el, 'row-1')).toEqual(EMPTY);
+      expect(row(el, 'row-2')).toEqual(EMPTY);
+    });
+
+    it('un choix s’affiche sur sa ligne et active son « Relier », sans toucher les autres', async () => {
+      const { fixture, el } = setup();
+      await render(fixture);
+      el.querySelector('[data-testid="link-row-1"]')!
+        .closest('.matching__row')!
+        .querySelector<HTMLElement>('.mat-mdc-select-trigger')!
+        .click();
+      await render(fixture);
+      Array.from(document.querySelectorAll<HTMLElement>('mat-option'))
+        .find((option) => option.textContent!.trim() === 'Mikel Etxeberri')!
+        .click();
+      await render(fixture);
+
+      expect(row(el, 'row-1')).toEqual({
+        shown: 'Mikel Etxeberri',
+        disabled: false,
+      });
+      expect(row(el, 'row-2')).toEqual(EMPTY);
+    });
+
+    it('après une liaison, le choix encore valable d’une autre ligne reste affiché', async () => {
+      const context = setup();
+      const { fixture, el } = context;
+      fixture.componentInstance['choose']('row-1', 'u-1');
+      fixture.componentInstance['choose']('row-2', 'u-2');
+      await render(fixture);
+
+      linkRow1(context, [MATCHING.unmatchedPlayers[1]]);
+      await render(fixture);
+
+      expect(row(el, 'row-2')).toEqual({
+        shown: 'Thomas Fourcade',
+        disabled: false,
+      });
+    });
+
+    it('après une liaison, un choix devenu indisponible vide le sélecteur de l’autre ligne', async () => {
+      const context = setup();
+      const { fixture, el } = context;
+      fixture.componentInstance['choose']('row-1', 'u-1');
+      fixture.componentInstance['choose']('row-2', 'u-1');
+      await render(fixture);
+      expect(row(el, 'row-2').shown).toBe('Mikel Etxeberri');
+
+      linkRow1(context, [MATCHING.unmatchedPlayers[1]]);
+      await render(fixture);
+
+      expect(row(el, 'row-2')).toEqual(EMPTY);
+    });
+  });
 });
