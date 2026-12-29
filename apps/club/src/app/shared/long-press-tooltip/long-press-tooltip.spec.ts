@@ -17,11 +17,20 @@ function setup() {
   const tooltip = target.injector.get(MatTooltip);
   const show = vi.spyOn(tooltip, 'show').mockImplementation(() => undefined);
   const hide = vi.spyOn(tooltip, 'hide').mockImplementation(() => undefined);
-  const touch = (type: string, x = 100, y = 100) => {
+  /** `resting`: another finger, put down earlier outside the element. */
+  const touch = (
+    type: string,
+    x = 100,
+    y = 100,
+    resting: { clientX: number; clientY: number }[] = [],
+  ) => {
     const event = new Event(type, { bubbles: true, cancelable: true });
     const ended = type === 'touchend' || type === 'touchcancel';
-    Object.defineProperty(event, 'touches', {
-      value: ended ? [] : [{ clientX: x, clientY: y }],
+    const finger = { clientX: x, clientY: y };
+    Object.defineProperties(event, {
+      touches: { value: ended ? resting : [...resting, finger] },
+      targetTouches: { value: ended ? [] : [finger] },
+      changedTouches: { value: [finger] },
     });
     (target.nativeElement as HTMLElement).dispatchEvent(event);
     return event;
@@ -35,7 +44,8 @@ function setup() {
     });
     (target.nativeElement as HTMLElement).dispatchEvent(event);
   };
-  return { fixture, tooltip, show, hide, touch, pointerMove };
+  const element = target.nativeElement as HTMLElement;
+  return { fixture, element, tooltip, show, hide, touch, pointerMove };
 }
 
 describe('LongPressTooltip', () => {
@@ -49,6 +59,39 @@ describe('LongPressTooltip', () => {
     expect(show).not.toHaveBeenCalled();
     vi.advanceTimersByTime(1);
     expect(show).toHaveBeenCalledTimes(1);
+  });
+
+  it('suit le doigt posé sur l’élément, pas un doigt déjà posé ailleurs', () => {
+    const { show, touch, pointerMove } = setup();
+    const resting = [{ clientX: 10, clientY: 400 }];
+    touch('touchstart', 100, 100, resting);
+    pointerMove('touch', 101, 100);
+    touch('touchmove', 102, 100, resting);
+    vi.advanceTimersByTime(700);
+    expect(show).toHaveBeenCalledTimes(1);
+  });
+
+  // A non-passive listener makes the browser wait for it before scrolling.
+  // `touchend` stays active: it cancels the click after a long press.
+  it('n’écoute en actif que ce qui peut annuler le clic', () => {
+    const listen = vi.spyOn(EventTarget.prototype, 'addEventListener');
+    try {
+      const { element } = setup();
+      const passive = (type: string) =>
+        listen.mock.calls
+          .filter(
+            ([name], i) => name === type && listen.mock.contexts[i] === element,
+          )
+          .map(
+            ([, , options]) => typeof options === 'object' && !!options.passive,
+          );
+      expect(passive('touchstart')).toEqual([true]);
+      expect(passive('touchmove')).toEqual([true]);
+      expect(passive('pointermove')).toEqual([true]);
+      expect(passive('touchend')).toEqual([false]);
+    } finally {
+      listen.mockRestore();
+    }
   });
 
   it('tolère un tremblement de moins de 8 px', () => {

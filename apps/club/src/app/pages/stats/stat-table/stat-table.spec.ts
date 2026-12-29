@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { DebugElement } from '@angular/core';
 import { By } from '@angular/platform-browser';
+import { Platform } from '@angular/cdk/platform';
 import { MatTooltip } from '@angular/material/tooltip';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
@@ -97,6 +98,14 @@ describe('StatTable', () => {
     );
   });
 
+  // Material's own gestures, now off, used to remove the native tap highlight.
+  it('n’affiche pas la surbrillance native au toucher d’un en-tête', () => {
+    const scss = readFileSync(join(__dirname, 'stat-table.scss'), 'utf-8');
+    expect(scss).toMatch(
+      /@media \(pointer: coarse\) \{\s*\.stat-table th \{[^}]*-webkit-tap-highlight-color: transparent;/,
+    );
+  });
+
   it('met le libellé anglais du site en infobulle de l’abréviation', () => {
     const { fixture, el } = setup();
     const ths = Array.from(el.querySelectorAll('thead th'));
@@ -127,6 +136,10 @@ describe('StatTable', () => {
   };
 
   it('laisse le navigateur défiler depuis un en-tête à infobulle, avec un appui long à la place', () => {
+    // Material only sets `touch-action: none` on the platforms it deems tactile.
+    TestBed.overrideProvider(Platform, {
+      useValue: { isBrowser: true, ANDROID: true },
+    });
     const { el, tooltip, longPress } = abHeader();
     expect(tooltip.touchGestures).toBe('off');
     expect(longPress).not.toBeNull();
@@ -141,7 +154,7 @@ describe('StatTable', () => {
         .spyOn(tooltip, 'show')
         .mockImplementation(() => undefined);
       const event = new Event('touchstart');
-      Object.defineProperty(event, 'touches', {
+      Object.defineProperty(event, 'changedTouches', {
         value: [{ clientX: 0, clientY: 0 }],
       });
       el.dispatchEvent(event);

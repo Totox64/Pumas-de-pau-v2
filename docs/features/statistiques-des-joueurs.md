@@ -125,9 +125,7 @@ championnats suivis reste supprimable : ils partent avec elle.
   défaut, les autres au choix) : deux niveaux ne sont jamais additionnés. Un
   lien « Voir sur le site de la fédération » ouvre la fiche carrière dans un
   nouvel onglet. Les colonnes sont celles du site, sous leurs abréviations
-  (AB, R, H, AVG, ERA, IP…) ; le nom complet d'une colonne s'affiche au survol de
-  son en-tête ou par appui long, sans trier la colonne ni gêner le défilement du
-  tableau.
+  (AB, R, H, AVG, ERA, IP…).
 - **Page d'une équipe**, pour un championnat suivi (le plus récent par défaut) :
   **Joueurs** (une ligne par compte rapproché ayant des stats, par famille ; la
   ligne de celui qui regarde ou de son enfant est repérable ; une ligne ouvre la
@@ -143,7 +141,9 @@ championnats suivis reste supprimable : ils partent avec elle.
   ou « - » restent en bas dans les deux sens, les égalités gardent l'ordre
   d'origine et la ligne Total reste la dernière. Le tri se fait dans le
   navigateur, sans relecture, et n'est pas conservé au changement d'onglet ou
-  de données. La colonne de la feuille de match ne se trie pas.
+  de données. La colonne de la feuille de match ne se trie pas. Le nom complet
+  d'une colonne de stats s'affiche au survol de son en-tête ou par appui long,
+  sans trier la colonne ni gêner le défilement du tableau.
 - **États** : « Aucun championnat suivi » (équipe sans championnat), « Aucune
   statistique » (compte `joueur` sans rapprochement, ses équipes restant
   accessibles ; ou niveau affiché sans aucune ligne), « Données du JJ/MM à

@@ -1,4 +1,10 @@
-import { DestroyRef, Directive, inject } from '@angular/core';
+import {
+  DestroyRef,
+  Directive,
+  ElementRef,
+  inject,
+  Renderer2,
+} from '@angular/core';
 import { MatTooltip } from '@angular/material/tooltip';
 
 /**
@@ -21,9 +27,6 @@ const MOVE_TOLERANCE_PX = 8;
 @Directive({
   selector: '[appLongPressTooltip]',
   host: {
-    '(touchstart)': 'press($event)',
-    '(touchmove)': 'touchMove($event)',
-    '(pointermove)': 'pointerMove($event)',
     '(touchend)': 'release($event)',
     '(touchcancel)': 'release($event)',
   },
@@ -36,13 +39,27 @@ export class LongPressTooltip {
   private timer: ReturnType<typeof setTimeout> | undefined;
   private longPressed = false;
 
+  // Passive, so that the browser never waits for them before scrolling; and not
+  // `host` listeners, which would run change detection on every move.
   constructor() {
-    inject(DestroyRef).onDestroy(() => clearTimeout(this.timer));
+    const renderer = inject(Renderer2);
+    const element: HTMLElement = inject(ElementRef).nativeElement;
+    const listen = <E extends Event>(name: string, on: (event: E) => void) =>
+      renderer.listen(element, name, on, { passive: true });
+    const cleanups = [
+      listen('touchstart', (event: TouchEvent) => this.press(event)),
+      listen('touchmove', (event: TouchEvent) => this.touchMove(event)),
+      listen('pointermove', (event: PointerEvent) => this.pointerMove(event)),
+    ];
+    inject(DestroyRef).onDestroy(() => {
+      clearTimeout(this.timer);
+      cleanups.forEach((cleanup) => cleanup());
+    });
   }
 
-  protected press(event: TouchEvent): void {
+  private press(event: TouchEvent): void {
     clearTimeout(this.timer);
-    const { clientX: x, clientY: y } = event.touches[0];
+    const { clientX: x, clientY: y } = event.changedTouches[0];
     this.start = { x, y };
     this.longPressed = false;
     this.timer = setTimeout(() => {
@@ -51,14 +68,14 @@ export class LongPressTooltip {
     }, LONG_PRESS_DELAY_MS);
   }
 
-  protected touchMove(event: TouchEvent): void {
-    this.move(event.touches[0]);
+  private touchMove(event: TouchEvent): void {
+    this.move(event.targetTouches[0]);
   }
 
   // Chrome reports no `touchmove` until the finger leaves its slop region (about
   // 15 px), but does report `pointermove`. The latter stops once the browser
   // scrolls, hence both.
-  protected pointerMove(event: PointerEvent): void {
+  private pointerMove(event: PointerEvent): void {
     if (event.pointerType !== 'mouse') this.move(event);
   }
 
