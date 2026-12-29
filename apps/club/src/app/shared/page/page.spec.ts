@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
@@ -153,5 +155,17 @@ describe('Page', () => {
     expect(host?.classList.contains('page--slim')).toBe(true);
     expect(host?.classList.contains('page--narrow')).toBe(false);
     expect(host?.classList.contains('page--wide')).toBe(false);
+  });
+
+  // jsdom does not lay out: the rules are checked in the style sheet.
+  it('en-tête compact : colonne sans retour à la ligne, pour ne pas dépasser la page', () => {
+    const scss = readFileSync(join(__dirname, 'page.scss'), 'utf-8');
+    const parts = scss.split('@media (max-width: 959.98px)');
+    expect(parts).toHaveLength(2);
+    const [base, compact] = parts;
+    const header = /\.page__header \{([^}]*)\}/;
+    expect(compact.match(header)?.[1]).toContain('flex-direction: column;');
+    expect(compact.match(header)?.[1]).toContain('flex-wrap: nowrap;');
+    expect(base.match(header)?.[1]).toContain('flex-wrap: wrap;');
   });
 });
