@@ -90,7 +90,7 @@ describe('StatTable', () => {
     const tip = (th: Element | undefined) =>
       fixture.debugElement
         .queryAll(By.directive(MatTooltip))
-        .find((d) => d.nativeElement === th)
+        .find((d) => d.nativeElement === th?.querySelector('button'))
         ?.injector.get(MatTooltip);
     expect(tip(ab)?.message).toBe('At bats');
     expect(tip(ab)?.disabled).toBe(false);
@@ -157,5 +157,151 @@ describe('StatTable', () => {
     rows[1].click();
 
     expect(toggled).toEqual(['2026', '2026']);
+  });
+});
+
+describe('StatTable, tri', () => {
+  const columns = [
+    { key: 'h', label: 'H', title: 'Hits' },
+    { key: 'pos', label: 'POS', title: null },
+  ];
+  const tables: StatFamilyTables<unknown> = {
+    batting: { columns, rows: [], totals: ['21', ''] },
+    fielding: { columns, rows: [], totals: null },
+  };
+  const rows: StatTableRow[] = [
+    {
+      key: 'm',
+      lead: [{ text: 'Mikel', link: { commands: ['/stats/joueur', 'u1'] } }],
+      values: ['9', 'SS'],
+      highlight: true,
+      sheet: { url: 'https://ffbs.wbsc.org/g/1', label: 'Feuille M' },
+    },
+    { key: 'a', lead: [{ text: 'Ana', mark: 'Vous' }], values: ['10', '-'] },
+    { key: 'z', lead: [{ text: 'Zoé' }], values: ['2', 'C'] },
+  ];
+
+  function render() {
+    TestBed.configureTestingModule({ providers: [provideRouter([])] });
+    const fixture = TestBed.createComponent(StatTable);
+    fixture.componentRef.setInput('tables', tables);
+    fixture.componentRef.setInput('leadHeaders', ['Joueur']);
+    fixture.componentRef.setInput('rows', () => rows);
+    fixture.componentRef.setInput('idPrefix', 'st');
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    const headers = () => Array.from(el.querySelectorAll('thead th'));
+    const click = (index: number) => {
+      headers()[index].querySelector('button')!.click();
+      fixture.detectChanges();
+    };
+    /** First cell of each body row, without the mark. */
+    const names = () =>
+      Array.from(el.querySelectorAll('tbody tr')).map((tr) =>
+        tr.querySelector('td')!.textContent!.replace('Vous', '').trim(),
+      );
+    /** `[aria-sort, icon]` of each header. */
+    const marks = () =>
+      headers()
+        .slice(0, 3) // the sheet column is not sortable
+        .map((th) => [
+          th.getAttribute('aria-sort'),
+          th.querySelector('mat-icon')?.textContent?.trim() ?? null,
+        ]);
+    return { fixture, el, headers, click, names, marks };
+  }
+
+  const ORIGINAL = ['Mikel', 'Ana', 'Zoé'];
+  const NONE = [null, null];
+
+  it('garde l’ordre d’origine, sans indicateur, tant qu’on n’a rien cliqué', () => {
+    const { names, marks, headers } = render();
+    expect(names()).toEqual(ORIGINAL);
+    expect(marks()).toEqual([NONE, NONE, NONE]);
+    for (const th of headers().slice(0, 3))
+      expect(th.querySelector('button')?.getAttribute('type')).toBe('button');
+  });
+
+  it('chiffres : décroissant, croissant, puis ordre d’origine', () => {
+    const { click, names, marks } = render();
+    click(1);
+    expect(names()).toEqual(['Ana', 'Mikel', 'Zoé']);
+    expect(marks()).toEqual([NONE, ['descending', 'arrow_downward'], NONE]);
+    click(1);
+    expect(names()).toEqual(['Zoé', 'Mikel', 'Ana']);
+    expect(marks()).toEqual([NONE, ['ascending', 'arrow_upward'], NONE]);
+    click(1);
+    expect(names()).toEqual(ORIGINAL);
+    expect(marks()).toEqual([NONE, NONE, NONE]);
+  });
+
+  it('texte : A→Z, Z→A, puis ordre d’origine', () => {
+    const { click, names, marks } = render();
+    click(0);
+    expect(names()).toEqual(['Ana', 'Mikel', 'Zoé']);
+    expect(marks()).toEqual([['ascending', 'arrow_upward'], NONE, NONE]);
+    click(0);
+    expect(names()).toEqual(['Zoé', 'Mikel', 'Ana']);
+    expect(marks()).toEqual([['descending', 'arrow_downward'], NONE, NONE]);
+    click(0);
+    expect(names()).toEqual(ORIGINAL);
+  });
+
+  it('trie POS comme du texte, « - » en bas, et abandonne le tri précédent', () => {
+    const { click, names, marks } = render();
+    click(1);
+    click(2);
+    expect(names()).toEqual(['Zoé', 'Mikel', 'Ana']);
+    expect(marks()).toEqual([NONE, NONE, ['ascending', 'arrow_upward']]);
+    click(2);
+    expect(names()).toEqual(['Mikel', 'Zoé', 'Ana']);
+  });
+
+  it('revient à l’ordre d’origine au changement d’onglet et de données', () => {
+    const { fixture, el, click, names, marks } = render();
+    click(1);
+    (el.querySelector('[data-testid="tab-fielding"]') as HTMLElement).click();
+    fixture.detectChanges();
+    expect(names()).toEqual(ORIGINAL);
+    expect(marks()).toEqual([NONE, NONE, NONE]);
+    click(1);
+    fixture.componentRef.setInput('tables', { ...tables });
+    fixture.detectChanges();
+    expect(names()).toEqual(ORIGINAL);
+    expect(marks()).toEqual([NONE, NONE, NONE]);
+  });
+
+  it('laisse Total en dernier, et chaque ligne garde ce qu’elle avait', () => {
+    const { el, click } = render();
+    click(1);
+    const body = el.querySelectorAll('tbody tr');
+    expect(body[0].textContent).toContain('Vous');
+    expect(body[1].classList).toContain('stat-table__row--highlight');
+    expect(body[1].querySelector('a')?.getAttribute('href')).toBe(
+      '/stats/joueur/u1',
+    );
+    expect(
+      body[1].querySelector('a[target="_blank"]')?.getAttribute('aria-label'),
+    ).toBe('Feuille M');
+    expect(el.querySelector('table')?.lastElementChild?.tagName).toBe('TFOOT');
+    expect(el.querySelector('tfoot')?.textContent).toContain('Total');
+  });
+
+  it('cliquer un en-tête n’ouvre aucune ligne ; « Feuille de match » n’a pas de bouton', () => {
+    const { fixture, click, headers } = render();
+    const toggled: string[] = [];
+    fixture.componentInstance.rowToggle.subscribe((row) =>
+      toggled.push(row.key),
+    );
+    fixture.componentRef.setInput('rows', () =>
+      rows.map((row) => ({ ...row, expanded: false })),
+    );
+    fixture.detectChanges();
+    click(0);
+    click(1);
+    expect(toggled).toEqual([]);
+    const sheet = headers()[3];
+    expect(sheet.textContent?.trim()).toBe('Feuille de match');
+    expect(sheet.querySelector('button')).toBeNull();
   });
 });
