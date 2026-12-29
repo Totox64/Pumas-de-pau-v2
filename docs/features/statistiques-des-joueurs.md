@@ -125,7 +125,8 @@ championnats suivis reste supprimable : ils partent avec elle.
   défaut, les autres au choix) : deux niveaux ne sont jamais additionnés. Un
   lien « Voir sur le site de la fédération » ouvre la fiche carrière dans un
   nouvel onglet. Les colonnes sont celles du site, sous leurs abréviations
-  (AB, R, H, AVG, ERA, IP…).
+  (AB, R, H, AVG, ERA, IP…) ; le nom complet d'une colonne s'affiche au survol de
+  son en-tête ou par appui long, sans gêner le défilement du tableau.
 - **Page d'une équipe**, pour un championnat suivi (le plus récent par défaut) :
   **Joueurs** (une ligne par compte rapproché ayant des stats, par famille ; la
   ligne de celui qui regarde ou de son enfant est repérable ; une ligne ouvre la
@@ -247,7 +248,8 @@ championnats suivis reste supprimable : ils partent avec elle.
 - Contrat : `libs/shared-contracts/src/lib/player-stats.ts`.
 - Front : `apps/club/src/app/pages/stats/` (`stats-landing.guard`,
   `stats-destinations`, `stats-empty`, `player-stats`, `team-stats`,
-  `stat-table`), `apps/club/src/app/core/stats/` (`stats.service.ts`,
+  `stat-table`), `apps/club/src/app/shared/long-press-tooltip/` (appui long des
+  en-têtes), `apps/club/src/app/core/stats/` (`stats.service.ts`,
   `stats-entry.service.ts`, `stats-format.ts`),
   `apps/club/src/app/pages/reference-data/roster/matching-dialog.*`,
   `apps/club/src/app/pages/reference-data/teams/followed-championships-dialog.*`,
