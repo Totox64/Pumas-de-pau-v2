@@ -442,6 +442,9 @@ describe('EventDialog — « Autre »', () => {
     const ctx = await setup({ mode: 'edit', event: OTHER });
     await ctx.set({ teamIds: ['t1', 't2', 't3'] });
     const before = ctx.q('.dlg__note');
+    expect(before?.textContent?.trim()).toBe(
+      'U15 : ses joueurs seront invités.',
+    );
     ctx.c['chooseMode']('selection');
     await ctx.settle();
 
