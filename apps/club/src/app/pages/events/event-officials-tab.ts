@@ -89,10 +89,9 @@ function toSummary(d: MatchOfficialsSummaryDto): MatchOfficialsSummaryDto {
  * answers from the Détail tab, which pushes the written summary back through
  * `sync` (or `reload`). The dialog's bar reads the actions exposed here: the
  * primary (validate or save the requirement while its form is shown, else
- * Lock / Unlock), its Cancel while editing, Edit requirement for the menu, and
- * the lock summary as its note. Every loaded, synced or
- * written state goes up as `summaryChange`, every write as `changed`; a
- * vanished event as `stale`. Server errors are mapped by code.
+ * Lock / Unlock), its Cancel while editing, and Edit requirement for the menu.
+ * Every loaded, synced or written state goes up as `summaryChange`, every
+ * write as `changed`; a vanished event as `stale`. Server errors are mapped by code.
  */
 @Component({
   selector: 'app-event-officials-tab',
@@ -242,29 +241,6 @@ export class EventOfficialsTab implements OnInit {
     c: OfficialCandidateDto,
     post: OfficialPost,
   ): boolean => c.response?.response === 'present' && c.response.post !== post;
-
-  /** The bar note while the admin assigns (validated, unlocked, someone required, form hidden); `null` otherwise. */
-  readonly lockSummary = computed<string | null>(() => {
-    const d = this.detail();
-    if (
-      !d ||
-      !this.admin() ||
-      this.pending() ||
-      this.locked() ||
-      this.noneRequired() ||
-      this.showRequirementForm()
-    )
-      return null;
-    const sel = this.selection();
-    const parts = OFFICIAL_POSTS.map(
-      (p) => `${sel[p].length} ${postLabel(p, sel[p].length).toLowerCase()}`,
-    ).join(' et ');
-    const covered = OFFICIAL_POSTS.every(
-      (p) =>
-        d.requirement[p].count === 0 || sel[p].length >= d.requirement[p].count,
-    );
-    return `${parts} retenus · ${covered ? 'le match sera complet' : 'le match restera signalé insuffisant'}`;
-  });
 
   /**
    * Lock / Unlock, for the officials admin once the requirement is validated:

@@ -52,6 +52,14 @@ function primaryButton(el: HTMLElement): HTMLButtonElement | null {
   return el.querySelector('.app-dialog__actions button[mat-flat-button]');
 }
 
+/** The bar keeps its note slot, left without any content (hidden as `:empty`). */
+function expectNoBarText(el: HTMLElement): void {
+  const note = el.querySelector('.app-dialog__actions .app-dialog__note');
+  expect(note).not.toBeNull();
+  expect(note?.children).toHaveLength(0);
+  expect(note?.textContent).toBe('');
+}
+
 /** Keys of the rendered tabs, in order. */
 function tabKeys(el: HTMLElement): string[] {
   return Array.from(el.querySelectorAll('[role=tab]')).map(
@@ -512,7 +520,6 @@ describe('EventConsultationDialog — onglets', () => {
     );
     openTab('detail');
     expect(primaryButton(el)).toBeNull();
-    expect(el.querySelector('[data-testid="lock-summary"]')).toBeNull();
     await openDialogMenu(fixture);
     expect(menuLabels()).toEqual(['Modifier', 'Supprimer']);
 
@@ -647,16 +654,12 @@ describe('EventConsultationDialog — onglets', () => {
 });
 
 describe('EventConsultationDialog — barre sous l’onglet Officiels', () => {
-  it('le résumé d’encadrement est la note de la barre ; éditeur : Verrouiller la liste en principal, menu Modifier, Modifier le besoin, puis Supprimer', async () => {
+  it('aucun texte dans la barre ; éditeur : Verrouiller la liste en principal, menu Modifier, Modifier le besoin, puis Supprimer', async () => {
     const { el, fixture, http } = setup(
       { item: { ...MATCH, editable: true } },
       ADMIN,
     );
-    const summary = el.querySelector('[data-testid="lock-summary"]');
-    expect(
-      summary?.closest('.app-dialog__actions .app-dialog__note'),
-    ).not.toBeNull();
-    expect(summary?.textContent).toContain('0 arbitre et 0 scoreur retenus');
+    expectNoBarText(el);
     expect(primaryButton(el)?.getAttribute('data-testid')).toBe('lock');
     await openDialogMenu(fixture);
     expect(menuLabels()).toEqual([
@@ -672,6 +675,50 @@ describe('EventConsultationDialog — barre sous l’onglet Officiels', () => {
       http.expectOne('/api/events/e1/officiels/verrou').request.method,
     ).toBe('PUT');
   });
+
+  it.each([
+    ['1 arbitre et 0 scoreur', 1, 0],
+    ['les deux postes', 2, 1],
+    ['des scoreurs seuls', 0, 1],
+  ])('besoin de %s : aucun texte dans la barre', (_label, arbitre, scoreur) => {
+    const requirement = {
+      arbitre: { count: arbitre, minLevel: arbitre ? 1 : null },
+      scoreur: { count: scoreur, minLevel: scoreur ? 1 : null },
+    };
+    const { el } = setup(
+      { item: { ...MATCH, officials: { ...SUMMARY, requirement } } },
+      { ...ADMIN, requirement },
+    );
+    expect(primaryButton(el)?.getAttribute('data-testid')).toBe('lock');
+    expectNoBarText(el);
+  });
+
+  it.each([
+    ['non couvert', 2],
+    ['couvert', 1],
+  ])(
+    'cocher puis décocher « Retenir », besoin %s : aucun texte dans la barre',
+    async (_label, arbitre) => {
+      const requirement = {
+        arbitre: { count: arbitre, minLevel: 1 },
+        scoreur: { count: 0, minLevel: null },
+      };
+      const { el, fixture } = setup(
+        { item: { ...MATCH, officials: { ...SUMMARY, requirement } } },
+        { ...ADMIN, requirement },
+      );
+      const box = el.querySelector<HTMLInputElement>(
+        '[data-testid="candidate"] input[type="checkbox"]',
+      )!;
+      for (const checked of [true, false]) {
+        box.click();
+        fixture.detectChanges();
+        await fixture.whenStable();
+        expect(box.checked).toBe(checked);
+        expectNoBarText(el);
+      }
+    },
+  );
 
   it('admin, not editable: primary is Verrouiller la liste and the menu has no lock item', async () => {
     const { el, fixture } = setup({}, ADMIN);
@@ -689,6 +736,7 @@ describe('EventConsultationDialog — barre sous l’onglet Officiels', () => {
       'unlock',
     );
     expect(primaryButton(locked.el)?.textContent).toContain('Déverrouiller');
+    expectNoBarText(locked.el);
     await openDialogMenu(locked.fixture);
     expect(menuLabels()).toEqual(['Modifier le besoin']);
     expect(dialogMenuItem('unlock')).toBeNull();
@@ -752,7 +800,7 @@ describe('EventConsultationDialog — barre sous l’onglet Officiels', () => {
       ['officiel-admin'],
     );
     expect(el.querySelector('[data-testid="requirement-form"]')).not.toBeNull();
-    expect(el.querySelector('[data-testid="lock-summary"]')).toBeNull();
+    expectNoBarText(el);
     expect(primaryButton(el)?.getAttribute('data-testid')).toBe(
       'validate-requirement',
     );
@@ -780,7 +828,7 @@ describe('EventConsultationDialog — barre sous l’onglet Officiels', () => {
       bar?.querySelector('[data-testid="cancel-requirement"]')?.textContent,
     ).toContain('Annuler');
     expect(el.querySelector('[data-testid="lock"]')).toBeNull();
-    expect(el.querySelector('[data-testid="lock-summary"]')).toBeNull();
+    expectNoBarText(el);
     bar
       ?.querySelector<HTMLButtonElement>('[data-testid="cancel-requirement"]')
       ?.click();
@@ -806,7 +854,7 @@ describe('EventConsultationDialog — barre sous l’onglet Officiels', () => {
     expect(tabKeys(el)).toContain('officiels');
     expect(el.querySelector('[data-testid="none-required"]')).not.toBeNull();
     expect(primaryButton(el)).toBeNull();
-    expect(el.querySelector('[data-testid="lock-summary"]')).toBeNull();
+    expectNoBarText(el);
     await openDialogMenu(fixture);
     expect(menuLabels()).toEqual(['Modifier le besoin']);
   });

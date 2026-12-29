@@ -38,11 +38,7 @@ import { AuthService } from '../../core/auth/auth.service';
 import { orderedRoleLabels } from '../../core/auth/role-label';
 import { EventsService } from '../../core/events/events.service';
 import type { DialogAction } from '../../shared/dialog/dialog-action';
-import {
-  DialogFrame,
-  DialogNote,
-  DialogTabs,
-} from '../../shared/dialog/dialog-frame';
+import { DialogFrame, DialogTabs } from '../../shared/dialog/dialog-frame';
 import { PENDING_ICON } from '../../shared/officials/officials-display';
 import { TabBar, type TabItem } from '../../shared/tabs/tab-bar';
 import { EventAttendanceTab } from './event-attendance-tab';
@@ -95,7 +91,6 @@ let nextId = 0;
   selector: 'app-event-consultation-dialog',
   imports: [
     DialogFrame,
-    DialogNote,
     DialogTabs,
     EventAttendanceTab,
     EventDetailReplies,
@@ -224,7 +219,7 @@ export class EventConsultationDialog {
   /** Set by the first close: a late one (an answer settling) keeps its result. */
   private closed = false;
   /** The officials tab, while it is the active one. */
-  protected readonly activeOfficials = computed(() =>
+  private readonly activeOfficials = computed(() =>
     this.tab() === 'officiels' ? (this.officialsTab() ?? null) : null,
   );
   private changed = false;

@@ -28,8 +28,9 @@ import type {
 
 /**
  * Marks the bar note of a {@link DialogFrame} (« * champs obligatoires »,
- * lock summary): the frame renders its bar for a note alone, so it needs to
- * know the note is there, which a bare `ng-content` selector cannot tell.
+ * an expense report total): the frame renders its bar for a note alone, so it
+ * needs to know the note is there, which a bare `ng-content` selector cannot
+ * tell.
  */
 @Directive({ selector: '[appDialogNote]' })
 export class DialogNote {}

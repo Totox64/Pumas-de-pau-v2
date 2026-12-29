@@ -362,8 +362,8 @@ l'ouverture ».
 pour tout lecteur autre que l'`officiel-admin` (tant que le besoin est à
 valider, il reste avec son bandeau). L'`officiel-admin` garde l'onglet : la
 mention « Aucun officiel requis » remplace le tableau Poste / Besoin / Présents,
-sans « Verrouiller la liste » ni note de verrouillage ; « Modifier le besoin »
-reste au menu pour remettre un besoin. Actions : Modifier/Supprimer (éditable),
+sans « Verrouiller la liste » ; « Modifier le besoin » reste au menu pour
+remettre un besoin. Actions : Modifier/Supprimer (éditable),
 Verrouiller/Déverrouiller avec sélection des retenus par poste
 (`officiel-admin`). L'onglet garde aussi le besoin et ses compteurs. Les erreurs
 serveur de l'onglet sont mappées par code (`MATCH_LOCKED`, `VALIDATION_ERROR`,

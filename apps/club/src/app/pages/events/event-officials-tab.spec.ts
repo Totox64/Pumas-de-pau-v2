@@ -256,7 +256,6 @@ describe('EventOfficialsTab — admin officiels', () => {
     expect(locked.c.requirementAction()?.disabledReason).toBe(
       REQUIREMENT_LOCK_REASON,
     );
-    expect(locked.c.lockSummary()).toBeNull();
   });
 
   it('pendant une opération, « Verrouiller la liste » et « Modifier le besoin » sont grisés sans raison', () => {
@@ -268,7 +267,7 @@ describe('EventOfficialsTab — admin officiels', () => {
     }
   });
 
-  it('candidats par poste avec case « Retenir » active sur les seuls présents ; résumé d’encadrement ; Verrouiller envoie la sélection', () => {
+  it('candidats par poste avec case « Retenir » active sur les seuls présents ; compteur par poste ; Verrouiller envoie la sélection', () => {
     const { el, c, http, fixture } = setup(ADMIN);
     const admin = el.querySelector('[data-testid="admin"]')!;
     const rows = admin.querySelectorAll('[data-testid="candidate"]');
@@ -282,10 +281,15 @@ describe('EventOfficialsTab — admin officiels', () => {
       (rows[2].querySelector('input[type="checkbox"]') as HTMLInputElement)
         .disabled,
     ).toBe(true);
+    const refereeCount = () =>
+      admin
+        .querySelector('.cons__post .cons__row .cons__muted')
+        ?.textContent?.replace(/\s+/g, ' ')
+        .trim();
+    expect(refereeCount()).toBe('1 présent · 0 retenu');
     c['toggleRetain']('arbitre', 'helene', true);
     fixture.detectChanges();
-    expect(c.lockSummary()).toContain('1 arbitre et 0 scoreur retenus');
-    expect(c.lockSummary()).toContain('restera signalé insuffisant');
+    expect(refereeCount()).toBe('1 présent · 1 retenu');
     c.primaryAction()?.run();
     const req = http.expectOne('/api/events/e1/officiels/verrou');
     expect(req.request.method).toBe('PUT');
@@ -458,7 +462,6 @@ describe('volet officiels à valider (DF-010)', () => {
     );
     expect(el.querySelector('[data-testid="requirement-form"]')).not.toBeNull();
     // While pending, no lock action: the bar validates the requirement.
-    expect(c.lockSummary()).toBeNull();
     expect(c.primaryAction()?.testId).toBe('validate-requirement');
     expect(c.requirementAction()).toBeNull();
     c.primaryAction()?.run();
@@ -614,7 +617,7 @@ const EMPTY_SUMMARY: MatchOfficialsSummaryDto = {
 };
 
 describe('EventOfficialsTab — besoin vide et actions de la barre', () => {
-  it('admin, besoin validé vide : « Aucun officiel requis » remplace le tableau ; ni affectation, ni verrou, ni note', () => {
+  it('admin, besoin validé vide : « Aucun officiel requis » remplace le tableau ; ni affectation, ni verrou', () => {
     const { el, c } = setup(EMPTY_ADMIN_DETAIL, EMPTY_EVENT, EMPTY_SUMMARY);
     expect(
       el.querySelector('[data-testid="none-required"]')?.textContent?.trim(),
@@ -622,7 +625,6 @@ describe('EventOfficialsTab — besoin vide et actions de la barre', () => {
     expect(el.querySelector('table')).toBeNull();
     expect(el.querySelector('[data-testid="admin"]')).toBeNull();
     expect(c.primaryAction()).toBeNull();
-    expect(c.lockSummary()).toBeNull();
     expect(c.requirementAction()?.testId).toBe('edit-requirement');
   });
 
@@ -658,14 +660,13 @@ describe('EventOfficialsTab — besoin vide et actions de la barre', () => {
     ).toBeNull();
   });
 
-  it('modification d’un besoin validé : « Enregistrer » en principal et Annuler ; ni verrou ni note pendant l’édition', () => {
+  it('modification d’un besoin validé : « Enregistrer » en principal et Annuler ; pas de verrou pendant l’édition', () => {
     const { el, c, fixture } = setup(VALIDATED_ADMIN_DETAIL);
     c.requirementAction()?.run();
     fixture.detectChanges();
     expect(c.primaryAction()?.label).toBe('Enregistrer');
     expect(c.primaryAction()?.testId).toBe('validate-requirement');
     expect(c.cancelAction()?.testId).toBe('cancel-requirement');
-    expect(c.lockSummary()).toBeNull();
     c.cancelAction()?.run();
     fixture.detectChanges();
     expect(el.querySelector('[data-testid="requirement-form"]')).toBeNull();

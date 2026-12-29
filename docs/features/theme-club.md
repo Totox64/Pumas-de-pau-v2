@@ -153,7 +153,7 @@ en se fermant. Une action bloquée pour une raison métier l'explique : bouton d
 barre grisé avec une icône `info` et une infobulle au clic, au toucher et au
 survol ; ligne de menu grisée avec la raison sous le libellé, atteinte au
 clavier et annoncée indisponible (`aria-disabled`), sans effet au clic. Une note
-(« * champs obligatoires », résumé de verrouillage) se place dans la barre
+(« * champs obligatoires », total d'une note de frais) se place dans la barre
 (`appDialogNote`). Une règle de lint interdit les directives de mise en page
 des modales Material hors de `shared/dialog/`, une autre une action libellée
 « Fermer » (hors specs). Toutes les confirmations passent

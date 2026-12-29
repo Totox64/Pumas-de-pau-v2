@@ -448,8 +448,8 @@ de menu « Évènements » affichée dans les mêmes conditions. Consomme `apps/
 
   Sur un match verrouillé, « Modifier le besoin » et « Supprimer » sont grisés
   avec leur raison (« Liste verrouillée : déverrouillez-la pour supprimer
-  l'évènement. » pour la suppression). Le résumé de verrouillage est la note de
-  la barre. Toutes les modales de l'écran reposent sur le cadre commun
+  l'évènement. » pour la suppression). Toutes les modales de l'écran reposent
+  sur le cadre commun
   `DialogFrame` ([DT-061](../decisions/decisions-techniques.md), voir
   [`theme-club.md`](theme-club.md)).
 - **Dialogue de création/édition (barre)** : la note « * champs obligatoires »
