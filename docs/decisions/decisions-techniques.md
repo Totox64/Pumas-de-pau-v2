@@ -380,7 +380,7 @@ courant**, pas l'historique du raisonnement.
 - **Écarté** : abandonner Material/Reactive Forms ; désactiver les budgets ;
   `MatMenu` sans `@defer` ; `title` natif pour le tooltip (aucun détail au tap
   mobile) ; shell natif (Material partout) ; styles métier dans la charte.
-- **Impact** : initial ~609 kB (marge ~61 kB) ; feuille la plus lourde
+- **Impact** : initial ~639 kB (marge ~31 kB) ; feuille la plus lourde
   `events-month.scss` ~5,9 kB (marge ~0,1 kB) ; dette assumée ~75 kB
   `MatNavList` + Forms ; `libs/shared-contracts` en `"sideEffects": false`.
 
