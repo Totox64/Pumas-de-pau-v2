@@ -135,6 +135,82 @@ describe('PlayerStats', () => {
     expect(link?.getAttribute('href')).toBe('https://ffbs.wbsc.org/fr/p/1');
   });
 
+  it('trie « Date » par la date réelle du match et non par le texte JJ/MM', async () => {
+    const game = (date: string) => ({
+      date,
+      matchup: 'PAU - BOR',
+      gameSheetUrl: null,
+      values: ['1'],
+    });
+    const { el, harness } = await setup(
+      of(
+        dto({
+          games: {
+            batting: {
+              columns: COLUMNS,
+              rows: [game('2026-05-03'), game('2026-04-19')],
+              totals: null,
+            },
+          },
+        }),
+      ),
+    );
+    el.querySelectorAll('table')[1]
+      .querySelector<HTMLElement>('tbody tr')!
+      .click();
+    harness.detectChanges();
+    const games = el.querySelectorAll('table')[2];
+    const dates = () =>
+      Array.from(games.querySelectorAll('tbody td:first-child')).map((td) =>
+        td.textContent?.trim(),
+      );
+    const header = games.querySelector<HTMLButtonElement>('thead button')!;
+
+    header.click();
+    harness.detectChanges();
+    expect(dates()).toEqual(['19/04', '03/05']);
+    header.click();
+    harness.detectChanges();
+    expect(dates()).toEqual(['03/05', '19/04']);
+  });
+
+  it('Historique trié : la bonne saison s’ouvre, reste repérée et se referme', async () => {
+    const { el, harness, player } = await setup(of(dto()));
+    const career = el.querySelectorAll('table')[1];
+    const seasonHeader =
+      career.querySelector<HTMLButtonElement>('thead button')!;
+    const row = (season: string) =>
+      Array.from(career.querySelectorAll<HTMLElement>('tbody tr')).find((tr) =>
+        tr.textContent?.includes(season),
+      )!;
+    const seasons = () =>
+      Array.from(career.querySelectorAll('tbody td:first-child')).map((td) =>
+        td.textContent?.trim(),
+      );
+
+    seasonHeader.click();
+    harness.detectChanges();
+    expect(seasons()).toEqual(['2025', '2026']);
+    expect(el.querySelectorAll('table').length).toBe(2);
+
+    row('2026').click();
+    harness.detectChanges();
+    expect(el.querySelectorAll('table').length).toBe(3);
+    expect(row('2026').classList).toContain('stat-table__row--selected');
+
+    seasonHeader.click();
+    harness.detectChanges();
+    expect(seasons()).toEqual(['2026', '2025']);
+    expect(el.querySelectorAll('table').length).toBe(3);
+    expect(row('2026').classList).toContain('stat-table__row--selected');
+    expect(row('2025').classList).not.toContain('stat-table__row--selected');
+
+    row('2026').click();
+    harness.detectChanges();
+    expect(el.querySelectorAll('table').length).toBe(2);
+    expect(player).toHaveBeenCalledTimes(1);
+  });
+
   it('seules les lignes d’une saison avec un championnat suivi s’ouvrent ; recliquer referme', async () => {
     const { el, harness, player } = await setup(of(dto()));
     const career = el.querySelectorAll('table')[1];

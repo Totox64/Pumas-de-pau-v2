@@ -117,6 +117,50 @@ describe('TeamStats', () => {
     expect(text()).not.toContain('Aucune');
   });
 
+  it('trie « Joueur » par nom puis prénom, sans toucher à « Équipes »', async () => {
+    const player = (userId: string, firstName: string, lastName: string) => ({
+      userId,
+      firstName,
+      lastName,
+      mark: null,
+      values: ['1'],
+    });
+    const base = dto();
+    const { el, harness } = await setup(
+      of(
+        dto({
+          players: {
+            batting: {
+              ...base.players.batting!,
+              rows: [
+                player('u1', 'Ana', 'Zubiri'),
+                player('u2', 'Xabi', 'Arrieta'),
+                player('u3', 'Beñat', 'Arrieta'),
+              ],
+            },
+          },
+        }),
+      ),
+    );
+    const [players, teams] = Array.from(el.querySelectorAll('table'));
+    const names = (table: Element) =>
+      Array.from(table.querySelectorAll('tbody td:first-child')).map((td) =>
+        td.textContent?.trim(),
+      );
+    const teamsBefore = names(teams);
+
+    players.querySelector<HTMLButtonElement>('thead button')!.click();
+    harness.detectChanges();
+
+    expect(names(players)).toEqual([
+      'Beñat Arrieta',
+      'Xabi Arrieta',
+      'Ana Zubiri',
+    ]);
+    expect(names(teams)).toEqual(teamsBefore);
+    expect(teams.querySelector('[aria-sort]')).toBeNull();
+  });
+
   it('repère notre équipe avec « Nous » dans le bloc Équipes', async () => {
     const { el } = await setup(of(dto()));
     const table = el.querySelectorAll('table')[1];
