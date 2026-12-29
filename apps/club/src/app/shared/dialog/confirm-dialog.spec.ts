@@ -1,3 +1,4 @@
+import { ApplicationRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import {
   MAT_DIALOG_DATA,
@@ -5,7 +6,7 @@ import {
   MatDialogRef,
 } from '@angular/material/dialog';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
-import { Subject, of, throwError } from 'rxjs';
+import { Subject, firstValueFrom, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 import {
   ConfirmDialog,
@@ -565,5 +566,22 @@ describe('openConfirmDialog', () => {
     }).subscribe(next);
 
     expect(next).toHaveBeenCalledWith(expected);
+  });
+
+  // Real MatDialog: the initial focus is applied by the CDK focus trap.
+  it('donne le focus à « Annuler » à l’ouverture d’une vraie boîte', async () => {
+    TestBed.configureTestingModule({ providers: [provideNoopAnimations()] });
+    const dialog = TestBed.inject(MatDialog);
+
+    openConfirmDialog(dialog, { title: 'T', confirmLabel: 'OK' }).subscribe();
+    const [ref] = dialog.openDialogs;
+    await firstValueFrom(ref.afterOpened());
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    expect(document.activeElement).toBe(
+      document.querySelector('[data-testid="cancel"]'),
+    );
+    ref.close();
+    await firstValueFrom(ref.afterClosed());
   });
 });
