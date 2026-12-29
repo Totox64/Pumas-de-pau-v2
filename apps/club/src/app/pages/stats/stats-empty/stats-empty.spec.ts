@@ -30,4 +30,13 @@ describe('StatsEmpty', () => {
     expect(el.textContent).toContain('cloud_off');
     expect(el.textContent).not.toContain('Aucune statistique');
   });
+
+  it('fournit une feuille de style que jsdom analyse', () => {
+    render(of([]));
+    const style = Array.from(document.querySelectorAll('style')).find(
+      (element) => element.textContent?.includes('.stats-empty'),
+    );
+    expect(style).toBeDefined();
+    expect(style?.sheet).not.toBeNull();
+  });
 });

@@ -43,4 +43,13 @@ describe('AwaitingAccess', () => {
       'Bienvenue',
     );
   });
+
+  it('fournit une feuille de style que jsdom analyse', () => {
+    render('Lucas');
+    const style = Array.from(document.querySelectorAll('style')).find(
+      (element) => element.textContent?.includes('.awaiting-access__banner'),
+    );
+    expect(style).toBeDefined();
+    expect(style?.sheet).not.toBeNull();
+  });
 });
