@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { By } from '@angular/platform-browser';
 import { MatTooltip } from '@angular/material/tooltip';
 import { TestBed } from '@angular/core/testing';
@@ -80,6 +82,14 @@ describe('StatTable', () => {
     fixture.detectChanges();
     expect(el.querySelector('a[target="_blank"]')).toBeNull();
     expect(el.textContent).not.toContain('Feuille');
+  });
+
+  // jsdom has no layout: the rule is checked in the style sheet. Without it,
+  // the hidden « Feuille de match » label escapes the scroll area and widens
+  // the page.
+  it('garde le libellé masqué de la feuille de match dans la zone défilante', () => {
+    const scss = readFileSync(join(__dirname, 'stat-table.scss'), 'utf-8');
+    expect(scss).toMatch(/^\.stat-table__scroll \{[^}]*\sposition: relative;/m);
   });
 
   it('met le libellé anglais du site en infobulle de l’abréviation', () => {
