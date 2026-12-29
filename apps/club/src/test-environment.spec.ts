@@ -17,12 +17,15 @@ describe('test environment', () => {
 // focus a displayed element, not so much that it hides a real defect.
 describe('test environment — focus initial du CDK', () => {
   let host: HTMLElement;
-  let trap: FocusTrap;
+  let trap: FocusTrap | undefined;
+
+  beforeEach(() => {
+    host = document.createElement('div');
+    document.body.append(host);
+  });
 
   function focusInitial(markup: string) {
-    host = document.createElement('div');
     host.innerHTML = markup;
-    document.body.append(host);
     trap = TestBed.inject(FocusTrapFactory).create(host);
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     trap.focusInitialElement();
@@ -30,7 +33,8 @@ describe('test environment — focus initial du CDK', () => {
   }
 
   afterEach(() => {
-    trap.destroy();
+    trap?.destroy();
+    trap = undefined;
     host.remove();
     vi.restoreAllMocks();
   });
