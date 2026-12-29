@@ -208,7 +208,10 @@ export class PlayerStats {
   protected readonly gameRows = (family: StatFamily): StatTableRow[] =>
     (this.dto()?.games[family]?.rows ?? []).map((row: GameRowDto, i) => ({
       key: `${row.date}-${row.matchup}-${i}`,
-      lead: [{ text: dayMonth(row.date) }, { text: row.matchup }],
+      lead: [
+        { text: dayMonth(row.date), sort: [row.date] },
+        { text: row.matchup },
+      ],
       values: row.values,
       sheet: row.gameSheetUrl
         ? {

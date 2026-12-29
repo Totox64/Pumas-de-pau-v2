@@ -3,6 +3,7 @@ import {
   Component,
   computed,
   input,
+  linkedSignal,
   output,
   signal,
 } from '@angular/core';
@@ -12,6 +13,7 @@ import { RouterLink } from '@angular/router';
 import type { StatFamily, StatFamilyTables } from '@pumas/shared-contracts';
 import { familyTabs } from '../../../core/stats/stats-format';
 import { TabBar } from '../../../shared/tabs/tab-bar';
+import { nextSort, sortRows, type SortKind, type StatSort } from './stat-sort';
 
 export interface StatLeadCell {
   readonly text: string;
@@ -20,6 +22,8 @@ export interface StatLeadCell {
     readonly queryParams?: Record<string, string>;
   };
   readonly mark?: string;
+  /** What the column sorts this cell on, part by part; `text` without it. */
+  readonly sort?: readonly string[];
 }
 
 export interface StatTableRow {
@@ -36,7 +40,8 @@ export interface StatTableRow {
  * One table per stat family (tabs Frappe / Lancer / Défense): sticky first
  * lead column, columns labelled by the site's abbreviation with its English
  * label as tooltip, highlighted rows, totals row, optional match-sheet link,
- * rows toggling a detail (their first cell is the keyboard button).
+ * rows toggling a detail (their first cell is the keyboard button). Headers
+ * sort the body, one column at a time, until the tab or the data changes.
  */
 @Component({
   selector: 'app-stat-table',
@@ -75,12 +80,51 @@ export class StatTable {
     const family = this.family();
     return family ? this.rows()(family) : [];
   });
+  /** Sorted column (lead columns first, then stat columns), if any. */
+  private readonly sort = linkedSignal<unknown, StatSort | null>({
+    source: () => ({ family: this.family(), tables: this.tables() }),
+    computation: () => null,
+  });
+  protected readonly sortedBody = computed(() => {
+    const rows = this.body();
+    const sort = this.sort();
+    if (!sort) return rows;
+    const { column, dir } = sort;
+    const value = column - this.leadHeaders().length;
+    const keyOf = (row: StatTableRow): readonly string[] => {
+      if (value >= 0) return [row.values[value] ?? ''];
+      const cell = row.lead[column];
+      return cell.sort ?? [cell.text];
+    };
+    return sortRows(rows, keyOf, this.kindOf(column), dir);
+  });
   protected readonly hasSheets = computed(() =>
     this.body().some((row) => row.sheet),
   );
 
   protected select(key: string): void {
     this.chosen.set(key);
+  }
+
+  /** Direction of a column, `null` unless it is the sorted one. */
+  protected sortDir(column: number) {
+    const sort = this.sort();
+    return sort?.column === column ? sort.dir : null;
+  }
+
+  protected ariaSort(column: number) {
+    const dir = this.sortDir(column);
+    return dir && (dir === 'asc' ? 'ascending' : 'descending');
+  }
+
+  protected sortBy(column: number): void {
+    this.sort.set(nextSort(this.sort(), column, this.kindOf(column)));
+  }
+
+  /** Lead columns are text, and so is the site's position column. */
+  private kindOf(column: number): SortKind {
+    const stat = this.table()?.columns[column - this.leadHeaders().length];
+    return !stat || stat.key === 'pos' ? 'text' : 'number';
   }
 
   protected toggle(row: StatTableRow): void {

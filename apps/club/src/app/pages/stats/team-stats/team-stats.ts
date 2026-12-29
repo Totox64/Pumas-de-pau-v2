@@ -110,6 +110,7 @@ export class TeamStats {
       lead: [
         {
           text: `${row.firstName} ${row.lastName}`,
+          sort: [row.lastName, row.firstName],
           link: {
             commands: ['/stats/joueur', row.userId],
             queryParams: {
