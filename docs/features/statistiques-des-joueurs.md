@@ -141,7 +141,9 @@ championnats suivis reste supprimable : ils partent avec elle.
   ou « - » restent en bas dans les deux sens, les égalités gardent l'ordre
   d'origine et la ligne Total reste la dernière. Le tri se fait dans le
   navigateur, sans relecture, et n'est pas conservé au changement d'onglet ou
-  de données. La colonne de la feuille de match ne se trie pas.
+  de données. La colonne de la feuille de match ne se trie pas. Le nom complet
+  d'une colonne de stats s'affiche au survol de son en-tête ou par appui long,
+  sans trier la colonne ni gêner le défilement du tableau.
 - **États** : « Aucun championnat suivi » (équipe sans championnat), « Aucune
   statistique » (compte `joueur` sans rapprochement, ses équipes restant
   accessibles ; ou niveau affiché sans aucune ligne), « Données du JJ/MM à
@@ -257,6 +259,7 @@ championnats suivis reste supprimable : ils partent avec elle.
 - Front : `apps/club/src/app/pages/stats/` (`stats-landing.guard`,
   `stats-destinations`, `stats-empty`, `player-stats`, `team-stats`,
   `stat-table`, dont `stat-sort.ts` pour le tri),
+  `apps/club/src/app/shared/long-press-tooltip/` (appui long des en-têtes),
   `apps/club/src/app/core/stats/` (`stats.service.ts`,
   `stats-entry.service.ts`, `stats-format.ts`),
   `apps/club/src/app/pages/reference-data/roster/matching-dialog.*`,

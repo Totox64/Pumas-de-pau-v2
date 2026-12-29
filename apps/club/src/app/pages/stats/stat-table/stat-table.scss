@@ -156,6 +156,16 @@ th:first-child > .stat-table__sort {
 th:last-child > .stat-table__sort {
   padding-right: var(--space-4);
 }
+// A long press on a header shows its tooltip: it must not select its text, nor flash the
+// native tap highlight, which matTooltip no longer hides with its touch gestures off.
+@media (pointer: coarse) {
+  .stat-table th {
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+}
 .stat-table__link {
   color: var(--ink);
   font-weight: 600;

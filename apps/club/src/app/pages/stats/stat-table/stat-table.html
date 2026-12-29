@@ -53,6 +53,8 @@
               class="stat-table__sort"
               [matTooltip]="column.title ?? ''"
               [matTooltipDisabled]="column.title === null"
+              matTooltipTouchGestures="off"
+              appLongPressTooltip
               (click)="sortBy(index)"
             >
               <span class="stat-table__sort-label">
