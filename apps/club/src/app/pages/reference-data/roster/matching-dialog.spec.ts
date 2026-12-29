@@ -376,7 +376,15 @@ describe('MatchingDialog (rapprochement du coach)', () => {
 
     it('un choix s’affiche sur sa ligne et active son « Relier », sans toucher les autres', async () => {
       const { fixture, el } = setup();
-      fixture.componentInstance['choose']('row-1', 'u-1');
+      await render(fixture);
+      el.querySelector('[data-testid="link-row-1"]')!
+        .closest('.matching__row')!
+        .querySelector<HTMLElement>('.mat-mdc-select-trigger')!
+        .click();
+      await render(fixture);
+      Array.from(document.querySelectorAll<HTMLElement>('mat-option'))
+        .find((option) => option.textContent!.trim() === 'Mikel Etxeberri')!
+        .click();
       await render(fixture);
 
       expect(row(el, 'row-1')).toEqual({
