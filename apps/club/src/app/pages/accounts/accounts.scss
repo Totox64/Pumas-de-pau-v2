@@ -8,30 +8,28 @@
 }
 .accounts__search {
   min-width: 260px;
-  // Compact: the actions sit under the heading, the search takes the width.
-  @media (max-width: 959.98px) {
-    width: 100%;
-  }
 }
 // Tertiary action right of the search; compact: under it, full width.
 .accounts__export {
   min-height: 48px;
-  @media (max-width: 959.98px) {
+}
+// Compact: the actions sit under the heading, both take the width.
+@media (max-width: 959.98px) {
+  .accounts__search,
+  .accounts__export {
     width: 100%;
   }
 }
 .accounts__filters,
-.accounts__sort-keys {
+.accounts__sort-keys,
+.accounts__sort-bar {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
 }
 // Cards have no sortable header: key chips + direction button above them.
 .accounts__sort-bar {
-  display: flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: var(--space-2);
   margin-bottom: var(--space-3);
 }
 .accounts__table-wrap,
@@ -140,7 +138,8 @@ $column-widths: 128px, null, 96px, 50px, 80px, 124px, 124px, 204px, 105px, 78px;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
-.accounts__email {
+.accounts__email,
+.accounts__empty {
   font: var(--mat-sys-body-small);
   color: var(--grey-400);
 }
@@ -243,7 +242,6 @@ $column-widths: 128px, null, 96px, 50px, 80px, 124px, 124px, 204px, 105px, 78px;
 // so chips in the flow before the first measure cannot widen it.
 .accounts__roles {
   display: flex;
-  flex-wrap: nowrap;
   gap: var(--space-1);
   position: relative;
   contain: inline-size;
@@ -287,10 +285,6 @@ $column-widths: 128px, null, 96px, 50px, 80px, 124px, 124px, 204px, 105px, 78px;
   font-style: italic;
   color: var(--grey-400);
   font-size: 12.5px;
-}
-.accounts__empty {
-  color: var(--grey-400);
-  font: var(--mat-sys-body-small);
 }
 .accounts__error {
   color: var(--mat-sys-error);
