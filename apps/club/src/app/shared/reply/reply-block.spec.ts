@@ -176,6 +176,24 @@ describe('ReplyBlock', () => {
     expect(el.querySelector('.reply__until')).toBeNull();
   });
 
+  it('réponse fermée, une personne avec délai fourni : l’absence de choix masque le délai', () => {
+    const { el } = render((h) => h.rows.set([{ ...ME, choices: [] }]));
+    expect(el.querySelector('.reply__until')).toBeNull();
+    expect(el.querySelector('button')).toBeNull();
+    expect(text(el.querySelector('.reply__head [data-testid="badge"]'))).toBe(
+      'me',
+    );
+  });
+
+  it('aucune ligne : le titre seul, sans délai, réponse ni badge', () => {
+    const { el } = render((h) => h.rows.set([]));
+    expect(text(el.querySelector('h3'))).toBe('Ma présence');
+    expect(el.querySelector('.reply__until')).toBeNull();
+    expect(el.querySelector('.reply__rows')).toBeNull();
+    expect(el.querySelector('button')).toBeNull();
+    expect(el.querySelector('[data-testid="badge"]')).toBeNull();
+  });
+
   it('réponse fermée, plusieurs personnes : badge sur la ligne fermée', () => {
     const { el } = render((h) => {
       h.title.set('Présences');
