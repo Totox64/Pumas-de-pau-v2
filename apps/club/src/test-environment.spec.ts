@@ -58,12 +58,13 @@ describe('test environment — focus initial du CDK', () => {
       'sous display: none',
       '<div style="display: none"><button cdkFocusInitial>Annuler</button></div>',
     ],
-  ])('un bouton marqué %s reste signalé', (_case, markup) => {
+  ])('un bouton marqué %s reste signalé et sans focus', (_case, markup) => {
     const { warn, button } = focusInitial(markup);
 
     expect(warn).toHaveBeenCalledWith(
       "Element matching '[cdkFocusInitial]' is not focusable.",
       button,
     );
+    expect(document.activeElement).not.toBe(button);
   });
 });
