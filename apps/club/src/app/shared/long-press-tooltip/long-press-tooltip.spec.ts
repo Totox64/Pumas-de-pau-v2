@@ -32,10 +32,10 @@ describe('LongPressTooltip', () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
 
-  it('affiche l’infobulle après 500 ms d’un doigt immobile, pas avant', () => {
+  it('affiche l’infobulle après 700 ms d’un doigt immobile, pas avant', () => {
     const { show, touch } = setup();
     touch('touchstart');
-    vi.advanceTimersByTime(499);
+    vi.advanceTimersByTime(699);
     expect(show).not.toHaveBeenCalled();
     vi.advanceTimersByTime(1);
     expect(show).toHaveBeenCalledTimes(1);
@@ -45,7 +45,7 @@ describe('LongPressTooltip', () => {
     const { show, hide, touch } = setup();
     touch('touchstart');
     touch('touchmove', 105, 105);
-    vi.advanceTimersByTime(500);
+    vi.advanceTimersByTime(700);
     expect(show).toHaveBeenCalledTimes(1);
     expect(hide).not.toHaveBeenCalled();
   });
@@ -68,7 +68,7 @@ describe('LongPressTooltip', () => {
   it('masque aussitôt l’infobulle quand le doigt part après l’affichage', () => {
     const { hide, touch } = setup();
     touch('touchstart');
-    vi.advanceTimersByTime(500);
+    vi.advanceTimersByTime(700);
     touch('touchmove', 80, 100);
     touch('touchmove', 60, 100);
     touch('touchend');
@@ -76,7 +76,7 @@ describe('LongPressTooltip', () => {
     expect(hide.mock.calls).toEqual([[0]]);
   });
 
-  it('n’affiche rien quand le doigt est relâché avant 500 ms', () => {
+  it('n’affiche rien quand le doigt est relâché avant 700 ms', () => {
     const { show, touch } = setup();
     touch('touchstart');
     vi.advanceTimersByTime(300);
@@ -108,7 +108,7 @@ describe('LongPressTooltip', () => {
     touch('touchmove', 50, 100);
     touch('touchend');
     touch('touchstart', 50, 100);
-    vi.advanceTimersByTime(500);
+    vi.advanceTimersByTime(700);
     expect(show).toHaveBeenCalledTimes(1);
   });
 

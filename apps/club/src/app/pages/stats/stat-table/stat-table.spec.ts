@@ -131,7 +131,7 @@ describe('StatTable', () => {
         value: [{ clientX: 0, clientY: 0 }],
       });
       el.dispatchEvent(event);
-      vi.advanceTimersByTime(500);
+      vi.advanceTimersByTime(700);
       expect(show).toHaveBeenCalledTimes(1);
     } finally {
       vi.useRealTimers();

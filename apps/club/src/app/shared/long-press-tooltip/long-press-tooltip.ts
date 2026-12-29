@@ -1,7 +1,12 @@
 import { DestroyRef, Directive, inject } from '@angular/core';
 import { MatTooltip } from '@angular/material/tooltip';
 
-const LONG_PRESS_DELAY_MS = 500;
+/**
+ * Longer than Material's 500 ms: Chrome reports no `touchmove` until the
+ * finger leaves its slop region (about 15 px), so a slow drag is only known to
+ * be one after a while.
+ */
+const LONG_PRESS_DELAY_MS = 700;
 /** Material's own delay before hiding the tooltip once the finger is lifted. */
 const RELEASE_HIDE_DELAY_MS = 1500;
 /** A finger trembling within this radius is still considered motionless. */
