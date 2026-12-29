@@ -76,7 +76,7 @@
     </p>
     } @if (changeNotes().length > 0) {
     <div class="dlg__span dlg__recap" data-testid="change-notes">
-      @for (note of changeNotes(); track note) {
+      @for (note of changeNotes(); track $index) {
       <p class="dlg__note">{{ note }}</p>
       }
     </div>
