@@ -1,0 +1,122 @@
+import { Component } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { MatTooltip } from '@angular/material/tooltip';
+import { By } from '@angular/platform-browser';
+import { LongPressTooltip } from './long-press-tooltip';
+
+@Component({
+  imports: [MatTooltip, LongPressTooltip],
+  template: `<span matTooltip="At bats" appLongPressTooltip>AB</span>`,
+})
+class Host {}
+
+function setup() {
+  const fixture = TestBed.createComponent(Host);
+  fixture.detectChanges();
+  const target = fixture.debugElement.query(By.directive(LongPressTooltip));
+  const tooltip = target.injector.get(MatTooltip);
+  const show = vi.spyOn(tooltip, 'show').mockImplementation(() => undefined);
+  const hide = vi.spyOn(tooltip, 'hide').mockImplementation(() => undefined);
+  const touch = (type: string, x = 100, y = 100) => {
+    const event = new Event(type, { bubbles: true });
+    const ended = type === 'touchend' || type === 'touchcancel';
+    Object.defineProperty(event, 'touches', {
+      value: ended ? [] : [{ clientX: x, clientY: y }],
+    });
+    (target.nativeElement as HTMLElement).dispatchEvent(event);
+  };
+  return { fixture, show, hide, touch };
+}
+
+describe('LongPressTooltip', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  it('affiche l’infobulle après 500 ms d’un doigt immobile, pas avant', () => {
+    const { show, touch } = setup();
+    touch('touchstart');
+    vi.advanceTimersByTime(499);
+    expect(show).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(show).toHaveBeenCalledTimes(1);
+  });
+
+  it('tolère un tremblement de moins de 8 px', () => {
+    const { show, hide, touch } = setup();
+    touch('touchstart');
+    touch('touchmove', 105, 105);
+    vi.advanceTimersByTime(500);
+    expect(show).toHaveBeenCalledTimes(1);
+    expect(hide).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['horizontal', 90, 100],
+    ['vertical', 100, 90],
+    ['en diagonale', 94, 94],
+  ])('n’affiche jamais l’infobulle pendant un glissement %s', (_, x, y) => {
+    const { show, touch } = setup();
+    touch('touchstart');
+    vi.advanceTimersByTime(100);
+    touch('touchmove', x, y);
+    vi.advanceTimersByTime(1100);
+    touch('touchend');
+    vi.advanceTimersByTime(1000);
+    expect(show).not.toHaveBeenCalled();
+  });
+
+  it('masque aussitôt l’infobulle quand le doigt part après l’affichage', () => {
+    const { hide, touch } = setup();
+    touch('touchstart');
+    vi.advanceTimersByTime(500);
+    touch('touchmove', 80, 100);
+    touch('touchmove', 60, 100);
+    touch('touchend');
+    // The release must not postpone the immediate hide.
+    expect(hide.mock.calls).toEqual([[0]]);
+  });
+
+  it('n’affiche rien quand le doigt est relâché avant 500 ms', () => {
+    const { show, touch } = setup();
+    touch('touchstart');
+    vi.advanceTimersByTime(300);
+    touch('touchend');
+    vi.advanceTimersByTime(1000);
+    expect(show).not.toHaveBeenCalled();
+  });
+
+  it('masque l’infobulle 1,5 s après le relâchement d’un appui long', () => {
+    const { hide, touch } = setup();
+    touch('touchstart');
+    vi.advanceTimersByTime(900);
+    touch('touchend');
+    expect(hide.mock.calls).toEqual([[1500]]);
+  });
+
+  it('annule l’appui long quand le toucher est interrompu', () => {
+    const { show, hide, touch } = setup();
+    touch('touchstart');
+    touch('touchcancel');
+    vi.advanceTimersByTime(1000);
+    expect(show).not.toHaveBeenCalled();
+    expect(hide.mock.calls).toEqual([[1500]]);
+  });
+
+  it('affiche l’infobulle sur un appui immobile après un glissement', () => {
+    const { show, touch } = setup();
+    touch('touchstart');
+    touch('touchmove', 50, 100);
+    touch('touchend');
+    touch('touchstart', 50, 100);
+    vi.advanceTimersByTime(500);
+    expect(show).toHaveBeenCalledTimes(1);
+  });
+
+  it('n’affiche rien si l’élément disparaît pendant l’attente', () => {
+    const { fixture, show, touch } = setup();
+    touch('touchstart');
+    fixture.destroy();
+    vi.advanceTimersByTime(1000);
+    expect(show).not.toHaveBeenCalled();
+  });
+});
