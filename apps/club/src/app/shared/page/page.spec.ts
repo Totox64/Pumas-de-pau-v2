@@ -160,7 +160,9 @@ describe('Page', () => {
   // jsdom does not lay out: the rules are checked in the style sheet.
   it('en-tête compact : colonne sans retour à la ligne, pour ne pas dépasser la page', () => {
     const scss = readFileSync(join(__dirname, 'page.scss'), 'utf-8');
-    const [base, compact] = scss.split('@media (max-width: 959.98px)');
+    const parts = scss.split('@media (max-width: 959.98px)');
+    expect(parts).toHaveLength(2);
+    const [base, compact] = parts;
     const header = /\.page__header \{([^}]*)\}/;
     expect(compact.match(header)?.[1]).toContain('flex-direction: column;');
     expect(compact.match(header)?.[1]).toContain('flex-wrap: nowrap;');

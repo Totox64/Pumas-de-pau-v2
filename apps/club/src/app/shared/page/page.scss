@@ -133,8 +133,8 @@
 
   .page__header {
     flex-direction: column;
-    // A column allowed to wrap takes the width of its widest content, not the
-    // header's, so wide children would widen the whole page.
+    // In a wrapping column, each flex line is as wide as its widest item's
+    // content rather than the header, so wide children would overflow the page.
     flex-wrap: nowrap;
     align-items: stretch;
   }
