@@ -18,14 +18,15 @@ function setup() {
   const show = vi.spyOn(tooltip, 'show').mockImplementation(() => undefined);
   const hide = vi.spyOn(tooltip, 'hide').mockImplementation(() => undefined);
   const touch = (type: string, x = 100, y = 100) => {
-    const event = new Event(type, { bubbles: true });
+    const event = new Event(type, { bubbles: true, cancelable: true });
     const ended = type === 'touchend' || type === 'touchcancel';
     Object.defineProperty(event, 'touches', {
       value: ended ? [] : [{ clientX: x, clientY: y }],
     });
     (target.nativeElement as HTMLElement).dispatchEvent(event);
+    return event;
   };
-  return { fixture, show, hide, touch };
+  return { fixture, tooltip, show, hide, touch };
 }
 
 describe('LongPressTooltip', () => {
@@ -91,6 +92,25 @@ describe('LongPressTooltip', () => {
     vi.advanceTimersByTime(900);
     touch('touchend');
     expect(hide.mock.calls).toEqual([[1500]]);
+  });
+
+  // Cancelling `touchend` is what stops the browser from sending a click.
+  it('empêche le clic au relâchement d’un appui long, pas d’un appui bref', () => {
+    const { touch } = setup();
+    touch('touchstart');
+    vi.advanceTimersByTime(300);
+    expect(touch('touchend').defaultPrevented).toBe(false);
+    touch('touchstart');
+    vi.advanceTimersByTime(700);
+    expect(touch('touchend').defaultPrevented).toBe(true);
+  });
+
+  it('laisse le clic quand l’élément n’a pas d’infobulle à montrer', () => {
+    const { tooltip, touch } = setup();
+    tooltip.disabled = true;
+    touch('touchstart');
+    vi.advanceTimersByTime(700);
+    expect(touch('touchend').defaultPrevented).toBe(false);
   });
 
   it('annule l’appui long quand le toucher est interrompu', () => {
