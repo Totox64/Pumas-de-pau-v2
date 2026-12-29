@@ -438,6 +438,21 @@ describe('EventDialog — « Autre »', () => {
     );
   });
 
+  it('ligne de l’encadré au texte changé : mise à jour sans être recréée', async () => {
+    const ctx = await setup({ mode: 'edit', event: OTHER });
+    await ctx.set({ teamIds: ['t1', 't2', 't3'] });
+    const before = ctx.q('.dlg__note');
+    ctx.c['chooseMode']('selection');
+    await ctx.settle();
+
+    const after = ctx.el.querySelectorAll('.dlg__note');
+    expect(after).toHaveLength(1);
+    expect(after[0]).toBe(before);
+    expect(after[0].textContent?.trim()).toBe(
+      'U15 : seuls ses joueurs cochés seront invités.',
+    );
+  });
+
   it('séance de série : les équipes et les joueurs choisis reviennent avec « Cette séance »', async () => {
     const ctx = await setup({
       mode: 'edit',
