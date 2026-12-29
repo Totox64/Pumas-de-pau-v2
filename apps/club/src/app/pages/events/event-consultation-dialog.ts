@@ -219,7 +219,7 @@ export class EventConsultationDialog {
   /** Set by the first close: a late one (an answer settling) keeps its result. */
   private closed = false;
   /** The officials tab, while it is the active one. */
-  protected readonly activeOfficials = computed(() =>
+  private readonly activeOfficials = computed(() =>
     this.tab() === 'officiels' ? (this.officialsTab() ?? null) : null,
   );
   private changed = false;
