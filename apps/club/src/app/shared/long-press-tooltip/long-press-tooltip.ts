@@ -2,9 +2,8 @@ import { DestroyRef, Directive, inject } from '@angular/core';
 import { MatTooltip } from '@angular/material/tooltip';
 
 /**
- * Longer than Material's 500 ms: Chrome reports no `touchmove` until the
- * finger leaves its slop region (about 15 px), so a slow drag is only known to
- * be one after a while.
+ * Longer than Material's 500 ms: a slow drag takes a while to leave the
+ * tolerance radius and be known as one.
  */
 const LONG_PRESS_DELAY_MS = 700;
 /** Material's own delay before hiding the tooltip once the finger is lifted. */
@@ -23,7 +22,8 @@ const MOVE_TOLERANCE_PX = 8;
   selector: '[appLongPressTooltip]',
   host: {
     '(touchstart)': 'press($event)',
-    '(touchmove)': 'move($event)',
+    '(touchmove)': 'touchMove($event)',
+    '(pointermove)': 'pointerMove($event)',
     '(touchend)': 'release($event)',
     '(touchcancel)': 'release($event)',
   },
@@ -51,9 +51,25 @@ export class LongPressTooltip {
     }, LONG_PRESS_DELAY_MS);
   }
 
-  protected move(event: TouchEvent): void {
+  protected touchMove(event: TouchEvent): void {
+    this.move(event.touches[0]);
+  }
+
+  // Chrome reports no `touchmove` until the finger leaves its slop region (about
+  // 15 px), but does report `pointermove`. The latter stops once the browser
+  // scrolls, hence both.
+  protected pointerMove(event: PointerEvent): void {
+    if (event.pointerType !== 'mouse') this.move(event);
+  }
+
+  private move({
+    clientX,
+    clientY,
+  }: {
+    clientX: number;
+    clientY: number;
+  }): void {
     if (!this.start) return;
-    const { clientX, clientY } = event.touches[0];
     const distance = Math.hypot(clientX - this.start.x, clientY - this.start.y);
     if (distance <= MOVE_TOLERANCE_PX) return;
     this.start = null;
@@ -62,12 +78,14 @@ export class LongPressTooltip {
   }
 
   protected release(event: Event): void {
+    // Reading the name of a sortable header must not sort it, even when the
+    // finger drifted afterwards: a short drift still ends with a click.
+    if (this.longPressed) event.preventDefault();
+    this.longPressed = false;
     // After a drag the tooltip is already hidden: hiding again would delay it.
     if (!this.start) return;
     this.start = null;
     clearTimeout(this.timer);
-    // Reading the name of a sortable header must not sort it.
-    if (this.longPressed) event.preventDefault();
     this.tooltip.hide(RELEASE_HIDE_DELAY_MS);
   }
 }

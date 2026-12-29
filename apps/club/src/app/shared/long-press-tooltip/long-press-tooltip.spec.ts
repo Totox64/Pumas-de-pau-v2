@@ -26,7 +26,16 @@ function setup() {
     (target.nativeElement as HTMLElement).dispatchEvent(event);
     return event;
   };
-  return { fixture, tooltip, show, hide, touch };
+  const pointerMove = (pointerType: string, x: number, y: number) => {
+    const event = new Event('pointermove', { bubbles: true });
+    Object.defineProperties(event, {
+      pointerType: { value: pointerType },
+      clientX: { value: x },
+      clientY: { value: y },
+    });
+    (target.nativeElement as HTMLElement).dispatchEvent(event);
+  };
+  return { fixture, tooltip, show, hide, touch, pointerMove };
 }
 
 describe('LongPressTooltip', () => {
@@ -66,6 +75,27 @@ describe('LongPressTooltip', () => {
     expect(show).not.toHaveBeenCalled();
   });
 
+  // Chrome holds `touchmove` back inside its slop region, not `pointermove`.
+  it.each(['touch', 'pen'])(
+    'n’affiche rien quand un glissement lent n’est signalé que par `pointermove` (%s)',
+    (pointerType) => {
+      const { show, touch, pointerMove } = setup();
+      touch('touchstart');
+      vi.advanceTimersByTime(600);
+      pointerMove(pointerType, 91, 100);
+      vi.advanceTimersByTime(500);
+      expect(show).not.toHaveBeenCalled();
+    },
+  );
+
+  it('ne laisse pas la souris annuler un appui long', () => {
+    const { show, touch, pointerMove } = setup();
+    touch('touchstart');
+    pointerMove('mouse', 0, 0);
+    vi.advanceTimersByTime(700);
+    expect(show).toHaveBeenCalledTimes(1);
+  });
+
   it('masque aussitôt l’infobulle quand le doigt part après l’affichage', () => {
     const { hide, touch } = setup();
     touch('touchstart');
@@ -102,6 +132,15 @@ describe('LongPressTooltip', () => {
     expect(touch('touchend').defaultPrevented).toBe(false);
     touch('touchstart');
     vi.advanceTimersByTime(700);
+    expect(touch('touchend').defaultPrevented).toBe(true);
+  });
+
+  // A drift inside Chrome's slop region still ends with a click.
+  it('empêche le clic quand le doigt dérive après l’affichage de l’infobulle', () => {
+    const { touch, pointerMove } = setup();
+    touch('touchstart');
+    vi.advanceTimersByTime(700);
+    pointerMove('touch', 88, 100);
     expect(touch('touchend').defaultPrevented).toBe(true);
   });
 
