@@ -89,7 +89,10 @@ describe('StatTable', () => {
   // the page.
   it('garde le libellé masqué de la feuille de match dans la zone défilante', () => {
     const scss = readFileSync(join(__dirname, 'stat-table.scss'), 'utf-8');
-    expect(scss).toMatch(/^\.stat-table__scroll \{[^}]*\sposition: relative;/m);
+    // A top-level declaration of the rule, wherever its nested blocks are.
+    expect(scss).toMatch(
+      /^\.stat-table__scroll \{(?:[^{}]|\{[^{}]*\})*?\sposition: relative;/m,
+    );
   });
 
   it('met le libellé anglais du site en infobulle de l’abréviation', () => {
