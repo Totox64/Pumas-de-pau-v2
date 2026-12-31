@@ -157,4 +157,14 @@ describe('OfficialResponseRepository.lock (SQLite)', () => {
     expect(lockedAt()).toBeNull();
     expect(await byUser()).toEqual(before);
   });
+
+  it('un présent passé sur un autre poste que celui coché fait échouer tout le lock', async () => {
+    const { repo, byUser, lockedAt } = await setup();
+    const before = await byUser();
+    await expect(
+      repo.lock('e1', { arbitre: [], scoreur: ['silent', 'present'] }),
+    ).rejects.toThrow(/NOT NULL/);
+    expect(lockedAt()).toBeNull();
+    expect(await byUser()).toEqual(before);
+  });
 });

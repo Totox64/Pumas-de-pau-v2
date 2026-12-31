@@ -24,6 +24,7 @@ import type {
   OfficialsRequirement,
   Role,
   TeamEventInput,
+  MyResponseDto,
 } from '@pumas/shared-contracts';
 
 vi.mock('../evenements/pending-match-notification', () => ({
@@ -2386,6 +2387,54 @@ describe('besoin validé vide — verrou refusé, déverrouillage permis', () =>
     expect(
       (await body<{ officials: { locked: boolean } }>(unlock)).officials.locked,
     ).toBe(false);
+  });
+});
+
+describe('PUT …/verrou : réponse donnée entre la lecture et l’écriture', () => {
+  async function lockAfter(answer: MyResponseDto | Error) {
+    const h = harness();
+    const m = await h.events.create(
+      { ...INPUT, type: 'match', ...FUTURE },
+      validated(REQ),
+      TEAM_INVITATION,
+    );
+    const a = await loginOfficial(h, 'a@x.fr', ['AF1']);
+    const oa = await loginAs(h, 'oa@x.fr', ['officiel-admin']);
+    const original = OfficialResponseRepository.prototype.lock;
+    const spy = vi
+      .spyOn(OfficialResponseRepository.prototype, 'lock')
+      .mockImplementationOnce(async function (
+        this: OfficialResponseRepository,
+        ...args: Parameters<OfficialResponseRepository['lock']>
+      ) {
+        if (answer instanceof Error) throw answer;
+        await this.upsert(m.id, a.id, answer);
+        return original.apply(this, args);
+      });
+    try {
+      return await oa(
+        `/api/events/${m.id}/officiels/verrou`,
+        json('PUT', { retained: { arbitre: [a.id], scoreur: [] } }),
+      );
+    } finally {
+      spy.mockRestore();
+    }
+  }
+
+  it.each<[string, MyResponseDto]>([
+    ['Absent', { response: 'absent' }],
+    ['Présent sur l’autre poste', { response: 'present', post: 'scoreur' }],
+  ])('%s → 400 VALIDATION_ERROR', async (_, answer) => {
+    const res = await lockAfter(answer);
+    expect(res.status).toBe(400);
+    expect((await body<{ error: { code: string } }>(res)).error.code).toBe(
+      'VALIDATION_ERROR',
+    );
+  });
+
+  it('une autre erreur d’écriture reste une 500', async () => {
+    const res = await lockAfter(new Error('D1 indisponible'));
+    expect(res.status).toBe(500);
   });
 });
 

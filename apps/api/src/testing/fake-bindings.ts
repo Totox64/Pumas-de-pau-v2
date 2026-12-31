@@ -284,6 +284,15 @@ export class FakeD1Database {
   async batch(statements: FakeStatement[]): Promise<FakeRunResult[]> {
     const out: FakeRunResult[] = [];
     for (const s of statements) out.push(await s.run());
+    // D1 refuses a retained absent; checked here as `lock` writes by batch.
+    if (
+      this.officialResponses.some(
+        (r) => r.retained === 1 && r.response !== 'present',
+      )
+    )
+      throw new Error(
+        "CHECK constraint failed: retained = 0 OR response = 'present'",
+      );
     return out;
   }
 }
@@ -2196,6 +2205,12 @@ export class FakeStatement {
       const row = db.officialResponses.find(
         (r) => r.event_id === eventId && r.user_id === userId,
       );
+      // Mirrors the `NOT NULL` of the SQL; the `CHECK` on an absent is
+      // verified by `batch`.
+      if (row?.response === 'present' && row.post !== post)
+        throw new Error(
+          'NOT NULL constraint failed: event_official_responses.retained',
+        );
       if (row) row.retained = 1;
       else
         db.officialResponses.push({

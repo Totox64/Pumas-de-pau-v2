@@ -1,3 +1,4 @@
+import { OfficialResponseRepository } from '../evenements/official-responses';
 import { FakeD1Database, FakeR2Bucket } from './fake-bindings';
 import { UPDATE_EVENT } from '../evenements/events';
 
@@ -404,6 +405,19 @@ describe('FakeD1Database — officiels', () => {
     expect(db.matchOfficials[0].locked_at).toBeNull();
     await db.prepare('DELETE FROM events WHERE id = ?').bind('e1').run();
     expect(db.matchOfficials).toHaveLength(0);
+  });
+
+  it('réponses : un batch de verrouillage refuse un absent ou un présent sur un autre poste, comme les contraintes D1', async () => {
+    const db = new FakeD1Database();
+    const repo = new OfficialResponseRepository(db as unknown as D1Database);
+    await repo.upsert('e1', 'u1', { response: 'absent' });
+    await repo.upsert('e1', 'u2', { response: 'present', post: 'scoreur' });
+    await expect(
+      repo.lock('e1', { arbitre: ['u1'], scoreur: [] }),
+    ).rejects.toThrow(/CHECK constraint failed/);
+    await expect(
+      repo.lock('e1', { arbitre: ['u2'], scoreur: [] }),
+    ).rejects.toThrow(/NOT NULL constraint failed/);
   });
 
   it('réponses : upsert remet retained à 0, retenus par compte, remise à zéro, cascade événement et compte', async () => {

@@ -21,9 +21,18 @@ export interface OfficialResponseRow {
 const UPSERT =
   "INSERT INTO event_official_responses (event_id, user_id, post, response) VALUES (?, ?, ?, ?) ON CONFLICT(event_id, user_id) DO UPDATE SET post = excluded.post, response = excluded.response, retained = 0, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')";
 
-/** An official who has not answered becomes present; an answer keeps its post and date. */
+/**
+ * An official who has not answered becomes present; an answer keeps its post
+ * and date. An answer given since the route check breaks a constraint: `CHECK`
+ * for an absent, `NOT NULL` for a present on another post.
+ */
 const RETAIN =
-  "INSERT INTO event_official_responses (event_id, user_id, post, response, retained) VALUES (?, ?, ?, 'present', 1) ON CONFLICT(event_id, user_id) DO UPDATE SET retained = 1";
+  "INSERT INTO event_official_responses (event_id, user_id, post, response, retained) VALUES (?, ?, ?, 'present', 1) ON CONFLICT(event_id, user_id) DO UPDATE SET retained = CASE WHEN response = 'present' AND post <> excluded.post THEN NULL ELSE 1 END";
+
+/** `lock` refused by a table constraint: a response changed under the selection. */
+export function isStaleSelection(cause: unknown): boolean {
+  return /(CHECK|NOT NULL) constraint failed/.test(String(cause));
+}
 
 export class OfficialResponseRepository {
   constructor(private readonly db: D1Database) {}
@@ -61,8 +70,8 @@ export class OfficialResponseRepository {
    * Locks: `locked_at` + `retained = 1` on the given ids (already checked as
    * retainable by the route), creating the « present » response of those who had
    * not answered. Resets everyone to 0 first: a second call without `unlock` in
-   * between leaves no stale retained official. An absent id breaks a table
-   * CHECK, which cancels the whole batch.
+   * between leaves no stale retained official. An id gone absent or to another
+   * post cancels the whole batch (`isStaleSelection`).
    */
   async lock(
     eventId: string,
