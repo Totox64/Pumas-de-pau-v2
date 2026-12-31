@@ -106,9 +106,7 @@ export const kanbanRoute = new Hono<AppEnv>()
     const input = parseKanbanTicketCreation(await readJson(c));
     if (!input) return invalid(c);
     const repo = new KanbanRepository(c.env.DB);
-    for (const userId of input.assigneeIds) {
-      if (!(await repo.isMember(userId))) return assigneeRejected(c);
-    }
+    if (!(await repo.areMembers(input.assigneeIds))) return assigneeRejected(c);
     const id = await repo.createTicket(input, c.get('session').userId);
     return ticketResponse(c, id, 201);
   })

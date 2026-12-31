@@ -100,6 +100,18 @@ export class KanbanRepository {
     return row !== null;
   }
 
+  /** `true` when each of these distinct ids is a member: one single query. */
+  async areMembers(userIds: readonly string[]): Promise<boolean> {
+    const row = await this.db
+      .prepare(
+        `SELECT COUNT(*) AS found FROM user_roles
+         WHERE role = ? AND user_id IN (SELECT value FROM json_each(?))`,
+      )
+      .bind(BOARD_ROLE, JSON.stringify(userIds))
+      .first<{ found: number }>();
+    return row?.found === userIds.length;
+  }
+
   /** Every card, the last created or moved first. */
   async listTickets(): Promise<KanbanTicketDto[]> {
     const [tickets, assignees] = await Promise.all([

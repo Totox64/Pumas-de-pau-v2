@@ -148,6 +148,20 @@ describe('API Kanban — tickets, SQL réel', () => {
     });
   });
 
+  it('vérifie les assignés d’une création par une seule requête', async () => {
+    const prepare = vi.spyOn(h.env.DB, 'prepare');
+    const res = await send('POST', '/tickets', {
+      title: 'X',
+      assigneeIds: Array.from({ length: 80 }, (_, i) => `inconnu-${i}`),
+    });
+    expect(res.status).toBe(400);
+    expect(await codeOf(res)).toBe('KANBAN_ASSIGNEE_REJECTED');
+    const roleChecks = prepare.mock.calls.filter(
+      ([sql]) => sql.includes('user_roles') && sql.includes('json_each'),
+    );
+    expect(roleChecks).toHaveLength(1);
+  });
+
   describe('lecture d’un ticket', () => {
     it('donne description, auteur, commentaires du plus ancien au plus récent et fichiers', async () => {
       h.seed.kanbanTicket({ id: 't1', description: 'D', createdBy: 'bruno' });
