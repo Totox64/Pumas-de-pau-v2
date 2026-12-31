@@ -122,7 +122,6 @@ export class EventOfficialsTab implements OnInit {
   protected readonly pendingIcon = PENDING_ICON;
   protected readonly posts = OFFICIAL_POSTS;
   protected readonly postLabels = POST_LABELS;
-  protected readonly postLabel = postLabel;
   protected readonly levelCode = levelCode;
   protected readonly diplomaShort = diplomaShort;
 
@@ -221,7 +220,10 @@ export class EventOfficialsTab implements OnInit {
       ? 'Officiels retenus'
       : 'Besoin en officiels',
   );
-  /** Candidates of a post: eligible or having answered on it; the admin only ticks those present on the post. */
+  /**
+   * Candidates of a post: eligible or having answered on it; the admin ticks
+   * those present on the post and the eligible ones who have not answered.
+   */
   protected readonly candidatesOf = (
     post: OfficialPost,
   ): readonly OfficialCandidateDto[] =>
@@ -233,14 +235,30 @@ export class EventOfficialsTab implements OnInit {
   protected readonly retainable = (
     c: OfficialCandidateDto,
     post: OfficialPost,
-  ): boolean =>
-    c.response?.response === 'present' &&
-    c.response.post === post &&
-    c.eligiblePosts.includes(post);
-  protected readonly presentElsewhere = (
+  ): boolean => {
+    if (!c.eligiblePosts.includes(post)) return false;
+    if (!c.response) return !this.takenOn(c, post);
+    return c.response.response === 'present' && c.response.post === post;
+  };
+  /** Other post a not-answered candidate is ticked on: one person, one post. */
+  private takenOn(
     c: OfficialCandidateDto,
     post: OfficialPost,
-  ): boolean => c.response?.response === 'present' && c.response.post !== post;
+  ): OfficialPost | undefined {
+    if (c.response) return undefined;
+    return OFFICIAL_POSTS.find(
+      (other) => other !== post && this.selection()[other].includes(c.userId),
+    );
+  }
+  protected answerLabel(c: OfficialCandidateDto, post: OfficialPost): string {
+    const taken = this.takenOn(c, post);
+    if (taken) return `Retenu en ${postLabel(taken).toLowerCase()}`;
+    if (!c.response) return 'Sans réponse';
+    if (c.response.response === 'absent') return 'Absent';
+    return c.response.post === post
+      ? 'Présent'
+      : `Présent en ${postLabel(c.response.post).toLowerCase()}`;
+  }
 
   /**
    * Lock / Unlock, for the officials admin once the requirement is validated:
@@ -402,6 +420,22 @@ export class EventOfficialsTab implements OnInit {
     this.editingRequirement.set(false);
     this.setDetail(d);
     this.fillForm(d);
+    this.pruneSelection(d);
+  }
+
+  /**
+   * Unticks those no longer eligible on their post: a post down to 0 has no
+   * checkbox left, and would keep the person blocked on the other one.
+   */
+  private pruneSelection(d: MatchOfficialsDetailDto): void {
+    const eligible = (post: OfficialPost, userId: string) =>
+      !!d.admin?.candidates.some(
+        (c) => c.userId === userId && c.eligiblePosts.includes(post),
+      );
+    this.selection.update((sel) => ({
+      arbitre: sel.arbitre.filter((id) => eligible('arbitre', id)),
+      scoreur: sel.scoreur.filter((id) => eligible('scoreur', id)),
+    }));
   }
 
   /** Opening cannot be undone and notifies the officials: confirmed first. */
@@ -508,7 +542,7 @@ export class EventOfficialsTab implements OnInit {
             : {
                 tone: 'error',
                 title: 'Verrouillage refusé',
-                text: 'Un officiel retenu n’est plus présent ou éligible. Vérifiez la sélection avant de verrouiller à nouveau.',
+                text: 'Un officiel retenu n’est plus présent ou éligible, ou vient de répondre autrement. Vérifiez la sélection avant de verrouiller à nouveau.',
                 code: 'VALIDATION_ERROR · 400',
               },
         );

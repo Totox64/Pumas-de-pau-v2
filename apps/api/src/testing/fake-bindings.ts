@@ -280,11 +280,31 @@ export class FakeD1Database {
     return new FakeStatement(this, sql.replace(/\s+/g, ' ').trim());
   }
 
-  /** Like D1: runs sequentially (atomicity not simulated). */
+  /**
+   * Like D1: runs sequentially. Rollback is only simulated for the officials
+   * tables, the only ones whose constraints `lock` relies on.
+   */
   async batch(statements: FakeStatement[]): Promise<FakeRunResult[]> {
-    const out: FakeRunResult[] = [];
-    for (const s of statements) out.push(await s.run());
-    return out;
+    const responses = this.officialResponses.map((r) => ({ ...r }));
+    const matches = this.matchOfficials.map((r) => ({ ...r }));
+    try {
+      const out: FakeRunResult[] = [];
+      for (const s of statements) out.push(await s.run());
+      // D1 refuses a retained absent; checked here as `lock` writes by batch.
+      if (
+        this.officialResponses.some(
+          (r) => r.retained === 1 && r.response !== 'present',
+        )
+      )
+        throw new Error(
+          "CHECK constraint failed: retained = 0 OR response = 'present'",
+        );
+      return out;
+    } catch (error) {
+      this.officialResponses.splice(0, Infinity, ...responses);
+      this.matchOfficials.splice(0, Infinity, ...matches);
+      throw error;
+    }
   }
 }
 
@@ -2186,6 +2206,34 @@ export class FakeStatement {
       if (row) row.locked_at = null;
       return { success: true };
     }
+    // Lock: must precede the answer upsert, which shares its prefix.
+    if (
+      sql.startsWith(
+        'INSERT INTO event_official_responses (event_id, user_id, post, response, retained)',
+      )
+    ) {
+      const [eventId, userId, post] = a as [string, string, string];
+      const row = db.officialResponses.find(
+        (r) => r.event_id === eventId && r.user_id === userId,
+      );
+      // Mirrors the `NOT NULL` of the SQL; the `CHECK` on an absent is
+      // verified by `batch`.
+      if (row?.response === 'present' && row.post !== post)
+        throw new Error(
+          'NOT NULL constraint failed: event_official_responses.retained',
+        );
+      if (row) row.retained = 1;
+      else
+        db.officialResponses.push({
+          event_id: eventId,
+          user_id: userId,
+          post,
+          response: 'present',
+          retained: 1,
+          updated_at: ts,
+        });
+      return { success: true };
+    }
     if (sql.startsWith('INSERT INTO event_official_responses')) {
       const [eventId, userId, post, response] = a as [
         string,
@@ -2210,17 +2258,6 @@ export class FakeStatement {
           retained: 0,
           updated_at: ts,
         });
-      return { success: true };
-    }
-    if (
-      sql.startsWith(
-        'UPDATE event_official_responses SET retained = 1 WHERE event_id = ? AND user_id = ?',
-      )
-    ) {
-      const row = db.officialResponses.find(
-        (r) => r.event_id === a[0] && r.user_id === a[1],
-      );
-      if (row) row.retained = 1;
       return { success: true };
     }
     if (

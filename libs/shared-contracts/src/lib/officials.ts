@@ -451,5 +451,8 @@ export function parseLockRequest(value: unknown): LockRequest | null {
       return null;
     out[post] = [...new Set(ids as string[])];
   }
+  // One person holds one post at most.
+  const all = OFFICIAL_POSTS.flatMap((post) => out[post] ?? []);
+  if (new Set(all).size !== all.length) return null;
   return { retained: out as Record<OfficialPost, readonly string[]> };
 }

@@ -1,3 +1,4 @@
+import { OfficialResponseRepository } from '../evenements/official-responses';
 import { FakeD1Database, FakeR2Bucket } from './fake-bindings';
 import { UPDATE_EVENT } from '../evenements/events';
 
@@ -406,6 +407,41 @@ describe('FakeD1Database — officiels', () => {
     expect(db.matchOfficials).toHaveLength(0);
   });
 
+  it('réponses : un batch de verrouillage refuse un absent ou un présent sur un autre poste, comme les contraintes D1', async () => {
+    const db = new FakeD1Database();
+    const repo = new OfficialResponseRepository(db as unknown as D1Database);
+    await repo.upsert('e1', 'u1', { response: 'absent' });
+    await repo.upsert('e1', 'u2', { response: 'present', post: 'scoreur' });
+    await expect(
+      repo.lock('e1', { arbitre: ['u1'], scoreur: [] }),
+    ).rejects.toThrow(/CHECK constraint failed/);
+    await expect(
+      repo.lock('e1', { arbitre: ['u2'], scoreur: [] }),
+    ).rejects.toThrow(/NOT NULL constraint failed/);
+  });
+
+  it.each([
+    ['un absent retenu', 'u1', /CHECK constraint failed/],
+    ['un présent sur l’autre poste', 'u2', /NOT NULL constraint failed/],
+  ])(
+    'réponses : %s refusé au verrouillage ne laisse rien d’écrit, comme le rollback D1',
+    async (_, userId, error) => {
+      const db = new FakeD1Database();
+      const repo = new OfficialResponseRepository(db as unknown as D1Database);
+      await db.prepare(UPSERT_MATCH).bind('e1', 2, 1, 1, 1).run();
+      await repo.upsert('e1', 'u1', { response: 'absent' });
+      await repo.upsert('e1', 'u2', { response: 'present', post: 'scoreur' });
+      const responses = structuredClone(db.officialResponses);
+      const matches = structuredClone(db.matchOfficials);
+      await expect(
+        repo.lock('e1', { arbitre: ['u3', userId], scoreur: [] }),
+      ).rejects.toThrow(error);
+      expect(db.officialResponses).toEqual(responses);
+      expect(db.matchOfficials).toEqual(matches);
+      await expect(db.batch([])).resolves.toEqual([]);
+    },
+  );
+
   it('réponses : upsert remet retained à 0, retenus par compte, remise à zéro, cascade événement et compte', async () => {
     const db = new FakeD1Database();
     await db
@@ -433,9 +469,9 @@ describe('FakeD1Database — officiels', () => {
       .run();
     await db
       .prepare(
-        'UPDATE event_official_responses SET retained = 1 WHERE event_id = ? AND user_id = ?',
+        "INSERT INTO event_official_responses (event_id, user_id, post, response, retained) VALUES (?, ?, ?, 'present', 1) ON CONFLICT(event_id, user_id) DO UPDATE SET retained = 1",
       )
-      .bind('e1', 'u1')
+      .bind('e1', 'u1', 'arbitre')
       .run();
     expect(db.officialResponses[0]).toMatchObject({
       post: 'arbitre',
@@ -451,9 +487,9 @@ describe('FakeD1Database — officiels', () => {
     });
     await db
       .prepare(
-        'UPDATE event_official_responses SET retained = 1 WHERE event_id = ? AND user_id = ?',
+        "INSERT INTO event_official_responses (event_id, user_id, post, response, retained) VALUES (?, ?, ?, 'present', 1) ON CONFLICT(event_id, user_id) DO UPDATE SET retained = 1",
       )
-      .bind('e1', 'u1')
+      .bind('e1', 'u1', 'arbitre')
       .run();
     await db
       .prepare(
