@@ -298,13 +298,14 @@ export function storageLevel(
     : 'normal';
 }
 
-/** `1,2 Go` / `8 Go` (1 Go = 10^9 bytes), or whole `Mo` below 1 Go. */
+/** Whole `Mo` while they round below 1000, else `1,2 Go` (1 Go = 10^9 bytes). */
 export function formatStorage(bytes: number): string {
-  if (bytes >= 1e9) {
+  const megabytes = Math.round(bytes / 1e6);
+  if (megabytes >= 1000) {
     const tenths = Math.round(bytes / 1e8) / 10;
     return `${String(tenths).replace('.', ',')} Go`;
   }
-  return `${Math.round(bytes / 1e6)} Mo`;
+  return `${megabytes} Mo`;
 }
 
 // --------------------------------------------------------------- archives
