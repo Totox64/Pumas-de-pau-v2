@@ -760,7 +760,7 @@ courant**, pas l'historique du raisonnement.
   une notification, sans jamais en envoyer deux (comme DT-064).
 
 ### [DT-043] File d'envoi push : `push_outbox` D1 + Cron Trigger
-- 2026-10-11 · actée (révisée 2026-12-28) · liens : DT-002, DT-003, DT-004, DT-006, DT-038, DT-042, DT-064, DF-008, DF-009, DF-010 · arbitrage humain
+- 2026-10-11 · actée (révisée 2026-12-31) · liens : DT-002, DT-003, DT-004, DT-006, DT-038, DT-042, DT-064, DT-076, DF-008, DF-009, DF-010 · arbitrage humain
 - **Décision** : les émetteurs (`sendPush`) déposent une ligne `push_outbox` par appareil, par
   `INSERT … SELECT` sur les abonnements à l'heure du Worker, puis vident un premier lot dans leur
   `waitUntil` ; un Cron Trigger (`* * * * *`, handler `scheduled`) exécute la passe des présences
@@ -768,7 +768,8 @@ courant**, pas l'historique du raisonnement.
   échéance puis id (`UPDATE … RETURNING` atomique) ; chaque réclamation compte comme une tentative
   (orpheline reprise après 2 min), fetch borné à 10 s. 2xx et échecs définitifs (3xx, 4xx hors 429)
   soldent la ligne, 404/410 purgent l'abonnement, 429/5xx/réseau rejouent en backoff 1 min × 4^(n-1)
-  jusqu'à 24 h après le dépôt : 7 tentatives au plus ; le Cron purge au-delà. Endpoint passé à un autre
+  jusqu'à 24 h après le dépôt : 7 tentatives au plus ; le Cron purge au-delà. Il lance aussi une fois par
+  heure les purges, dont celle des fichiers du Kanban (DT-076). Endpoint passé à un autre
   compte : ligne jetée ; auto-test hors file.
 - **Pourquoi** : 50 sous-requêtes par invocation en free tier (DT-002) : un envoi large ne tient pas
   dans une requête entrante ; une ouverture coûte plusieurs lectures D1.
@@ -1435,3 +1436,20 @@ courant**, pas l'historique du raisonnement.
 | PO-T10 | Mise à jour du service worker : une PWA ouverte garde l'ancien bundle tant que l'utilisateur ne recharge pas ; un changement de contrat d'API (premier cas : `officials` refusé par `PUT /events/:id`, DF-010) casse ces clients avec un message trompeur | Résolu → DT-014 (snack-bar « Recharger », dette assumée) |
 | PO-T11 | Protection CSRF au-delà de `SameSite=Lax` (DT-021) : `Lax` admet les requêtes de tout le site `totoshomelab.com` (wildcard → Tunnel du homelab compris) ; aucun contrôle d'`Origin`/`Sec-Fetch-Site` sur les méthodes mutantes, `Content-Type` JSON non exigé, cookie de session sans préfixe `__Host-` | Dette assumée à l'ouverture de la production (DT-008), à traiter dans un chantier dédié. Pistes : middleware Worker refusant POST/PUT/PATCH/DELETE dont l'`Origin` ≠ l'hôte servi (sans `Origin` : refus, ou repli sur `Sec-Fetch-Site: same-origin`), `Content-Type: application/json` exigé, cookie `__Host-` (sessions invalidées au déploiement) |
 | PO-T12 | Durées de conservation et purge des données (RGPD) : la politique de confidentialité affiche « [à compléter : durées par catégorie de données] » et aucune purge (ni procédure, ni automatisme) des anciens membres n'existe : seule la suppression unitaire est possible (`DELETE /users/:id`) | Dette assumée à l'ouverture de la production (DT-008), à traiter avec validation du bureau. Proposition (référentiel CNIL, ligne « Associations : gestion des membres » : pas de conservation après le départ sauf consentement) : comptes et données des membres (identité, date de naissance, e-mail, rôles, équipes, responsables légaux, diplômes et disponibilités des officiels, états de présence aux évènements, téléphone, adresse et contacts d'urgence (données de tiers comprises) ; comptes mineurs et responsables légaux sans prolongation) pendant l'adhésion, suppression si non réinscrit à la fin de la période d'inscription de la saison suivante (ex. 31 décembre) ; mot de passe haché et abonnements push supprimés avec le compte (push : aussi au désabonnement) ; cookie de session 7 jours max (`SESSION_TTL_SECONDS`) ; journaux de l'hébergeur selon Cloudflare (CNIL : 6 mois à 1 an) ; copies des stats lues sur le site de la fédération (noms et années de naissance de joueurs sans compte compris) 30 jours au plus, purgées par le cron horaire ; orthographe du site d'une ligne reliée à la main gardée pour l'équipe jusqu'à la suppression du compte ou de l'équipe ; e-mails reçus par le club (boîte Gmail) le temps de traiter la demande ; trace d'une demande d'exercice de droits quelques années (opposition : 3 ans min.). Licences (FFBS) et pièces comptables (10 ans) hors application ; les notes de frais et leurs tickets vivent dans l'application jusqu'à leur suppression par le bureau, noms compris après la suppression du compte, l'archive exportée, gardée 10 ans, restant hors application. À livrer : texte de la section « Durées de conservation », droits manquants de la politique (limitation, directives post-mortem), procédure écrite du bureau pour les demandes reçues par e-mail (répondre uniquement à l'adresse du compte, vérifier qu'un demandeur pour un mineur figure parmi ses responsables légaux) + purge des comptes (procédure manuelle du bureau en fin de saison sur le modèle de DF-004, à étendre lors de l'arbitrage, puis purge automatique) |
+
+### [DT-076] Kanban : tables D1, fichiers privés en R2, plafond et purge après un mois
+- 2026-12-31 · actée · liens : DF-028, DT-009, DT-043, DT-056, DT-068 · arbitrage humain
+- **Décision** : migration 0030 : `kanban_tickets`, assignés, commentaires, métadonnées des fichiers.
+  `moved_at` (création, puis vrai changement de colonne) ordonne les cartes et date l'entrée en « Terminé ».
+  Fichiers sous `kanban-files/`, plafond `KANBAN_FILES_MAX_BYTES` (absent = 0) revérifié dans
+  l'`INSERT` avec la colonne ; objet retiré si refusé. Purge à la passe horaire du Cron
+  (`moved_at` + 1 mois calendaire), R2 puis D1, 500 fichiers par passe. Envoi un par un, y compris
+  à la création. Le club envoie ses requêtes par XHR (`withXhr`), pour la progression d'un envoi,
+  que le transport `fetch` d'Angular ne donne pas ; les envois contournent le service worker
+  (`ngsw-bypass`).
+- **Pourquoi** : 1 Go commun sans suivi chez Cloudflare ; 50 Mo par fichier dans la mémoire du Worker.
+- **Écarté** : envoi groupé (mémoire, un refus annule tout) ; client HTTP à part pour les seuls envois
+  (intercepteur de session à dupliquer) ; « maintenant − 1 mois » (supprime trop tôt en fin de mois).
+- **Impact** : envoi interrompu si la page est quittée par fermeture de l'onglet ; un échec R2 à la
+  purge est repris l'heure suivante, à la suppression manuelle il laisse un objet orphelin journalisé.
+

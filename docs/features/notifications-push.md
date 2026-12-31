@@ -4,10 +4,11 @@
 Un socle Web Push par appareil : l'application tente d'activer les
 notifications de l'appareil à chaque connexion réussie, le compte connecté les
 règle ensuite depuis `/notifications`, et un service interne (`sendPush`) permet aux émetteurs métier d'y envoyer du
-contenu via une file d'envoi D1 vidée par un Cron Trigger ; treize émetteurs
+contenu via une file d'envoi D1 vidée par un Cron Trigger ; quinze émetteurs
 métier l'utilisent : « nouveau compte », « mineur sans parent » et « mot de
 passe oublié » (vers les `bureau-admin`), les deux des **notes de frais**
-(« note déposée » vers le bureau, « note payée » vers le déposant),
+(« note déposée » vers le bureau, « note payée » vers le déposant), les deux du
+**Kanban** (commentaire, changement d'état, vers les personnes assignées),
 « Officiels à valider » (vers les `officiel-admin`), « Match à pourvoir »
 (vers les officiels éligibles) et les six émetteurs des **présences**
 (convocation, relance, évènement modifié, convocation retirée, évènement annulé :
@@ -649,6 +650,13 @@ fonctionnel dans [`notes-de-frais.md`](notes-de-frais.md) :
   compte n'existe plus ; **sans `url`** (aucune page à ouvrir pour le moment).
   Seul le passage de non payé à payé notifie.
 Une modification ou une suppression de note ne notifie personne.
+
+### Émetteurs du Kanban (DF-028, DT-076)
+`apps/api/src/kanban/kanban-notifications.ts` : « Nouveau commentaire » et
+« Changement d’état », vers les personnes assignées qui ont le rôle
+`bureau-admin`, sauf celle qui agit ; textes fixes, sans nom ni titre, `url`
+`/bureau-admin/kanban?ticket=<id>`, sans fenêtre anti-rafale. Détail :
+[Kanban](kanban.md).
 
 ### Boutons de réponse (DT-065, `apps/api/src/push/answer-actions.ts`, `answer-token.ts`)
 Une `PushNotification` peut porter `actions` : **au plus deux** boutons
