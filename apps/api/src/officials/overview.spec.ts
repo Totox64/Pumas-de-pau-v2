@@ -104,11 +104,11 @@ describe('buildOverview', () => {
   describe('activité par diplôme récent', () => {
     function actives(
       diplomas: HeldDiplomaDto[],
-      { at = today, posts = [] as OfficialPost[], years = {} } = {},
+      { at = today, posts = [] as OfficialPost[] } = {},
     ) {
       const out = buildOverview(
         [user('u1', ['officiel'], diplomas)],
-        { ...DEFAULT_VALIDITY_YEARS, ...years },
+        DEFAULT_VALIDITY_YEARS,
         new Map([['u1', new Set(posts)]]),
         at,
       );

@@ -225,7 +225,7 @@ pas l'historique du raisonnement.
   nouveau diplômé n'a pas pu officier ; le club suit aussi les diplômes de ses coachs.
 - **Écarté** : activer le seul diplôme récent ou toute la personne ; écran limité aux `officiel` ;
   saisie sur `/comptes` (emails exposés) ; validité informative ; saison sportive ou 12 mois
-  glissants ; historique ou saisie par l'officiel ; présent devenu inéligible repassant absent.
+  glissants ; historique des obtentions ; saisie par l'officiel ; présent inéligible repassé absent.
 - **Impact** : durées « conditionnées à l'activité » (AF1/AF2/AF3, SF1/SF2/OS) vides, à régler par
   l'admin ; OJ B5, OF1 B5 et CTF non codés ; validité évaluée à la date du jour du club, pas à celle
   du match ; l'`officiel-admin` voit nom, prénom et diplômes de tous les coachs, mineurs compris
