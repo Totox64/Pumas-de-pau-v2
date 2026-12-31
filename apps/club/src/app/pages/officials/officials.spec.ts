@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import {
   HttpTestingController,
   provideHttpClientTesting,
@@ -656,5 +658,19 @@ describe('Officiels (écran officiel-admin)', () => {
         expect.objectContaining({ width: '100vw', height: '100dvh' }),
       );
     });
+  });
+});
+
+// jsdom computes no layout: the wrapping rules are checked on the source.
+describe('Officials: retours à la ligne des noms', () => {
+  const styles = readFileSync(join(__dirname, 'officials.scss'), 'utf-8');
+  const block = (selector: string) =>
+    new RegExp(`^\\${selector} \\{([^}]*)\\}`, 'm').exec(styles)?.[1] ?? '';
+
+  it('le nom ne se coupe pas au milieu d’un mot, dans la limite de 240 px', () => {
+    const name = block('.officials__name');
+    expect(name).toContain('overflow-wrap: break-word;');
+    expect(name).toContain('max-width: 240px;');
+    expect(name).not.toContain('anywhere');
   });
 });

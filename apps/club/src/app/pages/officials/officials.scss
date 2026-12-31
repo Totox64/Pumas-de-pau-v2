@@ -52,7 +52,10 @@ td {
   display: block;
   font-size: 15px;
   font-weight: 600;
-  overflow-wrap: anywhere;
+  // The longest word sets the column's minimum width, so other columns give
+  // way; the cap keeps a very long word from widening the table past its area.
+  max-width: 240px;
+  overflow-wrap: break-word;
 }
 .officials__tag {
   display: table;
