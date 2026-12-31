@@ -587,7 +587,9 @@ visible au seul `officiel-admin`, entrée de menu « Comptes » visible du seul
   DF-007).
 - **Présent posé par le verrouillage** : rien ne le distingue d'une réponse de
   l'officiel, et il reste après un déverrouillage. Sur un match pas encore
-  ouvert, l'officiel ne peut le changer qu'à l'ouverture.
+  ouvert, l'officiel ne peut le changer qu'à l'ouverture. S'il a été retenu puis
+  la liste déverrouillée avant l'ouverture, il reçoit quand même « Match à
+  pourvoir ».
 - **Notifications limitées** : « Officiels à valider » (match à venir, fenêtre
   anti-rafale de 10 min) et « Match à pourvoir » (à l'ouverture du match) ;
   aucune à la réponse, au verrouillage ni au changement de besoin après
