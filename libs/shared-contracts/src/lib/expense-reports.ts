@@ -5,6 +5,7 @@
  * `null` team, to the Club (then it carries a purpose instead of a match).
  */
 import { validLocalDate } from './events';
+import { normalizeFileName } from './file-name';
 import { hasControlCharacter } from './public-documents';
 import type { NamedRefDto } from './refs';
 
@@ -268,22 +269,9 @@ export function expenseTicketFormatOf(
   return TICKET_EXTENSIONS[fileName.slice(dot + 1).toLowerCase()] ?? null;
 }
 
-/** Safe display name: last path segment, no control chars, 100 chars max. */
+/** Safe display name of a ticket, `ticket` when nothing is left. */
 export function normalizeTicketName(raw: string): string {
-  const segment = raw.split(/[/\\]/).pop() ?? '';
-  const name = [...segment]
-    .filter((ch) => !hasControlCharacter(ch))
-    .join('')
-    .trim();
-  if (name === '') return 'ticket';
-  const max = EXPENSE_TEXT_MAX.ticketName;
-  // Cut by code points so a surrogate pair is never split.
-  const points = [...name];
-  if (points.length <= max) return name;
-  const dot = points.lastIndexOf('.');
-  const extension =
-    dot > 0 && points.length - dot <= 10 ? points.slice(dot) : [];
-  return points.slice(0, max - extension.length).join('') + extension.join('');
+  return normalizeFileName(raw, EXPENSE_TEXT_MAX.ticketName, 'ticket');
 }
 
 // ---------------------------------------------------------------- storage
