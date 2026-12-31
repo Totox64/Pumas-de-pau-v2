@@ -3,7 +3,10 @@ import { NgTemplateOutlet } from '@angular/common';
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
+import { MatDividerModule } from '@angular/material/divider';
+import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
+import { MatSelectModule } from '@angular/material/select';
 import { Router } from '@angular/router';
 import { map, type Subscription } from 'rxjs';
 import {
@@ -21,19 +24,30 @@ import { TabBar } from '../../shared/tabs/tab-bar';
 import { BUREAU_ADMIN_BREADCRUMB } from '../bureau-admin-hub/bureau-admin-breadcrumb';
 import { KanbanCard } from './kanban-card';
 import { KANBAN_STATUS_ICONS } from './kanban-display';
+import {
+  ALL,
+  UNASSIGNED,
+  filterChoices,
+  filterTickets,
+  type PersonFilter,
+} from './kanban-filter';
 import { KANBAN_LOAD_FAILED_MESSAGE } from './kanban-messages';
 
 /**
  * Kanban of the board members: four fixed columns, side by side, or one at a
  * time behind tabs below 960 px. A column lists its tickets in API order (the
- * last moved first). The page header shows the storage used by the files.
+ * last moved first). The page header shows the storage used by the files and
+ * filters the board by person, on screen only and for this visit.
  */
 @Component({
   selector: 'app-kanban',
   imports: [
     NgTemplateOutlet,
     MatButtonModule,
+    MatDividerModule,
+    MatFormFieldModule,
     MatIconModule,
+    MatSelectModule,
     KanbanCard,
     Page,
     StorageMeter,
@@ -60,6 +74,9 @@ export class Kanban {
   /** Column shown in compact. */
   protected readonly tab = signal<string>('todo');
 
+  /** Person whose tickets are shown. */
+  protected readonly filter = signal<PersonFilter>(ALL);
+
   protected readonly selfId = computed(
     () => this.auth.currentUser()?.id ?? null,
   );
@@ -67,8 +84,19 @@ export class Kanban {
     this.errorMessage() ? null : (this.response()?.storage ?? null),
   );
 
+  /** `null` while there is no board to filter. */
+  protected readonly choices = computed(() =>
+    this.errorMessage()
+      ? null
+      : filterChoices(this.response()?.members ?? [], this.selfId()),
+  );
+
+  /** Columns, counts and tabs all read the filtered tickets. */
   protected readonly columns = computed(() => {
-    const tickets = this.response()?.tickets ?? [];
+    const tickets = filterTickets(
+      this.response()?.tickets ?? [],
+      this.filter(),
+    );
     return KANBAN_STATUSES.map((status: KanbanStatus) => ({
       status,
       label: KANBAN_STATUS_LABELS[status],
@@ -119,6 +147,7 @@ export class Kanban {
       .subscribe({
         next: (response) => {
           this.response.set(response);
+          this.dropFilterOfGoneMember(response);
           this.errorMessage.set(null);
           this.loading.set(false);
         },
@@ -127,5 +156,12 @@ export class Kanban {
           this.loading.set(false);
         },
       });
+  }
+
+  /** The chosen person may have left the board since the last load. */
+  private dropFilterOfGoneMember({ members }: KanbanBoardResponse): void {
+    const filter = this.filter();
+    if (filter === ALL || filter === UNASSIGNED) return;
+    if (!members.some((m) => m.userId === filter)) this.filter.set(ALL);
   }
 }

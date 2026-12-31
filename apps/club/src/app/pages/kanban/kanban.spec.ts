@@ -1,4 +1,5 @@
 import { BreakpointObserver } from '@angular/cdk/layout';
+import { OverlayContainer } from '@angular/cdk/overlay';
 import { provideHttpClient } from '@angular/common/http';
 import {
   HttpTestingController,
@@ -12,7 +13,7 @@ import { of } from 'rxjs';
 import type { KanbanBoardResponse } from '@pumas/shared-contracts';
 import { AuthService } from '../../core/auth/auth.service';
 import { Kanban } from './kanban';
-import { CAMILLE, HUGO, board, ticket } from './testing';
+import { CAMILLE, HUGO, INES, board, ticket } from './testing';
 
 function setup(options: { compact?: boolean } = {}) {
   TestBed.configureTestingModule({
@@ -51,7 +52,42 @@ function setup(options: { compact?: boolean } = {}) {
     [...(column(status)?.querySelectorAll('.kanban-card__title') ?? [])].map(
       (n) => text(n),
     );
-  return { fixture, el, http, flush, text, column, titles };
+  const settle = async () => {
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+  };
+  const overlay = () => TestBed.inject(OverlayContainer).getContainerElement();
+  const openFilter = async () => {
+    el.querySelector<HTMLElement>('.kanban__filter mat-select')?.click();
+    await settle();
+  };
+  const optionList = () => [
+    ...overlay().querySelectorAll<HTMLElement>('mat-option'),
+  ];
+  const pick = async (label: string) => {
+    await openFilter();
+    optionList()
+      .find((o) => text(o) === label)
+      ?.click();
+    await settle();
+  };
+  const selected = () => text(el.querySelector('.kanban__filter mat-select'));
+  return {
+    fixture,
+    el,
+    http,
+    flush,
+    text,
+    column,
+    titles,
+    overlay,
+    openFilter,
+    optionList,
+    pick,
+    selected,
+    settle,
+  };
 }
 
 const TICKETS = [
@@ -187,5 +223,105 @@ describe('Kanban', () => {
     flush(board({ tickets: TICKETS }));
     expect(el.querySelector('[role="alert"]')).toBeNull();
     expect(titles('doing')).toEqual(['Remplacer le filet']);
+  });
+
+  describe('filtre par personne', () => {
+    const counts = (el: HTMLElement) =>
+      [...el.querySelectorAll('.kanban__column-count')].map((n) =>
+        n.textContent?.trim(),
+      );
+
+    it('choisit « Tous » à l’ouverture et propose les choix dans l’ordre, avec un filet', async () => {
+      const { flush, selected, openFilter, optionList, overlay, text, settle } =
+        setup();
+      flush(board({ tickets: TICKETS, members: [INES, HUGO, CAMILLE] }));
+      await settle();
+      expect(selected()).toBe('Tous');
+      await openFilter();
+      expect(optionList().map((o) => text(o))).toEqual([
+        'Tous',
+        'Non assigné',
+        'Moi',
+        'Hugo Lasserre',
+        'Inès Moulia',
+      ]);
+      const panel = [
+        ...overlay().querySelectorAll('mat-option, mat-divider'),
+      ].map((n) => n.tagName);
+      expect(panel.indexOf('MAT-DIVIDER')).toBe(3);
+    });
+
+    it('« Moi » : mes tickets seuls, comptés, colonnes vides affichées', async () => {
+      const { el, flush, pick, titles, column, text } = setup();
+      flush(board({ tickets: TICKETS }));
+      await pick('Moi');
+      expect(titles('todo')).toEqual(['Préparer l’assemblée']);
+      expect(titles('doing')).toEqual([]);
+      expect(text(column('doing'))).toContain('Aucun ticket.');
+      expect(counts(el)).toEqual(['1', '0', '0', '0']);
+    });
+
+    it('un autre membre : ses tickets, partagés compris', async () => {
+      const { el, flush, pick, titles } = setup();
+      flush(board({ tickets: TICKETS }));
+      await pick('Hugo Lasserre');
+      expect(titles('todo')).toEqual(['Préparer l’assemblée']);
+      expect(titles('doing')).toEqual(['Remplacer le filet']);
+      expect(counts(el)).toEqual(['1', '1', '0', '0']);
+    });
+
+    it('« Non assigné » : les tickets sans personne, puis « Tous » les rend tous', async () => {
+      const { flush, pick, titles } = setup();
+      flush(board({ tickets: TICKETS }));
+      await pick('Non assigné');
+      expect(titles('todo')).toEqual(['Commander les balles']);
+      expect(titles('doing')).toEqual([]);
+      await pick('Tous');
+      expect(titles('todo')).toHaveLength(2);
+      expect(titles('doing')).toHaveLength(1);
+    });
+
+    it('filtre les compteurs des onglets en compact', async () => {
+      const { el, flush, pick, text } = setup({ compact: true });
+      flush(board({ tickets: TICKETS }));
+      await pick('Hugo Lasserre');
+      expect(
+        [...el.querySelectorAll('[role="tab"]')].map((t) => text(t)),
+      ).toEqual(['À faire 1', 'En cours 1', 'Terminé 0', 'Bloqué 0']);
+    });
+
+    it('ne change pas la barre de stockage', async () => {
+      const { el, flush, pick, text } = setup();
+      flush(
+        board({
+          tickets: TICKETS,
+          storage: { usedBytes: 118_000_000, limitBytes: 1_000_000_000 },
+        }),
+      );
+      await pick('Non assigné');
+      expect(text(el.querySelector('.storage-meter__text > span'))).toBe(
+        '118 Mo utilisés sur 1 Go',
+      );
+    });
+
+    it('revient à « Tous » quand la personne choisie a quitté le bureau', async () => {
+      const { fixture, flush, pick, selected, titles, settle } = setup();
+      flush(board({ tickets: TICKETS }));
+      await pick('Hugo Lasserre');
+      (fixture.componentInstance as unknown as { load(): void }).load();
+      flush(board({ tickets: TICKETS, members: [CAMILLE, INES] }));
+      await settle();
+      expect(selected()).toBe('Tous');
+      expect(titles('todo')).toHaveLength(2);
+    });
+
+    it('en erreur, le sélecteur est absent', () => {
+      const { fixture, el, http } = setup();
+      http
+        .expectOne('/api/kanban')
+        .flush(null, { status: 500, statusText: 'Server Error' });
+      fixture.detectChanges();
+      expect(el.querySelector('.kanban__filter')).toBeNull();
+    });
   });
 });

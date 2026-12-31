@@ -1,4 +1,8 @@
 // Kanban page. The compact threshold is the shell's (< 960 px).
+.kanban__filter {
+  width: 200px;
+}
+
 .kanban__board {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -102,6 +106,13 @@
 @media (max-width: 959.98px) {
   .kanban__meter {
     width: 100%;
+  }
+
+  // Under the gauge, sharing the line with the creation button.
+  .kanban__filter {
+    flex: 1 1 150px;
+    min-width: 0;
+    max-width: 320px;
   }
 
   .kanban__tabs {

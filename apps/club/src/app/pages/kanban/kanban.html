@@ -6,6 +6,28 @@
     label="Stockage des fichiers joints"
     [storage]="meter"
   />
+  } @if (choices(); as choice) {
+  <mat-form-field
+    pageActions
+    appearance="outline"
+    subscriptSizing="dynamic"
+    class="kanban__filter"
+  >
+    <mat-label>Personne</mat-label>
+    <mat-select
+      [value]="filter()"
+      [disabled]="loading()"
+      (selectionChange)="filter.set($event.value)"
+    >
+      @for (option of choice.fixed; track option.value) {
+      <mat-option [value]="option.value">{{ option.label }}</mat-option>
+      } @if (choice.others.length > 0) {
+      <mat-divider />
+      } @for (option of choice.others; track option.value) {
+      <mat-option [value]="option.value">{{ option.label }}</mat-option>
+      }
+    </mat-select>
+  </mat-form-field>
   } @if (errorMessage()) {
   <div class="kanban__error" role="alert">
     <span>{{ errorMessage() }}</span>
