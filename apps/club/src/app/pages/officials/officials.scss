@@ -157,6 +157,45 @@ td {
   .officials__validity {
     display: flex;
   }
+  // Below 360 px the three other columns give up room so « Validité » stays
+  // inside the card; its statuses wrap under the dot.
+  @media (max-width: 359.98px) {
+    th {
+      letter-spacing: 0.04em;
+      &:first-child {
+        width: min(117px, 100vw - 218px);
+      }
+      &:nth-child(2) {
+        width: 60px;
+      }
+      &:nth-child(3) {
+        width: 32px;
+      }
+    }
+    th,
+    td {
+      padding-inline: 2px;
+    }
+    th:first-child,
+    td.officials__who {
+      padding-left: var(--space-2);
+    }
+    .officials__name {
+      font-size: 12px;
+    }
+    .officials__chip {
+      letter-spacing: 0;
+    }
+    .officials__validity {
+      display: block;
+      margin-right: 0;
+      font-size: 11px;
+      &::before {
+        display: inline-block;
+        margin-right: 3px;
+      }
+    }
+  }
 }
 .officials__who-button {
   all: unset;

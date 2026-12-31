@@ -690,6 +690,17 @@ describe('Officials: retours à la ligne des noms', () => {
     expect(compact).toMatch(/&:nth-child\(3\) \{\s*width: 34px;/);
   });
 
+  it('compact sous 360 px : les colonnes se resserrent pour que « Validité » tienne dans la carte', () => {
+    const narrow =
+      /^ {2}@media \(max-width: 359\.98px\) \{([\s\S]*?)^ {2}\}/m.exec(
+        styles,
+      )?.[1];
+    expect(narrow).toContain('width: min(117px, 100vw - 218px);');
+    expect(narrow).toMatch(/&:nth-child\(2\) \{\s*width: 60px;/);
+    expect(narrow).toMatch(/&:nth-child\(3\) \{\s*width: 32px;/);
+    expect(narrow).toMatch(/\.officials__validity \{\s*display: block;/);
+  });
+
   it('un prénom sans espace se coupe au lieu de faire déborder le tableau', () => {
     const firstName = block('.officials__first-name');
     expect(firstName).toContain('display: block;');
