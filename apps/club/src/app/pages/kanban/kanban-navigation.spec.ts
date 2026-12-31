@@ -166,6 +166,21 @@ describe('Kanban, retour arrière et historique', () => {
     expect(t.router.url).toBe('/bureau-admin');
   });
 
+  it('pendant un envoi, une redirection de l’application passe et ferme la fenêtre', async () => {
+    const t = await setup();
+    await t.openTicket();
+    await t.choose(
+      t.overlay().querySelector('input[type="file"]') as HTMLInputElement,
+    );
+    t.http.expectOne(`/api/kanban/tickets/${ID}/files`);
+
+    await t.router.navigateByUrl('/bureau-admin');
+    await t.settle();
+
+    expect(t.router.url).toBe('/bureau-admin');
+    expect(t.dialog.openDialogs).toHaveLength(0);
+  });
+
   it('au repos, quitte la page et ferme la fenêtre', async () => {
     const t = await setup();
     await t.openTicket();

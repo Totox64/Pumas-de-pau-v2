@@ -33,7 +33,7 @@ seul auteur.
   commentaires (2 000), fichiers.
 - La fenêtre d'un ticket change la colonne et les assignés sur place ; « Modifier »
   et « Supprimer » (avec confirmation) sont dans le menu. Elle ne se ferme pas
-  pendant un enregistrement ou un envoi, retour arrière du navigateur compris ;
+  pendant un enregistrement ou un envoi, retour arrière dans l'application compris ;
   au repos, ce retour quitte la page et la ferme.
 - Le lien `?ticket=<id>` ouvre le ticket. Ouvrir un ticket depuis le tableau
   n'ajoute rien à l'historique.
@@ -72,7 +72,9 @@ avec un `time` à la minute 0 d'une heure.
 - Pas de mise à jour en direct, d'ordre manuel, d'échéance ni d'étiquette.
 - Les tickets « Terminé » ne sont ni supprimés ni archivés.
 - Un fichier supprimé n'est pas récupérable, et rien n'avertit avant la purge.
-- Fermer l'onglet pendant un envoi l'interrompt.
+- Fermer ou recharger l'onglet pendant un envoi l'interrompt, de même qu'un retour
+  arrière qui sort de l'application (Kanban ouvert directement, par exemple par une
+  notification).
 - La jauge arrondit au Mo : moins de 0,5 Mo s'affiche « 0 Mo utilisés ».
 
 ## Références
