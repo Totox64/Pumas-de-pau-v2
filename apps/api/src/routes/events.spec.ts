@@ -24,6 +24,7 @@ import type {
   OfficialsRequirement,
   Role,
   TeamEventInput,
+  MyResponseDto,
 } from '@pumas/shared-contracts';
 
 vi.mock('../evenements/pending-match-notification', () => ({
@@ -1559,7 +1560,7 @@ describe('PUT / DELETE /events/:id/officiels/verrou', () => {
     }
   });
 
-  it('retient des présents éligibles (plus que le besoin autorisé), refuse un absent / silencieux / mauvais poste / non éligible, re-verrouillage 409, déverrouillage conserve les réponses', async () => {
+  it('retient des présents éligibles (plus que le besoin autorisé), refuse un absent / sans réponse inéligible / mauvais poste / non éligible, re-verrouillage 409, déverrouillage conserve les réponses', async () => {
     const h = harness();
     const m = await h.events.create(
       {
@@ -1601,8 +1602,8 @@ describe('PUT / DELETE /events/:id/officiels/verrou', () => {
       (await lock({ retained: { arbitre: [s.id], scoreur: [] } })).status,
     ).toBe(400); // absent
     expect(
-      (await lock({ retained: { arbitre: [silent.id], scoreur: [] } })).status,
-    ).toBe(400); // no response
+      (await lock({ retained: { arbitre: [], scoreur: [silent.id] } })).status,
+    ).toBe(400); // no response, ineligible on this post
     expect(
       (await lock({ retained: { arbitre: [], scoreur: [a.id] } })).status,
     ).toBe(400); // wrong post
@@ -1663,6 +1664,111 @@ describe('PUT / DELETE /events/:id/officiels/verrou', () => {
       locked: false,
       counts: { arbitre: { present: 2, retained: 0 } },
     });
+  });
+
+  async function upcomingMatch(h: ReturnType<typeof harness>) {
+    return h.events.create(
+      { ...INPUT, type: 'match', ...FUTURE },
+      validated({
+        arbitre: { count: 1, minLevel: 1 },
+        scoreur: { count: 1, minLevel: 1 },
+      }),
+      TEAM_INVITATION,
+    );
+  }
+
+  const lockWith = (
+    cli: ReturnType<ReturnType<typeof harness>['client']>,
+    eventId: string,
+    arbitre: string[],
+    scoreur: string[] = [],
+  ) =>
+    cli(
+      `/api/events/${eventId}/officiels/verrou`,
+      json('PUT', { retained: { arbitre, scoreur } }),
+    );
+
+  const detailOf = async (res: Response) =>
+    (await body<{ officials: MatchOfficialsDetailDto }>(res)).officials;
+
+  it('retient un éligible sans réponse : retenu et compté ; après déverrouillage il reste présent et peut changer sa réponse', async () => {
+    const h = harness();
+    const m = await upcomingMatch(h);
+    openToOfficials(h, m.id);
+    const silent = await loginOfficial(h, 'z@x.fr', ['AF1']);
+    const oa = await loginAs(h, 'oa@x.fr', ['officiel-admin']);
+
+    const res = await lockWith(oa, m.id, [silent.id]);
+    expect(res.status).toBe(200);
+    const locked = await detailOf(res);
+    expect(locked.retained.arbitre.map((p) => p.userId)).toEqual([silent.id]);
+    expect(locked.counts.arbitre).toEqual({ present: 1, retained: 1 });
+    expect(locked.admin?.candidates[0]).toMatchObject({
+      response: { response: 'present', post: 'arbitre' },
+      retained: true,
+    });
+    const own = await detailOf(
+      await silent.cli(`/api/events/${m.id}/officiels`),
+    );
+    expect(own.mine?.retained).toBe(true);
+
+    const unlocked = await detailOf(
+      await oa(`/api/events/${m.id}/officiels/verrou`, { method: 'DELETE' }),
+    );
+    expect(unlocked.counts.arbitre).toEqual({ present: 1, retained: 0 });
+    const changed = await silent.cli(
+      `/api/events/${m.id}/officiels/reponse`,
+      json('PUT', { response: 'absent' }),
+    );
+    expect(changed.status).toBe(200);
+  });
+
+  it('retient un éligible sans réponse sur un match pas encore ouvert', async () => {
+    const h = harness();
+    const m = await upcomingMatch(h);
+    const silent = await loginOfficial(h, 'z@x.fr', ['AF1', 'SF1']);
+    const oa = await loginAs(h, 'oa@x.fr', ['officiel-admin']);
+    const res = await lockWith(oa, m.id, [], [silent.id]);
+    expect(res.status).toBe(200);
+    expect((await detailOf(res)).retained.scoreur.map((p) => p.userId)).toEqual(
+      [silent.id],
+    );
+  });
+
+  it('refuse sans rien enregistrer : deux postes, inéligible, « Absent » répondu avant le verrou, diplôme périmé', async () => {
+    const h = harness();
+    h.db.setValidityYears('AF1', 2);
+    const m = await upcomingMatch(h);
+    openToOfficials(h, m.id);
+    const both = await loginOfficial(h, 'z@x.fr', ['AF2_B', 'SF1']);
+    const late = await loginOfficial(h, 'l@x.fr', ['SF1']);
+    const expired = await loginOfficial(h, 'e@x.fr', []);
+    await h.users.replaceDiplomas(expired.id, [
+      { code: 'AF1', obtainedAt: '2000-01-01' },
+    ]);
+    const oa = await loginAs(h, 'oa@x.fr', ['officiel-admin']);
+    await late.cli(
+      `/api/events/${m.id}/officiels/reponse`,
+      json('PUT', { response: 'absent' }),
+    );
+
+    for (const [arbitre, scoreur] of [
+      [[both.id], [both.id]],
+      [[late.id], []],
+      [[], [both.id, late.id]],
+      [[expired.id], []],
+    ]) {
+      const res = await lockWith(oa, m.id, arbitre, scoreur);
+      expect(res.status).toBe(400);
+      expect((await body<{ error: { code: string } }>(res)).error.code).toBe(
+        'VALIDATION_ERROR',
+      );
+    }
+    expect((await lockWith(both.cli, m.id, [both.id])).status).toBe(403);
+    expect(h.db.matchOfficials.find((r) => r.event_id === m.id)).toMatchObject({
+      locked_at: null,
+    });
+    expect(h.db.officialResponses.map((r) => r.user_id)).toEqual([late.id]);
   });
 });
 
@@ -2281,6 +2387,54 @@ describe('besoin validé vide — verrou refusé, déverrouillage permis', () =>
     expect(
       (await body<{ officials: { locked: boolean } }>(unlock)).officials.locked,
     ).toBe(false);
+  });
+});
+
+describe('PUT …/verrou : réponse donnée entre la lecture et l’écriture', () => {
+  async function lockAfter(answer: MyResponseDto | Error) {
+    const h = harness();
+    const m = await h.events.create(
+      { ...INPUT, type: 'match', ...FUTURE },
+      validated(REQ),
+      TEAM_INVITATION,
+    );
+    const a = await loginOfficial(h, 'a@x.fr', ['AF1']);
+    const oa = await loginAs(h, 'oa@x.fr', ['officiel-admin']);
+    const original = OfficialResponseRepository.prototype.lock;
+    const spy = vi
+      .spyOn(OfficialResponseRepository.prototype, 'lock')
+      .mockImplementationOnce(async function (
+        this: OfficialResponseRepository,
+        ...args: Parameters<OfficialResponseRepository['lock']>
+      ) {
+        if (answer instanceof Error) throw answer;
+        await this.upsert(m.id, a.id, answer);
+        return original.apply(this, args);
+      });
+    try {
+      return await oa(
+        `/api/events/${m.id}/officiels/verrou`,
+        json('PUT', { retained: { arbitre: [a.id], scoreur: [] } }),
+      );
+    } finally {
+      spy.mockRestore();
+    }
+  }
+
+  it.each<[string, MyResponseDto]>([
+    ['Absent', { response: 'absent' }],
+    ['Présent sur l’autre poste', { response: 'present', post: 'scoreur' }],
+  ])('%s → 400 VALIDATION_ERROR', async (_, answer) => {
+    const res = await lockAfter(answer);
+    expect(res.status).toBe(400);
+    expect((await body<{ error: { code: string } }>(res)).error.code).toBe(
+      'VALIDATION_ERROR',
+    );
+  });
+
+  it('une autre erreur d’écriture reste une 500', async () => {
+    const res = await lockAfter(new Error('D1 indisponible'));
+    expect(res.status).toBe(500);
   });
 });
 

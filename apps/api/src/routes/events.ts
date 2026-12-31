@@ -58,7 +58,7 @@ import {
   eventForReader,
   indexOfficials,
   isEditable,
-  isEligiblePresent,
+  isRetainable,
   reachesOfficials,
   seesOfficials,
   type OfficialsIndex,
@@ -95,7 +95,10 @@ import {
   applyOfficialAnswer,
   type OfficialAnswerRefusal,
 } from '../evenements/official-answer';
-import { OfficialResponseRepository } from '../evenements/official-responses';
+import {
+  OfficialResponseRepository,
+  isStaleSelection,
+} from '../evenements/official-responses';
 import { notifyOfficialsAdminsOfPendingMatch } from '../evenements/pending-match-notification';
 import {
   inScope,
@@ -1651,25 +1654,30 @@ export const eventsRoute = new Hono<AppEnv>()
       );
     const own = await responses.listForEvent(id);
     const officials = await loadOfficials(c.env.DB, effective);
-    // Only attendees still eligible, on the post they chose.
+    const notRetainable = () =>
+      error(
+        c,
+        400,
+        EVENT_ERROR_CODES.VALIDATION_ERROR,
+        'Un officiel retenu est absent, présent sur un autre poste ou inéligible.',
+      );
+    // Attendees still eligible on the post they chose, or eligible officials
+    // who have not answered.
     for (const post of OFFICIAL_POSTS) {
       for (const userId of input.retained[post]) {
         const row = own.find((r) => r.user_id === userId);
-        if (
-          !row ||
-          row.post !== post ||
-          !isEligiblePresent(row, event, officials)
-        ) {
-          return error(
-            c,
-            400,
-            EVENT_ERROR_CODES.VALIDATION_ERROR,
-            'Un officiel retenu n’est plus présent ou éligible sur ce poste.',
-          );
+        if (!isRetainable(userId, post, row, event, officials)) {
+          return notRetainable();
         }
       }
     }
-    await responses.lock(id, input.retained);
+    try {
+      await responses.lock(id, input.retained);
+    } catch (cause) {
+      // A response given since the check above.
+      if (isStaleSelection(cause)) return notRetainable();
+      throw cause;
+    }
     const locked = (await events.findById(id)) as typeof event;
     return c.json(
       {

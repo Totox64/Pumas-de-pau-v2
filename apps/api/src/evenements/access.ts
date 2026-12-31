@@ -153,15 +153,39 @@ export function isEligiblePresent(
   officials: OfficialsIndex,
 ): boolean {
   if (row.response !== 'present' || !row.post) return false;
-  const official = officials.get(row.user_id);
+  return isEligibleOn(row.user_id, row.post as OfficialPost, event, officials);
+}
+
+/** A club official whose diplomas reach the level asked for on this post. */
+function isEligibleOn(
+  userId: string,
+  post: OfficialPost,
+  event: MatchEventDto,
+  officials: OfficialsIndex,
+): boolean {
+  const official = officials.get(userId);
   if (!official) return false;
-  const post = row.post as OfficialPost;
   const req = event.officials[post];
   return (
     req.count > 0 &&
     req.minLevel !== null &&
     isEligible(official.diplomas, post, req.minLevel)
   );
+}
+
+/**
+ * May be retained on `post` at lock time: present on that post and still
+ * eligible, or eligible and not having answered (`row` missing). Absent: never.
+ */
+export function isRetainable(
+  userId: string,
+  post: OfficialPost,
+  row: OfficialResponseRow | undefined,
+  event: MatchEventDto,
+  officials: OfficialsIndex,
+): boolean {
+  if (!row) return isEligibleOn(userId, post, event, officials);
+  return row.post === post && isEligiblePresent(row, event, officials);
 }
 
 /**

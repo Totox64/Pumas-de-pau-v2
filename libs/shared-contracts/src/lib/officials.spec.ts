@@ -252,4 +252,10 @@ describe('parseResponse / parseLockRequest', () => {
     ).toBeNull();
     expect(parseLockRequest({})).toBeNull();
   });
+
+  it('verrou : une même personne sur deux postes est refusée', () => {
+    expect(
+      parseLockRequest({ retained: { arbitre: ['u1'], scoreur: ['u1'] } }),
+    ).toBeNull();
+  });
 });

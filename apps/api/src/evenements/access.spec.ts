@@ -9,6 +9,7 @@ import {
   indexOfficials,
   isEditable,
   isEligiblePresent,
+  isRetainable,
   seesOfficials,
 } from './access';
 import type { StoredMatch } from './events';
@@ -153,6 +154,43 @@ describe('canSee / isEditable', () => {
         undefined,
       ),
     ).toBe(false);
+  });
+});
+
+describe('isRetainable', () => {
+  const retainable = (
+    userId: string,
+    post: 'arbitre' | 'scoreur',
+    r?: OfficialResponseRow,
+    event: StoredMatch = MATCH,
+  ) => isRetainable(userId, post, r, event, officials);
+
+  it('présent : retenable sur son poste seulement, s’il y est encore éligible', () => {
+    const present = row('jm', 'arbitre', 'present');
+    expect(retainable('jm', 'arbitre', present)).toBe(true);
+    expect(retainable('jm', 'scoreur', present)).toBe(false);
+    expect(
+      retainable('thomas', 'scoreur', row('thomas', 'scoreur', 'present')),
+    ).toBe(false); // SF1 < SF2 required
+  });
+
+  it('absent : jamais retenable', () => {
+    const absent = row('jm', null, 'absent');
+    expect(retainable('jm', 'arbitre', absent)).toBe(false);
+    expect(retainable('jm', 'scoreur', absent)).toBe(false);
+  });
+
+  it('sans réponse : retenable sur un poste demandé où il est éligible', () => {
+    expect(retainable('jm', 'arbitre')).toBe(true);
+    expect(retainable('claire', 'scoreur')).toBe(true);
+    expect(retainable('thomas', 'scoreur')).toBe(false); // ineligible
+    expect(retainable('claire', 'arbitre')).toBe(false); // no umpire diploma
+    expect(retainable('inconnu', 'arbitre')).toBe(false); // not an official
+    const noUmpire: StoredMatch = {
+      ...MATCH,
+      officials: { ...REQ, arbitre: { count: 0, minLevel: null } },
+    };
+    expect(retainable('jm', 'arbitre', undefined, noUmpire)).toBe(false);
   });
 });
 
