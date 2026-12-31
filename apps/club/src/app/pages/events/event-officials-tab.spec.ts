@@ -13,6 +13,7 @@ import {
   type OfficialCandidateDto,
   plannedInvitation,
 } from '@pumas/shared-contracts';
+import { AuthService } from '../../core/auth/auth.service';
 import { formatLockedAt } from '../../shared/officials/officials-display';
 import { EventOfficialsTab } from './event-officials-tab';
 
@@ -109,6 +110,10 @@ function setup(
       provideHttpClient(),
       provideHttpClientTesting(),
       provideNoopAnimations(),
+      {
+        provide: AuthService,
+        useValue: { currentUser: () => ({ id: 'me' }) },
+      },
     ],
   });
   const fixture = TestBed.createComponent(EventOfficialsTab);
@@ -233,6 +238,160 @@ describe('EventOfficialsTab — sync et reload', () => {
     });
     fixture.detectChanges();
     expect(el.querySelector('.cons__count')?.textContent).toContain('2 / 2');
+  });
+});
+
+describe('EventOfficialsTab — sync de sa propre réponse (admin officiels)', () => {
+  type Mine = NonNullable<MatchOfficialsSummaryDto['mine']>;
+  type Response = OfficialCandidateDto['response'];
+
+  const REFEREE: Response = { response: 'present', post: 'arbitre' };
+  const SCORER: Response = { response: 'present', post: 'scoreur' };
+  const ABSENT: Response = { response: 'absent' };
+
+  const mineOf = (
+    response: Response,
+    eligiblePosts: Mine['eligiblePosts'] = ['arbitre', 'scoreur'],
+  ): Mine => ({ eligiblePosts, response, retained: false, canRespond: true });
+
+  /** The signed-in admin's own candidate row, before the answer. */
+  const me = (
+    response: Response,
+    eligiblePosts: Mine['eligiblePosts'] = ['arbitre', 'scoreur'],
+  ): OfficialCandidateDto => ({
+    userId: 'me',
+    firstName: 'Camille',
+    lastName: 'Zabalza',
+    diplomas: ['AF1', 'SF1'],
+    eligiblePosts,
+    response,
+    retained: false,
+  });
+
+  const open = (...candidates: OfficialCandidateDto[]) => {
+    const s = setup({ ...DETAIL, admin: { candidates } });
+    const block = (post: 0 | 1) =>
+      s.el.querySelectorAll('[data-testid="admin"] .cons__post')[post];
+    /** Own row under a post, `null` when not listed there. */
+    const row = (post: 0 | 1) => {
+      const found = Array.from(
+        block(post).querySelectorAll('[data-testid="candidate"]'),
+      ).find((r) => r.textContent?.includes('Zabalza'));
+      if (!found) return null;
+      const box = found.querySelector(
+        'input[type="checkbox"]',
+      ) as HTMLInputElement;
+      return {
+        answer: found.querySelector('.cons__answer')?.textContent?.trim(),
+        disabled: box.disabled,
+        checked: box.checked,
+      };
+    };
+    const sync = (summary: MatchOfficialsSummaryDto) => {
+      s.c.sync(summary);
+      s.fixture.detectChanges();
+    };
+    const answer = (
+      response: Response,
+      eligiblePosts?: Mine['eligiblePosts'],
+    ) => sync({ ...SUMMARY, mine: mineOf(response, eligiblePosts) });
+    return { ...s, block, row, sync, answer };
+  };
+
+  it('sans réponse puis présent : « Présent », case cochable mais pas cochée', () => {
+    const { row, answer, http } = open(me(null));
+    expect(row(0)).toEqual({
+      answer: 'Sans réponse',
+      disabled: true,
+      checked: false,
+    });
+    answer(REFEREE);
+    expect(row(0)).toEqual({
+      answer: 'Présent',
+      disabled: false,
+      checked: false,
+    });
+    http.expectNone('/api/events/e1/officiels');
+  });
+
+  it('présent puis absent : « Absent », case grisée', () => {
+    const { row, answer } = open(me(REFEREE));
+    answer(ABSENT);
+    expect(row(0)).toEqual({
+      answer: 'Absent',
+      disabled: true,
+      checked: false,
+    });
+  });
+
+  it('changement de poste : « Présent en … » grisé sur l’ancien, cochable sur le nouveau', () => {
+    const { row, answer } = open(me(REFEREE));
+    answer(SCORER);
+    expect(row(0)).toEqual({
+      answer: 'Présent en scoreur',
+      disabled: true,
+      checked: false,
+    });
+    expect(row(1)).toEqual({
+      answer: 'Présent',
+      disabled: false,
+      checked: false,
+    });
+  });
+
+  it('présent sur un poste devenu inéligible puis absent : ligne retirée, « Aucun candidat »', () => {
+    const { row, block, answer } = open(me(REFEREE, ['scoreur']));
+    expect(row(0)).not.toBeNull();
+    answer(ABSENT, ['scoreur']);
+    expect(row(0)).toBeNull();
+    expect(
+      block(0).querySelector('[data-testid="no-candidate"]')?.textContent,
+    ).toContain('Aucun candidat');
+    expect(row(1)?.answer).toBe('Absent');
+  });
+
+  it('réponses successives : la dernière l’emporte', () => {
+    const { row, answer } = open(me(null));
+    answer(REFEREE);
+    answer(ABSENT);
+    answer(SCORER);
+    expect(row(0)?.answer).toBe('Présent en scoreur');
+    expect(row(1)?.answer).toBe('Présent');
+  });
+
+  it('les autres candidats ne changent pas', () => {
+    const { el, answer } = open(...CANDIDATES, me(null));
+    answer(ABSENT);
+    const answers = Array.from(
+      el.querySelectorAll('[data-testid="admin"] .cons__post'),
+    ).map((b) =>
+      Array.from(b.querySelectorAll('.cons__answer'), (a) =>
+        a.textContent?.trim(),
+      ),
+    );
+    expect(answers).toEqual([
+      ['Présent', 'Sans réponse', 'Absent'],
+      ['Absent', 'Absent'],
+    ]);
+  });
+
+  it('sans le rôle officiel-admin : compteurs à jour, ni affectation ni requête', () => {
+    const { c, el, http, fixture } = setup({
+      ...DETAIL,
+      mine: mineOf(null),
+    });
+    c.sync({
+      ...SUMMARY,
+      counts: {
+        arbitre: { present: 2, retained: 0 },
+        scoreur: { present: 0, retained: 0 },
+      },
+      mine: mineOf(REFEREE),
+    });
+    fixture.detectChanges();
+    expect(el.querySelector('.cons__count')?.textContent).toContain('2 / 2');
+    expect(el.querySelector('[data-testid="admin"]')).toBeNull();
+    http.expectNone('/api/events/e1/officiels');
   });
 });
 

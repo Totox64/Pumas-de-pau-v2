@@ -35,6 +35,7 @@ import type {
   OfficialsRequirement,
 } from '@pumas/shared-contracts';
 import { map, tap } from 'rxjs';
+import { AuthService } from '../../core/auth/auth.service';
 import { EventsService } from '../../core/events/events.service';
 import { apiErrorCode } from '../../core/http/api-error';
 import {
@@ -78,6 +79,30 @@ function toSummary(d: MatchOfficialsSummaryDto): MatchOfficialsSummaryDto {
 }
 
 /**
+ * The detail with a written summary merged in. For the officials admin, the
+ * summary's `mine` also refreshes the candidate row of `userId`.
+ */
+function withSummary(
+  detail: MatchOfficialsDetailDto,
+  summary: MatchOfficialsSummaryDto,
+  userId: string | undefined,
+): MatchOfficialsDetailDto {
+  const merged = { ...detail, ...summary };
+  const { mine } = summary;
+  if (!detail.admin || !mine) return merged;
+  const { response, eligiblePosts, retained } = mine;
+  return {
+    ...merged,
+    admin: {
+      ...detail.admin,
+      candidates: detail.admin.candidates.map((c) =>
+        c.userId === userId ? { ...c, response, eligiblePosts, retained } : c,
+      ),
+    },
+  };
+}
+
+/**
  * **Officiels** tab of the consultation dialog (design screens 02, 03, 04, 09,
  * 11): loads the match's officials detail on creation, projected from what the
  * server returned (`mine`, `admin`). While the officials facet is pending, a
@@ -109,6 +134,7 @@ function toSummary(d: MatchOfficialsSummaryDto): MatchOfficialsSummaryDto {
 export class EventOfficialsTab implements OnInit {
   private readonly eventsApi = inject(EventsService);
   private readonly dialog = inject(MatDialog);
+  private readonly auth = inject(AuthService);
 
   readonly event = input.required<MatchEventDto>();
   readonly teamName = input('');
@@ -344,11 +370,21 @@ export class EventOfficialsTab implements OnInit {
 
   /**
    * Merges a summary written elsewhere (the Détail tab) into the loaded
-   * detail and reports it, without reading the detail again.
+   * detail, including the signed-in admin's own candidate row, and reports it,
+   * without reading the detail again.
    */
   sync(summary: MatchOfficialsSummaryDto): void {
     const d = this.detail();
-    if (d) this.setDetail({ ...d, ...summary });
+    if (d) this.setDetail(this.merged(d, summary));
+  }
+
+  private merged(
+    d: MatchOfficialsDetailDto,
+    summary: MatchOfficialsSummaryDto,
+  ): MatchOfficialsDetailDto {
+    // Only the admin's candidate rows need to know who is signed in.
+    const userId = d.admin ? this.auth.currentUser()?.id : undefined;
+    return withSummary(d, summary, userId);
   }
 
   protected toggleRetain(
