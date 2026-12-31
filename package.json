@@ -9,7 +9,7 @@
     "test": "nx run-many -t test",
     "build": "nx run-many -t build",
     "typecheck:specs": "nx run-many -t typecheck-specs",
-    "check": "nx run-many -t lint typecheck-specs test build",
+    "check": "nx run-many -t lint typecheck-specs test build --parallel=1",
     "affected": "nx affected -t lint typecheck-specs test build",
     "commitlint": "commitlint",
     "format": "prettier --write .",
