@@ -245,6 +245,12 @@ td {
   margin-bottom: var(--space-4);
   @include charter.filter-chips;
 }
+// The label wraps with its drop-down, never alone.
+.officials__filter-group {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
 .officials__diplomas {
   width: 200px;
   --mat-form-field-container-height: 40px;

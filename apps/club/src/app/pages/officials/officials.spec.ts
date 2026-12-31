@@ -719,6 +719,19 @@ describe('Officials: retours à la ligne des noms', () => {
     expect(firstName).toContain('overflow-wrap: break-word;');
   });
 
+  it('le filtre « Diplômes » passe à la ligne avec son libellé', () => {
+    expect(block('.officials__filter-group')).toContain('display: flex;');
+    const { el, flush } = setup();
+    flush();
+    const group = el.querySelector(
+      '[data-testid="filter-diplomas"]',
+    )?.parentElement;
+    expect(group?.classList).toContain('officials__filter-group');
+    expect(
+      group?.querySelector('.officials__filter-label')?.textContent?.trim(),
+    ).toBe('Diplômes');
+  });
+
   for (const compact of [false, true]) {
     it(`le prénom porte cette règle (compact : ${compact})`, () => {
       const { el, flush } = setup({ compact });
