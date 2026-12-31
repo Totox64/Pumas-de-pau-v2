@@ -9,10 +9,14 @@ import {
   withXhr,
 } from '@angular/common/http';
 import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
-import { TitleStrategy, provideRouter } from '@angular/router';
+import {
+  TitleStrategy,
+  provideRouter,
+  withRouterConfig,
+} from '@angular/router';
 import { HELLOASSO_SANDBOX } from '@pumas/helloasso-embed';
 import { environment } from '../environments/environment';
-import { appRoutes } from './app.routes';
+import { ROUTER_OPTIONS, appRoutes } from './app.routes';
 import { sessionExpiryInterceptor } from './core/auth/session-expiry.interceptor';
 import { PageTitleStrategy } from './core/navigation/page-title.strategy';
 import { LOAD_PUSH_AUTO_ENABLE } from './core/push/push-login-trigger';
@@ -22,7 +26,7 @@ import { provideServiceWorker } from '@angular/service-worker';
 export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
-    provideRouter(appRoutes),
+    provideRouter(appRoutes, withRouterConfig(ROUTER_OPTIONS)),
     // Page title (compact bar + tab). `useExisting`: the router and the shell
     // share the same `providedIn: 'root'` instance.
     { provide: TitleStrategy, useExisting: PageTitleStrategy },

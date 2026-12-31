@@ -1,4 +1,4 @@
-import { Route } from '@angular/router';
+import { Route, type RouterConfigOptions } from '@angular/router';
 import { ROLES } from '@pumas/shared-contracts';
 import {
   accessGuard,
@@ -13,6 +13,15 @@ import { landingRedirect } from './core/auth/landing-redirect';
 import { roleGuard } from './core/auth/role.guard';
 import { kanbanLeaveGuard } from './pages/kanban/kanban-leave.guard';
 import { statsLandingGuard } from './pages/stats/stats-landing.guard';
+
+/**
+ * A navigation that a guard cancels on browser back goes forward again, instead
+ * of overwriting the history entry it had reached: a second back during a
+ * Kanban upload would otherwise leave the application.
+ */
+export const ROUTER_OPTIONS: RouterConfigOptions = {
+  canceledNavigationResolution: 'computed',
+};
 
 /**
  * App shell routing (independent roles, no hierarchy — DF-001 revised).

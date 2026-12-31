@@ -10,9 +10,9 @@ import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
-import { Router, provideRouter } from '@angular/router';
+import { Router, provideRouter, withRouterConfig } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
-import { appRoutes } from '../../app.routes';
+import { ROUTER_OPTIONS, appRoutes } from '../../app.routes';
 import { AuthService } from '../../core/auth/auth.service';
 import { CAMILLE, board, detail, ticket } from './testing';
 
@@ -27,10 +27,13 @@ async function setup() {
   if (!route) throw new Error('Kanban route missing');
   TestBed.configureTestingModule({
     providers: [
-      provideRouter([
-        { path: 'bureau-admin', component: Hub },
-        { ...route, canActivate: [] },
-      ]),
+      provideRouter(
+        [
+          { path: 'bureau-admin', component: Hub },
+          { ...route, canActivate: [] },
+        ],
+        withRouterConfig(ROUTER_OPTIONS),
+      ),
       provideLocationMocks(),
       provideHttpClient(),
       provideHttpClientTesting(),
@@ -138,6 +141,29 @@ describe('Kanban, retour arrière et historique', () => {
 
     expect(t.router.url).toBe('/bureau-admin/kanban');
     expect(t.dialog.openDialogs).toHaveLength(1);
+  });
+
+  it('deux retours pendant un envoi ne mangent pas l’historique', async () => {
+    const t = await setup();
+    await t.openTicket();
+    await t.choose(
+      t.overlay().querySelector('input[type="file"]') as HTMLInputElement,
+    );
+    const upload = t.http.expectOne(`/api/kanban/tickets/${ID}/files`);
+
+    await t.back();
+    await t.back();
+    expect(t.router.url).toBe('/bureau-admin/kanban');
+    expect(t.dialog.openDialogs).toHaveLength(1);
+
+    upload.flush({ ticket: detail({ id: ID }) });
+    await t.settle();
+    t.http
+      .expectOne(`/api/kanban/tickets/${ID}`)
+      .flush({ ticket: detail({ id: ID }) });
+    await t.settle();
+    await t.back();
+    expect(t.router.url).toBe('/bureau-admin');
   });
 
   it('au repos, quitte la page et ferme la fenêtre', async () => {
