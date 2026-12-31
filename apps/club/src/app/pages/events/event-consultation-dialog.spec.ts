@@ -216,7 +216,13 @@ function setup(
           keydownEvents: () => keydownEvents$,
         },
       },
-      { provide: AuthService, useValue: { roles: () => roles } },
+      {
+        provide: AuthService,
+        useValue: {
+          roles: () => roles,
+          currentUser: () => ({ id: 'helene' }),
+        },
+      },
     ],
   });
   TestBed.overrideProvider(MatDialog, { useValue: { open: dialogOpen } });
@@ -1349,5 +1355,88 @@ describe('EventConsultationDialog — réponses en tête de Détail', () => {
     expect(el.querySelector('[data-testid="reply-officials"]')).toBeNull();
     expect(el.querySelector('app-event-officials-tab')).toBeNull();
     http.expectNone('/api/events/e1/officiels');
+  });
+});
+
+describe('EventConsultationDialog — sa réponse reportée dans « Affectation »', () => {
+  /** The signed-in account is the candidate `helene`, present as referee. */
+  const OWN = {
+    ...MINE,
+    response: { response: 'present' as const, post: 'arbitre' as const },
+  };
+  const ITEM: EventListItemDto = {
+    ...MATCH,
+    officials: { ...SUMMARY, mine: OWN },
+  };
+  const DETAIL_URL = '/api/events/e1/officiels';
+  const ANSWER_URL = '/api/events/e1/officiels/reponse';
+  const ROLES = ['officiel', 'officiel-admin'];
+  const ABSENT_SUMMARY: MatchOfficialsSummaryDto = {
+    ...SUMMARY,
+    counts: { ...SUMMARY.counts, arbitre: { present: 0, retained: 0 } },
+    mine: { ...MINE, response: { response: 'absent' } },
+  };
+
+  /** Ticks the own row in Officiels, then answers Absent in Détail. */
+  function tickThenAnswer() {
+    const s = setup({ item: ITEM }, { ...ADMIN, mine: OWN }, ROLES);
+    const box = () =>
+      s.el.querySelector(
+        '[data-testid="candidate"] input[type="checkbox"]',
+      ) as HTMLInputElement;
+    const row = () => ({
+      answer: s.el.querySelector('.cons__answer')?.textContent?.trim(),
+      disabled: box().disabled,
+      checked: box().checked,
+    });
+    box().click();
+    s.fixture.detectChanges();
+    s.openTab('detail');
+    choice(s.el, 'officials', 'absent')?.click();
+    return { ...s, row };
+  }
+
+  it('case décochée et grisée, verrouillage envoyé sans la personne, aucune relecture', () => {
+    const { el, http, fixture, openTab, row } = tickThenAnswer();
+    http.expectOne(ANSWER_URL).flush({ officials: ABSENT_SUMMARY });
+    fixture.detectChanges();
+    openTab('officiels');
+    expect(row()).toEqual({
+      answer: 'Absent',
+      disabled: true,
+      checked: false,
+    });
+    expect(el.querySelector('[data-testid="admin"]')?.textContent).toContain(
+      '0 retenu',
+    );
+    primaryButton(el)?.click();
+    expect(
+      http.expectOne('/api/events/e1/officiels/verrou').request.body,
+    ).toEqual({ retained: { arbitre: [], scoreur: [] } });
+    http.expectNone(DETAIL_URL);
+  });
+
+  it('réponse en échec : la ligne et la coche restent', () => {
+    const { http, fixture, openTab, row } = tickThenAnswer();
+    http
+      .expectOne(ANSWER_URL)
+      .flush(null, { status: 500, statusText: 'Server Error' });
+    fixture.detectChanges();
+    openTab('officiels');
+    expect(row()).toEqual({
+      answer: 'Présent',
+      disabled: false,
+      checked: true,
+    });
+    http.expectNone(DETAIL_URL);
+  });
+
+  it('onglet jamais ouvert : aucune lecture à la réponse, une seule à l’ouverture', () => {
+    const { el, http, openTab } = setup({ item: ITEM }, null, ROLES);
+    choice(el, 'officials', 'absent')?.click();
+    http.expectOne(ANSWER_URL).flush({ officials: ABSENT_SUMMARY });
+    http.expectNone(DETAIL_URL);
+    openTab('officiels');
+    http.expectOne(DETAIL_URL);
   });
 });

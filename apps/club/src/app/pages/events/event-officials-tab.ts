@@ -19,6 +19,7 @@ import {
   OFFICIALS_LEAD_DAYS,
   OFFICIAL_POSTS,
   clubNow,
+  computeStaffing,
   dateOf,
   eventLabel,
   formatDayLong,
@@ -35,6 +36,7 @@ import type {
   OfficialsRequirement,
 } from '@pumas/shared-contracts';
 import { map, tap } from 'rxjs';
+import { AuthService } from '../../core/auth/auth.service';
 import { EventsService } from '../../core/events/events.service';
 import { apiErrorCode } from '../../core/http/api-error';
 import {
@@ -78,6 +80,55 @@ function toSummary(d: MatchOfficialsSummaryDto): MatchOfficialsSummaryDto {
 }
 
 /**
+ * What a response changes, applied to a read that may predate it: the person's
+ * response and the present counts, hence the staffing. The rest stays as read,
+ * as the read may also follow later writes (a lock by another admin).
+ */
+function withResponse(
+  read: MatchOfficialsSummaryDto,
+  written: MatchOfficialsSummaryDto,
+): MatchOfficialsSummaryDto {
+  const count = (post: OfficialPost) => ({
+    present: written.counts[post].present,
+    retained: read.counts[post].retained,
+  });
+  const counts = { arbitre: count('arbitre'), scoreur: count('scoreur') };
+  return {
+    ...toSummary(read),
+    staffing: computeStaffing(read.requirement, counts, read.locked),
+    counts,
+    mine:
+      read.mine && written.mine
+        ? { ...read.mine, response: written.mine.response }
+        : read.mine,
+  };
+}
+
+/**
+ * The detail with a written summary merged in. For the officials admin, the
+ * summary's `mine` also refreshes the candidate row of `userId`.
+ */
+function withSummary(
+  detail: MatchOfficialsDetailDto,
+  summary: MatchOfficialsSummaryDto,
+  userId: string | undefined,
+): MatchOfficialsDetailDto {
+  const merged = { ...detail, ...summary };
+  const { mine } = summary;
+  if (!detail.admin || !mine) return merged;
+  const { response, eligiblePosts, retained } = mine;
+  return {
+    ...merged,
+    admin: {
+      ...detail.admin,
+      candidates: detail.admin.candidates.map((c) =>
+        c.userId === userId ? { ...c, response, eligiblePosts, retained } : c,
+      ),
+    },
+  };
+}
+
+/**
  * **Officiels** tab of the consultation dialog (design screens 02, 03, 04, 09,
  * 11): loads the match's officials detail on creation, projected from what the
  * server returned (`mine`, `admin`). While the officials facet is pending, a
@@ -87,11 +138,12 @@ function toSummary(d: MatchOfficialsSummaryDto): MatchOfficialsSummaryDto {
  * be opened at once, after a confirmation. A validated requirement asking for
  * nobody replaces the table and leaves nothing to assign or lock. The official
  * answers from the Détail tab, which pushes the written summary back through
- * `sync` (or `reload`). The dialog's bar reads the actions exposed here: the
- * primary (validate or save the requirement while its form is shown, else
- * Lock / Unlock), its Cancel while editing, and Edit requirement for the menu.
- * Every loaded, synced or written state goes up as `summaryChange`, every
- * write as `changed`; a vanished event as `stale`. Server errors are mapped by code.
+ * `sync` (or `reload`): counts, the admin's own row and ticks follow. The
+ * dialog's bar reads the actions exposed here: the primary (validate or save
+ * the requirement while its form is shown, else Lock / Unlock), its Cancel
+ * while editing, and Edit requirement for the menu. Every loaded, synced or
+ * written state goes up as `summaryChange`, every write as `changed`; a
+ * vanished event as `stale`. Server errors are mapped by code.
  */
 @Component({
   selector: 'app-event-officials-tab',
@@ -109,6 +161,7 @@ function toSummary(d: MatchOfficialsSummaryDto): MatchOfficialsSummaryDto {
 export class EventOfficialsTab implements OnInit {
   private readonly eventsApi = inject(EventsService);
   private readonly dialog = inject(MatDialog);
+  private readonly auth = inject(AuthService);
 
   readonly event = input.required<MatchEventDto>();
   readonly teamName = input('');
@@ -129,6 +182,8 @@ export class EventOfficialsTab implements OnInit {
   protected readonly detail = signal<MatchOfficialsDetailDto | null>(null);
   protected readonly loading = signal(true);
   protected readonly busy = signal(false);
+  /** Summary synced during a read, which may have left before that write. */
+  private syncedWhileLoading: MatchOfficialsSummaryDto | null = null;
   protected readonly banner = signal<{
     tone: 'state' | 'error';
     title: string;
@@ -339,14 +394,19 @@ export class EventOfficialsTab implements OnInit {
   /** Reads the officials detail again. */
   reload(): void {
     this.loading.set(true);
+    this.syncedWhileLoading = null;
     this.eventsApi.officials(this.event().id).subscribe({
-      next: (d) => {
+      next: (read) => {
+        const synced = this.syncedWhileLoading;
+        this.syncedWhileLoading = null;
+        const d = synced ? this.merged(read, withResponse(read, synced)) : read;
         this.setDetail(d);
         this.fillForm(d);
         this.loading.set(false);
         this.selection.set({ arbitre: [], scoreur: [] });
       },
       error: (err: unknown) => {
+        this.syncedWhileLoading = null;
         this.loading.set(false);
         if (apiErrorCode(err) === EVENT_ERROR_CODES.EVENT_NOT_FOUND)
           this.stale.emit();
@@ -362,11 +422,44 @@ export class EventOfficialsTab implements OnInit {
 
   /**
    * Merges a summary written elsewhere (the Détail tab) into the loaded
-   * detail and reports it, without reading the detail again.
+   * detail, including the signed-in admin's own candidate row, and reports it,
+   * without reading the detail again. Ticks no longer retainable are dropped.
+   * During a read, the response it carries is also applied to what that read
+   * returns.
    */
   sync(summary: MatchOfficialsSummaryDto): void {
+    if (this.loading()) this.syncedWhileLoading = summary;
     const d = this.detail();
-    if (d) this.setDetail({ ...d, ...summary });
+    if (!d) return;
+    this.setDetail(this.merged(d, summary));
+    this.pruneSelection();
+  }
+
+  /**
+   * Unticks who can no longer be retained on the post. A post down to 0 has no
+   * checkbox left, and its tick would keep the person blocked on the other one.
+   */
+  private pruneSelection(): void {
+    this.selection.update((sel) => {
+      const kept = (post: OfficialPost) => {
+        const ids = new Set(
+          this.candidatesOf(post)
+            .filter((c) => this.retainable(c, post))
+            .map((c) => c.userId),
+        );
+        return sel[post].filter((id) => ids.has(id));
+      };
+      return { arbitre: kept('arbitre'), scoreur: kept('scoreur') };
+    });
+  }
+
+  private merged(
+    d: MatchOfficialsDetailDto,
+    summary: MatchOfficialsSummaryDto,
+  ): MatchOfficialsDetailDto {
+    // Only the admin's candidate rows need to know who is signed in.
+    const userId = d.admin ? this.auth.currentUser()?.id : undefined;
+    return withSummary(d, summary, userId);
   }
 
   protected toggleRetain(
@@ -420,22 +513,8 @@ export class EventOfficialsTab implements OnInit {
     this.editingRequirement.set(false);
     this.setDetail(d);
     this.fillForm(d);
-    this.pruneSelection(d);
-  }
-
-  /**
-   * Unticks those no longer eligible on their post: a post down to 0 has no
-   * checkbox left, and would keep the person blocked on the other one.
-   */
-  private pruneSelection(d: MatchOfficialsDetailDto): void {
-    const eligible = (post: OfficialPost, userId: string) =>
-      !!d.admin?.candidates.some(
-        (c) => c.userId === userId && c.eligiblePosts.includes(post),
-      );
-    this.selection.update((sel) => ({
-      arbitre: sel.arbitre.filter((id) => eligible('arbitre', id)),
-      scoreur: sel.scoreur.filter((id) => eligible('scoreur', id)),
-    }));
+    // The new requirement may have changed who is eligible.
+    this.pruneSelection();
   }
 
   /** Opening cannot be undone and notifies the officials: confirmed first. */

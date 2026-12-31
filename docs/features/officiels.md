@@ -354,10 +354,11 @@ joueur. Pour un match dont le volet officiels est à valider
 (icône `pending_actions` et titre) l'annonce ; l'`officiel-admin` y édite le
 besoin (`app-officials-need-fields`). Les boutons du formulaire sont dans la
 barre de la fenêtre (DT-061) : « Valider le besoin » seul, en principal, tant
-que le volet est à valider ; « Enregistrer » en principal et « Annuler » à
-côté pour modifier un besoin validé (`PUT /events/:id/officiels/besoin`).
-Pendant l'édition, « Verrouiller la liste » et sa note cèdent la place à ces
-boutons.
+que le volet est à valider ; « Enregistrer » en principal et « Annuler » à côté
+pour modifier un besoin validé (`PUT /events/:id/officiels/besoin`). Après
+l'enregistrement, les coches d'« Affectation » qui ne sont plus retenables sont
+retirées. Pendant l'édition, « Verrouiller la liste » et sa note cèdent la place
+à ces boutons.
 
 **Ouverture** (`app-officials-opening-fields`, commun à l'onglet et au dialogue
 de création) : « Ouvrir aux officiels » N jours avant le début, case « Ouvrir
@@ -399,8 +400,9 @@ verrouillée ou le match commencé, la pastille `app-official-status` seule rest
 en lecture seule (Présent · Arbitre, Retenu · Arbitre, Non retenu…). Pas de carte
 quand le volet est à valider, que le match n'est pas ouvert, qu'aucun poste n'est demandé, que les diplômes ne
 rendent pas éligible, ou que le délai est passé sans réponse. Une réponse met à jour pastilles et
-badges et l'onglet Officiels s'il est ouvert (`sync`), puis la liste à la
-fermeture (`changed`). Les refus (`MATCH_LOCKED`, `MATCH_STARTED`,
+badges et l'onglet Officiels s'il est ouvert (`sync` : compteurs, ligne de la
+personne dans « Affectation », coche retirée si elle n'est plus retenable), puis
+la liste à la fermeture (`changed`). Les refus (`MATCH_LOCKED`, `MATCH_STARTED`,
 `NOT_ELIGIBLE`, `OFFICIALS_NOT_VALIDATED`, `OFFICIALS_NOT_OPEN`, plus ceux des présences) s'affichent
 en bandeau en tête de Détail (le focus y passe), la fenêtre relit l’évènement et recharge les
 onglets ouverts ; une erreur inconnue donne un snack.

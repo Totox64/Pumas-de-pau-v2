@@ -13,6 +13,7 @@ import {
   type OfficialCandidateDto,
   plannedInvitation,
 } from '@pumas/shared-contracts';
+import { AuthService } from '../../core/auth/auth.service';
 import { formatLockedAt } from '../../shared/officials/officials-display';
 import { EventOfficialsTab } from './event-officials-tab';
 
@@ -109,6 +110,10 @@ function setup(
       provideHttpClient(),
       provideHttpClientTesting(),
       provideNoopAnimations(),
+      {
+        provide: AuthService,
+        useValue: { currentUser: () => ({ id: 'me' }) },
+      },
     ],
   });
   const fixture = TestBed.createComponent(EventOfficialsTab);
@@ -233,6 +238,484 @@ describe('EventOfficialsTab — sync et reload', () => {
     });
     fixture.detectChanges();
     expect(el.querySelector('.cons__count')?.textContent).toContain('2 / 2');
+  });
+});
+
+describe('EventOfficialsTab — sync de sa propre réponse (admin officiels)', () => {
+  type Mine = NonNullable<MatchOfficialsSummaryDto['mine']>;
+  type Response = OfficialCandidateDto['response'];
+
+  const REFEREE: Response = { response: 'present', post: 'arbitre' };
+  const SCORER: Response = { response: 'present', post: 'scoreur' };
+  const ABSENT: Response = { response: 'absent' };
+
+  const mineOf = (
+    response: Response,
+    eligiblePosts: Mine['eligiblePosts'] = ['arbitre', 'scoreur'],
+  ): Mine => ({ eligiblePosts, response, retained: false, canRespond: true });
+
+  /** The signed-in admin's own candidate row, before the answer. */
+  const me = (
+    response: Response,
+    eligiblePosts: Mine['eligiblePosts'] = ['arbitre', 'scoreur'],
+  ): OfficialCandidateDto => ({
+    userId: 'me',
+    firstName: 'Camille',
+    lastName: 'Zabalza',
+    diplomas: ['AF1', 'SF1'],
+    eligiblePosts,
+    response,
+    retained: false,
+  });
+
+  const open = (...candidates: OfficialCandidateDto[]) => {
+    const s = setup({ ...DETAIL, admin: { candidates } });
+    const block = (post: 0 | 1) =>
+      s.el.querySelectorAll('[data-testid="admin"] .cons__post')[post];
+    /** Own row under a post, `null` when not listed there. */
+    const row = (post: 0 | 1) => {
+      const found = Array.from(
+        block(post).querySelectorAll('[data-testid="candidate"]'),
+      ).find((r) => r.textContent?.includes('Zabalza'));
+      if (!found) return null;
+      const box = found.querySelector(
+        'input[type="checkbox"]',
+      ) as HTMLInputElement;
+      return {
+        answer: found.querySelector('.cons__answer')?.textContent?.trim(),
+        disabled: box.disabled,
+        checked: box.checked,
+      };
+    };
+    const sync = (summary: MatchOfficialsSummaryDto) => {
+      s.c.sync(summary);
+      s.fixture.detectChanges();
+    };
+    const answer = (
+      response: Response,
+      eligiblePosts?: Mine['eligiblePosts'],
+    ) => sync({ ...SUMMARY, mine: mineOf(response, eligiblePosts) });
+    return { ...s, block, row, sync, answer };
+  };
+
+  it('sans réponse puis présent : « Présent », case cochable mais pas cochée', () => {
+    const { row, answer, http } = open(me(null));
+    expect(row(0)).toEqual({
+      answer: 'Sans réponse',
+      disabled: false,
+      checked: false,
+    });
+    answer(REFEREE);
+    expect(row(0)).toEqual({
+      answer: 'Présent',
+      disabled: false,
+      checked: false,
+    });
+    http.expectNone('/api/events/e1/officiels');
+  });
+
+  it('présent puis absent : « Absent », case grisée', () => {
+    const { row, answer } = open(me(REFEREE));
+    answer(ABSENT);
+    expect(row(0)).toEqual({
+      answer: 'Absent',
+      disabled: true,
+      checked: false,
+    });
+  });
+
+  it('changement de poste : « Présent en … » grisé sur l’ancien, cochable sur le nouveau', () => {
+    const { row, answer } = open(me(REFEREE));
+    answer(SCORER);
+    expect(row(0)).toEqual({
+      answer: 'Présent en scoreur',
+      disabled: true,
+      checked: false,
+    });
+    expect(row(1)).toEqual({
+      answer: 'Présent',
+      disabled: false,
+      checked: false,
+    });
+  });
+
+  it('présent sur un poste devenu inéligible puis absent : ligne retirée, « Aucun candidat »', () => {
+    const { row, block, answer } = open(me(REFEREE, ['scoreur']));
+    expect(row(0)).not.toBeNull();
+    answer(ABSENT, ['scoreur']);
+    expect(row(0)).toBeNull();
+    expect(
+      block(0).querySelector('[data-testid="no-candidate"]')?.textContent,
+    ).toContain('Aucun candidat');
+    expect(row(1)?.answer).toBe('Absent');
+  });
+
+  it('réponses successives : la dernière l’emporte', () => {
+    const { row, answer } = open(me(null));
+    answer(REFEREE);
+    answer(ABSENT);
+    answer(SCORER);
+    expect(row(0)?.answer).toBe('Présent en scoreur');
+    expect(row(1)?.answer).toBe('Présent');
+  });
+
+  it('les autres candidats ne changent pas', () => {
+    const { el, answer } = open(...CANDIDATES, me(null));
+    answer(ABSENT);
+    const answers = Array.from(
+      el.querySelectorAll('[data-testid="admin"] .cons__post'),
+    ).map((b) =>
+      Array.from(b.querySelectorAll('.cons__answer'), (a) =>
+        a.textContent?.trim(),
+      ),
+    );
+    expect(answers).toEqual([
+      ['Présent', 'Sans réponse', 'Absent'],
+      ['Absent', 'Absent'],
+    ]);
+  });
+
+  it('sans le rôle officiel-admin : compteurs à jour, ni affectation ni requête', () => {
+    const { c, el, http, fixture } = setup({
+      ...DETAIL,
+      mine: mineOf(null),
+    });
+    c.sync({
+      ...SUMMARY,
+      counts: {
+        arbitre: { present: 2, retained: 0 },
+        scoreur: { present: 0, retained: 0 },
+      },
+      mine: mineOf(REFEREE),
+    });
+    fixture.detectChanges();
+    expect(el.querySelector('.cons__count')?.textContent).toContain('2 / 2');
+    expect(el.querySelector('[data-testid="admin"]')).toBeNull();
+    http.expectNone('/api/events/e1/officiels');
+  });
+  describe('cases cochées', () => {
+    const counts = (s: { el: HTMLElement }) =>
+      Array.from(
+        s.el.querySelectorAll(
+          '[data-testid="admin"] .cons__post .cons__row .cons__muted',
+        ),
+        (n) => n.textContent?.replace(/\s+/g, ' ').trim().split(' · ')[1],
+      );
+    const tick = (
+      s: ReturnType<typeof open>,
+      post: 'arbitre' | 'scoreur',
+      id: string,
+    ) => {
+      s.c['toggleRetain'](post, id, true);
+      s.fixture.detectChanges();
+    };
+
+    it('présent coché puis absent : décoché, « 0 retenu »', () => {
+      const s = open(me(REFEREE));
+      tick(s, 'arbitre', 'me');
+      expect(counts(s)[0]).toBe('1 retenu');
+      s.answer(ABSENT);
+      expect(s.row(0)).toEqual({
+        answer: 'Absent',
+        disabled: true,
+        checked: false,
+      });
+      expect(counts(s)[0]).toBe('0 retenu');
+    });
+
+    it('changement de poste : coche retirée et absente du verrouillage', () => {
+      const s = open(me(REFEREE));
+      tick(s, 'arbitre', 'me');
+      s.answer(SCORER);
+      expect(s.row(0)?.checked).toBe(false);
+      expect(s.row(1)?.checked).toBe(false);
+      expect(counts(s)).toEqual(['0 retenu', '0 retenu']);
+      s.c.primaryAction()?.run();
+      expect(
+        s.http.expectOne('/api/events/e1/officiels/verrou').request.body,
+      ).toEqual({ retained: { arbitre: [], scoreur: [] } });
+    });
+
+    it('les autres officiels retenables restent cochés', () => {
+      const s = open(...CANDIDATES, me(REFEREE));
+      tick(s, 'arbitre', 'helene');
+      tick(s, 'arbitre', 'me');
+      s.answer(ABSENT);
+      expect(counts(s)[0]).toBe('1 retenu');
+      s.c.primaryAction()?.run();
+      expect(
+        s.http.expectOne('/api/events/e1/officiels/verrou').request.body,
+      ).toEqual({ retained: { arbitre: ['helene'], scoreur: [] } });
+    });
+
+    it('même réponse sur le même poste : la coche reste', () => {
+      const s = open(me(REFEREE));
+      tick(s, 'arbitre', 'me');
+      s.answer(REFEREE);
+      expect(s.row(0)?.checked).toBe(true);
+    });
+
+    it('sans réponse coché puis absent : décoché et absent du verrouillage', () => {
+      const s = open(me(null));
+      tick(s, 'arbitre', 'me');
+      s.answer(ABSENT);
+      expect(s.row(0)).toEqual({
+        answer: 'Absent',
+        disabled: true,
+        checked: false,
+      });
+      expect(counts(s)).toEqual(['0 retenu', '0 retenu']);
+      s.c.primaryAction()?.run();
+      expect(
+        s.http.expectOne('/api/events/e1/officiels/verrou').request.body,
+      ).toEqual({ retained: { arbitre: [], scoreur: [] } });
+    });
+
+    it('sans réponse coché puis présent sur l’autre poste : décoché, le nouveau poste se libère', () => {
+      const s = open(me(null));
+      tick(s, 'arbitre', 'me');
+      s.answer(SCORER);
+      expect(s.row(0)?.checked).toBe(false);
+      expect(s.row(1)).toEqual({
+        answer: 'Présent',
+        disabled: false,
+        checked: false,
+      });
+      expect(counts(s)).toEqual(['0 retenu', '0 retenu']);
+    });
+
+    it('sans réponse coché puis présent sur ce poste : la coche reste', () => {
+      const s = open(me(null));
+      tick(s, 'arbitre', 'me');
+      s.answer(REFEREE);
+      expect(s.row(0)?.checked).toBe(true);
+      expect(counts(s)[0]).toBe('1 retenu');
+    });
+
+    it('« Modifier le besoin » ouvert : le formulaire et la saisie restent', () => {
+      const s = open(me(REFEREE));
+      s.c.requirementAction()?.run();
+      s.fixture.detectChanges();
+      const typed = { ...REQ, arbitre: { count: 3, minLevel: 1 } };
+      s.c['requirement'].setValue(typed);
+      s.answer(ABSENT);
+      expect(
+        s.el.querySelector('[data-testid="requirement-form"]'),
+      ).not.toBeNull();
+      expect(s.c['requirement'].value).toEqual(typed);
+    });
+    describe('après « Modifier le besoin »', () => {
+      /** Saves the requirement; the server answers with what it now serves. */
+      const save = (
+        s: ReturnType<typeof open>,
+        requirement: typeof REQ,
+        candidates: OfficialCandidateDto[],
+      ) => {
+        s.c.requirementAction()?.run();
+        s.c['requirement'].setValue(requirement);
+        s.c.primaryAction()?.run();
+        s.http.expectOne('/api/events/e1/officiels/besoin').flush({
+          event: EVENT,
+          officials: { ...DETAIL, requirement, admin: { candidates } },
+        });
+        s.fixture.detectChanges();
+      };
+      const lockedBody = (s: ReturnType<typeof open>) => {
+        s.c.primaryAction()?.run();
+        return s.http.expectOne('/api/events/e1/officiels/verrou').request.body;
+      };
+      /** Present referee the new requirement no longer makes eligible. */
+      const DROPPED = me(REFEREE, ['scoreur']);
+
+      it('niveau minimum relevé : la personne devenue inéligible est décochée, les autres restent', () => {
+        const s = open(...CANDIDATES, me(REFEREE));
+        tick(s, 'arbitre', 'helene');
+        tick(s, 'arbitre', 'me');
+        save(s, { ...REQ, arbitre: { count: 2, minLevel: 2 } }, [
+          ...CANDIDATES,
+          DROPPED,
+        ]);
+        expect(s.row(0)).toEqual({
+          answer: 'Présent',
+          disabled: true,
+          checked: false,
+        });
+        expect(counts(s)[0]).toBe('1 retenu');
+        expect(lockedBody(s)).toEqual({
+          retained: { arbitre: ['helene'], scoreur: [] },
+        });
+      });
+
+      it('poste passé à 0 : la coche devenue invisible ne part pas au verrouillage', () => {
+        const s = open(me(REFEREE));
+        tick(s, 'arbitre', 'me');
+        save(s, { ...REQ, arbitre: { count: 0, minLevel: 1 } }, [DROPPED]);
+        expect(lockedBody(s)).toEqual({
+          retained: { arbitre: [], scoreur: [] },
+        });
+      });
+
+      it('personne toujours éligible : la coche reste', () => {
+        const s = open(me(REFEREE));
+        tick(s, 'arbitre', 'me');
+        save(s, { ...REQ, arbitre: { count: 3, minLevel: 1 } }, [me(REFEREE)]);
+        expect(s.row(0)?.checked).toBe(true);
+        expect(counts(s)[0]).toBe('1 retenu');
+      });
+    });
+  });
+  describe('réponse donnée pendant le chargement', () => {
+    const STALE: MatchOfficialsDetailDto = {
+      ...DETAIL,
+      mine: mineOf(null),
+      admin: { candidates: [me(null)] },
+    };
+    const ANSWERED: MatchOfficialsSummaryDto = {
+      ...SUMMARY,
+      counts: {
+        arbitre: { present: 2, retained: 0 },
+        scoreur: { present: 0, retained: 0 },
+      },
+      mine: mineOf(REFEREE),
+    };
+    const URL = '/api/events/e1/officiels';
+    const answerOf = (el: HTMLElement) =>
+      el.querySelector('.cons__answer')?.textContent?.trim();
+
+    it('une lecture arrivée après la réponse ne rétablit pas l’ancienne', () => {
+      const { c, el, http, fixture, summaries } = setup(null);
+      const load = http.expectOne(URL);
+      c.sync(ANSWERED);
+      load.flush({ officials: STALE });
+      fixture.detectChanges();
+      expect(answerOf(el)).toBe('Présent');
+      expect(el.querySelector('.cons__count')?.textContent).toContain('2 / 2');
+      expect(summaries.at(-1)).toEqual(ANSWERED);
+      http.expectNone(URL);
+    });
+
+    it('pendant une relecture aussi', () => {
+      const { c, el, http, fixture } = setup(STALE);
+      c.reload();
+      const load = http.expectOne(URL);
+      c.sync(ANSWERED);
+      load.flush({ officials: STALE });
+      fixture.detectChanges();
+      expect(answerOf(el)).toBe('Présent');
+    });
+
+    it('une liste verrouillée par un autre admin avant la lecture le reste', () => {
+      const { c, el, http, fixture, summaries } = setup(null);
+      const load = http.expectOne(URL);
+      c.sync(ANSWERED);
+      load.flush({
+        officials: {
+          ...STALE,
+          locked: true,
+          lockedAt: '2026-10-01T10:00:00Z',
+          counts: {
+            arbitre: { present: 1, retained: 1 },
+            scoreur: { present: 0, retained: 0 },
+          },
+          mine: { ...mineOf(REFEREE), retained: true, canRespond: false },
+        },
+      });
+      fixture.detectChanges();
+      expect(c.primaryAction()?.testId).toBe('unlock');
+      expect(summaries.at(-1)).toMatchObject({
+        locked: true,
+        lockedAt: '2026-10-01T10:00:00Z',
+        counts: { arbitre: { present: 2, retained: 1 } },
+        mine: { response: REFEREE, retained: true, canRespond: false },
+      });
+      expect(el.querySelector('[data-testid="admin"]')).toBeNull();
+    });
+
+    it.each([
+      {
+        title:
+          'liste verrouillée entre-temps : effectif compté sur les retenus',
+        read: { locked: true, lockedAt: '2026-10-01T10:00:00Z' },
+      },
+      {
+        title: 'besoin abaissé entre-temps : effectif compté sur le besoin lu',
+        read: {
+          requirement: { ...REQ, scoreur: { ...REQ.scoreur, count: 0 } },
+        },
+      },
+    ])('$title', ({ read }) => {
+      const { c, el, http, fixture, summaries } = setup(null);
+      const load = http.expectOne(URL);
+      // The write was computed before the other admin's change.
+      c.sync({ ...ANSWERED, staffing: 'insufficient' });
+      load.flush({
+        officials: {
+          ...STALE,
+          ...read,
+          counts: {
+            arbitre: { present: 2, retained: 2 },
+            scoreur: { present: 0, retained: 1 },
+          },
+        },
+      });
+      fixture.detectChanges();
+      expect(
+        el.querySelector('[data-testid="staffing"]')?.textContent,
+      ).toContain('Effectif complet');
+      expect(summaries.at(-1)?.staffing).toBe('complete');
+    });
+
+    it.each([
+      {
+        title: 'un Présent qui couvre le besoin donne « Effectif complet »',
+        response: REFEREE,
+        present: { read: 1, written: 2 },
+        expected: { staffing: 'complete', label: 'Effectif complet' },
+      },
+      {
+        title: 'un Absent qui le découvre donne « Effectif insuffisant »',
+        response: ABSENT,
+        present: { read: 2, written: 1 },
+        expected: { staffing: 'insufficient', label: 'Effectif insuffisant' },
+      },
+    ] as const)('$title', ({ response, present, expected }) => {
+      const summaryWith = (arbitres: number): MatchOfficialsSummaryDto => ({
+        ...SUMMARY,
+        requirement: { ...REQ, scoreur: { ...REQ.scoreur, count: 0 } },
+        staffing: arbitres >= 2 ? 'complete' : 'insufficient',
+        counts: {
+          arbitre: { present: arbitres, retained: 0 },
+          scoreur: { present: 0, retained: 0 },
+        },
+      });
+      const { c, el, http, fixture, summaries } = setup(null);
+      const load = http.expectOne(URL);
+      c.sync({ ...summaryWith(present.written), mine: mineOf(response) });
+      load.flush({
+        officials: {
+          ...STALE,
+          ...summaryWith(present.read),
+          mine: mineOf(null),
+        },
+      });
+      fixture.detectChanges();
+      expect(
+        el.querySelector('[data-testid="staffing"]')?.textContent,
+      ).toContain(expected.label);
+      expect(summaries.at(-1)?.staffing).toBe(expected.staffing);
+    });
+
+    it('une relecture ultérieure affiche ce que rend le serveur', () => {
+      const { c, el, http, fixture } = setup(null);
+      const load = http.expectOne(URL);
+      c.sync(ANSWERED);
+      load.flush({ officials: STALE });
+      c.reload();
+      http.expectOne(URL).flush({ officials: STALE });
+      fixture.detectChanges();
+      expect(answerOf(el)).toBe('Sans réponse');
+      expect(el.querySelector('.cons__count')?.textContent).toContain('1 / 2');
+    });
   });
 });
 
