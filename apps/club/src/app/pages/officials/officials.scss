@@ -171,8 +171,8 @@ td {
     display: flex;
     margin-right: 0;
   }
-  // Below 390 px « Date manquante » no longer fits on one line: « Diplôme »
-  // gives up room and the statuses wrap under the dot.
+  // Below 390 px « Diplôme » gives up room and the statuses drop to 11 px and
+  // wrap under the dot.
   @media (max-width: 389.98px) {
     th {
       letter-spacing: 0.04em;
