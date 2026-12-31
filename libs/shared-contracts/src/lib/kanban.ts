@@ -4,6 +4,7 @@
  * app. A `KanbanTicket` is unrelated to the expense report tickets.
  */
 import { hasControlCharacter } from './public-documents';
+import type { StorageDto } from './storage';
 
 /** Columns of the board, in display order. */
 export const KANBAN_STATUSES = ['todo', 'doing', 'done', 'blocked'] as const;
@@ -110,10 +111,7 @@ export interface KanbanTicketDetailDto extends KanbanTicketDto {
 export interface KanbanBoardResponse {
   readonly tickets: readonly KanbanTicketDto[];
   readonly members: readonly KanbanMemberDto[];
-  readonly storage: {
-    readonly usedBytes: number;
-    readonly limitBytes: number;
-  };
+  readonly storage: StorageDto;
 }
 
 /** Every write on a ticket answers the whole ticket. */

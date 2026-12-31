@@ -3,11 +3,11 @@ import { MatIconModule } from '@angular/material/icon';
 import {
   formatStorage,
   storageLevel,
-  type ExpenseStorageDto,
+  type StorageDto,
 } from '@pumas/shared-contracts';
 
 /**
- * Ticket storage used out of its limit: one line of text and a thin bar,
+ * File storage used out of its limit: one line of text and a thin bar,
  * black normally, in the pending color above the alert ratio and in the loss
  * color once full (the warning icon doubles the color).
  */
@@ -19,7 +19,9 @@ import {
   host: { '[attr.data-level]': 'level()' },
 })
 export class StorageMeter {
-  readonly storage = input.required<ExpenseStorageDto>();
+  readonly storage = input.required<StorageDto>();
+  /** Accessible name of the gauge: what the storage holds. */
+  readonly label = input.required<string>();
 
   protected readonly level = computed(() =>
     storageLevel(this.storage().usedBytes, this.storage().limitBytes),

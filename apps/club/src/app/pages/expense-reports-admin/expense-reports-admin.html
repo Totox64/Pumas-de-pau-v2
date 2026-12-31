@@ -1,7 +1,11 @@
 <!-- apps/club/src/app/pages/expense-reports-admin/expense-reports-admin.html -->
 <app-page heading="Notes de frais" [breadcrumb]="breadcrumb">
   @if (storage(); as meter) {
-  <app-storage-meter pageActions [storage]="meter" />
+  <app-storage-meter
+    pageActions
+    label="Stockage des tickets"
+    [storage]="meter"
+  />
   }
   <button
     pageActions

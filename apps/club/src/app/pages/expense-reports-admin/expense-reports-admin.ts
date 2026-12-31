@@ -46,8 +46,8 @@ import {
 import { ExpenseStatePill } from '../../shared/expense-reports/expense-state';
 import { TicketCount } from '../../shared/expense-reports/ticket-count';
 import { Page } from '../../shared/page/page';
+import { StorageMeter } from '../../shared/storage-meter/storage-meter';
 import { BUREAU_ADMIN_BREADCRUMB } from '../bureau-admin-hub/bureau-admin-breadcrumb';
-import { StorageMeter } from './storage-meter';
 
 /** Team filter value of the « Club » option (team ids are UUIDs). */
 const CLUB_FILTER = 'club';
