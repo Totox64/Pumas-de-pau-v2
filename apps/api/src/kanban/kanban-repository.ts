@@ -13,6 +13,13 @@ import type {
 
 const byName = new Intl.Collator('fr');
 
+/** A comment as its author may write it: under its ticket, by that account. */
+export interface OwnComment {
+  readonly ticketId: string;
+  readonly commentId: string;
+  readonly authorId: string;
+}
+
 /** Accounts holding the role today: the only assignable and listed people. */
 const BOARD_ROLE = 'bureau-admin';
 
@@ -259,6 +266,57 @@ export class KanbanRepository {
       .bind(status, now, id, status)
       .run();
     return meta.changes > 0;
+  }
+
+  /** `false` when the ticket does not exist. */
+  async addComment(
+    ticketId: string,
+    authorId: string,
+    body: string,
+    now: string = new Date().toISOString(),
+  ): Promise<boolean> {
+    const { meta } = await this.db
+      .prepare(
+        `INSERT INTO kanban_comments (id, ticket_id, author_id, body, created_at)
+         SELECT ?, id, ?, ?, ? FROM kanban_tickets WHERE id = ?`,
+      )
+      .bind(crypto.randomUUID(), authorId, body, now, ticketId)
+      .run();
+    return meta.changes > 0;
+  }
+
+  /** `false` when there is no such comment of this author. */
+  async updateComment(own: OwnComment, body: string): Promise<boolean> {
+    const { meta } = await this.db
+      .prepare(
+        `UPDATE kanban_comments SET body = ?
+         WHERE id = ? AND ticket_id = ? AND author_id = ?`,
+      )
+      .bind(body, own.commentId, own.ticketId, own.authorId)
+      .run();
+    return meta.changes > 0;
+  }
+
+  /** `false` when there is no such comment of this author. */
+  async removeComment(own: OwnComment): Promise<boolean> {
+    const { meta } = await this.db
+      .prepare(
+        `DELETE FROM kanban_comments
+         WHERE id = ? AND ticket_id = ? AND author_id = ?`,
+      )
+      .bind(own.commentId, own.ticketId, own.authorId)
+      .run();
+    return meta.changes > 0;
+  }
+
+  async commentExists(ticketId: string, commentId: string): Promise<boolean> {
+    const row = await this.db
+      .prepare(
+        'SELECT 1 AS ok FROM kanban_comments WHERE id = ? AND ticket_id = ?',
+      )
+      .bind(commentId, ticketId)
+      .first();
+    return row !== null;
   }
 
   /** Inserts nothing when the ticket or the board member is gone. */

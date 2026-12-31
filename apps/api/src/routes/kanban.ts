@@ -1,14 +1,12 @@
 import { Hono, type Context } from 'hono';
 import {
   KANBAN_ERROR_CODES as CODES,
+  parseKanbanComment,
   parseKanbanStatus,
   parseKanbanTicketCreation,
   parseKanbanTicketEdit,
 } from '@pumas/shared-contracts';
-import type {
-  KanbanBoardResponse,
-  KanbanTicketResponse,
-} from '@pumas/shared-contracts';
+import type { KanbanBoardResponse } from '@pumas/shared-contracts';
 import type { AppEnv } from '../bindings';
 import { noStore } from '../http/no-store';
 import { readJson } from '../http/request';
@@ -19,20 +17,12 @@ import {
   kanbanStorageLimit,
 } from '../kanban/kanban-files';
 import { KanbanRepository } from '../kanban/kanban-repository';
+import {
+  invalid,
+  ticketNotFound,
+  ticketResponse,
+} from '../kanban/kanban-responses';
 import { requireRole } from '../middleware/auth';
-
-function invalid(c: Context<AppEnv>): Response {
-  return error(c, 400, CODES.VALIDATION_ERROR, 'Saisie invalide.');
-}
-
-function ticketNotFound(c: Context<AppEnv>): Response {
-  return error(
-    c,
-    404,
-    CODES.KANBAN_TICKET_NOT_FOUND,
-    'Ce ticket n’existe plus.',
-  );
-}
 
 function assigneeRejected(c: Context<AppEnv>): Response {
   return error(
@@ -43,16 +33,31 @@ function assigneeRejected(c: Context<AppEnv>): Response {
   );
 }
 
-/** The stored ticket as the answer of every write, or `404`. */
-async function ticketResponse(
+/**
+ * Answers a comment write that touched nothing: the ticket or the comment is
+ * gone (404), or else the comment is someone else's (403).
+ */
+async function refusedComment(
   c: Context<AppEnv>,
-  id: string,
-  status: 200 | 201 = 200,
+  ticketId: string,
+  commentId: string,
 ): Promise<Response> {
-  const ticket = await new KanbanRepository(c.env.DB).findTicket(id);
-  if (!ticket) return ticketNotFound(c);
-  const body: KanbanTicketResponse = { ticket };
-  return c.json(body, status);
+  const repo = new KanbanRepository(c.env.DB);
+  if (!(await repo.ticketExists(ticketId))) return ticketNotFound(c);
+  if (await repo.commentExists(ticketId, commentId)) {
+    return error(
+      c,
+      403,
+      CODES.KANBAN_COMMENT_FORBIDDEN,
+      'Seul son auteur peut modifier ou supprimer un commentaire.',
+    );
+  }
+  return error(
+    c,
+    404,
+    CODES.KANBAN_COMMENT_NOT_FOUND,
+    'Ce commentaire n’existe plus.',
+  );
 }
 
 /**
@@ -69,6 +74,9 @@ async function ticketResponse(
  * - `PUT` / `DELETE /kanban/tickets/:id/assignees/:userId`: one person at a
  *   time, so that two members never overwrite each other.
  * - `DELETE /kanban/tickets/:id`: the ticket, its comments and files (`204`).
+ * - `POST /kanban/tickets/:id/comments` (`{ body }`): a new comment (`201`).
+ * - `PUT` / `DELETE /kanban/tickets/:id/comments/:commentId`: by its author
+ *   only, else `403`.
  */
 export const kanbanRoute = new Hono<AppEnv>()
   .use('/kanban/*', noStore)
@@ -124,6 +132,36 @@ export const kanbanRoute = new Hono<AppEnv>()
     const { id, userId } = c.req.param();
     await new KanbanRepository(c.env.DB).removeAssignee(id, userId);
     return ticketResponse(c, id);
+  })
+  .post('/kanban/tickets/:id/comments', async (c) => {
+    const text = parseKanbanComment(await readJson(c));
+    if (text === null) return invalid(c);
+    const id = c.req.param('id');
+    const added = await new KanbanRepository(c.env.DB).addComment(
+      id,
+      c.get('session').userId,
+      text,
+    );
+    return added ? ticketResponse(c, id, 201) : ticketNotFound(c);
+  })
+  .put('/kanban/tickets/:id/comments/:commentId', async (c) => {
+    const text = parseKanbanComment(await readJson(c));
+    if (text === null) return invalid(c);
+    const { id, commentId } = c.req.param();
+    const edited = await new KanbanRepository(c.env.DB).updateComment(
+      { ticketId: id, commentId, authorId: c.get('session').userId },
+      text,
+    );
+    return edited ? ticketResponse(c, id) : refusedComment(c, id, commentId);
+  })
+  .delete('/kanban/tickets/:id/comments/:commentId', async (c) => {
+    const { id, commentId } = c.req.param();
+    const removed = await new KanbanRepository(c.env.DB).removeComment({
+      ticketId: id,
+      commentId,
+      authorId: c.get('session').userId,
+    });
+    return removed ? ticketResponse(c, id) : refusedComment(c, id, commentId);
   })
   .delete('/kanban/tickets/:id', async (c) => {
     const files = await new KanbanRepository(c.env.DB).deleteTicket(
