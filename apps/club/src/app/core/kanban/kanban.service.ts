@@ -1,10 +1,16 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import type { Observable } from 'rxjs';
-import type { KanbanBoardResponse } from '@pumas/shared-contracts';
+import { map, type Observable } from 'rxjs';
+import type {
+  KanbanBoardResponse,
+  KanbanTicketCreation,
+  KanbanTicketDetailDto,
+  KanbanTicketEdit,
+  KanbanTicketResponse,
+} from '@pumas/shared-contracts';
 import { API_BASE_URL } from '../auth/api-base-url';
 
-/** Client of the `/api/kanban*` routes. */
+/** Client of the `/api/kanban*` routes (envelopes unwrapped). */
 @Injectable({ providedIn: 'root' })
 export class KanbanService {
   private readonly http = inject(HttpClient);
@@ -17,5 +23,29 @@ export class KanbanService {
       `${this.baseUrl}/kanban`,
       this.options,
     );
+  }
+
+  create(input: KanbanTicketCreation): Observable<KanbanTicketDetailDto> {
+    return this.http
+      .post<KanbanTicketResponse>(
+        `${this.baseUrl}/kanban/tickets`,
+        input,
+        this.options,
+      )
+      .pipe(map((r) => r.ticket));
+  }
+
+  /** Title and description. */
+  update(
+    id: string,
+    edit: KanbanTicketEdit,
+  ): Observable<KanbanTicketDetailDto> {
+    return this.http
+      .put<KanbanTicketResponse>(this.one(id), edit, this.options)
+      .pipe(map((r) => r.ticket));
+  }
+
+  private one(id: string): string {
+    return `${this.baseUrl}/kanban/tickets/${encodeURIComponent(id)}`;
   }
 }

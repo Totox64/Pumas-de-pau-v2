@@ -1,0 +1,52 @@
+<app-dialog-frame
+  kicker="Kanban"
+  [title]="ticket ? 'Modifier le ticket' : 'Nouveau ticket'"
+  [closeDisabled]="saving()"
+  [cancelAction]="cancelAction()"
+  [primaryAction]="primaryAction()"
+  (closeRequested)="close()"
+>
+  <form class="kanban-form" [formGroup]="form" (ngSubmit)="save()" novalidate>
+    @if (errorMessage()) {
+    <p class="kanban-form__error" role="alert">{{ errorMessage() }}</p>
+    }
+    <mat-form-field appearance="outline">
+      <mat-label>Titre</mat-label>
+      <input
+        matInput
+        formControlName="title"
+        autocomplete="off"
+        required
+        data-testid="title"
+        [maxlength]="max.title"
+      />
+      <mat-error>{{ titleRequired }}</mat-error>
+    </mat-form-field>
+    <mat-form-field appearance="outline">
+      <mat-label>Description</mat-label>
+      <textarea
+        matInput
+        formControlName="description"
+        data-testid="description"
+        [rows]="ticket ? 6 : 4"
+        [maxlength]="max.description"
+      ></textarea>
+    </mat-form-field>
+    @if (!ticket) {
+    <mat-form-field appearance="outline" floatLabel="always">
+      <mat-label>Assignés</mat-label>
+      <mat-select
+        formControlName="assigneeIds"
+        placeholder="Non assigné"
+        multiple
+      >
+        @for (member of members; track member.userId) {
+        <mat-option [value]="member.userId">{{ member.label }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+    }
+    <!-- Lets Enter submit: the visible button belongs to the dialog bar. -->
+    <button type="submit" hidden></button>
+  </form>
+</app-dialog-frame>

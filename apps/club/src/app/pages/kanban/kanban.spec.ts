@@ -8,12 +8,17 @@ import {
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
-import { provideRouter } from '@angular/router';
+import { MatDialog } from '@angular/material/dialog';
+import { Router, provideRouter } from '@angular/router';
 import { of } from 'rxjs';
+import { vi } from 'vitest';
 import type { KanbanBoardResponse } from '@pumas/shared-contracts';
 import { AuthService } from '../../core/auth/auth.service';
+import { dialogRef, type OpenDialog } from '../../shared/dialog/testing';
+import { snackButton } from '../../shared/snack-bar/testing';
 import { Kanban } from './kanban';
-import { CAMILLE, HUGO, INES, board, ticket } from './testing';
+import type { KanbanFormDialogData } from './kanban-form-dialog';
+import { CAMILLE, HUGO, INES, board, detail, ticket } from './testing';
 
 function setup(options: { compact?: boolean } = {}) {
   TestBed.configureTestingModule({
@@ -322,6 +327,107 @@ describe('Kanban', () => {
         .flush(null, { status: 500, statusText: 'Server Error' });
       fixture.detectChanges();
       expect(el.querySelector('.kanban__filter')).toBeNull();
+    });
+  });
+
+  describe('nouveau ticket', () => {
+    const snack = () =>
+      document.querySelector('mat-snack-bar-container')?.textContent ?? '';
+
+    function creating(result: unknown, options: { compact?: boolean } = {}) {
+      const context = setup(options);
+      const open = vi
+        .fn<OpenDialog<KanbanFormDialogData>>()
+        .mockReturnValue(dialogRef(result));
+      vi.spyOn(TestBed.inject(MatDialog), 'open').mockImplementation(
+        open as unknown as MatDialog['open'],
+      );
+      const create = () => {
+        context.el
+          .querySelector<HTMLButtonElement>('.page__actions .kanban__new')
+          ?.click();
+        context.fixture.detectChanges();
+      };
+      return { ...context, open, create };
+    }
+
+    it('ouvre le formulaire avec les membres du bureau', () => {
+      const { flush, create, open } = creating(undefined);
+      flush();
+      create();
+      const config = open.mock.calls[0][1];
+      expect(config.data).toEqual({
+        ticket: null,
+        members: [CAMILLE, HUGO, INES],
+        selfId: 'ca',
+      });
+      expect(config).toMatchObject({ width: '560px' });
+    });
+
+    it('l’ouvre en plein écran en compact', () => {
+      const { flush, create, open } = creating(undefined, { compact: true });
+      flush();
+      create();
+      expect(open.mock.calls[0][1]).toMatchObject({ height: '100dvh' });
+    });
+
+    it('sans création, ne recharge rien', () => {
+      const { flush, create, http } = creating(undefined);
+      flush();
+      create();
+      http.expectNone('/api/kanban');
+    });
+
+    it('après création : tableau rechargé, « Ticket créé. » avec « Ouvrir »', async () => {
+      const { flush, create, settle, titles } = creating(
+        detail({ id: 't9', title: 'Neuf' }),
+      );
+      const navigate = vi
+        .spyOn(TestBed.inject(Router), 'navigateByUrl')
+        .mockResolvedValue(true);
+      flush();
+      create();
+      flush(board({ tickets: [ticket({ id: 't9', title: 'Neuf' })] }));
+      await settle();
+      expect(titles('todo')).toEqual(['Neuf']);
+      expect(snack()).toContain('Ticket créé.');
+      (await snackButton('Ouvrir')).click();
+      expect(navigate).toHaveBeenCalledWith('/bureau-admin/kanban?ticket=t9');
+    });
+
+    it('en compact, montre ensuite l’onglet « À faire »', () => {
+      const { fixture, el, flush, create, column } = creating(
+        detail({ id: 't9' }),
+        { compact: true },
+      );
+      flush();
+      el.querySelectorAll<HTMLButtonElement>('[role="tab"]')[1].click();
+      fixture.detectChanges();
+      create();
+      flush();
+      expect(column('todo')).not.toBeNull();
+    });
+
+    it('le dit quand le filtre masque le ticket créé', async () => {
+      const { flush, create, pick, settle } = creating(detail({ id: 't9' }));
+      flush();
+      await pick('Moi');
+      create();
+      flush();
+      await settle();
+      expect(snack()).toContain('Ticket créé, masqué par le filtre.');
+    });
+
+    it('attend le tableau chargé, et disparaît en erreur', () => {
+      const { fixture, el, http } = setup();
+      const button = () =>
+        el.querySelector<HTMLButtonElement>('.page__actions .kanban__new');
+      expect(button()?.disabled).toBe(true);
+      http
+        .expectOne('/api/kanban')
+        .flush(null, { status: 500, statusText: 'Server Error' });
+      fixture.detectChanges();
+      expect(button()).toBeNull();
     });
   });
 });

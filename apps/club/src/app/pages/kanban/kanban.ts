@@ -3,6 +3,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
+import { MatDialog } from '@angular/material/dialog';
 import { MatDividerModule } from '@angular/material/divider';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
@@ -15,10 +16,13 @@ import {
   kanbanTicketUrl,
   type KanbanBoardResponse,
   type KanbanStatus,
+  type KanbanTicketDetailDto,
 } from '@pumas/shared-contracts';
 import { AuthService } from '../../core/auth/auth.service';
 import { KanbanService } from '../../core/kanban/kanban.service';
+import { frameDialogConfig } from '../../shared/dialog/dialog-config';
 import { Page } from '../../shared/page/page';
+import { SnackService } from '../../shared/snack-bar/snack.service';
 import { StorageMeter } from '../../shared/storage-meter/storage-meter';
 import { TabBar } from '../../shared/tabs/tab-bar';
 import { BUREAU_ADMIN_BREADCRUMB } from '../bureau-admin-hub/bureau-admin-breadcrumb';
@@ -31,7 +35,16 @@ import {
   filterTickets,
   type PersonFilter,
 } from './kanban-filter';
-import { KANBAN_LOAD_FAILED_MESSAGE } from './kanban-messages';
+import {
+  KanbanFormDialog,
+  type KanbanFormDialogData,
+  type KanbanFormDialogResult,
+} from './kanban-form-dialog';
+import {
+  KANBAN_CREATED_HIDDEN_MESSAGE,
+  KANBAN_CREATED_MESSAGE,
+  KANBAN_LOAD_FAILED_MESSAGE,
+} from './kanban-messages';
 
 /**
  * Kanban of the board members: four fixed columns, side by side, or one at a
@@ -62,6 +75,8 @@ export class Kanban {
   private readonly router = inject(Router);
   private readonly breakpoints = inject(BreakpointObserver);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly dialog = inject(MatDialog);
+  private readonly snack = inject(SnackService);
   /** The board load in progress, if any. */
   private boardRequest?: Subscription;
 
@@ -134,8 +149,44 @@ export class Kanban {
     this.load();
   }
 
+  protected create(): void {
+    this.dialog
+      .open<KanbanFormDialog, KanbanFormDialogData, KanbanFormDialogResult>(
+        KanbanFormDialog,
+        {
+          ...frameDialogConfig(this.isCompact(), '560px'),
+          data: {
+            ticket: null,
+            members: this.response()?.members ?? [],
+            selfId: this.selfId(),
+          },
+        },
+      )
+      .afterClosed()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((created) => {
+        if (created) this.showCreated(created);
+      });
+  }
+
   protected openTicket(id: string): void {
     void this.router.navigateByUrl(kanbanTicketUrl(id));
+  }
+
+  /** Reloads the board and says where the new ticket is. */
+  private showCreated(created: KanbanTicketDetailDto): void {
+    this.tab.set(created.status);
+    this.load();
+    const shown = filterTickets([created], this.filter()).length > 0;
+    this.snack
+      .show({
+        kind: 'success',
+        message: shown ? KANBAN_CREATED_MESSAGE : KANBAN_CREATED_HIDDEN_MESSAGE,
+        action: 'Ouvrir',
+        closable: true,
+        duration: 5000,
+      })
+      .subscribe(() => this.openTicket(created.id));
   }
 
   /** Reloads the board; a newer load cancels the one in progress. */

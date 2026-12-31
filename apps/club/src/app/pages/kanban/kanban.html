@@ -28,6 +28,17 @@
       }
     </mat-select>
   </mat-form-field>
+  } @if (!errorMessage()) {
+  <button
+    pageActions
+    mat-flat-button
+    type="button"
+    class="kanban__new"
+    [disabled]="loading()"
+    (click)="create()"
+  >
+    <mat-icon>add</mat-icon> Nouveau ticket
+  </button>
   } @if (errorMessage()) {
   <div class="kanban__error" role="alert">
     <span>{{ errorMessage() }}</span>
