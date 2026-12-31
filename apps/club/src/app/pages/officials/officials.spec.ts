@@ -681,4 +681,21 @@ describe('Officials: retours à la ligne des noms', () => {
     expect(compact).toContain('width: clamp(101px, 100vw - 289px, 240px);');
     expect(compact).toMatch(/\.officials__name \{\s*font-size: 14px;/);
   });
+
+  it('un prénom sans espace se coupe au lieu de faire déborder le tableau', () => {
+    const firstName = block('.officials__first-name');
+    expect(firstName).toContain('display: block;');
+    expect(firstName).toContain('max-width: 100px;');
+    expect(firstName).toContain('overflow-wrap: break-word;');
+  });
+
+  for (const compact of [false, true]) {
+    it(`le prénom porte cette règle (compact : ${compact})`, () => {
+      const { el, flush } = setup({ compact });
+      flush();
+      expect(
+        el.querySelector('.officials__first-name')?.textContent?.trim(),
+      ).toBe('Hélène');
+    });
+  }
 });

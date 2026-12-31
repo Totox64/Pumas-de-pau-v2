@@ -160,7 +160,9 @@
             (click)="openDiplomas(p); $event.stopPropagation()"
           >
             <span class="officials__name">{{ p.lastName }}</span>
-            <span class="officials__muted">{{ p.firstName }}</span>
+            <span class="officials__first-name officials__muted"
+              >{{ p.firstName }}</span
+            >
             @if (needsOfficialRole(p)) {
             <span class="officials__tag">Sans rôle Off.</span>
             }
@@ -226,7 +228,7 @@
           }
         </td>
         <td class="officials__who" [attr.rowspan]="rowCount(row)">
-          {{ p.firstName }}
+          <span class="officials__first-name">{{ p.firstName }}</span>
         </td>
         } @if (d) {
         <td>

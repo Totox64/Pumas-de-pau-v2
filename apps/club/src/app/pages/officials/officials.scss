@@ -57,6 +57,12 @@ td {
   max-width: 240px;
   overflow-wrap: break-word;
 }
+// Same rule as the last name, with a smaller cap so both fit side by side.
+.officials__first-name {
+  display: block;
+  max-width: 100px;
+  overflow-wrap: break-word;
+}
 .officials__tag {
   display: table;
   margin-top: var(--space-1);
