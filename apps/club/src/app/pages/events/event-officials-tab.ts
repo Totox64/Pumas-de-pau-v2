@@ -156,6 +156,8 @@ export class EventOfficialsTab implements OnInit {
   protected readonly detail = signal<MatchOfficialsDetailDto | null>(null);
   protected readonly loading = signal(true);
   protected readonly busy = signal(false);
+  /** Summary synced during a read, which may have left before that write. */
+  private syncedWhileLoading: MatchOfficialsSummaryDto | null = null;
   protected readonly banner = signal<{
     tone: 'state' | 'error';
     title: string;
@@ -347,8 +349,11 @@ export class EventOfficialsTab implements OnInit {
   /** Reads the officials detail again. */
   reload(): void {
     this.loading.set(true);
+    this.syncedWhileLoading = null;
     this.eventsApi.officials(this.event().id).subscribe({
-      next: (d) => {
+      next: (read) => {
+        const synced = this.syncedWhileLoading;
+        const d = synced ? this.merged(read, synced) : read;
         this.setDetail(d);
         this.fillForm(d);
         this.loading.set(false);
@@ -372,8 +377,10 @@ export class EventOfficialsTab implements OnInit {
    * Merges a summary written elsewhere (the Détail tab) into the loaded
    * detail, including the signed-in admin's own candidate row, and reports it,
    * without reading the detail again. Ticks no longer retainable are dropped.
+   * During a read, the summary is also applied to what that read returns.
    */
   sync(summary: MatchOfficialsSummaryDto): void {
+    if (this.loading()) this.syncedWhileLoading = summary;
     const d = this.detail();
     if (!d) return;
     this.setDetail(this.merged(d, summary));

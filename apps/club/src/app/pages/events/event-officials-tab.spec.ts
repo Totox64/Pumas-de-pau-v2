@@ -468,6 +468,58 @@ describe('EventOfficialsTab — sync de sa propre réponse (admin officiels)', (
       expect(s.c['requirement'].value).toEqual(typed);
     });
   });
+  describe('réponse donnée pendant le chargement', () => {
+    const STALE: MatchOfficialsDetailDto = {
+      ...DETAIL,
+      mine: mineOf(null),
+      admin: { candidates: [me(null)] },
+    };
+    const ANSWERED: MatchOfficialsSummaryDto = {
+      ...SUMMARY,
+      counts: {
+        arbitre: { present: 2, retained: 0 },
+        scoreur: { present: 0, retained: 0 },
+      },
+      mine: mineOf(REFEREE),
+    };
+    const URL = '/api/events/e1/officiels';
+    const answerOf = (el: HTMLElement) =>
+      el.querySelector('.cons__answer')?.textContent?.trim();
+
+    it('une lecture arrivée après la réponse ne rétablit pas l’ancienne', () => {
+      const { c, el, http, fixture, summaries } = setup(null);
+      const load = http.expectOne(URL);
+      c.sync(ANSWERED);
+      load.flush({ officials: STALE });
+      fixture.detectChanges();
+      expect(answerOf(el)).toBe('Présent');
+      expect(el.querySelector('.cons__count')?.textContent).toContain('2 / 2');
+      expect(summaries.at(-1)).toEqual(ANSWERED);
+      http.expectNone(URL);
+    });
+
+    it('pendant une relecture aussi', () => {
+      const { c, el, http, fixture } = setup(STALE);
+      c.reload();
+      const load = http.expectOne(URL);
+      c.sync(ANSWERED);
+      load.flush({ officials: STALE });
+      fixture.detectChanges();
+      expect(answerOf(el)).toBe('Présent');
+    });
+
+    it('une relecture ultérieure affiche ce que rend le serveur', () => {
+      const { c, el, http, fixture } = setup(null);
+      const load = http.expectOne(URL);
+      c.sync(ANSWERED);
+      load.flush({ officials: STALE });
+      c.reload();
+      http.expectOne(URL).flush({ officials: STALE });
+      fixture.detectChanges();
+      expect(answerOf(el)).toBe('Sans réponse');
+      expect(el.querySelector('.cons__count')?.textContent).toContain('1 / 2');
+    });
+  });
 });
 
 describe('EventOfficialsTab — admin officiels', () => {
