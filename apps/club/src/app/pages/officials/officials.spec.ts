@@ -673,4 +673,12 @@ describe('Officials: retours à la ligne des noms', () => {
     expect(name).toContain('max-width: 240px;');
     expect(name).not.toContain('anywhere');
   });
+
+  it('compact : la colonne « Personne » s’élargit avec l’écran et le nom y passe en 14 px', () => {
+    const compact = /^\.officials__table--compact \{([\s\S]*?)^\}/m.exec(
+      styles,
+    )?.[1];
+    expect(compact).toContain('width: clamp(101px, 100vw - 289px, 240px);');
+    expect(compact).toMatch(/\.officials__name \{\s*font-size: 14px;/);
+  });
 });
