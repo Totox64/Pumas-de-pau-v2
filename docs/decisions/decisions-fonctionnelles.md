@@ -127,7 +127,7 @@ pas l'historique du raisonnement.
   ni présences des matchs et entraînements, ni stats ; l'identité des *comptes* reste visible.
 
 ### [DF-007] Officiels : éligibilité par diplôme, réponse sur un poste, verrouillage par l'admin
-- 2026-09-22 · actée (révisée 2026-12-28) · liens : DF-001, DF-003, DF-006, DF-010, DF-011, DT-032, DT-034, DT-035 · arbitrage humain
+- 2026-09-22 · actée (révisée 2026-12-31) · liens : DF-001, DF-003, DF-006, DF-010, DF-011, DT-032, DT-034, DT-035 · arbitrage humain
 - **Décision** : un officiel (rôle `officiel`) porte des diplômes codés (FFBS, DF-011) ; un niveau N
   couvre les postes de niveau ≤ N du même poste, jamais l'autre ; UC Règle n'ouvre aucun poste. Un
   match porte un besoin (arbitres et scoreurs : niveau minimum × nombre), **proposé** depuis le défaut
@@ -135,14 +135,14 @@ pas l'historique du raisonnement.
   voit les matchs au besoin validé où il est éligible ou a répondu ; une fois le match **ouvert**
   (DF-010), il répond Présent sur **un seul** poste ou Absent, jusqu'au verrou et avant le début.
   L'`officiel-admin` voit tous les matchs, gère les diplômes depuis `/officiels`, et verrouille par
-  match (besoin validé non vide) des présents encore éligibles, plus ou moins que le besoin ;
-  déverrouillable, réponses conservées. Un match verrouillé fige besoin, type et suppression. Un besoin
-  validé à 0 × 0 n'a ni verrou ni liste à consulter, sauf pour l'admin. Effectif insuffisant signalé
-  si un poste n'est pas couvert (présents avant verrou, retenus après).
+  match (besoin validé non vide) des présents encore éligibles ou des éligibles sans réponse (passés
+  Présent sur ce poste), plus ou moins que le besoin ; déverrouillable, réponses conservées. Un match
+  verrouillé fige besoin, type et suppression. Un besoin validé à 0 × 0 n'a ni verrou ni liste, sauf
+  pour l'admin. Effectif insuffisant si un poste n'est pas couvert (présents avant verrou, retenus après).
 - **Pourquoi** : pourvoir chaque match en officiels diplômés et tracer qui officie, sans exposer les
   réponses hors de l'admin.
 - **Écarté** : diplômes éditables dans l'appli (l'éligibilité reste du code) ; plusieurs niveaux par
-  poste sur un match (choix au verrouillage) ; retenir un silencieux ou un absent ; besoin fixé par le
+  poste sur un match (choix au verrouillage) ; retenir un absent ; besoin fixé par le
   coach ou le bureau (DF-010).
 - **Impact** : noms des retenus visibles par quiconque voit le match verrouillé ; détail des réponses
   réservé à l'admin ; validité des diplômes : DF-011.
