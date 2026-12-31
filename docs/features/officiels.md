@@ -353,7 +353,8 @@ besoin (`app-officials-need-fields`). Les boutons du formulaire sont dans la
 barre de la fenêtre (DT-061) : « Valider le besoin » seul, en principal, tant
 que le volet est à valider ; « Enregistrer » en principal et « Annuler » à
 côté pour modifier un besoin validé (`PUT /events/:id/officiels/besoin`).
-Pendant l'édition, « Verrouiller la liste » et sa note cèdent la place à ces
+Après l'enregistrement, les coches d'« Affectation » qui ne sont plus
+retenables sont retirées. Pendant l'édition, « Verrouiller la liste » et sa note cèdent la place à ces
 boutons.
 
 **Ouverture** (`app-officials-opening-fields`, commun à l'onglet et au dialogue

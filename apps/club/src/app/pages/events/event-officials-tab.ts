@@ -463,6 +463,8 @@ export class EventOfficialsTab implements OnInit {
     this.editingRequirement.set(false);
     this.setDetail(d);
     this.fillForm(d);
+    // The new requirement may have changed who is eligible.
+    this.pruneSelection();
   }
 
   /** Opening cannot be undone and notifies the officials: confirmed first. */

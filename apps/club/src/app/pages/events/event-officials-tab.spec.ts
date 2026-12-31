@@ -467,6 +467,65 @@ describe('EventOfficialsTab — sync de sa propre réponse (admin officiels)', (
       ).not.toBeNull();
       expect(s.c['requirement'].value).toEqual(typed);
     });
+    describe('après « Modifier le besoin »', () => {
+      /** Saves the requirement; the server answers with what it now serves. */
+      const save = (
+        s: ReturnType<typeof open>,
+        requirement: typeof REQ,
+        candidates: OfficialCandidateDto[],
+      ) => {
+        s.c.requirementAction()?.run();
+        s.c['requirement'].setValue(requirement);
+        s.c.primaryAction()?.run();
+        s.http.expectOne('/api/events/e1/officiels/besoin').flush({
+          event: EVENT,
+          officials: { ...DETAIL, requirement, admin: { candidates } },
+        });
+        s.fixture.detectChanges();
+      };
+      const lockedBody = (s: ReturnType<typeof open>) => {
+        s.c.primaryAction()?.run();
+        return s.http.expectOne('/api/events/e1/officiels/verrou').request.body;
+      };
+      /** Present referee the new requirement no longer makes eligible. */
+      const DROPPED = me(REFEREE, ['scoreur']);
+
+      it('niveau minimum relevé : la personne devenue inéligible est décochée, les autres restent', () => {
+        const s = open(...CANDIDATES, me(REFEREE));
+        tick(s, 'arbitre', 'helene');
+        tick(s, 'arbitre', 'me');
+        save(s, { ...REQ, arbitre: { count: 2, minLevel: 2 } }, [
+          ...CANDIDATES,
+          DROPPED,
+        ]);
+        expect(s.row(0)).toEqual({
+          answer: 'Présent',
+          disabled: true,
+          checked: false,
+        });
+        expect(counts(s)[0]).toBe('1 retenu');
+        expect(lockedBody(s)).toEqual({
+          retained: { arbitre: ['helene'], scoreur: [] },
+        });
+      });
+
+      it('poste passé à 0 : la coche devenue invisible ne part pas au verrouillage', () => {
+        const s = open(me(REFEREE));
+        tick(s, 'arbitre', 'me');
+        save(s, { ...REQ, arbitre: { count: 0, minLevel: 1 } }, [DROPPED]);
+        expect(lockedBody(s)).toEqual({
+          retained: { arbitre: [], scoreur: [] },
+        });
+      });
+
+      it('personne toujours éligible : la coche reste', () => {
+        const s = open(me(REFEREE));
+        tick(s, 'arbitre', 'me');
+        save(s, { ...REQ, arbitre: { count: 3, minLevel: 1 } }, [me(REFEREE)]);
+        expect(s.row(0)?.checked).toBe(true);
+        expect(counts(s)[0]).toBe('1 retenu');
+      });
+    });
   });
   describe('réponse donnée pendant le chargement', () => {
     const STALE: MatchOfficialsDetailDto = {
