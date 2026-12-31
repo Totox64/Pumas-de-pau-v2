@@ -701,9 +701,7 @@ describe('Officials: retours à la ligne des noms', () => {
     expect(narrow).toContain(
       'width: min($person-min, 100vw - (335px - $person-min));',
     );
-    expect(narrow).toMatch(/&:nth-child\(2\) \{\s*width: 60px;/);
     expect(narrow).toMatch(/&:nth-child\(3\) \{\s*width: 32px;/);
-    expect(narrow).toMatch(/\.officials__validity \{\s*display: block;/);
   });
 
   it('compact : aucune marge après le statut, pour « Date manquante » à partir de 422 px', () => {

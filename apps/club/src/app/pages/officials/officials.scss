@@ -199,9 +199,6 @@ td {
       &:first-child {
         width: min($person-min, 100vw - (335px - $person-min));
       }
-      &:nth-child(2) {
-        width: 60px;
-      }
       &:nth-child(3) {
         width: 32px;
       }
@@ -216,9 +213,6 @@ td {
     }
     .officials__name {
       font-size: 12px;
-    }
-    .officials__validity {
-      display: block;
     }
   }
 }
