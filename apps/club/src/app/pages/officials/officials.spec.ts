@@ -148,26 +148,9 @@ describe('Officiels (écran officiel-admin)', () => {
 
   it('sans résumé en tête, titre la colonne « Actif » sans année', () => {
     const { el, flush } = setup();
-    flush();
+    flush({ ...OVERVIEW, referenceYear: 2026 });
     expect(el.querySelector('[data-testid="summary"]')).toBeNull();
     expect(el.textContent).not.toContain('3 personnes');
-    const headers = Array.from(el.querySelectorAll('th')).map((th) =>
-      th.textContent?.trim(),
-    );
-    expect(headers).toEqual([
-      'Nom',
-      'Prénom',
-      'Diplôme',
-      'Actif',
-      'Dernière obtention',
-      'Validité',
-      'Action',
-    ]);
-  });
-
-  it('garde l’en-tête « Actif » quand l’année de référence change', () => {
-    const { el, flush } = setup();
-    flush({ ...OVERVIEW, referenceYear: 2026 });
     const headers = Array.from(el.querySelectorAll('th')).map((th) =>
       th.textContent?.trim(),
     );
