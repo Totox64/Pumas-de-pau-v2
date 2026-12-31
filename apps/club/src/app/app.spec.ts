@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { Component, computed, signal } from '@angular/core';
 import {
@@ -1505,3 +1507,15 @@ describe.each([
     });
   },
 );
+
+// jsdom computes no layout: the narrow bar spacing is checked on the source.
+describe('App shell: barre compacte sous 360 px', () => {
+  it('resserre les marges et les espaces pour laisser « Officiels » entier à côté du badge', () => {
+    const styles = readFileSync(join(__dirname, 'app.scss'), 'utf-8');
+    const narrow =
+      /^ {6}@media \(max-width: 359\.98px\) \{([^}]*)\}/m.exec(styles)?.[1] ??
+      '';
+    expect(narrow).toContain('gap: var(--space-2);');
+    expect(narrow).toContain('padding: 0 var(--space-3);');
+  });
+});
