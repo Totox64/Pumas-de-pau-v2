@@ -628,7 +628,41 @@ describe('EventOfficialsTab — sync de sa propre réponse (admin officiels)', (
         counts: { arbitre: { present: 2, retained: 1 } },
         mine: { response: REFEREE, retained: true, canRespond: false },
       });
-      expect(el.querySelector('h3')).not.toBeNull();
+      expect(el.querySelector('[data-testid="admin"]')).toBeNull();
+    });
+
+    it.each([
+      {
+        title:
+          'liste verrouillée entre-temps : effectif compté sur les retenus',
+        read: { locked: true, lockedAt: '2026-10-01T10:00:00Z' },
+      },
+      {
+        title: 'besoin abaissé entre-temps : effectif compté sur le besoin lu',
+        read: {
+          requirement: { ...REQ, scoreur: { ...REQ.scoreur, count: 0 } },
+        },
+      },
+    ])('$title', ({ read }) => {
+      const { c, el, http, fixture, summaries } = setup(null);
+      const load = http.expectOne(URL);
+      // The write was computed before the other admin's change.
+      c.sync({ ...ANSWERED, staffing: 'insufficient' });
+      load.flush({
+        officials: {
+          ...STALE,
+          ...read,
+          counts: {
+            arbitre: { present: 2, retained: 2 },
+            scoreur: { present: 0, retained: 1 },
+          },
+        },
+      });
+      fixture.detectChanges();
+      expect(
+        el.querySelector('[data-testid="staffing"]')?.textContent,
+      ).toContain('Effectif complet');
+      expect(summaries.at(-1)?.staffing).toBe('complete');
     });
 
     it.each([
