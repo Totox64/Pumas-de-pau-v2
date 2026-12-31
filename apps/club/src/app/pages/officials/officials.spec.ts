@@ -678,8 +678,16 @@ describe('Officials: retours à la ligne des noms', () => {
     const compact = /^\.officials__table--compact \{([\s\S]*?)^\}/m.exec(
       styles,
     )?.[1];
-    expect(compact).toContain('width: clamp(101px, 100vw - 289px, 240px);');
+    expect(compact).toContain('width: clamp(117px, 100vw - 273px, 240px);');
     expect(compact).toMatch(/\.officials__name \{\s*font-size: 14px;/);
+  });
+
+  it('compact : « Actif » et les marges cèdent la place aux noms de 13 à 14 lettres', () => {
+    const compact = /^\.officials__table--compact \{([\s\S]*?)^\}/m.exec(
+      styles,
+    )?.[1];
+    expect(compact).toMatch(/th,\s*td \{\s*padding: 10px 3px;/);
+    expect(compact).toMatch(/&:nth-child\(3\) \{\s*width: 34px;/);
   });
 
   it('un prénom sans espace se coupe au lieu de faire déborder le tableau', () => {

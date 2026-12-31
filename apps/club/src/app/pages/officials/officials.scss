@@ -112,9 +112,10 @@ td {
   .officials__person {
     cursor: pointer;
   }
+  // Tight side padding and activity column, so last names get the room.
   th,
   td {
-    padding: 10px 5px;
+    padding: 10px 3px;
   }
   th:first-child,
   td.officials__who {
@@ -125,13 +126,13 @@ td {
     // Widens with the screen past 390 px, the validity column keeping at
     // least the width it has there.
     &:first-child {
-      width: clamp(101px, 100vw - 289px, 240px);
+      width: clamp(117px, 100vw - 273px, 240px);
     }
     &:nth-child(2) {
       width: 76px;
     }
     &:nth-child(3) {
-      width: 42px;
+      width: 34px;
     }
   }
   // Diploma, activity and validity centred on their row; the person cell,
@@ -142,7 +143,7 @@ td {
   td.officials__who {
     vertical-align: top;
   }
-  // A 13-letter word fits the narrowest person column.
+  // Usual names of 13 or 14 letters fit the 117 px of the narrowest column.
   .officials__name {
     font-size: 14px;
   }
