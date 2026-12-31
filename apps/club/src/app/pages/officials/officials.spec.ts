@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import {
   HttpTestingController,
   provideHttpClientTesting,
@@ -657,4 +659,115 @@ describe('Officiels (écran officiel-admin)', () => {
       );
     });
   });
+});
+
+// jsdom computes no layout: the wrapping rules are checked on the source.
+describe('Officials: retours à la ligne des noms', () => {
+  const styles = readFileSync(join(__dirname, 'officials.scss'), 'utf-8');
+  const block = (selector: string) =>
+    new RegExp(`^\\${selector} \\{([^}]*)\\}`, 'm').exec(styles)?.[1] ?? '';
+
+  it('le nom ne se coupe pas au milieu d’un mot, dans la limite de 240 px', () => {
+    const name = block('.officials__name');
+    expect(name).toContain('overflow-wrap: break-word;');
+    expect(name).toContain('max-width: 240px;');
+    expect(name).not.toContain('anywhere');
+  });
+
+  it('compact : la colonne « Personne » s’élargit avec l’écran et le nom y passe en 14 px', () => {
+    const compact = /^\.officials__table--compact \{([\s\S]*?)^\}/m.exec(
+      styles,
+    )?.[1];
+    expect(styles).toContain('$person-min: 117px;');
+    expect(compact).toContain(
+      'width: clamp($person-min, 100vw - (422px - $person-min), 240px);',
+    );
+    expect(compact).toMatch(/\.officials__name \{\s*font-size: 14px;/);
+  });
+
+  it('compact : « Actif » et les marges cèdent la place aux noms de 13 à 14 lettres', () => {
+    const compact = /^\.officials__table--compact \{([\s\S]*?)^\}/m.exec(
+      styles,
+    )?.[1];
+    expect(compact).toMatch(/th,\s*td \{\s*padding: 10px 3px;/);
+    expect(compact).toMatch(/&:nth-child\(3\) \{\s*width: 34px;/);
+  });
+
+  it('compact sous 360 px : les colonnes se resserrent pour que « Validité » tienne dans la carte', () => {
+    const narrow =
+      /^ {2}@media \(max-width: 359\.98px\) \{([\s\S]*?)^ {2}\}/m.exec(
+        styles,
+      )?.[1];
+    expect(narrow).toContain(
+      'width: min($person-min, 100vw - (335px - $person-min));',
+    );
+    expect(narrow).toMatch(/&:nth-child\(3\) \{\s*width: 32px;/);
+  });
+
+  it('compact : aucune marge après le statut, pour « Date manquante » à partir de 422 px', () => {
+    const compact = /^\.officials__table--compact \{([\s\S]*?)^\}/m.exec(
+      styles,
+    )?.[1];
+    expect(compact).toMatch(
+      /^ {2}\.officials__validity \{\s*display: flex;\s*margin-right: 0;/m,
+    );
+  });
+
+  it('compact sous 390 px : les statuts de validité passent à la ligne en 11 px', () => {
+    const medium =
+      /^ {2}@media \(max-width: 389\.98px\) \{([\s\S]*?)^ {2}\}/m.exec(
+        styles,
+      )?.[1];
+    expect(medium).toMatch(/&:nth-child\(2\) \{\s*width: 60px;/);
+    expect(medium).toMatch(
+      /\.officials__validity \{\s*display: block;[^}]*font-size: 11px;/,
+    );
+  });
+
+  it('un prénom sans espace se coupe au lieu de faire déborder le tableau', () => {
+    const firstName = block('.officials__first-name');
+    expect(firstName).toContain('display: block;');
+    expect(firstName).toContain('max-width: 100px;');
+    expect(firstName).toContain('overflow-wrap: break-word;');
+  });
+
+  it('un prénom composé usuel tient sur une ligne à partir de 1024 px', () => {
+    const firstName = block('.officials__first-name');
+    expect(firstName).toContain('width: max-content;');
+    expect(firstName).toMatch(
+      /@media \(min-width: 1024px\) \{\s*max-width: 160px;/,
+    );
+  });
+
+  it('compact : le prénom, empilé sous le nom, n’est pas plafonné', () => {
+    const compact = /^\.officials__table--compact \{([\s\S]*?)^\}/m.exec(
+      styles,
+    )?.[1];
+    expect(compact).toMatch(
+      /\.officials__first-name \{\s*width: auto;\s*max-width: none;/,
+    );
+  });
+
+  it('le filtre « Diplômes » passe à la ligne avec son libellé', () => {
+    expect(block('.officials__filter-group')).toContain('display: flex;');
+    const { el, flush } = setup();
+    flush();
+    const group = el.querySelector(
+      '[data-testid="filter-diplomas"]',
+    )?.parentElement;
+    expect(group?.classList).toContain('officials__filter-group');
+    expect(
+      group?.querySelector('.officials__filter-label')?.textContent?.trim(),
+    ).toBe('Diplômes');
+  });
+
+  for (const compact of [false, true]) {
+    it(`le prénom porte cette règle (compact : ${compact})`, () => {
+      const { el, flush } = setup({ compact });
+      flush();
+      expect(
+        el.querySelector('.officials__first-name')?.textContent?.trim(),
+      ).toBe('Hélène');
+    });
+  }
 });

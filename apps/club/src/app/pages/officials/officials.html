@@ -85,34 +85,36 @@
       }
     </mat-chip-listbox>
     <span class="officials__filter-sep"></span>
-    <span class="officials__filter-label">Diplômes</span>
-    <mat-form-field
-      appearance="outline"
-      subscriptSizing="dynamic"
-      class="officials__diplomas"
-      data-testid="filter-diplomas"
-    >
-      <mat-select
-        multiple
-        placeholder="Tous"
-        aria-label="Filtrer par diplôme"
-        [value]="filters().diplomas"
-        (selectionChange)="setDiplomas($event.value)"
+    <div class="officials__filter-group">
+      <span class="officials__filter-label">Diplômes</span>
+      <mat-form-field
+        appearance="outline"
+        subscriptSizing="dynamic"
+        class="officials__diplomas"
+        data-testid="filter-diplomas"
       >
-        <mat-select-trigger>{{ selectedDiplomas() }}</mat-select-trigger>
-        @for (group of diplomaGroups; track group.track) {
-        <mat-optgroup [label]="group.label">
-          @for (d of group.diplomas; track d.code) {
-          <mat-option
-            [value]="d.code"
-            [attr.data-testid]="'diploma-option-' + d.code"
-            >{{ d.short }}</mat-option
-          >
+        <mat-select
+          multiple
+          placeholder="Tous"
+          aria-label="Filtrer par diplôme"
+          [value]="filters().diplomas"
+          (selectionChange)="setDiplomas($event.value)"
+        >
+          <mat-select-trigger>{{ selectedDiplomas() }}</mat-select-trigger>
+          @for (group of diplomaGroups; track group.track) {
+          <mat-optgroup [label]="group.label">
+            @for (d of group.diplomas; track d.code) {
+            <mat-option
+              [value]="d.code"
+              [attr.data-testid]="'diploma-option-' + d.code"
+              >{{ d.short }}</mat-option
+            >
+            }
+          </mat-optgroup>
           }
-        </mat-optgroup>
-        }
-      </mat-select>
-    </mat-form-field>
+        </mat-select>
+      </mat-form-field>
+    </div>
   </div>
   } @if (visiblePeople().length === 0) {
   <div class="officials__empty" data-testid="empty-filtered">
@@ -160,7 +162,9 @@
             (click)="openDiplomas(p); $event.stopPropagation()"
           >
             <span class="officials__name">{{ p.lastName }}</span>
-            <span class="officials__muted">{{ p.firstName }}</span>
+            <span class="officials__first-name officials__muted"
+              >{{ p.firstName }}</span
+            >
             @if (needsOfficialRole(p)) {
             <span class="officials__tag">Sans rôle Off.</span>
             }
@@ -226,7 +230,7 @@
           }
         </td>
         <td class="officials__who" [attr.rowspan]="rowCount(row)">
-          {{ p.firstName }}
+          <span class="officials__first-name">{{ p.firstName }}</span>
         </td>
         } @if (d) {
         <td>

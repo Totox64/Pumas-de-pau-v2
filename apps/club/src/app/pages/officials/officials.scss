@@ -1,6 +1,9 @@
 @use '../../shared/styles/components' as charter;
 @use '../../shared/officials/diploma-rows';
 
+// Narrowest « Personne » column of the compact table.
+$person-min: 117px;
+
 // Officials overview (DF-011). Validity colours: status tokens only (`--win`,
 // `--loss`, `--pending`).
 .officials__table,
@@ -52,7 +55,21 @@ td {
   display: block;
   font-size: 15px;
   font-weight: 600;
-  overflow-wrap: anywhere;
+  // The longest word sets the column's minimum width, so other columns give
+  // way; the cap keeps a very long word from widening the table past its area.
+  max-width: 240px;
+  overflow-wrap: break-word;
+}
+// The whole first name sets the column's minimum width, up to the cap. Below
+// 1024 px the cap is lower, so two very long names still fit the table.
+.officials__first-name {
+  display: block;
+  width: max-content;
+  max-width: 100px;
+  overflow-wrap: break-word;
+  @media (min-width: 1024px) {
+    max-width: 160px;
+  }
 }
 .officials__tag {
   display: table;
@@ -103,9 +120,10 @@ td {
   .officials__person {
     cursor: pointer;
   }
+  // Tight side padding and activity column, so last names get the room.
   th,
   td {
-    padding: 10px 5px;
+    padding: 10px 3px;
   }
   th:first-child,
   td.officials__who {
@@ -113,14 +131,16 @@ td {
   }
   th {
     font-size: 10.5px;
+    // Widens with the screen past 422 px, where the validity column is wide
+    // enough for « Date manquante » on one line and then keeps that width.
     &:first-child {
-      width: 101px;
+      width: clamp($person-min, 100vw - (422px - $person-min), 240px);
     }
     &:nth-child(2) {
       width: 76px;
     }
     &:nth-child(3) {
-      width: 42px;
+      width: 34px;
     }
   }
   // Diploma, activity and validity centred on their row; the person cell,
@@ -131,6 +151,15 @@ td {
   td.officials__who {
     vertical-align: top;
   }
+  // Usual names of 13 or 14 letters fit the 117 px of the narrowest column.
+  .officials__name {
+    font-size: 14px;
+  }
+  // Stacked under the last name: the column width is its only limit.
+  .officials__first-name {
+    width: auto;
+    max-width: none;
+  }
   .officials__chip {
     min-width: 0;
     width: 100%;
@@ -140,6 +169,51 @@ td {
   }
   .officials__validity {
     display: flex;
+    margin-right: 0;
+  }
+  // Below 390 px « Diplôme » gives up room and the statuses drop to 11 px and
+  // wrap under the dot.
+  @media (max-width: 389.98px) {
+    th {
+      letter-spacing: 0.04em;
+      &:nth-child(2) {
+        width: 60px;
+      }
+    }
+    .officials__chip {
+      letter-spacing: 0;
+    }
+    .officials__validity {
+      display: block;
+      font-size: 11px;
+      &::before {
+        display: inline-block;
+        margin-right: 3px;
+      }
+    }
+  }
+  // Below 360 px the other columns give up more room so « Validité » stays
+  // inside the card; « Personne » shrinks below its minimum under 335 px.
+  @media (max-width: 359.98px) {
+    th {
+      &:first-child {
+        width: min($person-min, 100vw - (335px - $person-min));
+      }
+      &:nth-child(3) {
+        width: 32px;
+      }
+    }
+    th,
+    td {
+      padding-inline: 2px;
+    }
+    th:first-child,
+    td.officials__who {
+      padding-left: var(--space-2);
+    }
+    .officials__name {
+      font-size: 12px;
+    }
   }
 }
 .officials__who-button {
@@ -177,6 +251,12 @@ td {
 .officials__filters {
   margin-bottom: var(--space-4);
   @include charter.filter-chips;
+}
+// The label wraps with its drop-down, never alone.
+.officials__filter-group {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
 }
 .officials__diplomas {
   width: 200px;
