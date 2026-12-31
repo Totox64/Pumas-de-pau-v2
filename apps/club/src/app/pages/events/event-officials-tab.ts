@@ -112,11 +112,12 @@ function withSummary(
  * be opened at once, after a confirmation. A validated requirement asking for
  * nobody replaces the table and leaves nothing to assign or lock. The official
  * answers from the Détail tab, which pushes the written summary back through
- * `sync` (or `reload`). The dialog's bar reads the actions exposed here: the
- * primary (validate or save the requirement while its form is shown, else
- * Lock / Unlock), its Cancel while editing, and Edit requirement for the menu.
- * Every loaded, synced or written state goes up as `summaryChange`, every
- * write as `changed`; a vanished event as `stale`. Server errors are mapped by code.
+ * `sync` (or `reload`): counts, the admin's own row and ticks follow. The
+ * dialog's bar reads the actions exposed here: the primary (validate or save
+ * the requirement while its form is shown, else Lock / Unlock), its Cancel
+ * while editing, and Edit requirement for the menu. Every loaded, synced or
+ * written state goes up as `summaryChange`, every write as `changed`; a
+ * vanished event as `stale`. Server errors are mapped by code.
  */
 @Component({
   selector: 'app-event-officials-tab',
