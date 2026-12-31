@@ -376,6 +376,19 @@ export class KanbanRepository {
     return row !== null;
   }
 
+  /** The assignees who still hold `bureau-admin`. */
+  async assigneeIds(ticketId: string): Promise<string[]> {
+    const { results } = await this.db
+      .prepare(
+        `SELECT a.user_id AS id FROM kanban_ticket_assignees a
+         JOIN users u ON u.id = a.user_id ${MEMBER_JOIN}
+         WHERE a.ticket_id = ?`,
+      )
+      .bind(ticketId)
+      .all<{ id: string }>();
+    return results.map((r) => r.id);
+  }
+
   /** Inserts nothing when the ticket or the board member is gone. */
   private assignment(ticketId: string, userId: string): D1PreparedStatement {
     return this.db

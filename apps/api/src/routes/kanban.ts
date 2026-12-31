@@ -8,6 +8,7 @@ import {
 } from '@pumas/shared-contracts';
 import type { KanbanBoardResponse } from '@pumas/shared-contracts';
 import type { AppEnv } from '../bindings';
+import { runInBackground } from '../http/background-task';
 import { noStore } from '../http/no-store';
 import { readJson } from '../http/request';
 import { error } from '../http/responses';
@@ -16,6 +17,10 @@ import {
   kanbanFileKey,
   kanbanStorageLimit,
 } from '../kanban/kanban-files';
+import {
+  notifyAssigneesOfComment,
+  notifyAssigneesOfStatusChange,
+} from '../kanban/kanban-notifications';
 import { KanbanRepository } from '../kanban/kanban-repository';
 import {
   invalid,
@@ -70,11 +75,12 @@ async function refusedComment(
  *   ticket in `todo`.
  * - `PUT /kanban/tickets/:id` (`{ title, description }`).
  * - `PUT /kanban/tickets/:id/status` (`{ status }`): the same column changes
- *   nothing.
+ *   nothing; a real change notifies the assignees.
  * - `PUT` / `DELETE /kanban/tickets/:id/assignees/:userId`: one person at a
  *   time, so that two members never overwrite each other.
  * - `DELETE /kanban/tickets/:id`: the ticket, its comments and files (`204`).
- * - `POST /kanban/tickets/:id/comments` (`{ body }`): a new comment (`201`).
+ * - `POST /kanban/tickets/:id/comments` (`{ body }`): a new comment (`201`),
+ *   which notifies the assignees.
  * - `PUT` / `DELETE /kanban/tickets/:id/comments/:commentId`: by its author
  *   only, else `403`.
  */
@@ -117,7 +123,11 @@ export const kanbanRoute = new Hono<AppEnv>()
     const status = parseKanbanStatus(await readJson(c));
     if (!status) return invalid(c);
     const id = c.req.param('id');
-    await new KanbanRepository(c.env.DB).setStatus(id, status);
+    const moved = await new KanbanRepository(c.env.DB).setStatus(id, status);
+    if (moved) {
+      const actorId = c.get('session').userId;
+      runInBackground(c, notifyAssigneesOfStatusChange(c.env, id, actorId));
+    }
     return ticketResponse(c, id);
   })
   .put('/kanban/tickets/:id/assignees/:userId', async (c) => {
@@ -137,12 +147,11 @@ export const kanbanRoute = new Hono<AppEnv>()
     const text = parseKanbanComment(await readJson(c));
     if (text === null) return invalid(c);
     const id = c.req.param('id');
-    const added = await new KanbanRepository(c.env.DB).addComment(
-      id,
-      c.get('session').userId,
-      text,
-    );
-    return added ? ticketResponse(c, id, 201) : ticketNotFound(c);
+    const { userId } = c.get('session');
+    const repo = new KanbanRepository(c.env.DB);
+    if (!(await repo.addComment(id, userId, text))) return ticketNotFound(c);
+    runInBackground(c, notifyAssigneesOfComment(c.env, id, userId));
+    return ticketResponse(c, id, 201);
   })
   .put('/kanban/tickets/:id/comments/:commentId', async (c) => {
     const text = parseKanbanComment(await readJson(c));
