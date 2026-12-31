@@ -146,9 +146,9 @@ describe('Officiels (écran officiel-admin)', () => {
     expect(blocks[0].textContent).toContain('Hélène');
   });
 
-  it('sans résumé en tête, titre la colonne Actif avec l’année de référence', () => {
+  it('sans résumé en tête, titre la colonne « Actif » sans année', () => {
     const { el, flush } = setup();
-    flush();
+    flush({ ...OVERVIEW, referenceYear: 2026 });
     expect(el.querySelector('[data-testid="summary"]')).toBeNull();
     expect(el.textContent).not.toContain('3 personnes');
     const headers = Array.from(el.querySelectorAll('th')).map((th) =>
@@ -158,7 +158,7 @@ describe('Officiels (écran officiel-admin)', () => {
       'Nom',
       'Prénom',
       'Diplôme',
-      'Actif 2025',
+      'Actif',
       'Dernière obtention',
       'Validité',
       'Action',
