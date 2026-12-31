@@ -4,7 +4,11 @@ import {
   type KanbanTicketDetailDto,
 } from '@pumas/shared-contracts';
 import type { ConfirmDialogData } from '../../shared/dialog/confirm-dialog';
-import { SAVE_FAILED_MESSAGE, isTicketGone } from './kanban-messages';
+import {
+  SAVE_FAILED_MESSAGE,
+  isTicketGone,
+  kanbanSaveErrorMessage,
+} from './kanban-messages';
 
 function counted(count: number, one: string, many: string): string | null {
   if (count === 0) return null;
@@ -39,5 +43,22 @@ export function deleteTicketConfirmation(
     action,
     // Already deleted elsewhere: the intent is met.
     failureMessage: (err) => (isTicketGone(err) ? null : SAVE_FAILED_MESSAGE),
+  };
+}
+
+/** Delete confirmation of one's own comment (shared dialog, DT-047). */
+export function deleteCommentConfirmation(
+  action: () => Observable<unknown>,
+): ConfirmDialogData {
+  return {
+    tone: 'danger',
+    kicker: 'Suppression',
+    title: 'Supprimer le commentaire ?',
+    paragraphs: ['Votre commentaire est supprimé définitivement.'],
+    confirmLabel: 'Supprimer',
+    action,
+    // The ticket is gone: its dialog closes and says so itself.
+    failureMessage: (err) =>
+      isTicketGone(err) ? null : kanbanSaveErrorMessage(err),
   };
 }

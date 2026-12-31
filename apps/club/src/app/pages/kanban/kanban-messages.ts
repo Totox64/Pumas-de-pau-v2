@@ -19,6 +19,9 @@ export const KANBAN_GONE_MESSAGE = 'Ce ticket n’existe plus.';
 export const KANBAN_MOVE_FAILED_MESSAGE =
   'Le ticket n’a pas été déplacé. Réessayez.';
 
+export const KANBAN_COMMENT_REQUIRED_MESSAGE = 'Écrivez un commentaire.';
+export const KANBAN_COMMENT_DELETED_MESSAGE = 'Commentaire supprimé.';
+
 export function kanbanMovedMessage(status: KanbanStatus): string {
   return `Ticket déplacé dans «\u00a0${KANBAN_STATUS_LABELS[status]}\u00a0».`;
 }
@@ -27,6 +30,8 @@ export const SAVE_FAILED_MESSAGE = 'L’enregistrement a échoué. Réessayez.';
 
 const SAVE_REFUSALS: Readonly<Record<string, string>> = {
   [KANBAN_ERROR_CODES.KANBAN_TICKET_NOT_FOUND]: KANBAN_GONE_MESSAGE,
+  [KANBAN_ERROR_CODES.KANBAN_COMMENT_NOT_FOUND]:
+    'Ce commentaire n’existe plus.',
   [KANBAN_ERROR_CODES.KANBAN_ASSIGNEE_REJECTED]:
     'Seul un membre du bureau peut être assigné.',
 };

@@ -82,6 +82,43 @@ export class KanbanService {
     return this.http.delete(this.one(id), this.options);
   }
 
+  addComment(id: string, body: string): Observable<KanbanTicketDetailDto> {
+    return this.http
+      .post<KanbanTicketResponse>(
+        `${this.one(id)}/comments`,
+        { body },
+        this.options,
+      )
+      .pipe(map((r) => r.ticket));
+  }
+
+  updateComment(
+    id: string,
+    commentId: string,
+    body: string,
+  ): Observable<KanbanTicketDetailDto> {
+    return this.http
+      .put<KanbanTicketResponse>(
+        this.comment(id, commentId),
+        { body },
+        this.options,
+      )
+      .pipe(map((r) => r.ticket));
+  }
+
+  removeComment(
+    id: string,
+    commentId: string,
+  ): Observable<KanbanTicketDetailDto> {
+    return this.http
+      .delete<KanbanTicketResponse>(this.comment(id, commentId), this.options)
+      .pipe(map((r) => r.ticket));
+  }
+
+  private comment(id: string, commentId: string): string {
+    return `${this.one(id)}/comments/${encodeURIComponent(commentId)}`;
+  }
+
   private assignee(id: string, userId: string): string {
     return `${this.one(id)}/assignees/${encodeURIComponent(userId)}`;
   }

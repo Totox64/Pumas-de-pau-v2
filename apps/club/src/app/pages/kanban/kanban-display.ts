@@ -35,3 +35,20 @@ const LONG_DATE = new Intl.DateTimeFormat('fr-FR', {
 export function formatKanbanDate(instant: string): string {
   return LONG_DATE.format(new Date(instant));
 }
+
+const SHORT_DATE_TIME = new Intl.DateTimeFormat('fr-FR', {
+  timeZone: CLUB_TIME_ZONE,
+  day: 'numeric',
+  month: 'short',
+  year: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+});
+
+/** `14 déc. 2026, 18 h 42`, in club time. */
+export function formatKanbanDateTime(instant: string): string {
+  const parts = SHORT_DATE_TIME.formatToParts(new Date(instant));
+  const get = (type: Intl.DateTimeFormatPartTypes): string =>
+    parts.find((p) => p.type === type)?.value ?? '';
+  return `${get('day')} ${get('month')} ${get('year')}, ${get('hour')} h ${get('minute')}`;
+}

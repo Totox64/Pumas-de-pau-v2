@@ -84,6 +84,27 @@ describe('KanbanService', () => {
     expect(answer).toEqual({ id: 't1' });
   });
 
+  it.each([
+    ['addComment', 'POST', '/comments', { body: 'B' }],
+    ['updateComment', 'PUT', '/comments/c%201', { body: 'B' }],
+    ['removeComment', 'DELETE', '/comments/c%201', null],
+  ] as const)('%s : %s, et rend le ticket', (name, method, path, body) => {
+    const { service, http } = setup();
+    let answer: unknown;
+    const calls = {
+      addComment: () => service.addComment('t1', 'B'),
+      updateComment: () => service.updateComment('t1', 'c 1', 'B'),
+      removeComment: () => service.removeComment('t1', 'c 1'),
+    };
+    calls[name]().subscribe((t) => (answer = t));
+    const request = http.expectOne(`/api/kanban/tickets/t1${path}`);
+    expect(request.request.method).toBe(method);
+    expect(request.request.body).toEqual(body);
+    expect(request.request.withCredentials).toBe(true);
+    request.flush({ ticket: { id: 't1' } });
+    expect(answer).toEqual({ id: 't1' });
+  });
+
   it('supprime un ticket', () => {
     const { service, http } = setup();
     service.remove('t1').subscribe();

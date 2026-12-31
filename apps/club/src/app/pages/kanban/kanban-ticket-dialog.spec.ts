@@ -155,6 +155,11 @@ describe('KanbanTicketDialog', () => {
     expect(text(el)).toContain('Aucune description.');
   });
 
+  it('montre les commentaires du ticket', () => {
+    const { el } = setup();
+    expect(el.querySelector('app-kanban-comments')).not.toBeNull();
+  });
+
   it('change de colonne, le dit, et bloque la fermeture pendant l’envoi', async () => {
     const { http, openSelect, choose, ref, said, select, text, settle } =
       setup();

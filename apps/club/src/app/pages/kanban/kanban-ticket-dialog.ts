@@ -37,6 +37,7 @@ import {
   formatKanbanDate,
   memberName,
 } from './kanban-display';
+import { KanbanComments } from './kanban-comments';
 import {
   KanbanFormDialog,
   type KanbanFormDialogData,
@@ -63,12 +64,19 @@ export interface KanbanTicketDialogData {
 
 /**
  * An open ticket: the column and the assignees are changed in place, title,
- * description and deletion through the « Autres actions » menu. It cannot be
+ * description and deletion through the « Autres actions » menu; comments
+ * follow. It cannot be
  * closed while a change is being saved.
  */
 @Component({
   selector: 'app-kanban-ticket-dialog',
-  imports: [DialogFrame, MatFormFieldModule, MatIconModule, MatSelectModule],
+  imports: [
+    DialogFrame,
+    KanbanComments,
+    MatFormFieldModule,
+    MatIconModule,
+    MatSelectModule,
+  ],
   providers: [KanbanTicketStore],
   templateUrl: './kanban-ticket-dialog.html',
   styleUrl: './kanban-ticket-dialog.scss',
@@ -84,6 +92,7 @@ export class KanbanTicketDialog {
   private readonly destroyRef = inject(DestroyRef);
 
   protected readonly ticket = this.store.ticket;
+  protected readonly selfId = this.data.selfId;
   protected readonly busy = this.store.busy;
   protected readonly statuses = KANBAN_STATUSES.map((value) => ({
     value,
