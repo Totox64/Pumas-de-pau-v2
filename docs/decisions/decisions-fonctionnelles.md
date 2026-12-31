@@ -211,25 +211,25 @@ pas l'historique du raisonnement.
   personne ; « Match à pourvoir » passe par la file push (DT-043).
 
 ### [DF-011] Officiels : vue d'ensemble des diplômes, activité annuelle, validité réglable
-- 2026-10-16 · actée (révisée 2026-10-17) · liens : DF-003, DF-007, DT-032, DT-035, DT-044 · arbitrage humain
+- 2026-10-16 · actée (révisée 2026-12-31) · liens : DF-003, DF-007, DT-032, DT-035, DT-044 · arbitrage humain
 - **Décision** : écran `/officiels` réservé à l'`officiel-admin`, seul écran de saisie des
   diplômes ; une ligne par personne × diplôme pour son périmètre (rôle `officiel` ou `coach`, ou au
   moins un diplôme ; ligne « Aucun diplôme » sinon) ; un autre compte n'y entre qu'en recevant l'un
-  de ces rôles sur `/comptes`. Colonnes : actif (retenu sur un match verrouillé de l'année civile
-  précédente, au poste ouvert par le diplôme), dernière obtention (écrasée à chaque renouvellement,
-  sans historique), validité (durée par diplôme, 1 à 99 ans ou vide = sans péremption, réglable
-  dans l'appli). Un diplôme non valide ne rend plus éligible ; une date manquante est signalée mais
-  reste éligible. Diplômes FFBS (arbitrage, scorage, encadrement), baseball et softball non
-  distingués ; niveaux de besoin d'un match inchangés (1, 2).
-- **Pourquoi** : l'admin ne voyait ni qui officie réellement ni les recyclages à prévoir ; le club
-  suit aussi les diplômes de ses coachs.
-- **Écarté** : écran limité aux comptes `officiel` ; saisie sur `/comptes` (second chemin, emails
-  exposés) ; validité informative ; saison sportive ou 12 mois glissants ; historique des
-  obtentions ; saisie par l'officiel ; présent devenu inéligible repassant absent (existant conservé).
-- **Impact** : durées « conditionnées à l'activité » (AF1/AF2/AF3, SF1/SF2/OS) vides, à régler
-  par l'admin ; OJ B5, OF1 B5 et CTF non codés ; validité évaluée à la date du jour du club, pas à
-  celle du match ; l'`officiel-admin` voit nom, prénom et diplômes de tous les coachs, mineurs
-  compris (projection minimale, sans email ni date de naissance).
+  de ces rôles sur `/comptes`. Colonnes : actif (au poste ouvert par le diplôme : retenu sur un match
+  verrouillé de l'année civile précédente, ou diplôme de ce poste obtenu depuis le 1er janvier de
+  cette année-là), dernière obtention (écrasée au renouvellement, sans historique), validité (durée
+  par diplôme, 1 à 99 ans ou vide = sans péremption, réglable dans l'appli). Un diplôme non valide ne
+  rend plus éligible ; une date manquante est signalée mais reste éligible. Diplômes FFBS
+  (arbitrage, scorage, encadrement), baseball et softball non distingués ; besoin de niveau 1 ou 2.
+- **Pourquoi** : l'admin ne voyait ni qui officie réellement ni les recyclages à prévoir ; un
+  nouveau diplômé n'a pas pu officier ; le club suit aussi les diplômes de ses coachs.
+- **Écarté** : activer le seul diplôme récent ou toute la personne ; écran limité aux `officiel` ;
+  saisie sur `/comptes` (emails exposés) ; validité informative ; saison sportive ou 12 mois
+  glissants ; historique des obtentions ; saisie par l'officiel ; présent inéligible repassé absent.
+- **Impact** : durées « conditionnées à l'activité » (AF1/AF2/AF3, SF1/SF2/OS) vides, à régler par
+  l'admin ; OJ B5, OF1 B5 et CTF non codés ; validité évaluée à la date du jour du club, pas à celle
+  du match ; l'`officiel-admin` voit nom, prénom et diplômes de tous les coachs, mineurs compris
+  (projection minimale, sans email ni date de naissance).
 
 ### [DF-012] Profil en self-service : « Mon profil », enfants et parents
 - 2026-10-19 · actée (révisée 2026-12-02) · liens : DF-001, DF-004, DF-006, DF-011, DF-021, DF-022, DF-024 · arbitrage humain
