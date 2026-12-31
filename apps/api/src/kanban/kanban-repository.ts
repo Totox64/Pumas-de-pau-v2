@@ -252,6 +252,38 @@ export class KanbanRepository {
       .run();
   }
 
+  /**
+   * Files of the tickets `done` since a month or more at `now`, oldest first.
+   * The month is added to `moved_at` (a month taken off `now` would delete
+   * too early after a short month).
+   */
+  async listExpiredFiles(
+    now: string,
+    limit: number,
+  ): Promise<{ id: string; format: KanbanFileFormat }[]> {
+    const { results } = await this.db
+      .prepare(
+        `SELECT f.id, f.format FROM kanban_files f
+         JOIN kanban_tickets t ON t.id = f.ticket_id
+         WHERE t.status = 'done'
+           AND strftime('%Y-%m-%dT%H:%M:%fZ', t.moved_at, '+1 month') <= ?
+         ORDER BY t.moved_at, f.id LIMIT ?`,
+      )
+      .bind(now, limit)
+      .all<{ id: string; format: KanbanFileFormat }>();
+    return results;
+  }
+
+  /** The ids travel as one JSON parameter: no bound parameter limit. */
+  async removeFiles(ids: readonly string[]): Promise<void> {
+    await this.db
+      .prepare(
+        'DELETE FROM kanban_files WHERE id IN (SELECT value FROM json_each(?))',
+      )
+      .bind(JSON.stringify(ids))
+      .run();
+  }
+
   /** Total size of the Kanban files, the figure the storage limit applies to. */
   async fileBytesUsed(): Promise<number> {
     const row = await this.db
