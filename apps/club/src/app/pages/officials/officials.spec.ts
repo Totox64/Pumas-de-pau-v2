@@ -678,7 +678,10 @@ describe('Officials: retours à la ligne des noms', () => {
     const compact = /^\.officials__table--compact \{([\s\S]*?)^\}/m.exec(
       styles,
     )?.[1];
-    expect(compact).toContain('width: clamp(117px, 100vw - 273px, 240px);');
+    expect(styles).toContain('$person-min: 117px;');
+    expect(compact).toContain(
+      'width: clamp($person-min, 100vw - (422px - $person-min), 240px);',
+    );
     expect(compact).toMatch(/\.officials__name \{\s*font-size: 14px;/);
   });
 
@@ -695,10 +698,21 @@ describe('Officials: retours à la ligne des noms', () => {
       /^ {2}@media \(max-width: 359\.98px\) \{([\s\S]*?)^ {2}\}/m.exec(
         styles,
       )?.[1];
-    expect(narrow).toContain('width: min(117px, 100vw - 218px);');
+    expect(narrow).toContain(
+      'width: min($person-min, 100vw - (335px - $person-min));',
+    );
     expect(narrow).toMatch(/&:nth-child\(2\) \{\s*width: 60px;/);
     expect(narrow).toMatch(/&:nth-child\(3\) \{\s*width: 32px;/);
     expect(narrow).toMatch(/\.officials__validity \{\s*display: block;/);
+  });
+
+  it('compact : aucune marge après le statut, pour « Date manquante » à partir de 422 px', () => {
+    const compact = /^\.officials__table--compact \{([\s\S]*?)^\}/m.exec(
+      styles,
+    )?.[1];
+    expect(compact).toMatch(
+      /^ {2}\.officials__validity \{\s*display: flex;\s*margin-right: 0;/m,
+    );
   });
 
   it('compact sous 390 px : les statuts de validité passent à la ligne en 11 px', () => {
