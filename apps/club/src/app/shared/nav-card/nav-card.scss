@@ -73,6 +73,11 @@
   text-wrap: pretty;
 }
 
+// A card without a description takes no room for it.
+.nav-card__text:empty {
+  display: none;
+}
+
 // Pushed to the bottom so the calls to action line up across a row.
 .nav-card__cta {
   margin-top: auto;

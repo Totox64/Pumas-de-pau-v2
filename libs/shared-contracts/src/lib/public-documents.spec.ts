@@ -3,6 +3,7 @@ import {
   documentErrorKind,
   documentExtensionOf,
   documentMeta,
+  formatFileSize,
   hasControlCharacter,
   normalizeDocumentLabel,
 } from './public-documents';
@@ -68,6 +69,14 @@ describe('public documents', () => {
         expect(documentErrorKind(record[kind])).toBe(kind);
       }
     }
+  });
+
+  it.each([
+    [1, '1 ko'],
+    [289_000, '289 ko'],
+    [1_500_000, '1,5 Mo'],
+  ])('formatFileSize : %i octets donnent « %s »', (bytes, size) => {
+    expect(formatFileSize(bytes)).toBe(size);
   });
 
   it('documentMeta : type en capitales, taille en ko puis Mo', () => {

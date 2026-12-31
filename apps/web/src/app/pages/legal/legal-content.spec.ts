@@ -107,8 +107,25 @@ describe('contenus légaux', () => {
     expect(list?.items[1]).toContain('navigateur');
   });
 
-  it('la date de mise à jour de la politique est le 27 décembre 2026', () => {
-    expect(PRIVACY_POLICY.updatedOn).toBe('27 décembre 2026');
+  it('la date de mise à jour de la politique est le 31 décembre 2026', () => {
+    expect(PRIVACY_POLICY.updatedOn).toBe('31 décembre 2026');
+  });
+
+  it('la politique de confidentialité couvre le Kanban du bureau', () => {
+    const section = (id: string) =>
+      flatText({
+        ...PRIVACY_POLICY,
+        sections: [PRIVACY_POLICY.sections.find((s) => s.id === id)!],
+      });
+    expect(section('donnees-espace-club')).toContain(
+      'Kanban du bureau : tickets (titre et description en texte libre), nom de la personne qui les crée, personnes assignées, commentaires avec leur auteur, et fichiers joints.',
+    );
+    expect(section('acces')).toContain(
+      'Les tickets du Kanban, leurs commentaires et leurs fichiers joints sont lus par le bureau seul.',
+    );
+    expect(section('conservation')).toContain(
+      'Les fichiers joints à un ticket du Kanban sont supprimés quand le ticket est resté un mois dans « Terminé ». Les tickets et leurs commentaires sont conservés jusqu’à leur suppression par le bureau, y compris après la suppression du compte de leur auteur, dont le nom n’est alors plus affiché.',
+    );
   });
 
   it('la politique de confidentialité couvre les statistiques lues sur le site de la fédération', () => {

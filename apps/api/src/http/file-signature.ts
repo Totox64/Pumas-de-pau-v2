@@ -1,11 +1,15 @@
 import type {
   ExpenseTicketFormat,
+  KanbanFileFormat,
   PartnerLogoExtension,
   PublicDocumentExtension,
 } from '@pumas/shared-contracts';
 
 export type SignedExtension =
-  PublicDocumentExtension | PartnerLogoExtension | ExpenseTicketFormat;
+  | PublicDocumentExtension
+  | PartnerLogoExtension
+  | ExpenseTicketFormat
+  | KanbanFileFormat;
 
 const ZIP = [0x50, 0x4b, 0x03, 0x04];
 const PNG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
@@ -76,7 +80,8 @@ export function signatureBytesFor(extension: SignedExtension): number {
 
 /**
  * True when the first bytes fit the extension. svg: UTF-8 text whose root
- * element is <svg>, within the first 8 KB.
+ * element is <svg>, within the first 8 KB. csv: plain text has no signature,
+ * any content is admitted.
  */
 export function matchesSignature(
   extension: SignedExtension,
@@ -88,6 +93,8 @@ export function matchesSignature(
     case 'zip':
     case 'docx':
     case 'odt':
+    case 'xlsx':
+    case 'ods':
       return startsWith(bytes, ZIP);
     case 'png':
       return startsWith(bytes, PNG);
@@ -98,5 +105,7 @@ export function matchesSignature(
       return startsWith(bytes, RIFF) && startsWith(bytes, WEBP, 8);
     case 'svg':
       return isSvg(bytes);
+    case 'csv':
+      return true;
   }
 }

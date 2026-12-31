@@ -11,6 +11,8 @@ export interface TabItem {
   readonly label: string;
   /** A response is awaited in this tab. */
   readonly dot?: boolean;
+  /** Number of items of this tab, shown after its label. */
+  readonly count?: number;
 }
 
 /**
@@ -47,6 +49,9 @@ export interface TabItem {
             (keydown)="onKey($event)"
           >
             {{ tab.label }}
+            @if (tab.count !== undefined) {
+              <small class="tabs__count">{{ tab.count }}</small>
+            }
             @if (tab.dot) {
               <span
                 class="tabs__dot"

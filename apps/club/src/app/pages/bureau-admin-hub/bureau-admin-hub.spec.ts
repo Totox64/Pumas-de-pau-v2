@@ -11,6 +11,7 @@ describe('BureauAdminHub', () => {
     const fixture = TestBed.createComponent(BureauAdminHub);
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('a[href="/bureau-admin/kanban"]')).toBeTruthy();
     expect(el.querySelector('a[href="/referentiel"]')).toBeTruthy();
     expect(
       el.querySelector('a[href="/bureau-admin/inscription"]'),
@@ -24,7 +25,7 @@ describe('BureauAdminHub', () => {
     expect(el.querySelector('a[href="/comptes"]')).toBeNull();
   });
 
-  it('décrit chaque carte', () => {
+  it('ne décrit pas les cartes (DF-027)', () => {
     TestBed.configureTestingModule({
       imports: [BureauAdminHub],
       providers: [provideRouter([])],
@@ -35,13 +36,10 @@ describe('BureauAdminHub', () => {
       ...(fixture.nativeElement as HTMLElement).querySelectorAll(
         '.nav-card__text',
       ),
-    ].map((t) => t.textContent?.trim());
-    expect(texts).toEqual([
-      'Structure sportive du club.',
-      'Documents à télécharger de la page Inscription.',
-      'Logos et liens des partenaires, dossier de partenariat.',
-      'Remboursement des déplacements, tickets et export.',
-    ]);
+    ];
+    expect(texts).toHaveLength(5);
+    for (const text of texts) expect(text.childElementCount).toBe(0);
+    expect(texts.map((t) => t.textContent)).toEqual(['', '', '', '', '']);
   });
 
   it("utilise l'en-tête de page", () => {
@@ -64,9 +62,7 @@ describe('BureauAdminHub', () => {
     expect(
       (fixture.nativeElement as HTMLElement).querySelector('.page__summary')
         ?.textContent,
-    ).toContain(
-      'Référentiel sportif, contenus de la vitrine et notes de frais.',
-    );
+    ).toBe('');
   });
 
   it('présente chaque destination comme une carte cliquable avec titre et appel à l’action', () => {
@@ -92,6 +88,12 @@ describe('BureauAdminHub', () => {
           .trim(),
       })),
     ).toEqual([
+      {
+        href: '/bureau-admin/kanban',
+        kicker: 'Organisation',
+        title: 'Kanban',
+        cta: 'Ouvrir le Kanban',
+      },
       {
         href: '/referentiel',
         kicker: 'Référentiel',

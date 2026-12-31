@@ -1,35 +1,34 @@
 <app-page kicker="Espace bureau" heading="Administration du club">
-  <p pageSummary>
-    Référentiel sportif, contenus de la vitrine et notes de frais.
-  </p>
   <div class="hub__cards">
+    <app-nav-card
+      kicker="Organisation"
+      heading="Kanban"
+      link="/bureau-admin/kanban"
+      cta="Ouvrir le Kanban"
+    />
     <app-nav-card
       kicker="Référentiel"
       heading="Catégories et équipes"
       link="/referentiel"
       cta="Ouvrir le référentiel"
-      >Structure sportive du club.</app-nav-card
-    >
+    />
     <app-nav-card
       kicker="Vitrine"
       heading="Inscription"
       link="/bureau-admin/inscription"
       cta="Gérer les documents"
-      >Documents à télécharger de la page Inscription.</app-nav-card
-    >
+    />
     <app-nav-card
       kicker="Vitrine"
       heading="Partenaires"
       link="/bureau-admin/partenaires"
       cta="Gérer les partenaires"
-      >Logos et liens des partenaires, dossier de partenariat.</app-nav-card
-    >
+    />
     <app-nav-card
       kicker="Trésorerie"
       heading="Notes de frais"
       link="/bureau-admin/notes-de-frais"
       cta="Gérer les notes"
-      >Remboursement des déplacements, tickets et export.</app-nav-card
-    >
+    />
   </div>
 </app-page>

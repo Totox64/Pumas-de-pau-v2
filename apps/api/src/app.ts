@@ -27,6 +27,8 @@ import { expenseReportTicketsRoute } from './routes/expense-report-tickets';
 import { expenseReportsRoute } from './routes/expense-reports';
 import { followedChampionshipsRoute } from './routes/followed-championships';
 import { statsRoute } from './routes/stats';
+import { kanbanRoute } from './routes/kanban';
+import { kanbanFilesRoute } from './routes/kanban-files';
 
 /**
  * Factory for the `api` Worker's Hono application (single Worker, DT-011).
@@ -51,7 +53,8 @@ import { statsRoute } from './routes/stats';
  * expense reports `/api/expense-reports*` (`coach` or `bureau-admin`), and
  * the championships followed by the teams `/api/championnats-suivis` and
  * `/api/teams/:id/championnats*` (`bureau-admin`), and the members' stats
- * pages `/api/stats/*` (any account, scoped by `stats-access`)), a
+ * pages `/api/stats/*` (any account, scoped by `stats-access`), and the
+ * board's Kanban `/api/kanban*` (`bureau-admin`)), a
  * **same-origin** topology: the Worker answers `<host>/api/*` (DT-024)
  * behind the same public origin as the front end (Cloudflare Pages). No
  * CORS, `SameSite=Lax` session cookie kept (DT-021).
@@ -86,6 +89,8 @@ export function createApp(): Hono<AppEnv> {
   app.route('/', expenseReportTicketsRoute);
   app.route('/', followedChampionshipsRoute);
   app.route('/', statsRoute);
+  app.route('/', kanbanRoute);
+  app.route('/', kanbanFilesRoute);
 
   return app;
 }

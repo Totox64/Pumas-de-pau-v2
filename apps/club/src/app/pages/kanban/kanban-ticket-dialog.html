@@ -1,0 +1,68 @@
+<app-dialog-frame
+  kicker="Ticket"
+  [title]="ticket().title"
+  [meta]="meta()"
+  [closeDisabled]="locked()"
+  [menuActions]="menuActions"
+  (closeRequested)="close()"
+>
+  <div class="kanban-ticket">
+    <div class="kanban-ticket__fields">
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>Colonne</mat-label>
+        <mat-select
+          data-testid="status"
+          [value]="status()"
+          (selectionChange)="move($event.value)"
+        >
+          <mat-select-trigger>
+            <mat-icon
+              class="kanban-ticket__status-icon"
+              aria-hidden="true"
+              [attr.data-status-icon]="status()"
+              >{{ statusIcon[status()] }}</mat-icon
+            >
+            {{ statusLabel[status()] }}
+          </mat-select-trigger>
+          @for (option of statuses; track option.value) {
+          <mat-option [value]="option.value">
+            <mat-icon aria-hidden="true">{{ option.icon }}</mat-icon>
+            {{ option.label }}
+          </mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+      <mat-form-field
+        appearance="outline"
+        subscriptSizing="dynamic"
+        floatLabel="always"
+      >
+        <mat-label>Assignés</mat-label>
+        <mat-select
+          data-testid="assignees"
+          placeholder="Non assigné"
+          multiple
+          [value]="assigneeIds()"
+          (selectionChange)="assign($event.value)"
+        >
+          @for (member of members(); track member.userId) {
+          <mat-option [value]="member.userId">{{ member.label }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+    </div>
+
+    <section class="kanban-ticket__section">
+      <h3 class="kanban-ticket__heading">Description</h3>
+      @if (ticket().description) {
+      <p class="kanban-ticket__description">{{ ticket().description }}</p>
+      } @else {
+      <p class="kanban-ticket__none">Aucune description.</p>
+      }
+    </section>
+
+    <app-kanban-files />
+
+    <app-kanban-comments [selfId]="selfId" />
+  </div>
+</app-dialog-frame>

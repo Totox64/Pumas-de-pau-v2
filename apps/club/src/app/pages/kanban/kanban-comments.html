@@ -1,0 +1,109 @@
+<h3 class="kanban-comments__heading">
+  Commentaires @if (comments().length > 0) {
+  <span class="kanban-comments__count">{{ comments().length }}</span>
+  }
+</h3>
+
+@if (comments().length === 0) {
+<p class="kanban-comments__none">Aucun commentaire.</p>
+} @else {
+<ul class="kanban-comments__list">
+  @for (comment of comments(); track comment.id) {
+  <li class="kanban-comments__item">
+    <div class="kanban-comments__head">
+      <div class="kanban-comments__who">
+        <strong>{{ comment.author }}</strong>
+        <time [attr.datetime]="comment.createdAt">{{ comment.date }}</time>
+      </div>
+      @if (comment.authorId === selfId() && editedId() !== comment.id) {
+      <button
+        mat-icon-button
+        type="button"
+        title="Modifier"
+        aria-label="Modifier mon commentaire"
+        [attr.data-edit]="comment.id"
+        (click)="startEdit(comment)"
+      >
+        <mat-icon>edit</mat-icon>
+      </button>
+      <button
+        mat-icon-button
+        type="button"
+        title="Supprimer"
+        aria-label="Supprimer mon commentaire"
+        (click)="remove(comment.id)"
+      >
+        <mat-icon>delete</mat-icon>
+      </button>
+      }
+    </div>
+    @if (editedId() === comment.id) {
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-label>Commentaire</mat-label>
+      <textarea
+        matInput
+        data-testid="edit"
+        rows="3"
+        [attr.maxlength]="max"
+        [readonly]="edit.sending()"
+        [value]="edit.text()"
+        (input)="edit.text.set($any($event.target).value)"
+      ></textarea>
+    </mat-form-field>
+    @if (edit.error()) {
+    <p class="kanban-comments__error" role="alert">{{ edit.error() }}</p>
+    }
+    <div class="kanban-comments__actions">
+      <button
+        mat-stroked-button
+        type="button"
+        data-testid="edit-cancel"
+        [disabled]="edit.sending()"
+        (click)="stopEdit(comment.id)"
+      >
+        Annuler
+      </button>
+      <button
+        mat-flat-button
+        type="button"
+        data-testid="edit-save"
+        [disabled]="edit.sending()"
+        (click)="save(comment.id)"
+      >
+        Enregistrer
+      </button>
+    </div>
+    } @else {
+    <p class="kanban-comments__body">{{ comment.body }}</p>
+    }
+  </li>
+  }
+</ul>
+}
+
+<mat-form-field appearance="outline" subscriptSizing="dynamic">
+  <mat-label>Votre commentaire</mat-label>
+  <textarea
+    matInput
+    data-testid="draft"
+    rows="3"
+    [attr.maxlength]="max"
+    [readonly]="draft.sending()"
+    [value]="draft.text()"
+    (input)="draft.text.set($any($event.target).value)"
+  ></textarea>
+</mat-form-field>
+@if (draft.error()) {
+<p class="kanban-comments__error" role="alert">{{ draft.error() }}</p>
+}
+<div class="kanban-comments__actions">
+  <button
+    mat-flat-button
+    type="button"
+    data-testid="send"
+    [disabled]="draft.sending()"
+    (click)="add()"
+  >
+    Commenter
+  </button>
+</div>

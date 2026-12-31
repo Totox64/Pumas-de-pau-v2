@@ -1,12 +1,14 @@
 /**
  * Expense reports contract (DF-023, DT-068): DTOs, limits and the pure rules
- * (amounts, totals per type, file names, storage levels) shared by the API,
+ * (amounts, totals per type, file names) shared by the API,
  * the club app and the PDF export. A report belongs to a team or, with a
  * `null` team, to the Club (then it carries a purpose instead of a match).
  */
 import { validLocalDate } from './events';
+import { normalizeFileName } from './file-name';
 import { hasControlCharacter } from './public-documents';
 import type { NamedRefDto } from './refs';
+import type { StorageDto } from './storage';
 
 export const EXPENSE_TYPES = [
   'toll',
@@ -43,14 +45,12 @@ export const EXPENSE_TEXT_MAX = {
 export const EXPENSE_CLUB_NAME = 'Club';
 export const EXPENSE_AMOUNT_MAX_CENTS = 9_999_999;
 export const EXPENSE_MATCH_WINDOW_DAYS = 92;
-export const EXPENSE_STORAGE_ALERT_RATIO = 0.8;
 export const EXPENSE_PHOTO_MAX_SIDE = 2000;
 export const EXPENSE_REPORTS_BUREAU_URL = '/bureau-admin/notes-de-frais';
 
 export type ExpenseState = 'unpaid' | 'paid';
 export type ExpenseScope = 'coach' | 'bureau';
 export type ExpensePayeeGroup = 'coaches' | 'players' | 'parents' | 'accounts';
-export type StorageLevel = 'normal' | 'alert' | 'full';
 
 export const EXPENSE_ERROR_CODES = {
   VALIDATION_ERROR: 'VALIDATION_ERROR',
@@ -117,16 +117,11 @@ export interface ExpenseReportDetailDto extends ExpenseReportDto {
   readonly tickets: readonly ExpenseTicketDto[];
 }
 
-export interface ExpenseStorageDto {
-  readonly usedBytes: number;
-  readonly limitBytes: number;
-}
-
 export interface ExpenseReportsResponse {
   readonly reports: readonly ExpenseReportDto[];
   readonly teams: readonly NamedRefDto[];
   readonly ticketStorageFull: boolean;
-  readonly storage: ExpenseStorageDto | null;
+  readonly storage: StorageDto | null;
 }
 
 export interface ExpenseReportResponse {
@@ -268,43 +263,9 @@ export function expenseTicketFormatOf(
   return TICKET_EXTENSIONS[fileName.slice(dot + 1).toLowerCase()] ?? null;
 }
 
-/** Safe display name: last path segment, no control chars, 100 chars max. */
+/** Safe display name of a ticket, `ticket` when nothing is left. */
 export function normalizeTicketName(raw: string): string {
-  const segment = raw.split(/[/\\]/).pop() ?? '';
-  const name = [...segment]
-    .filter((ch) => !hasControlCharacter(ch))
-    .join('')
-    .trim();
-  if (name === '') return 'ticket';
-  const max = EXPENSE_TEXT_MAX.ticketName;
-  // Cut by code points so a surrogate pair is never split.
-  const points = [...name];
-  if (points.length <= max) return name;
-  const dot = points.lastIndexOf('.');
-  const extension =
-    dot > 0 && points.length - dot <= 10 ? points.slice(dot) : [];
-  return points.slice(0, max - extension.length).join('') + extension.join('');
-}
-
-// ---------------------------------------------------------------- storage
-
-export function storageLevel(
-  usedBytes: number,
-  limitBytes: number,
-): StorageLevel {
-  if (limitBytes <= 0 || usedBytes >= limitBytes) return 'full';
-  return usedBytes > limitBytes * EXPENSE_STORAGE_ALERT_RATIO
-    ? 'alert'
-    : 'normal';
-}
-
-/** `1,2 Go` / `8 Go` (1 Go = 10^9 bytes), or whole `Mo` below 1 Go. */
-export function formatStorage(bytes: number): string {
-  if (bytes >= 1e9) {
-    const tenths = Math.round(bytes / 1e8) / 10;
-    return `${String(tenths).replace('.', ',')} Go`;
-  }
-  return `${Math.round(bytes / 1e6)} Mo`;
+  return normalizeFileName(raw, EXPENSE_TEXT_MAX.ticketName, 'ticket');
 }
 
 // --------------------------------------------------------------- archives

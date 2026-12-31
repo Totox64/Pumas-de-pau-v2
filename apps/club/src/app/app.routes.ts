@@ -1,4 +1,4 @@
-import { Route } from '@angular/router';
+import { Route, type RouterConfigOptions } from '@angular/router';
 import { ROLES } from '@pumas/shared-contracts';
 import {
   accessGuard,
@@ -11,7 +11,17 @@ import { awaitingAccessGuard } from './core/auth/awaiting-access.guard';
 import { guestGuard } from './core/auth/guest.guard';
 import { landingRedirect } from './core/auth/landing-redirect';
 import { roleGuard } from './core/auth/role.guard';
+import { kanbanLeaveGuard } from './pages/kanban/kanban-leave.guard';
 import { statsLandingGuard } from './pages/stats/stats-landing.guard';
+
+/**
+ * A navigation that a guard cancels on browser back goes forward again, instead
+ * of overwriting the history entry it had reached: a second back during a
+ * Kanban upload would otherwise leave the application.
+ */
+export const ROUTER_OPTIONS: RouterConfigOptions = {
+  canceledNavigationResolution: 'computed',
+};
 
 /**
  * App shell routing (independent roles, no hierarchy — DF-001 revised).
@@ -28,7 +38,7 @@ import { statsLandingGuard } from './pages/stats/stats-landing.guard';
  *   setting): logged-in users (`authGuard`, no role required).
  * - `roleGuard(role)` routes: `/bureau-admin` and its site pages
  *   (`/bureau-admin/inscription`, `/bureau-admin/partenaires`,
- *   `/bureau-admin/notes-de-frais`) need
+ *   `/bureau-admin/notes-de-frais`) and `/bureau-admin/kanban` need
  *   `bureau-admin`, `/comptes` needs `bureau-admin`, `/evenements` needs
  *   any role or a player child (`accessGuard`), `/presences` a coach, a player
  *   or a parent of a player child, `/stats` (and its player and team pages,
@@ -213,6 +223,15 @@ export const appRoutes: Route[] = [
       import('./pages/expense-reports-admin/expense-reports-admin').then(
         (m) => m.ExpenseReportsAdmin,
       ),
+  },
+  {
+    // Kanban of the board, aligned with `requireRole('bureau-admin')` on the
+    // API.
+    path: 'bureau-admin/kanban',
+    title: 'Kanban',
+    canActivate: [roleGuard('bureau-admin')],
+    canDeactivate: [kanbanLeaveGuard],
+    loadComponent: () => import('./pages/kanban/kanban').then((m) => m.Kanban),
   },
   {
     // Accounts management, aligned with `requireRole('bureau-admin')` on the

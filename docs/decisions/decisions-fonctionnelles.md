@@ -148,12 +148,12 @@ pas l'historique du raisonnement.
   réservé à l'admin ; validité des diplômes : DF-011.
 
 ### [DF-008] Notifications push activées à la connexion
-- 2026-09-25 · actée (révisée 2026-11-30) · liens : DF-006, DF-007, DF-009, DF-010, DF-020, DF-022, DF-023, DT-006, DT-038, DT-065 · arbitrage humain
+- 2026-09-25 · actée (révisée 2026-12-31) · liens : DF-006, DF-007, DF-009, DF-010, DF-020, DF-022, DF-023, DF-028, DT-006, DT-038, DT-065 · arbitrage humain
 - **Décision** : socle de notifications push dont les émetteurs métier sont la notification du
   bureau à l'inscription et celle du mineur sans parent relié (DF-009), les deux du volet officiels
   des matchs (DF-010), « mot de passe oublié » (DF-020) et les six émetteurs des présences (DF-022 :
   convocation, relance, modifié, désistement, retirée, annulé), les deux des notes de frais (DF-023 :
-  déposée, payée), sans nom. À chaque connexion réussie depuis `/login`, l'appareil est réabonné sans
+  déposée, payée) et les deux du Kanban (DF-028 : commentaire, changement d'état), sans nom. À chaque connexion réussie depuis `/login`, l'appareil est réabonné sans
   message si la permission est déjà accordée (rattaché au compte connecté) ; sinon la fenêtre native du
   navigateur s'ouvre une fois par appareil, avec un repli « Activer » si elle n'a pas pu s'ouvrir. Un
   message confirme l'activation après un oui seulement. Gestion manuelle sur `/notifications` ; sa désactivation est retenue par l'appareil (plus
@@ -516,3 +516,19 @@ pas l'historique du raisonnement.
   déplacer ou renommer le fichier, mettre à jour un import ou l'usage d'un identifiant renommé ne
   compte pas. Une phrase gardée au titre d'une exception est signalée au reviewer avec son motif.
   Les explications vont dans les notes de la maquette.
+
+### [DF-028] Kanban du bureau : tickets, assignés, commentaires et fichiers
+- 2026-12-31 · actée · liens : DF-008, DF-027, DT-076 · arbitrage humain
+- **Décision** :
+  - page « Kanban » (nom provisoire) réservée à `bureau-admin`, colonnes fixes « À faire », « En cours »,
+    « Terminé », « Bloqué » ; mêmes droits pour tous, sauf le commentaire, modifié par son seul auteur ;
+  - assignés multiples parmi le bureau ; filtre à l'écran « Tous », « Non assigné », « Moi » ou un membre ;
+  - fichiers (50 Mo, JPEG, PNG, PDF, docx, odt, xlsx, ods, csv, zip), 1 Go partagé, à part des notes de
+    frais, jauge en tête de page ; joints dès la création ; un fichier refusé n'annule pas le ticket ;
+  - « Terminé » n'accepte plus de fichier et les siens sont supprimés après un mois sans interruption ;
+  - les assignés sont notifiés d'un commentaire et d'un changement d'état faits par un autre.
+- **Pourquoi** : le bureau doit se répartir et suivre ses tâches sans que le stockage croisse sans fin.
+- **Écarté** : droits par auteur ; colonnes libres ; ordre manuel, échéances, étiquettes ; suppression
+  des tickets terminés ; notification à l'assignation.
+- **Impact** : pas de mise à jour en direct ; fichier supprimé non récupérable ; « Terminé » s'allonge
+  sans fin ; l'auteur d'un compte supprimé s'affiche « Compte supprimé ».

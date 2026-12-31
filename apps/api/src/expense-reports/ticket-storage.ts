@@ -1,5 +1,6 @@
 import type { ExpenseTicketFormat } from '@pumas/shared-contracts';
 import type { Bindings } from '../bindings';
+import { byteLimit, deletePrivateObjects } from '../http/private-files';
 
 /** R2 prefix of the tickets; only the `/api/expense-reports*` routes read it. */
 export const EXPENSE_TICKETS_PREFIX = 'expense-tickets/';
@@ -21,12 +22,7 @@ export async function deleteTicketObjects(
   bucket: R2Bucket,
   keys: readonly string[],
 ): Promise<void> {
-  if (keys.length === 0) return;
-  try {
-    await bucket.delete([...keys]);
-  } catch (cause) {
-    console.error('Notes de frais : objets R2 orphelins', keys, cause);
-  }
+  await deletePrivateObjects(bucket, keys, 'Notes de frais');
 }
 
 const CONTENT_TYPES: Readonly<Record<ExpenseTicketFormat, string>> = {
@@ -48,8 +44,5 @@ export function ticketContentType(format: ExpenseTicketFormat): string {
 export function ticketStorageLimit(
   env: Pick<Bindings, 'EXPENSE_TICKETS_MAX_BYTES'>,
 ): number {
-  const raw = env.EXPENSE_TICKETS_MAX_BYTES?.trim() ?? '';
-  if (!/^\d+$/.test(raw)) return 0;
-  const limit = Number(raw);
-  return Number.isSafeInteger(limit) ? limit : 0;
+  return byteLimit(env.EXPENSE_TICKETS_MAX_BYTES);
 }

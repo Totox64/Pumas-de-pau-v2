@@ -1,0 +1,61 @@
+// Open ticket.
+.kanban-ticket {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  // Room for the floating labels of the first fields.
+  padding-top: var(--space-2);
+}
+
+.kanban-ticket__fields {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  gap: var(--space-4);
+}
+
+.kanban-ticket__status-icon {
+  width: 20px;
+  height: 20px;
+  margin-right: var(--space-2);
+  font-size: 20px;
+  vertical-align: bottom;
+  color: var(--grey-700);
+
+  &[data-status-icon='doing'] {
+    color: var(--pending);
+  }
+
+  &[data-status-icon='done'] {
+    color: var(--win);
+  }
+
+  &[data-status-icon='blocked'] {
+    color: var(--loss);
+  }
+}
+
+.kanban-ticket__heading {
+  margin: 0 0 var(--space-3);
+  font: 700 13px / 20px var(--font-label);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.kanban-ticket__description {
+  max-width: 65ch;
+  margin: 0;
+  line-height: 26px;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.kanban-ticket__none {
+  margin: 0;
+  color: var(--grey-700);
+}
+
+@media (max-width: 599.98px) {
+  .kanban-ticket__fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
