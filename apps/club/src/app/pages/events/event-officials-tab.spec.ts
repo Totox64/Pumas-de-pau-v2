@@ -631,6 +631,46 @@ describe('EventOfficialsTab — sync de sa propre réponse (admin officiels)', (
       expect(el.querySelector('h3')).not.toBeNull();
     });
 
+    it.each([
+      {
+        title: 'un Présent qui couvre le besoin donne « Effectif complet »',
+        response: REFEREE,
+        present: { read: 1, written: 2 },
+        expected: { staffing: 'complete', label: 'Effectif complet' },
+      },
+      {
+        title: 'un Absent qui le découvre donne « Effectif insuffisant »',
+        response: ABSENT,
+        present: { read: 2, written: 1 },
+        expected: { staffing: 'insufficient', label: 'Effectif insuffisant' },
+      },
+    ] as const)('$title', ({ response, present, expected }) => {
+      const summaryWith = (arbitres: number): MatchOfficialsSummaryDto => ({
+        ...SUMMARY,
+        requirement: { ...REQ, scoreur: { ...REQ.scoreur, count: 0 } },
+        staffing: arbitres >= 2 ? 'complete' : 'insufficient',
+        counts: {
+          arbitre: { present: arbitres, retained: 0 },
+          scoreur: { present: 0, retained: 0 },
+        },
+      });
+      const { c, el, http, fixture, summaries } = setup(null);
+      const load = http.expectOne(URL);
+      c.sync({ ...summaryWith(present.written), mine: mineOf(response) });
+      load.flush({
+        officials: {
+          ...STALE,
+          ...summaryWith(present.read),
+          mine: mineOf(null),
+        },
+      });
+      fixture.detectChanges();
+      expect(
+        el.querySelector('[data-testid="staffing"]')?.textContent,
+      ).toContain(expected.label);
+      expect(summaries.at(-1)?.staffing).toBe(expected.staffing);
+    });
+
     it('une relecture ultérieure affiche ce que rend le serveur', () => {
       const { c, el, http, fixture } = setup(null);
       const load = http.expectOne(URL);

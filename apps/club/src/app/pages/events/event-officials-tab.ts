@@ -19,6 +19,7 @@ import {
   OFFICIALS_LEAD_DAYS,
   OFFICIAL_POSTS,
   clubNow,
+  computeStaffing,
   dateOf,
   eventLabel,
   formatDayLong,
@@ -80,8 +81,8 @@ function toSummary(d: MatchOfficialsSummaryDto): MatchOfficialsSummaryDto {
 
 /**
  * What a response changes, applied to a read that may predate it: the person's
- * response and the present counts. The rest stays as read, as the read may also
- * follow later writes (a lock by another admin).
+ * response and the present counts, hence the staffing. The rest stays as read,
+ * as the read may also follow later writes (a lock by another admin).
  */
 function withResponse(
   read: MatchOfficialsSummaryDto,
@@ -91,9 +92,11 @@ function withResponse(
     present: written.counts[post].present,
     retained: read.counts[post].retained,
   });
+  const counts = { arbitre: count('arbitre'), scoreur: count('scoreur') };
   return {
     ...toSummary(read),
-    counts: { arbitre: count('arbitre'), scoreur: count('scoreur') },
+    staffing: computeStaffing(read.requirement, counts, read.locked),
+    counts,
     mine:
       read.mine && written.mine
         ? { ...read.mine, response: written.mine.response }
