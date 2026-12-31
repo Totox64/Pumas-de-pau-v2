@@ -58,7 +58,7 @@ import {
   eventForReader,
   indexOfficials,
   isEditable,
-  isEligiblePresent,
+  isRetainable,
   reachesOfficials,
   seesOfficials,
   type OfficialsIndex,
@@ -1651,20 +1651,17 @@ export const eventsRoute = new Hono<AppEnv>()
       );
     const own = await responses.listForEvent(id);
     const officials = await loadOfficials(c.env.DB, effective);
-    // Only attendees still eligible, on the post they chose.
+    // Attendees still eligible on the post they chose, or eligible officials
+    // who have not answered.
     for (const post of OFFICIAL_POSTS) {
       for (const userId of input.retained[post]) {
         const row = own.find((r) => r.user_id === userId);
-        if (
-          !row ||
-          row.post !== post ||
-          !isEligiblePresent(row, event, officials)
-        ) {
+        if (!isRetainable(userId, post, row, event, officials)) {
           return error(
             c,
             400,
             EVENT_ERROR_CODES.VALIDATION_ERROR,
-            'Un officiel retenu n’est plus présent ou éligible sur ce poste.',
+            'Un officiel retenu est absent, présent sur un autre poste ou inéligible.',
           );
         }
       }

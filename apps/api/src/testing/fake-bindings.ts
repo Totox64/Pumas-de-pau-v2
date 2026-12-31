@@ -2186,6 +2186,28 @@ export class FakeStatement {
       if (row) row.locked_at = null;
       return { success: true };
     }
+    // Lock: must precede the answer upsert, which shares its prefix.
+    if (
+      sql.startsWith(
+        'INSERT INTO event_official_responses (event_id, user_id, post, response, retained)',
+      )
+    ) {
+      const [eventId, userId, post] = a as [string, string, string];
+      const row = db.officialResponses.find(
+        (r) => r.event_id === eventId && r.user_id === userId,
+      );
+      if (row) row.retained = 1;
+      else
+        db.officialResponses.push({
+          event_id: eventId,
+          user_id: userId,
+          post,
+          response: 'present',
+          retained: 1,
+          updated_at: ts,
+        });
+      return { success: true };
+    }
     if (sql.startsWith('INSERT INTO event_official_responses')) {
       const [eventId, userId, post, response] = a as [
         string,
@@ -2210,17 +2232,6 @@ export class FakeStatement {
           retained: 0,
           updated_at: ts,
         });
-      return { success: true };
-    }
-    if (
-      sql.startsWith(
-        'UPDATE event_official_responses SET retained = 1 WHERE event_id = ? AND user_id = ?',
-      )
-    ) {
-      const row = db.officialResponses.find(
-        (r) => r.event_id === a[0] && r.user_id === a[1],
-      );
-      if (row) row.retained = 1;
       return { success: true };
     }
     if (

@@ -433,9 +433,9 @@ describe('FakeD1Database — officiels', () => {
       .run();
     await db
       .prepare(
-        'UPDATE event_official_responses SET retained = 1 WHERE event_id = ? AND user_id = ?',
+        "INSERT INTO event_official_responses (event_id, user_id, post, response, retained) VALUES (?, ?, ?, 'present', 1) ON CONFLICT(event_id, user_id) DO UPDATE SET retained = 1",
       )
-      .bind('e1', 'u1')
+      .bind('e1', 'u1', 'arbitre')
       .run();
     expect(db.officialResponses[0]).toMatchObject({
       post: 'arbitre',
@@ -451,9 +451,9 @@ describe('FakeD1Database — officiels', () => {
     });
     await db
       .prepare(
-        'UPDATE event_official_responses SET retained = 1 WHERE event_id = ? AND user_id = ?',
+        "INSERT INTO event_official_responses (event_id, user_id, post, response, retained) VALUES (?, ?, ?, 'present', 1) ON CONFLICT(event_id, user_id) DO UPDATE SET retained = 1",
       )
-      .bind('e1', 'u1')
+      .bind('e1', 'u1', 'arbitre')
       .run();
     await db
       .prepare(

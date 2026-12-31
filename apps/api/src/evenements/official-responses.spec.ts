@@ -1,4 +1,5 @@
 import { FakeD1Database } from '../testing/fake-bindings';
+import { sqliteHarness } from '../testing/sqlite-harness';
 import { OfficialResponseRepository } from './official-responses';
 
 function make() {
@@ -92,5 +93,68 @@ describe('OfficialResponseRepository', () => {
       ['u2', 1],
       ['u3', 0],
     ]);
+  });
+});
+
+/** Real SQLite: the upsert of `lock` relies on the table constraints. */
+describe('OfficialResponseRepository.lock (SQLite)', () => {
+  async function setup() {
+    const h = await sqliteHarness();
+    h.seed.team('t1', 'U15');
+    h.seed.event({
+      id: 'e1',
+      teamId: 't1',
+      type: 'match',
+      startsAt: '2099-09-26T13:00',
+    });
+    for (const id of ['silent', 'present', 'absent']) h.seed.account({ id });
+    h.db.exec(
+      `INSERT INTO match_officials (event_id, arbitres_count, arbitres_min_level, scoreurs_count, scoreurs_min_level)
+       VALUES ('e1', 2, 1, 1, 1)`,
+    );
+    h.db.exec(
+      `INSERT INTO event_official_responses (event_id, user_id, post, response, updated_at)
+       VALUES ('e1', 'present', 'arbitre', 'present', '2026-01-01T00:00:00.000Z'),
+              ('e1', 'absent', NULL, 'absent', '2026-01-01T00:00:00.000Z')`,
+    );
+    const repo = new OfficialResponseRepository(h.env.DB);
+    const byUser = async () =>
+      new Map((await repo.listForEvent('e1')).map((r) => [r.user_id, r]));
+    const lockedAt = () =>
+      h.db.prepare('SELECT locked_at FROM match_officials').get()?.[
+        'locked_at'
+      ];
+    return { repo, byUser, lockedAt };
+  }
+
+  it('un sans réponse devient présent et retenu, et reste présent après unlock ; un présent garde sa date', async () => {
+    const { repo, byUser, lockedAt } = await setup();
+    await repo.lock('e1', { arbitre: ['present'], scoreur: ['silent'] });
+    expect(lockedAt()).toMatch(/Z$/);
+    expect((await byUser()).get('silent')).toMatchObject({
+      post: 'scoreur',
+      response: 'present',
+      retained: 1,
+    });
+    expect((await byUser()).get('present')).toMatchObject({
+      retained: 1,
+      updated_at: '2026-01-01T00:00:00.000Z',
+    });
+    await repo.unlock('e1');
+    expect((await byUser()).get('silent')).toMatchObject({
+      post: 'scoreur',
+      response: 'present',
+      retained: 0,
+    });
+  });
+
+  it('un absent fait échouer tout le lock : ni verrou ni ligne modifiée', async () => {
+    const { repo, byUser, lockedAt } = await setup();
+    const before = await byUser();
+    await expect(
+      repo.lock('e1', { arbitre: ['present', 'absent'], scoreur: ['silent'] }),
+    ).rejects.toThrow(/CHECK/);
+    expect(lockedAt()).toBeNull();
+    expect(await byUser()).toEqual(before);
   });
 });
