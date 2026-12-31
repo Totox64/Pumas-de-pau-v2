@@ -46,3 +46,8 @@ de `expense_reports.purpose` nomme `team_id`, `place` et `event_id` : un futur
 Troisième modèle : `0027_other_events.sql`, qui échange `events.team_id` (indexée, devenue
 facultative) puis `events.type`. Le `CHECK` de `events.type` nomme `team_id` : un futur échange
 ou `DROP` de `team_id` doit d'abord échanger `type`.
+
+**Colonnes `SET NULL` vers `users` du Kanban** (`0030_kanban.sql`) :
+`kanban_tickets.created_by` et `kanban_comments.author_id` ; les assignations
+(`kanban_ticket_assignees`) partent en cascade. Une reconstruction de `users`
+les sauvegarde avant le `DROP`, puis les restaure.
