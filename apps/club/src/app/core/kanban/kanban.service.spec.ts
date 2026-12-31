@@ -1,4 +1,4 @@
-import { provideHttpClient } from '@angular/common/http';
+import { HttpEventType, provideHttpClient } from '@angular/common/http';
 import {
   HttpTestingController,
   provideHttpClientTesting,
@@ -112,5 +112,38 @@ describe('KanbanService', () => {
     expect(request.request.method).toBe('DELETE');
     expect(request.request.withCredentials).toBe(true);
     request.flush(null, { status: 204, statusText: 'No Content' });
+  });
+
+  it('envoie un fichier hors service worker et rend sa progression puis le ticket', () => {
+    const { service, http } = setup();
+    const events: unknown[] = [];
+    const file = new File(['x'], 'devis.pdf');
+    service.uploadFile('t1', file).subscribe((e) => events.push(e));
+    const request = http.expectOne('/api/kanban/tickets/t1/files');
+    expect(request.request.method).toBe('POST');
+    expect(request.request.withCredentials).toBe(true);
+    expect(request.request.reportUploadProgress).toBe(true);
+    expect(request.request.headers.get('ngsw-bypass')).toBe('true');
+    expect((request.request.body as FormData).get('file')).toBe(file);
+    request.event({ type: HttpEventType.Sent });
+    request.event({ type: HttpEventType.UploadProgress, loaded: 1, total: 3 });
+    request.event({ type: HttpEventType.UploadProgress, loaded: 3 });
+    request.flush({ ticket: { id: 't1' } });
+    expect(events).toEqual([
+      { kind: 'progress', percent: 33 },
+      { kind: 'done', ticket: { id: 't1' } },
+    ]);
+  });
+
+  it('retire un fichier et donne l’adresse de son téléchargement', () => {
+    const { service, http } = setup();
+    let answer: unknown;
+    service.removeFile('t1', 'a/b').subscribe((t) => (answer = t));
+    const request = http.expectOne('/api/kanban/tickets/t1/files/a%2Fb');
+    expect(request.request.method).toBe('DELETE');
+    expect(request.request.withCredentials).toBe(true);
+    request.flush({ ticket: { id: 't1' } });
+    expect(answer).toEqual({ id: 't1' });
+    expect(service.fileUrl('t1', 'f1')).toBe('/api/kanban/tickets/t1/files/f1');
   });
 });

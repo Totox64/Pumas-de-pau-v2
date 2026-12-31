@@ -1,6 +1,6 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpEventType } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { map, type Observable } from 'rxjs';
+import { filter, map, type Observable } from 'rxjs';
 import type {
   KanbanBoardResponse,
   KanbanStatus,
@@ -10,6 +10,11 @@ import type {
   KanbanTicketResponse,
 } from '@pumas/shared-contracts';
 import { API_BASE_URL } from '../auth/api-base-url';
+
+/** An upload reports its progress, then answers the whole ticket. */
+export type KanbanUploadEvent =
+  | { readonly kind: 'progress'; readonly percent: number }
+  | { readonly kind: 'done'; readonly ticket: KanbanTicketDetailDto };
 
 /** Client of the `/api/kanban*` routes (envelopes unwrapped). */
 @Injectable({ providedIn: 'root' })
@@ -113,6 +118,50 @@ export class KanbanService {
     return this.http
       .delete<KanbanTicketResponse>(this.comment(id, commentId), this.options)
       .pipe(map((r) => r.ticket));
+  }
+
+  /**
+   * `ngsw-bypass`: the service worker would otherwise relay the request, and
+   * its progress would be lost.
+   */
+  uploadFile(id: string, file: File): Observable<KanbanUploadEvent> {
+    const body = new FormData();
+    body.append('file', file);
+    return this.http
+      .post<KanbanTicketResponse>(`${this.one(id)}/files`, body, {
+        ...this.options,
+        headers: { 'ngsw-bypass': 'true' },
+        reportUploadProgress: true,
+        observe: 'events',
+      })
+      .pipe(
+        map((event): KanbanUploadEvent | null => {
+          if (event.type === HttpEventType.Response && event.body) {
+            return { kind: 'done', ticket: event.body.ticket };
+          }
+          if (event.type === HttpEventType.UploadProgress && event.total) {
+            const percent = Math.round((event.loaded / event.total) * 100);
+            return { kind: 'progress', percent };
+          }
+          return null;
+        }),
+        filter((event) => event !== null),
+      );
+  }
+
+  removeFile(id: string, fileId: string): Observable<KanbanTicketDetailDto> {
+    return this.http
+      .delete<KanbanTicketResponse>(this.file(id, fileId), this.options)
+      .pipe(map((r) => r.ticket));
+  }
+
+  /** Download address, sent as an attachment by the API. */
+  fileUrl(id: string, fileId: string): string {
+    return this.file(id, fileId);
+  }
+
+  private file(id: string, fileId: string): string {
+    return `${this.one(id)}/files/${encodeURIComponent(fileId)}`;
   }
 
   private comment(id: string, commentId: string): string {

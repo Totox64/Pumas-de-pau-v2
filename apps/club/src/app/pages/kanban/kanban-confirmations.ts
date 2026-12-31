@@ -62,3 +62,22 @@ export function deleteCommentConfirmation(
       isTicketGone(err) ? null : kanbanSaveErrorMessage(err),
   };
 }
+
+/** Removal confirmation of a file of a ticket (shared dialog, DT-047). */
+export function removeFileConfirmation(
+  fileName: string,
+  action: () => Observable<unknown>,
+): ConfirmDialogData {
+  return {
+    tone: 'danger',
+    kicker: 'Suppression',
+    title: 'Retirer le fichier ?',
+    detail: { heading: fileName, lines: [] },
+    paragraphs: ['Le fichier est supprimé définitivement.'],
+    confirmLabel: 'Retirer',
+    action,
+    // The ticket is gone: its dialog closes and says so itself.
+    failureMessage: (err) =>
+      isTicketGone(err) ? null : kanbanSaveErrorMessage(err),
+  };
+}

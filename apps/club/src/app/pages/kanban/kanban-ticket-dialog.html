@@ -2,7 +2,7 @@
   kicker="Ticket"
   [title]="ticket().title"
   [meta]="meta()"
-  [closeDisabled]="busy()"
+  [closeDisabled]="locked()"
   [menuActions]="menuActions"
   (closeRequested)="close()"
 >
@@ -60,6 +60,8 @@
       <p class="kanban-ticket__none">Aucune description.</p>
       }
     </section>
+
+    <app-kanban-files />
 
     <app-kanban-comments [selfId]="selfId" />
   </div>

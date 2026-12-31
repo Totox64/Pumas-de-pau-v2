@@ -1,0 +1,38 @@
+// Files section of the open ticket.
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.kanban-files__heading {
+  margin: 0;
+  font: 700 13px / 20px var(--font-label);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.kanban-files__count {
+  margin-left: var(--space-1);
+  color: var(--grey-700);
+}
+
+.kanban-files__none {
+  margin: 0;
+  color: var(--grey-700);
+}
+
+.kanban-files__list {
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--grey-200);
+  border-radius: var(--radius-card);
+  list-style: none;
+}
+
+.kanban-files__error {
+  margin: 0;
+  font-size: 14px;
+  color: var(--loss);
+}

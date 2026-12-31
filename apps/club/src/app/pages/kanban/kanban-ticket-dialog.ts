@@ -38,6 +38,7 @@ import {
   memberName,
 } from './kanban-display';
 import { KanbanComments } from './kanban-comments';
+import { KanbanFiles } from './kanban-files';
 import {
   KanbanFormDialog,
   type KanbanFormDialogData,
@@ -64,15 +65,16 @@ export interface KanbanTicketDialogData {
 
 /**
  * An open ticket: the column and the assignees are changed in place, title,
- * description and deletion through the « Autres actions » menu; comments
- * follow. It cannot be
- * closed while a change is being saved.
+ * description and deletion through the « Autres actions » menu; files and
+ * comments follow. It cannot be closed while a change is being saved or a file
+ * sent.
  */
 @Component({
   selector: 'app-kanban-ticket-dialog',
   imports: [
     DialogFrame,
     KanbanComments,
+    KanbanFiles,
     MatFormFieldModule,
     MatIconModule,
     MatSelectModule,
@@ -93,7 +95,7 @@ export class KanbanTicketDialog {
 
   protected readonly ticket = this.store.ticket;
   protected readonly selfId = this.data.selfId;
-  protected readonly busy = this.store.busy;
+  protected readonly locked = this.store.locked;
   protected readonly statuses = KANBAN_STATUSES.map((value) => ({
     value,
     label: KANBAN_STATUS_LABELS[value],
@@ -145,7 +147,7 @@ export class KanbanTicketDialog {
     this.assigneeIds = this.store.choice<readonly string[]>(() =>
       this.ticket().assignees.map((a) => a.userId),
     );
-    effect(() => (this.ref.disableClose = this.busy()));
+    effect(() => (this.ref.disableClose = this.locked()));
     this.store.gone.pipe(takeUntilDestroyed()).subscribe(() => {
       kanbanSnack(this.snack, 'error', KANBAN_GONE_MESSAGE);
       this.ref.close();

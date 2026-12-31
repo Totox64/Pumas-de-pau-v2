@@ -1,5 +1,6 @@
 import {
   CLUB_TIME_ZONE,
+  kanbanFileFormatOf,
   type KanbanMemberDto,
   type KanbanStatus,
 } from '@pumas/shared-contracts';
@@ -10,6 +11,25 @@ export const KANBAN_STATUS_ICONS: Readonly<Record<KanbanStatus, string>> = {
   done: 'check_circle',
   blocked: 'block',
 };
+
+/** Icon of a file, by its extension. */
+export function kanbanFileIcon(fileName: string): string {
+  switch (kanbanFileFormatOf(fileName)) {
+    case 'pdf':
+      return 'picture_as_pdf';
+    case 'jpg':
+    case 'png':
+      return 'image';
+    case 'xlsx':
+    case 'ods':
+    case 'csv':
+      return 'table_chart';
+    case 'zip':
+      return 'archive';
+    default:
+      return 'description';
+  }
+}
 
 export function memberName(member: KanbanMemberDto): string {
   return `${member.firstName} ${member.lastName}`.trim();

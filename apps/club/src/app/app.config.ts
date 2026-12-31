@@ -3,7 +3,11 @@ import {
   provideBrowserGlobalErrorListeners,
   isDevMode,
 } from '@angular/core';
-import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import {
+  provideHttpClient,
+  withInterceptors,
+  withXhr,
+} from '@angular/common/http';
 import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
 import { TitleStrategy, provideRouter } from '@angular/router';
 import { HELLOASSO_SANDBOX } from '@pumas/helloasso-embed';
@@ -22,13 +26,11 @@ export const appConfig: ApplicationConfig = {
     // Page title (compact bar + tab). `useExisting`: the router and the shell
     // share the same `providedIn: 'root'` instance.
     { provide: TitleStrategy, useExisting: PageTitleStrategy },
-    // Default XHR backend (no `withFetch()`): the service worker (PWA,
-    // DT-009) intercepts network requests at the browser level through the
-    // `fetch` event, whatever mechanism `HttpClient` uses — `withFetch()`
-    // brings no functional gain here, while its fetch backend bundle has a
-    // cost (tight budget, DT-022). The interceptor applies the single
+    // XHR backend, not Angular's default fetch one: only XHR reports the
+    // progress of a file upload (Kanban). The service worker (PWA, DT-009)
+    // intercepts the requests of both. The interceptor applies the single
     // lost-session rule (DT-048).
-    provideHttpClient(withInterceptors([sessionExpiryInterceptor])),
+    provideHttpClient(withXhr(), withInterceptors([sessionExpiryInterceptor])),
     provideAnimationsAsync(),
     provideServiceWorker('ngsw-worker.js', {
       enabled: !isDevMode(),

@@ -35,6 +35,10 @@ export class KanbanTicketStore implements OnDestroy {
   );
   private readonly pending = signal(0);
   readonly busy = computed(() => this.pending() > 0);
+  /** A file is being sent: outside the queue, so that it delays no write. */
+  readonly uploading = signal(false);
+  /** The dialog cannot be closed. */
+  readonly locked = computed(() => this.busy() || this.uploading());
   /** Emits when a write finds the ticket deleted. */
   readonly gone = new Subject<void>();
 

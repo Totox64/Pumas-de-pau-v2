@@ -1,6 +1,9 @@
 import {
   KANBAN_ERROR_CODES,
+  KANBAN_FILE_FORMATS,
+  KANBAN_FILE_MAX_BYTES,
   KANBAN_STATUS_LABELS,
+  kanbanFileFormatOf,
   type KanbanStatus,
 } from '@pumas/shared-contracts';
 import { apiErrorCode } from '../../core/http/api-error';
@@ -22,6 +25,43 @@ export const KANBAN_MOVE_FAILED_MESSAGE =
 export const KANBAN_COMMENT_REQUIRED_MESSAGE = 'Écrivez un commentaire.';
 export const KANBAN_COMMENT_DELETED_MESSAGE = 'Commentaire supprimé.';
 
+export const KANBAN_FILE_REMOVED_MESSAGE = 'Fichier retiré.';
+export const KANBAN_DONE_REASON =
+  'Ticket terminé : changez-le de colonne pour joindre un fichier.';
+
+const FILE_TOO_LARGE = 'Ce fichier dépasse 50\u00a0Mo.';
+const FILE_TYPE_REJECTED = `Type de fichier refusé. Formats admis : ${KANBAN_FILE_FORMATS.map(
+  (format) => (format === 'jpg' ? 'JPEG' : format.toUpperCase()),
+).join(', ')}.`;
+
+/** Value of the file inputs: the accepted extensions. */
+export const KANBAN_FILE_ACCEPT = KANBAN_FILE_FORMATS.map((format) =>
+  format === 'jpg' ? '.jpg,.jpeg' : `.${format}`,
+).join(',');
+
+/** Why a chosen file cannot be sent, or `null`: checked before any upload. */
+export function kanbanFileRefusal(file: File): string | null {
+  if (kanbanFileFormatOf(file.name) === null) return FILE_TYPE_REJECTED;
+  if (file.size > KANBAN_FILE_MAX_BYTES) return FILE_TOO_LARGE;
+  return file.size === 0 ? 'Ce fichier est vide.' : null;
+}
+
+const UPLOAD_REFUSALS: Readonly<Record<string, string>> = {
+  [KANBAN_ERROR_CODES.KANBAN_TICKET_DONE]: KANBAN_DONE_REASON,
+  [KANBAN_ERROR_CODES.KANBAN_FILE_TOO_LARGE]: FILE_TOO_LARGE,
+  [KANBAN_ERROR_CODES.KANBAN_FILE_TYPE_REJECTED]: FILE_TYPE_REJECTED,
+  [KANBAN_ERROR_CODES.KANBAN_FILE_CONTENT_REJECTED]:
+    'Le contenu du fichier ne correspond pas à son type.',
+  [KANBAN_ERROR_CODES.STORAGE_FULL]:
+    'Espace plein : ce fichier ferait dépasser 1\u00a0Go. Retirez un fichier joint, sur ce ticket ou un autre, pour en ajouter un.',
+};
+
+export function kanbanUploadErrorMessage(err: unknown): string {
+  return (
+    UPLOAD_REFUSALS[apiErrorCode(err) ?? ''] ?? 'L’envoi a échoué. Réessayez.'
+  );
+}
+
 export function kanbanMovedMessage(status: KanbanStatus): string {
   return `Ticket déplacé dans «\u00a0${KANBAN_STATUS_LABELS[status]}\u00a0».`;
 }
@@ -32,6 +72,7 @@ const SAVE_REFUSALS: Readonly<Record<string, string>> = {
   [KANBAN_ERROR_CODES.KANBAN_TICKET_NOT_FOUND]: KANBAN_GONE_MESSAGE,
   [KANBAN_ERROR_CODES.KANBAN_COMMENT_NOT_FOUND]:
     'Ce commentaire n’existe plus.',
+  [KANBAN_ERROR_CODES.KANBAN_FILE_NOT_FOUND]: 'Ce fichier n’existe plus.',
   [KANBAN_ERROR_CODES.KANBAN_ASSIGNEE_REJECTED]:
     'Seul un membre du bureau peut être assigné.',
 };
