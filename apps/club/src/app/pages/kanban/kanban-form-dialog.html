@@ -45,6 +45,13 @@
         }
       </mat-select>
     </mat-form-field>
+    <app-kanban-form-files
+      [files]="files()"
+      [busy]="saving()"
+      [blocked]="blocked()"
+      (picked)="addFiles($event)"
+      (removed)="removeFile($event)"
+    />
     }
     <!-- Lets Enter submit: the visible button belongs to the dialog bar. -->
     <button type="submit" hidden></button>

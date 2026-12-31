@@ -22,6 +22,7 @@ import { vi } from 'vitest';
 import type { KanbanBoardResponse } from '@pumas/shared-contracts';
 import { AuthService } from '../../core/auth/auth.service';
 import { dialogRef, type OpenDialog } from '../../shared/dialog/testing';
+import { SnackService } from '../../shared/snack-bar/snack.service';
 import { snackButton } from '../../shared/snack-bar/testing';
 import { Kanban } from './kanban';
 import type { KanbanFormDialogData } from './kanban-form-dialog';
@@ -434,6 +435,27 @@ describe('Kanban', () => {
       flush();
       await settle();
       expect(snack()).toContain('Ticket créé, masqué par le filtre.');
+    });
+
+    it('dit quels fichiers manquent, jusqu’à la fermeture du message', async () => {
+      const { flush, create, pick, settle } = creating({
+        ...detail({ id: 't9' }),
+        missingFiles: [{ name: 'Photos.zip', reason: 'full' }],
+      });
+      const show = vi.spyOn(TestBed.inject(SnackService), 'show');
+      flush();
+      // Said even when the filter hides the new ticket.
+      await pick('Moi');
+      create();
+      flush();
+      await settle();
+      expect(show).toHaveBeenCalledWith({
+        kind: 'error',
+        message:
+          'Ticket créé sans «\u00a0Photos.zip\u00a0» : espace plein (1\u00a0Go).',
+        action: 'Ouvrir',
+        closable: true,
+      });
     });
 
     it('attend le tableau chargé, et disparaît en erreur', () => {

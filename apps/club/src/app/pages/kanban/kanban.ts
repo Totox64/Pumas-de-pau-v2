@@ -67,6 +67,7 @@ import {
   KANBAN_MOVE_FAILED_MESSAGE,
   isTicketGone,
   kanbanMovedMessage,
+  kanbanPartialCreationMessage,
 } from './kanban-messages';
 import { kanbanSnack } from './kanban-snack';
 
@@ -343,19 +344,32 @@ export class Kanban {
     );
   }
 
-  /** Reloads the board and says where the new ticket is. */
-  private showCreated(created: KanbanTicketDetailDto): void {
+  /**
+   * Reloads the board and says what is missing from the new ticket, until
+   * closed, else where it is.
+   */
+  private showCreated(created: KanbanFormDialogResult): void {
     this.tab.set(created.status);
     this.load();
     const shown = filterTickets([created], this.filter()).length > 0;
+    const link = { action: 'Ouvrir', closable: true };
     this.snack
-      .show({
-        kind: 'success',
-        message: shown ? KANBAN_CREATED_MESSAGE : KANBAN_CREATED_HIDDEN_MESSAGE,
-        action: 'Ouvrir',
-        closable: true,
-        duration: 5000,
-      })
+      .show(
+        created.missingFiles
+          ? {
+              kind: 'error',
+              message: kanbanPartialCreationMessage(created.missingFiles),
+              ...link,
+            }
+          : {
+              kind: 'success',
+              message: shown
+                ? KANBAN_CREATED_MESSAGE
+                : KANBAN_CREATED_HIDDEN_MESSAGE,
+              duration: 5000,
+              ...link,
+            },
+      )
       .subscribe(() => this.openTicket(created.id));
   }
 

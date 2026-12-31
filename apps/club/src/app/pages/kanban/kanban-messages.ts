@@ -62,6 +62,42 @@ export function kanbanUploadErrorMessage(err: unknown): string {
   );
 }
 
+/** Why a file chosen at creation did not join the new ticket. */
+export type KanbanMissingReason = 'full' | 'content' | 'failed';
+
+export interface KanbanMissingFile {
+  readonly name: string;
+  readonly reason: KanbanMissingReason;
+}
+
+const MISSING_REASONS: Readonly<Record<KanbanMissingReason, string>> = {
+  full: 'espace plein (1\u00a0Go)',
+  content: 'contenu refusé',
+  failed: 'l’envoi a échoué',
+};
+
+export function kanbanMissingReason(err: unknown): KanbanMissingReason {
+  const code = apiErrorCode(err);
+  if (code === KANBAN_ERROR_CODES.STORAGE_FULL) return 'full';
+  return code === KANBAN_ERROR_CODES.KANBAN_FILE_CONTENT_REJECTED
+    ? 'content'
+    : 'failed';
+}
+
+/** The ticket is created: names the files it lacks, grouped by reason. */
+export function kanbanPartialCreationMessage(
+  missing: readonly KanbanMissingFile[],
+): string {
+  const reasons = [...new Set(missing.map((file) => file.reason))];
+  const groups = reasons.map((reason) => {
+    const names = missing
+      .filter((file) => file.reason === reason)
+      .map((file) => `«\u00a0${file.name}\u00a0»`);
+    return `sans ${names.join(' ni ')} : ${MISSING_REASONS[reason]}`;
+  });
+  return `Ticket créé ${groups.join(' ; ')}.`;
+}
+
 export function kanbanMovedMessage(status: KanbanStatus): string {
   return `Ticket déplacé dans «\u00a0${KANBAN_STATUS_LABELS[status]}\u00a0».`;
 }
