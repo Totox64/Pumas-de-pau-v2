@@ -420,6 +420,24 @@ describe('FakeD1Database — officiels', () => {
     ).rejects.toThrow(/NOT NULL constraint failed/);
   });
 
+  it('réponses : un verrouillage refusé ne laisse rien d’écrit, comme le rollback D1', async () => {
+    for (const userId of ['u1', 'u2']) {
+      const db = new FakeD1Database();
+      const repo = new OfficialResponseRepository(db as unknown as D1Database);
+      await db.prepare(UPSERT_MATCH).bind('e1', 2, 1, 1, 1).run();
+      await repo.upsert('e1', 'u1', { response: 'absent' });
+      await repo.upsert('e1', 'u2', { response: 'present', post: 'scoreur' });
+      const responses = structuredClone(db.officialResponses);
+      const matches = structuredClone(db.matchOfficials);
+      await expect(
+        repo.lock('e1', { arbitre: ['u3', userId], scoreur: [] }),
+      ).rejects.toThrow(/constraint failed/);
+      expect(db.officialResponses).toEqual(responses);
+      expect(db.matchOfficials).toEqual(matches);
+      await expect(db.batch([])).resolves.toEqual([]);
+    }
+  });
+
   it('réponses : upsert remet retained à 0, retenus par compte, remise à zéro, cascade événement et compte', async () => {
     const db = new FakeD1Database();
     await db

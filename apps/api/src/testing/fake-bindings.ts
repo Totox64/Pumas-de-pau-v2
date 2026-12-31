@@ -280,20 +280,31 @@ export class FakeD1Database {
     return new FakeStatement(this, sql.replace(/\s+/g, ' ').trim());
   }
 
-  /** Like D1: runs sequentially (atomicity not simulated). */
+  /**
+   * Like D1: runs sequentially. Rollback is only simulated for the officials
+   * tables, the only ones whose constraints `lock` relies on.
+   */
   async batch(statements: FakeStatement[]): Promise<FakeRunResult[]> {
-    const out: FakeRunResult[] = [];
-    for (const s of statements) out.push(await s.run());
-    // D1 refuses a retained absent; checked here as `lock` writes by batch.
-    if (
-      this.officialResponses.some(
-        (r) => r.retained === 1 && r.response !== 'present',
+    const responses = this.officialResponses.map((r) => ({ ...r }));
+    const matches = this.matchOfficials.map((r) => ({ ...r }));
+    try {
+      const out: FakeRunResult[] = [];
+      for (const s of statements) out.push(await s.run());
+      // D1 refuses a retained absent; checked here as `lock` writes by batch.
+      if (
+        this.officialResponses.some(
+          (r) => r.retained === 1 && r.response !== 'present',
+        )
       )
-    )
-      throw new Error(
-        "CHECK constraint failed: retained = 0 OR response = 'present'",
-      );
-    return out;
+        throw new Error(
+          "CHECK constraint failed: retained = 0 OR response = 'present'",
+        );
+      return out;
+    } catch (error) {
+      this.officialResponses.splice(0, Infinity, ...responses);
+      this.matchOfficials.splice(0, Infinity, ...matches);
+      throw error;
+    }
   }
 }
 
