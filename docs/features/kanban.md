@@ -62,9 +62,9 @@ création, puis `:id` (lecture, modification, suppression), `:id/status`,
 `:id/assignees/:userId`, `:id/comments[/:commentId]`, `:id/files[/:fileId]`.
 
 ## Comment l'utiliser
-Espace bureau, carte « Kanban ». En local, la passe du Cron se déclenche par
-`GET http://127.0.0.1:8787/__scheduled?cron=*+*+*+*+*` et ne purge qu'à la minute
-qui ouvre une heure.
+Espace bureau, carte « Kanban ». En local, la purge se déclenche par
+`GET http://127.0.0.1:8787/cdn-cgi/handler/scheduled?cron=*+*+*+*+*&time=<ms>`,
+avec un `time` à la minute 0 d'une heure.
 
 ## Périmètre & limites connues
 - Pas de mise à jour en direct, d'ordre manuel, d'échéance ni d'étiquette.
