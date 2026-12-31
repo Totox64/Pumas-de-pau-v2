@@ -3,8 +3,12 @@ import { FakeD1Database, FakeKVNamespace } from '../testing/fake-bindings';
 import type { AppEnv } from '../bindings';
 import { UserRepository } from '../auth/users';
 import { hashPassword } from '../auth/password';
-import { DEFAULT_VALIDITY_YEARS } from '@pumas/shared-contracts';
-import type { OfficialsOverviewResponse, Role } from '@pumas/shared-contracts';
+import { clubToday, DEFAULT_VALIDITY_YEARS } from '@pumas/shared-contracts';
+import type {
+  HeldDiplomaDto,
+  OfficialsOverviewResponse,
+  Role,
+} from '@pumas/shared-contracts';
 
 function harness() {
   const app = createApp();
@@ -118,6 +122,43 @@ describe('/officiels', () => {
         'isOfficial',
         'lastName',
       ]);
+    }
+  });
+
+  it('un diplôme enregistré avec une date récente rend actif à la relecture', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-10-16T12:00:00Z'));
+    try {
+      const h = harness();
+      await seed(h, 'oa@x.fr', 'Zed', ['officiel-admin']);
+      const o = await seed(h, 'o@x.fr', 'Oo', ['officiel']);
+      const oa = await loginAs(h, 'oa@x.fr');
+      const old = { code: 'AF1' as const, obtainedAt: '2020-05-01' };
+      const activeByCode = async () => {
+        const body = (await (
+          await oa('/api/officiels')
+        ).json()) as OfficialsOverviewResponse;
+        const person = body.people.find((p) => p.id === o);
+        return person?.diplomas.map((d) => [d.code, d.active]);
+      };
+      const save = async (diplomas: HeldDiplomaDto[]) => {
+        const res = await oa(
+          `/api/users/${o}/diplomas`,
+          json('PUT', { diplomas }),
+        );
+        expect(res.status).toBe(200);
+      };
+
+      await save([old]);
+      expect(await activeByCode()).toEqual([['AF1', false]]);
+
+      await save([old, { code: 'AF2_B', obtainedAt: clubToday() }]);
+      expect(await activeByCode()).toEqual([
+        ['AF1', true],
+        ['AF2_B', true],
+      ]);
+    } finally {
+      vi.useRealTimers();
     }
   });
 
