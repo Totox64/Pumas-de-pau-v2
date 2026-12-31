@@ -371,11 +371,28 @@ export class EventOfficialsTab implements OnInit {
   /**
    * Merges a summary written elsewhere (the Détail tab) into the loaded
    * detail, including the signed-in admin's own candidate row, and reports it,
-   * without reading the detail again.
+   * without reading the detail again. Ticks no longer retainable are dropped.
    */
   sync(summary: MatchOfficialsSummaryDto): void {
     const d = this.detail();
-    if (d) this.setDetail(this.merged(d, summary));
+    if (!d) return;
+    this.setDetail(this.merged(d, summary));
+    this.pruneSelection();
+  }
+
+  /** Unticks who can no longer be retained on the post. */
+  private pruneSelection(): void {
+    this.selection.update((sel) => {
+      const kept = (post: OfficialPost) => {
+        const ids = new Set(
+          this.candidatesOf(post)
+            .filter((c) => this.retainable(c, post))
+            .map((c) => c.userId),
+        );
+        return sel[post].filter((id) => ids.has(id));
+      };
+      return { arbitre: kept('arbitre'), scoreur: kept('scoreur') };
+    });
   }
 
   private merged(

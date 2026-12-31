@@ -393,6 +393,81 @@ describe('EventOfficialsTab — sync de sa propre réponse (admin officiels)', (
     expect(el.querySelector('[data-testid="admin"]')).toBeNull();
     http.expectNone('/api/events/e1/officiels');
   });
+  describe('cases cochées', () => {
+    const counts = (s: { el: HTMLElement }) =>
+      Array.from(
+        s.el.querySelectorAll(
+          '[data-testid="admin"] .cons__post .cons__row .cons__muted',
+        ),
+        (n) => n.textContent?.replace(/\s+/g, ' ').trim().split(' · ')[1],
+      );
+    const tick = (
+      s: ReturnType<typeof open>,
+      post: 'arbitre' | 'scoreur',
+      id: string,
+    ) => {
+      s.c['toggleRetain'](post, id, true);
+      s.fixture.detectChanges();
+    };
+
+    it('présent coché puis absent : décoché, « 0 retenu »', () => {
+      const s = open(me(REFEREE));
+      tick(s, 'arbitre', 'me');
+      expect(counts(s)[0]).toBe('1 retenu');
+      s.answer(ABSENT);
+      expect(s.row(0)).toEqual({
+        answer: 'Absent',
+        disabled: true,
+        checked: false,
+      });
+      expect(counts(s)[0]).toBe('0 retenu');
+    });
+
+    it('changement de poste : coche retirée et absente du verrouillage', () => {
+      const s = open(me(REFEREE));
+      tick(s, 'arbitre', 'me');
+      s.answer(SCORER);
+      expect(s.row(0)?.checked).toBe(false);
+      expect(s.row(1)?.checked).toBe(false);
+      expect(counts(s)).toEqual(['0 retenu', '0 retenu']);
+      s.c.primaryAction()?.run();
+      expect(
+        s.http.expectOne('/api/events/e1/officiels/verrou').request.body,
+      ).toEqual({ retained: { arbitre: [], scoreur: [] } });
+    });
+
+    it('les autres officiels retenables restent cochés', () => {
+      const s = open(...CANDIDATES, me(REFEREE));
+      tick(s, 'arbitre', 'helene');
+      tick(s, 'arbitre', 'me');
+      s.answer(ABSENT);
+      expect(counts(s)[0]).toBe('1 retenu');
+      s.c.primaryAction()?.run();
+      expect(
+        s.http.expectOne('/api/events/e1/officiels/verrou').request.body,
+      ).toEqual({ retained: { arbitre: ['helene'], scoreur: [] } });
+    });
+
+    it('même réponse sur le même poste : la coche reste', () => {
+      const s = open(me(REFEREE));
+      tick(s, 'arbitre', 'me');
+      s.answer(REFEREE);
+      expect(s.row(0)?.checked).toBe(true);
+    });
+
+    it('« Modifier le besoin » ouvert : le formulaire et la saisie restent', () => {
+      const s = open(me(REFEREE));
+      s.c.requirementAction()?.run();
+      s.fixture.detectChanges();
+      const typed = { ...REQ, arbitre: { count: 3, minLevel: 1 } };
+      s.c['requirement'].setValue(typed);
+      s.answer(ABSENT);
+      expect(
+        s.el.querySelector('[data-testid="requirement-form"]'),
+      ).not.toBeNull();
+      expect(s.c['requirement'].value).toEqual(typed);
+    });
+  });
 });
 
 describe('EventOfficialsTab — admin officiels', () => {
