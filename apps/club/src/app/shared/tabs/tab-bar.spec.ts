@@ -64,6 +64,21 @@ describe('TabBar', () => {
     expect(el.querySelector('.tabs--start')).toBeNull();
   });
 
+  it('affiche le nombre d’un onglet, zéro compris, seulement s’il est donné', () => {
+    const { fixture, host, tab } = setup();
+    host.tabs.set([
+      { key: 'detail', label: 'Détail', count: 0 },
+      { key: 'presences', label: 'Présences', count: 3 },
+      { key: 'officiels', label: 'Officiels' },
+    ]);
+    fixture.detectChanges();
+    const count = (key: string) =>
+      tab(key)?.querySelector('.tabs__count')?.textContent?.trim();
+    expect(count('detail')).toBe('0');
+    expect(count('presences')).toBe('3');
+    expect(count('officiels')).toBeUndefined();
+  });
+
   it('le point annonce une réponse attendue', () => {
     const { el } = setup();
     const dots = el.querySelectorAll('[aria-label="Réponse attendue"]');

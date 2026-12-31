@@ -1,0 +1,90 @@
+<app-page heading="Kanban" [breadcrumb]="breadcrumb">
+  @if (storage(); as meter) {
+  <app-storage-meter
+    pageActions
+    class="kanban__meter"
+    label="Stockage des fichiers joints"
+    [storage]="meter"
+  />
+  } @if (errorMessage()) {
+  <div class="kanban__error" role="alert">
+    <span>{{ errorMessage() }}</span>
+    <button mat-stroked-button type="button" (click)="retry()">
+      Réessayer
+    </button>
+  </div>
+  } @else {
+  <div
+    [attr.role]="loading() ? 'status' : null"
+    [attr.aria-label]="loading() ? 'Chargement du Kanban' : null"
+  >
+    @if (isCompact()) {
+    <app-tab-bar
+      class="kanban__tabs"
+      idPrefix="kanban"
+      label="Colonnes"
+      [tabs]="tabs()"
+      [(value)]="tab"
+    />
+    <section
+      class="kanban__column"
+      role="tabpanel"
+      [id]="'kanban-panel-' + tabColumn().status"
+      [attr.aria-labelledby]="'kanban-tab-' + tabColumn().status"
+      [attr.data-column]="tabColumn().status"
+    >
+      <ng-container
+        *ngTemplateOutlet="list; context: { $implicit: tabColumn() }"
+      />
+    </section>
+    } @else {
+    <div class="kanban__board">
+      @for (column of columns(); track column.status) {
+      <section
+        class="kanban__column"
+        [attr.data-column]="column.status"
+        [attr.aria-label]="column.label"
+      >
+        <h2 class="kanban__column-head">
+          <mat-icon class="kanban__column-icon" aria-hidden="true"
+            >{{ column.icon }}</mat-icon
+          >
+          <span class="kanban__column-label">{{ column.label }}</span>
+          @if (!loading()) {
+          <span class="kanban__column-count">{{ column.tickets.length }}</span>
+          }
+        </h2>
+        <ng-container
+          *ngTemplateOutlet="list; context: { $implicit: column }"
+        />
+      </section>
+      }
+    </div>
+    }
+  </div>
+  }
+</app-page>
+
+<ng-template #list let-column>
+  @if (loading()) {
+  <div class="kanban__list" aria-hidden="true">
+    @for (item of placeholders; track item) {
+    <div class="kanban__skeleton"><span></span><span></span></div>
+    }
+  </div>
+  } @else if (column.tickets.length === 0) {
+  <p class="kanban__empty">Aucun ticket.</p>
+  } @else {
+  <ul class="kanban__list">
+    @for (ticket of column.tickets; track ticket.id) {
+    <li>
+      <app-kanban-card
+        [ticket]="ticket"
+        [selfId]="selfId()"
+        (opened)="openTicket(ticket.id)"
+      />
+    </li>
+    }
+  </ul>
+  }
+</ng-template>

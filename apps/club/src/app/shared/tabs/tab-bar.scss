@@ -26,6 +26,11 @@
     outline: var(--focus-ring);
   }
 }
+.tabs__count {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--grey-700);
+}
 .tabs__dot {
   width: 8px;
   height: 8px;

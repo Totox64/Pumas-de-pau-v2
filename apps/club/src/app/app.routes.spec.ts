@@ -598,6 +598,34 @@ describe('appRoutes — navigation intégrée (critères US-001)', () => {
     expect(router.url).toBe('/access-denied');
   });
 
+  it.each([
+    ['bureau-admin', ADMIN, '/bureau-admin/kanban'],
+    ['coach seul', { ...ADMIN, roles: ['coach'] }, '/access-denied'],
+  ] as const)(
+    '(f1c) /bureau-admin/kanban, titre « Kanban » : %s',
+    async (_, user, url) => {
+      expect(
+        appRoutes.find((r) => r.path === 'bureau-admin/kanban')?.title,
+      ).toBe('Kanban');
+      const harness = await RouterTestingHarness.create();
+      await navigateWithSession(
+        harness,
+        httpMock,
+        authService,
+        '/bureau-admin/kanban',
+        { ...user, roles: [...user.roles] },
+      );
+      expect(router.url).toBe(url);
+      httpMock.match('/api/kanban').forEach((request) =>
+        request.flush({
+          tickets: [],
+          members: [],
+          storage: { usedBytes: 0, limitBytes: 0 },
+        }),
+      );
+    },
+  );
+
   it('(f2) /comptes est ouvert à un bureau-admin, fermé à un officiel-admin seul', async () => {
     let harness = await RouterTestingHarness.create();
     await navigateWithSession(

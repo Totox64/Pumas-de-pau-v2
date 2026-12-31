@@ -1,0 +1,18 @@
+import type { KanbanMemberDto, KanbanStatus } from '@pumas/shared-contracts';
+
+export const KANBAN_STATUS_ICONS: Readonly<Record<KanbanStatus, string>> = {
+  todo: 'radio_button_unchecked',
+  doing: 'timelapse',
+  done: 'check_circle',
+  blocked: 'block',
+};
+
+export function memberName(member: KanbanMemberDto): string {
+  return `${member.firstName} ${member.lastName}`.trim();
+}
+
+/** « Hugo L. », for the cards. */
+export function shortMemberName(member: KanbanMemberDto): string {
+  const initial = member.lastName.charAt(0);
+  return initial ? `${member.firstName} ${initial}.` : member.firstName;
+}

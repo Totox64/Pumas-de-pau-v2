@@ -28,7 +28,7 @@ import { statsLandingGuard } from './pages/stats/stats-landing.guard';
  *   setting): logged-in users (`authGuard`, no role required).
  * - `roleGuard(role)` routes: `/bureau-admin` and its site pages
  *   (`/bureau-admin/inscription`, `/bureau-admin/partenaires`,
- *   `/bureau-admin/notes-de-frais`) need
+ *   `/bureau-admin/notes-de-frais`) and `/bureau-admin/kanban` need
  *   `bureau-admin`, `/comptes` needs `bureau-admin`, `/evenements` needs
  *   any role or a player child (`accessGuard`), `/presences` a coach, a player
  *   or a parent of a player child, `/stats` (and its player and team pages,
@@ -213,6 +213,14 @@ export const appRoutes: Route[] = [
       import('./pages/expense-reports-admin/expense-reports-admin').then(
         (m) => m.ExpenseReportsAdmin,
       ),
+  },
+  {
+    // Kanban of the board, aligned with `requireRole('bureau-admin')` on the
+    // API.
+    path: 'bureau-admin/kanban',
+    title: 'Kanban',
+    canActivate: [roleGuard('bureau-admin')],
+    loadComponent: () => import('./pages/kanban/kanban').then((m) => m.Kanban),
   },
   {
     // Accounts management, aligned with `requireRole('bureau-admin')` on the

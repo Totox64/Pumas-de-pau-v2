@@ -1,0 +1,131 @@
+import { BreakpointObserver, Breakpoints } from '@angular/cdk/layout';
+import { NgTemplateOutlet } from '@angular/common';
+import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { MatButtonModule } from '@angular/material/button';
+import { MatIconModule } from '@angular/material/icon';
+import { Router } from '@angular/router';
+import { map, type Subscription } from 'rxjs';
+import {
+  KANBAN_STATUSES,
+  KANBAN_STATUS_LABELS,
+  kanbanTicketUrl,
+  type KanbanBoardResponse,
+  type KanbanStatus,
+} from '@pumas/shared-contracts';
+import { AuthService } from '../../core/auth/auth.service';
+import { KanbanService } from '../../core/kanban/kanban.service';
+import { Page } from '../../shared/page/page';
+import { StorageMeter } from '../../shared/storage-meter/storage-meter';
+import { TabBar } from '../../shared/tabs/tab-bar';
+import { BUREAU_ADMIN_BREADCRUMB } from '../bureau-admin-hub/bureau-admin-breadcrumb';
+import { KanbanCard } from './kanban-card';
+import { KANBAN_STATUS_ICONS } from './kanban-display';
+import { KANBAN_LOAD_FAILED_MESSAGE } from './kanban-messages';
+
+/**
+ * Kanban of the board members: four fixed columns, side by side, or one at a
+ * time behind tabs below 960 px. A column lists its tickets in API order (the
+ * last moved first). The page header shows the storage used by the files.
+ */
+@Component({
+  selector: 'app-kanban',
+  imports: [
+    NgTemplateOutlet,
+    MatButtonModule,
+    MatIconModule,
+    KanbanCard,
+    Page,
+    StorageMeter,
+    TabBar,
+  ],
+  templateUrl: './kanban.html',
+  styleUrl: './kanban.scss',
+})
+export class Kanban {
+  private readonly kanban = inject(KanbanService);
+  private readonly auth = inject(AuthService);
+  private readonly router = inject(Router);
+  private readonly breakpoints = inject(BreakpointObserver);
+  private readonly destroyRef = inject(DestroyRef);
+  /** The board load in progress, if any. */
+  private boardRequest?: Subscription;
+
+  protected readonly breadcrumb = BUREAU_ADMIN_BREADCRUMB;
+  protected readonly placeholders = [1, 2];
+
+  private readonly response = signal<KanbanBoardResponse | null>(null);
+  protected readonly loading = signal(true);
+  protected readonly errorMessage = signal<string | null>(null);
+  /** Column shown in compact. */
+  protected readonly tab = signal<string>('todo');
+
+  protected readonly selfId = computed(
+    () => this.auth.currentUser()?.id ?? null,
+  );
+  protected readonly storage = computed(() =>
+    this.errorMessage() ? null : (this.response()?.storage ?? null),
+  );
+
+  protected readonly columns = computed(() => {
+    const tickets = this.response()?.tickets ?? [];
+    return KANBAN_STATUSES.map((status: KanbanStatus) => ({
+      status,
+      label: KANBAN_STATUS_LABELS[status],
+      icon: KANBAN_STATUS_ICONS[status],
+      tickets: tickets.filter((t) => t.status === status),
+    }));
+  });
+  protected readonly tabs = computed(() =>
+    this.columns().map((c) => ({
+      key: c.status,
+      label: c.label,
+      count: this.loading() ? undefined : c.tickets.length,
+    })),
+  );
+  protected readonly tabColumn = computed(
+    () =>
+      this.columns().find((c) => c.status === this.tab()) ?? this.columns()[0],
+  );
+
+  /** Below 960 px (shell compact format). */
+  protected readonly isCompact = toSignal(
+    this.breakpoints
+      .observe([Breakpoints.XSmall, Breakpoints.Small])
+      .pipe(map((r) => r.matches)),
+    { initialValue: false },
+  );
+
+  constructor() {
+    this.load();
+  }
+
+  protected retry(): void {
+    this.errorMessage.set(null);
+    this.loading.set(true);
+    this.load();
+  }
+
+  protected openTicket(id: string): void {
+    void this.router.navigateByUrl(kanbanTicketUrl(id));
+  }
+
+  /** Reloads the board; a newer load cancels the one in progress. */
+  private load(): void {
+    this.boardRequest?.unsubscribe();
+    this.boardRequest = this.kanban
+      .board()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (response) => {
+          this.response.set(response);
+          this.errorMessage.set(null);
+          this.loading.set(false);
+        },
+        error: () => {
+          this.errorMessage.set(KANBAN_LOAD_FAILED_MESSAGE);
+          this.loading.set(false);
+        },
+      });
+  }
+}
