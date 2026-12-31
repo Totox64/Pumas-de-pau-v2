@@ -62,10 +62,6 @@ export function documentExtensionOf(
     : null;
 }
 
-/**
- * "PDF · 289 ko", "ZIP · 1,5 Mo"; 1 ko = 1 000 octets, never below 1 ko.
- * Any file type: a site document, or a partner logo in the club.
- */
 /** `289 ko`, then `1,5 Mo` from 1000 ko up. */
 export function formatFileSize(bytes: number): string {
   const kilobytes = Math.max(1, Math.round(bytes / 1000));
@@ -74,6 +70,10 @@ export function formatFileSize(bytes: number): string {
     : `${kilobytes} ko`;
 }
 
+/**
+ * "PDF · 289 ko", "ZIP · 1,5 Mo"; 1 ko = 1 000 octets, never below 1 ko.
+ * Any file type: a site document, or a partner logo in the club.
+ */
 export function documentMeta(document: {
   readonly extension: string;
   readonly sizeBytes: number;
