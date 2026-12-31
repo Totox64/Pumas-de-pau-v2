@@ -79,6 +79,29 @@ function toSummary(d: MatchOfficialsSummaryDto): MatchOfficialsSummaryDto {
 }
 
 /**
+ * What a response changes, applied to a read that may predate it: the person's
+ * response and the present counts. The rest stays as read, as the read may also
+ * follow later writes (a lock by another admin).
+ */
+function withResponse(
+  read: MatchOfficialsSummaryDto,
+  written: MatchOfficialsSummaryDto,
+): MatchOfficialsSummaryDto {
+  const count = (post: OfficialPost) => ({
+    present: written.counts[post].present,
+    retained: read.counts[post].retained,
+  });
+  return {
+    ...toSummary(read),
+    counts: { arbitre: count('arbitre'), scoreur: count('scoreur') },
+    mine:
+      read.mine && written.mine
+        ? { ...read.mine, response: written.mine.response }
+        : read.mine,
+  };
+}
+
+/**
  * The detail with a written summary merged in. For the officials admin, the
  * summary's `mine` also refreshes the candidate row of `userId`.
  */
@@ -372,13 +395,15 @@ export class EventOfficialsTab implements OnInit {
     this.eventsApi.officials(this.event().id).subscribe({
       next: (read) => {
         const synced = this.syncedWhileLoading;
-        const d = synced ? this.merged(read, synced) : read;
+        this.syncedWhileLoading = null;
+        const d = synced ? this.merged(read, withResponse(read, synced)) : read;
         this.setDetail(d);
         this.fillForm(d);
         this.loading.set(false);
         this.selection.set({ arbitre: [], scoreur: [] });
       },
       error: (err: unknown) => {
+        this.syncedWhileLoading = null;
         this.loading.set(false);
         if (apiErrorCode(err) === EVENT_ERROR_CODES.EVENT_NOT_FOUND)
           this.stale.emit();
@@ -396,7 +421,8 @@ export class EventOfficialsTab implements OnInit {
    * Merges a summary written elsewhere (the Détail tab) into the loaded
    * detail, including the signed-in admin's own candidate row, and reports it,
    * without reading the detail again. Ticks no longer retainable are dropped.
-   * During a read, the summary is also applied to what that read returns.
+   * During a read, the response it carries is also applied to what that read
+   * returns.
    */
   sync(summary: MatchOfficialsSummaryDto): void {
     if (this.loading()) this.syncedWhileLoading = summary;

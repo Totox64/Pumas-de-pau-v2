@@ -354,11 +354,11 @@ joueur. Pour un match dont le volet officiels est à valider
 (icône `pending_actions` et titre) l'annonce ; l'`officiel-admin` y édite le
 besoin (`app-officials-need-fields`). Les boutons du formulaire sont dans la
 barre de la fenêtre (DT-061) : « Valider le besoin » seul, en principal, tant
-que le volet est à valider ; « Enregistrer » en principal et « Annuler » à
-côté pour modifier un besoin validé (`PUT /events/:id/officiels/besoin`).
-Après l'enregistrement, les coches d'« Affectation » qui ne sont plus
-retenables sont retirées. Pendant l'édition, « Verrouiller la liste » et sa note cèdent la place à ces
-boutons.
+que le volet est à valider ; « Enregistrer » en principal et « Annuler » à côté
+pour modifier un besoin validé (`PUT /events/:id/officiels/besoin`). Après
+l'enregistrement, les coches d'« Affectation » qui ne sont plus retenables sont
+retirées. Pendant l'édition, « Verrouiller la liste » et sa note cèdent la place
+à ces boutons.
 
 **Ouverture** (`app-officials-opening-fields`, commun à l'onglet et au dialogue
 de création) : « Ouvrir aux officiels » N jours avant le début, case « Ouvrir

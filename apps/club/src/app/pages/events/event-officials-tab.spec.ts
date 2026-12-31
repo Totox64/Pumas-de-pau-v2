@@ -604,6 +604,33 @@ describe('EventOfficialsTab — sync de sa propre réponse (admin officiels)', (
       expect(answerOf(el)).toBe('Présent');
     });
 
+    it('une liste verrouillée par un autre admin avant la lecture le reste', () => {
+      const { c, el, http, fixture, summaries } = setup(null);
+      const load = http.expectOne(URL);
+      c.sync(ANSWERED);
+      load.flush({
+        officials: {
+          ...STALE,
+          locked: true,
+          lockedAt: '2026-10-01T10:00:00Z',
+          counts: {
+            arbitre: { present: 1, retained: 1 },
+            scoreur: { present: 0, retained: 0 },
+          },
+          mine: { ...mineOf(REFEREE), retained: true, canRespond: false },
+        },
+      });
+      fixture.detectChanges();
+      expect(c.primaryAction()?.testId).toBe('unlock');
+      expect(summaries.at(-1)).toMatchObject({
+        locked: true,
+        lockedAt: '2026-10-01T10:00:00Z',
+        counts: { arbitre: { present: 2, retained: 1 } },
+        mine: { response: REFEREE, retained: true, canRespond: false },
+      });
+      expect(el.querySelector('h3')).not.toBeNull();
+    });
+
     it('une relecture ultérieure affiche ce que rend le serveur', () => {
       const { c, el, http, fixture } = setup(null);
       const load = http.expectOne(URL);
