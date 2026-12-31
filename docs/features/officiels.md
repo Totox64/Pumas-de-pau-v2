@@ -492,8 +492,8 @@ et `OfficialsAdminService` (`core/officials/officials-admin.service.ts`, `GET
 Écran Officiels (`apps/club/src/app/pages/officials/`, route `/officiels` gardée
 par `roleGuard('officiel-admin')`, `app-page` d'en-tête) : tableau natif, une
 ligne par personne × diplôme, nom et prénom fusionnés sur les lignes d'une même
-personne ; colonnes Nom, Prénom, Diplôme, Actif/Inactif (avec l'année de
-référence ; vide pour un diplôme sans poste), Dernière obtention (`dd/MM/yyyy`)
+personne ; colonnes Nom, Prénom, Diplôme, Actif/Inactif (vide pour
+un diplôme sans poste), Dernière obtention (`dd/MM/yyyy`)
 et Valide / Non valide / Date manquante. Une personne qui détient un diplôme à
 poste sans le rôle `officiel` porte le tag « Sans rôle Officiel » (« Sans rôle
 Off. » en compact ; calculé sur la personne entière, pas sur les lignes restant
