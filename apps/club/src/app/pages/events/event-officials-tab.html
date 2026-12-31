@@ -142,11 +142,7 @@
           >@for (d of c.diplomas; track d) {
           <span class="cons__chip">{{ diplomaShort(d) }}</span> }</span
         >
-        <span class="cons__answer"
-          >{{ c.response === null ? 'Sans réponse' : c.response.response ===
-          'absent' ? 'Absent' : presentElsewhere(c, p) ? 'Présent en ' +
-          postLabel(c.response.post).toLowerCase() : 'Présent' }}</span
-        >
+        <span class="cons__answer">{{ answerLabel(c, p) }}</span>
       </li>
       }
     </ul>

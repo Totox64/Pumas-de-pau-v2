@@ -267,7 +267,7 @@ describe('EventOfficialsTab — admin officiels', () => {
     }
   });
 
-  it('candidats par poste avec case « Retenir » active sur les seuls présents ; compteur par poste ; Verrouiller envoie la sélection', () => {
+  it('candidats par poste avec case « Retenir » active sur les présents et les éligibles sans réponse ; compteur par poste ; Verrouiller envoie la sélection', () => {
     const { el, c, http, fixture } = setup(ADMIN);
     const admin = el.querySelector('[data-testid="admin"]')!;
     const rows = admin.querySelectorAll('[data-testid="candidate"]');
@@ -276,7 +276,7 @@ describe('EventOfficialsTab — admin officiels', () => {
     expect(
       (rows[1].querySelector('input[type="checkbox"]') as HTMLInputElement)
         .disabled,
-    ).toBe(true);
+    ).toBe(false);
     expect(
       (rows[2].querySelector('input[type="checkbox"]') as HTMLInputElement)
         .disabled,
@@ -439,6 +439,153 @@ const VALIDATED_ADMIN_DETAIL: MatchOfficialsDetailDto = {
   ...DETAIL,
   admin: { candidates: CANDIDATES },
 };
+
+describe('EventOfficialsTab — retenir un officiel sans réponse', () => {
+  const candidate = (
+    userId: string,
+    lastName: string,
+    eligiblePosts: OfficialCandidateDto['eligiblePosts'],
+    response: OfficialCandidateDto['response'],
+  ): OfficialCandidateDto => ({
+    userId,
+    firstName: 'X',
+    lastName,
+    diplomas: [],
+    eligiblePosts,
+    response,
+    retained: false,
+  });
+  const BOTH: MatchOfficialsDetailDto = {
+    ...DETAIL,
+    admin: {
+      candidates: [
+        candidate('both', 'Arrieta', ['arbitre', 'scoreur'], null),
+        candidate('here', 'Bidart', ['arbitre', 'scoreur'], {
+          response: 'present',
+          post: 'arbitre',
+        }),
+        candidate('gone', 'Casaux', ['arbitre', 'scoreur'], {
+          response: 'absent',
+        }),
+      ],
+    },
+  };
+
+  /** Rows of one post, in candidate order: Arrieta, Bidart, Casaux. */
+  function view(el: HTMLElement) {
+    const block = (post: number) =>
+      el.querySelectorAll('[data-testid="admin"] .cons__post')[post];
+    const row = (post: number, i: number) =>
+      block(post).querySelectorAll('[data-testid="candidate"]')[i];
+    const text = (node: Element | null) =>
+      node?.textContent?.replace(/\s+/g, ' ').trim();
+    return {
+      box: (post: number, i: number) =>
+        row(post, i).querySelector(
+          'input[type="checkbox"]',
+        ) as HTMLInputElement,
+      answer: (post: number, i: number) =>
+        text(row(post, i).querySelector('.cons__answer')),
+      count: (post: number) =>
+        text(block(post).querySelector('.cons__row .cons__muted')),
+    };
+  }
+  const REFEREES = 0;
+  const SCORERS = 1;
+
+  it('sans réponse coché : « retenu » augmente, « présent » et la réponse ne bougent pas, la requête porte son id', () => {
+    const { el, c, http, fixture } = setup(BOTH);
+    const v = view(el);
+    v.box(REFEREES, 0).click();
+    fixture.detectChanges();
+    expect(v.count(REFEREES)).toBe('1 présent · 1 retenu');
+    expect(v.answer(REFEREES, 0)).toBe('Sans réponse');
+    c.primaryAction()?.run();
+    const req = http.expectOne('/api/events/e1/officiels/verrou');
+    expect(req.request.body).toEqual({
+      retained: { arbitre: ['both'], scoreur: [] },
+    });
+  });
+
+  it('absent : case désactivée sur tous les postes ; présent : cochable sur son seul poste', () => {
+    const v = view(setup(BOTH).el);
+    expect(v.box(REFEREES, 2).disabled).toBe(true);
+    expect(v.box(SCORERS, 2).disabled).toBe(true);
+    expect(v.box(REFEREES, 1).disabled).toBe(false);
+    expect(v.box(SCORERS, 1).disabled).toBe(true);
+    expect(v.answer(SCORERS, 1)).toBe('Présent en arbitre');
+  });
+
+  it('éligible aux deux postes : coché sur l’un, grisé « Retenu en … » sur l’autre ; décoché, les deux se libèrent', () => {
+    const { el, fixture } = setup(BOTH);
+    const v = view(el);
+    for (const [mine, other, label] of [
+      [REFEREES, SCORERS, 'Retenu en arbitre'],
+      [SCORERS, REFEREES, 'Retenu en scoreur'],
+    ] as const) {
+      v.box(mine, 0).click();
+      fixture.detectChanges();
+      expect(v.box(other, 0).disabled).toBe(true);
+      expect(v.answer(other, 0)).toBe(label);
+      expect(v.answer(mine, 0)).toBe('Sans réponse');
+      v.box(mine, 0).click();
+      fixture.detectChanges();
+      expect(v.box(REFEREES, 0).disabled).toBe(false);
+      expect(v.box(SCORERS, 0).disabled).toBe(false);
+      expect(v.answer(other, 0)).toBe('Sans réponse');
+    }
+  });
+
+  it('refus du verrouillage : bandeau, rechargement, sélection vidée', () => {
+    const { el, c, http, fixture } = setup(BOTH);
+    const v = view(el);
+    v.box(REFEREES, 0).click();
+    fixture.detectChanges();
+    expect(v.box(REFEREES, 0).checked).toBe(true);
+    c.primaryAction()?.run();
+    http
+      .expectOne('/api/events/e1/officiels/verrou')
+      .flush(
+        { error: { code: 'VALIDATION_ERROR', message: '' } },
+        { status: 400, statusText: 'Bad' },
+      );
+    http.expectOne('/api/events/e1/officiels').flush({ officials: BOTH });
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="banner"]')?.textContent).toContain(
+      'Verrouillage refusé',
+    );
+    expect(view(el).box(REFEREES, 0).checked).toBe(false);
+    expect(view(el).count(REFEREES)).toBe('1 présent · 0 retenu');
+  });
+
+  it('besoin d’un poste ramené à 0 : sa sélection est retirée et la ligne de l’autre poste se libère', () => {
+    const { el, c, http, fixture } = setup(BOTH);
+    view(el).box(SCORERS, 0).click();
+    fixture.detectChanges();
+    c.requirementAction()?.run();
+    fixture.detectChanges();
+    c.primaryAction()?.run();
+    http.expectOne('/api/events/e1/officiels/besoin').flush({
+      officials: {
+        ...BOTH,
+        requirement: { ...REQ, scoreur: EMPTY_REQUIREMENT.scoreur },
+        admin: {
+          candidates: BOTH.admin!.candidates.map((x) => ({
+            ...x,
+            eligiblePosts: ['arbitre'],
+          })),
+        },
+      },
+    });
+    fixture.detectChanges();
+    expect(view(el).box(REFEREES, 0).disabled).toBe(false);
+    expect(view(el).answer(REFEREES, 0)).toBe('Sans réponse');
+    c.primaryAction()?.run();
+    expect(
+      http.expectOne('/api/events/e1/officiels/verrou').request.body,
+    ).toEqual({ retained: { arbitre: [], scoreur: [] } });
+  });
+});
 
 describe('volet officiels à valider (DF-010)', () => {
   it('éditeur : bandeau « Officiels à valider », pas de ligne d’effectif, pas de formulaire', () => {
