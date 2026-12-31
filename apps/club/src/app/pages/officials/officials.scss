@@ -157,11 +157,32 @@ td {
   .officials__validity {
     display: flex;
   }
-  // Below 360 px the three other columns give up room so « Validité » stays
-  // inside the card; its statuses wrap under the dot.
-  @media (max-width: 359.98px) {
+  // Below 390 px « Date manquante » no longer fits on one line: « Diplôme »
+  // gives up room and the statuses wrap under the dot.
+  @media (max-width: 389.98px) {
     th {
       letter-spacing: 0.04em;
+      &:nth-child(2) {
+        width: 60px;
+      }
+    }
+    .officials__chip {
+      letter-spacing: 0;
+    }
+    .officials__validity {
+      display: block;
+      margin-right: 0;
+      font-size: 11px;
+      &::before {
+        display: inline-block;
+        margin-right: 3px;
+      }
+    }
+  }
+  // Below 360 px the other columns give up more room so « Validité » stays
+  // inside the card.
+  @media (max-width: 359.98px) {
+    th {
       &:first-child {
         width: min(117px, 100vw - 218px);
       }
@@ -183,17 +204,8 @@ td {
     .officials__name {
       font-size: 12px;
     }
-    .officials__chip {
-      letter-spacing: 0;
-    }
     .officials__validity {
       display: block;
-      margin-right: 0;
-      font-size: 11px;
-      &::before {
-        display: inline-block;
-        margin-right: 3px;
-      }
     }
   }
 }

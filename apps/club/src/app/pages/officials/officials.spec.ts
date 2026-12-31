@@ -701,6 +701,17 @@ describe('Officials: retours à la ligne des noms', () => {
     expect(narrow).toMatch(/\.officials__validity \{\s*display: block;/);
   });
 
+  it('compact sous 390 px : les statuts de validité passent à la ligne en 11 px', () => {
+    const medium =
+      /^ {2}@media \(max-width: 389\.98px\) \{([\s\S]*?)^ {2}\}/m.exec(
+        styles,
+      )?.[1];
+    expect(medium).toMatch(/&:nth-child\(2\) \{\s*width: 60px;/);
+    expect(medium).toMatch(
+      /\.officials__validity \{\s*display: block;[^}]*font-size: 11px;/,
+    );
+  });
+
   it('un prénom sans espace se coupe au lieu de faire déborder le tableau', () => {
     const firstName = block('.officials__first-name');
     expect(firstName).toContain('display: block;');
