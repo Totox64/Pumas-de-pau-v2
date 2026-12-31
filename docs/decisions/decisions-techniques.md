@@ -780,7 +780,7 @@ courant**, pas l'historique du raisonnement.
   mineur, DF-008).
 
 ### [DT-044] Diplômes : table `diplomas` amorcée, date d'obtention, diplômes effectifs
-- 2026-10-16 · actée · liens : DF-011, DT-004, DT-013, DT-035, DT-040 · arbitrage humain
+- 2026-10-16 · actée (révisée 2026-12-31) · liens : DF-011, DT-004, DT-013, DT-035, DT-040 · arbitrage humain
 - **Décision** : migration 0010 : table `diplomas` (code contraint par `CHECK`, colonne
   `validity_years` : entier de 1 à 99 ou vide) amorcée avec les 14 codes FFBS et les durées
   connues ; `user_diplomas` recréée avec `obtained_at` et une FK vers `diplomas`, `AF2` converti
@@ -791,7 +791,7 @@ courant**, pas l'historique du raisonnement.
   notification « Match à pourvoir » charge le sien) est le **seul** point qui retire les diplômes
   périmés ; `resolveAccess`, les candidats, cette notification et `/auth/me` passent par lui.
   `GET /officiels`, `PUT /officiels/durees-validite` (`officiel-admin`) ; activité calculée par
-  requête sur les retenus des matchs verrouillés. Besoin max `REQUIREMENT_MAX_LEVEL = 2`.
+  requête (retenus des matchs verrouillés, dates d'obtention). Besoin max `REQUIREMENT_MAX_LEVEL = 2`.
 - **Pourquoi** : une durée réglable sans PR impose une donnée en base ; un filtrage unique évite
   qu'un appelant oublie la péremption.
 - **Écarté** : liste des diplômes entièrement en base (l'éligibilité reste du code) ; `expires_at`

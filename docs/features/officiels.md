@@ -35,9 +35,9 @@ Cohérent avec
 le nominatif des réponses n'est jamais public, réservé à l'admin (candidats)
 ou révélé une fois verrouillé (retenus).
 
-L'écran Officiels répond à un besoin de suivi : savoir qui a réellement
-officié, qui doit renouveler un diplôme fédéral (durées de validité variables)
-et pour qui une date manque, y compris pour les diplômes d'encadrement des
+L'écran Officiels répond à un besoin de suivi : savoir qui est actif (a
+officié récemment ou vient d'obtenir un diplôme), qui doit renouveler un diplôme
+fédéral (durées de validité variables) et pour qui une date manque, y compris pour les diplômes d'encadrement des
 coachs ([DF-011](../decisions/decisions-fonctionnelles.md#df-011-officiels--vue-densemble-des-diplômes-activité-annuelle-validité-réglable), modèle [DT-044](../decisions/decisions-techniques.md#dt-044-diplômes--table-diplomas-amorcée-date-dobtention-diplômes-effectifs)).
 
 ## Les rôles (indépendants, sans hiérarchie)
@@ -265,11 +265,21 @@ seul, `requireRole` côté serveur) :
 | `GET /officiels` | `OfficialsOverviewResponse` : `referenceYear` (année civile précédant la date du jour, Europe/Paris), `validityYears` (durée par code, `null` = sans péremption) et `people[]` triées nom/prénom, chacune `{ id, firstName, lastName, isOfficial, diplomas[] }` : toutes les personnes du périmètre `inOfficialsScope`, y compris un compte `officiel` ou `coach` sans diplôme (`diplomas: []`, `isOfficial: false` pour un coach sans rôle `officiel`). Chaque diplôme porte `code`, `obtainedAt`, `active` (`null` pour un diplôme sans poste), `validity` (`valid` / `invalid` / `missing-date`) et `expiresAt`. |
 | `PUT /officiels/durees-validite` | Remplacement complet `{ validityYears }` : toutes les clés requises, entier de 1 à 99 ou `null`, sinon `400 VALIDATION_ERROR` ; renvoie les durées enregistrées. Effet immédiat sur l'éligibilité. |
 
-**Activité** : un diplôme à poste est actif si la personne a été **retenue**
-sur un match **verrouillé** dont la date tombe dans l'année de référence, au
-poste que ce diplôme ouvre (l'activité est par poste, pas par niveau). Calcul
-serveur à la lecture (`apps/api/src/officials/overview.ts`), jamais stocké ;
-un match déverrouillé ne compte plus.
+**Activité** : un diplôme à poste est actif si, au poste qu'il ouvre (l'activité
+est par poste, pas par niveau), la personne remplit l'une de ces conditions :
+
+- elle a été **retenue** sur un match **verrouillé** dont la date tombe dans
+  l'année de référence ;
+- elle détient un diplôme de ce poste **obtenu depuis le 1er janvier** de
+  l'année de référence (année précédente ou année en cours).
+
+Un diplôme récent rend donc actifs tous les diplômes de la personne pour ce
+poste, mais pas ceux de l'autre poste. Seule la dernière date d'obtention est
+conservée : un renouvellement compte comme une obtention. Un diplôme sans date
+ne rend pas actif à lui seul. L'activité est indépendante de la validité : un
+diplôme récent périmé rend actif et reste affiché non valide. Calcul serveur à
+la lecture (`apps/api/src/officials/overview.ts`), jamais stocké ; un match
+déverrouillé ne compte plus.
 
 Codes d'erreur ajoutés à `EVENT_ERROR_CODES` : `MATCH_LOCKED`,
 `MATCH_STARTED`, `NOT_ELIGIBLE`, `NOT_A_MATCH`, `NO_OFFICIALS_REQUIRED`, `OFFICIALS_NOT_VALIDATED`, `OFFICIALS_NOT_OPEN` (voir
