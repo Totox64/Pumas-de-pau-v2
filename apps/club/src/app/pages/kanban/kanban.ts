@@ -81,8 +81,9 @@ const UUID_PATTERN =
  * 960 px: it moves at once and goes back if the API refuses. The page header shows the storage used by the files and
  * filters the board by person, on screen only and for this visit.
  *
- * `?ticket=<id>` opens one ticket: written by a card and by the push
- * notifications, and removed from the URL once read.
+ * `?ticket=<id>` opens one ticket: written by the push notifications, and
+ * removed from the URL once read. A card opens its ticket without touching the
+ * history.
  */
 @Component({
   selector: 'app-kanban',
@@ -185,6 +186,8 @@ export class Kanban {
   );
 
   constructor() {
+    // The dialogs do not close by themselves on navigation (see the guard).
+    this.destroyRef.onDestroy(() => this.dialog.closeAll());
     this.load();
     this.route.queryParamMap.pipe(takeUntilDestroyed()).subscribe((params) => {
       const id = params.get('ticket');
@@ -206,6 +209,7 @@ export class Kanban {
         KanbanFormDialog,
         {
           ...frameDialogConfig(this.isCompact(), '560px'),
+          closeOnNavigation: false,
           data: {
             ticket: null,
             members: this.response()?.members ?? [],
@@ -232,7 +236,7 @@ export class Kanban {
   }
 
   protected openTicket(id: string): void {
-    void this.router.navigateByUrl(kanbanTicketUrl(id));
+    this.consult(id);
   }
 
   /** Moves the card at once, then asks the API; a refusal puts it back. */
@@ -302,6 +306,7 @@ export class Kanban {
     this.dialog
       .open<KanbanTicketDialog, KanbanTicketDialogData>(KanbanTicketDialog, {
         ...frameDialogConfig(this.isCompact(), '720px'),
+        closeOnNavigation: false,
         data: {
           ticket,
           members: computed(() => this.response()?.members ?? []),
@@ -370,7 +375,11 @@ export class Kanban {
               ...link,
             },
       )
-      .subscribe(() => this.openTicket(created.id));
+      .subscribe(() => {
+        // The message may outlive the page: its link then leads back to it.
+        if (!this.destroyRef.destroyed) this.openTicket(created.id);
+        else void this.router.navigateByUrl(kanbanTicketUrl(created.id));
+      });
   }
 
   /** Reloads the board; a newer load cancels the one in progress. */

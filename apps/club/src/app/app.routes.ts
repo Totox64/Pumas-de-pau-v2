@@ -11,6 +11,7 @@ import { awaitingAccessGuard } from './core/auth/awaiting-access.guard';
 import { guestGuard } from './core/auth/guest.guard';
 import { landingRedirect } from './core/auth/landing-redirect';
 import { roleGuard } from './core/auth/role.guard';
+import { kanbanLeaveGuard } from './pages/kanban/kanban-leave.guard';
 import { statsLandingGuard } from './pages/stats/stats-landing.guard';
 
 /**
@@ -220,6 +221,7 @@ export const appRoutes: Route[] = [
     path: 'bureau-admin/kanban',
     title: 'Kanban',
     canActivate: [roleGuard('bureau-admin')],
+    canDeactivate: [kanbanLeaveGuard],
     loadComponent: () => import('./pages/kanban/kanban').then((m) => m.Kanban),
   },
   {

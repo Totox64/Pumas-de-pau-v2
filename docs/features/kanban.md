@@ -33,8 +33,10 @@ seul auteur.
   commentaires (2 000), fichiers.
 - La fenêtre d'un ticket change la colonne et les assignés sur place ; « Modifier »
   et « Supprimer » (avec confirmation) sont dans le menu. Elle ne se ferme pas
-  pendant un enregistrement ou un envoi.
-- Le lien `?ticket=<id>` ouvre le ticket.
+  pendant un enregistrement ou un envoi, retour arrière du navigateur compris ;
+  au repos, ce retour quitte la page et la ferme.
+- Le lien `?ticket=<id>` ouvre le ticket. Ouvrir un ticket depuis le tableau
+  n'ajoute rien à l'historique.
 - Un assigné qui perd le rôle n'est plus lu ni notifié. Un auteur dont le compte
   est supprimé s'affiche « Compte supprimé ».
 

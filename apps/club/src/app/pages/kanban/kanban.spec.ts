@@ -398,20 +398,18 @@ describe('Kanban', () => {
     });
 
     it('après création : tableau rechargé, « Ticket créé. » avec « Ouvrir »', async () => {
-      const { flush, create, settle, titles } = creating(
-        detail({ id: 't9', title: 'Neuf' }),
+      const id = '99999999-9999-4999-8999-999999999999';
+      const { flush, create, settle, titles, http } = creating(
+        detail({ id, title: 'Neuf' }),
       );
-      const navigate = vi
-        .spyOn(TestBed.inject(Router), 'navigateByUrl')
-        .mockResolvedValue(true);
       flush();
       create();
-      flush(board({ tickets: [ticket({ id: 't9', title: 'Neuf' })] }));
+      flush(board({ tickets: [ticket({ id, title: 'Neuf' })] }));
       await settle();
       expect(titles('todo')).toEqual(['Neuf']);
       expect(snack()).toContain('Ticket créé.');
       (await snackButton('Ouvrir')).click();
-      expect(navigate).toHaveBeenCalledWith('/bureau-admin/kanban?ticket=t9');
+      http.expectOne(`/api/kanban/tickets/${id}`);
     });
 
     it('en compact, montre ensuite l’onglet « À faire »', () => {
@@ -497,16 +495,15 @@ describe('Kanban', () => {
       return { ...context, open, link, close };
     }
 
-    it('un clic sur une carte mène à son lien', () => {
-      const { el, flush } = opening();
-      const navigate = vi
-        .spyOn(TestBed.inject(Router), 'navigateByUrl')
-        .mockResolvedValue(true);
+    it('un clic sur une carte ouvre son ticket, sans toucher à l’adresse', () => {
+      const { el, flush, http, open, navigate } = opening();
+      const navigateByUrl = vi.spyOn(TestBed.inject(Router), 'navigateByUrl');
       flush(board({ tickets: [ticket({ id: ID })] }));
       el.querySelector<HTMLButtonElement>('.kanban-card__title')?.click();
-      expect(navigate).toHaveBeenCalledWith(
-        `/bureau-admin/kanban?ticket=${ID}`,
-      );
+      http.expectOne(URL).flush({ ticket: linked });
+      expect(open).toHaveBeenCalledOnce();
+      expect(navigate).not.toHaveBeenCalled();
+      expect(navigateByUrl).not.toHaveBeenCalled();
     });
 
     it('le lien ouvre ce ticket, même masqué par le filtre, et quitte l’adresse', async () => {

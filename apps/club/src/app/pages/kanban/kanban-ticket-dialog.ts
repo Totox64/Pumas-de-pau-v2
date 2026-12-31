@@ -206,6 +206,7 @@ export class KanbanTicketDialog {
         KanbanFormDialog,
         {
           ...frameDialogConfig(compact, '560px'),
+          closeOnNavigation: false,
           data: {
             ticket: this.ticket(),
             members: this.data.members(),
