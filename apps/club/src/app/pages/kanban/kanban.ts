@@ -143,6 +143,10 @@ export class Kanban {
     this.errorMessage() ? null : (this.response()?.storage ?? null),
   );
 
+  private readonly limitBytes = computed(
+    () => this.response()?.storage.limitBytes ?? null,
+  );
+
   /** `null` while there is no board to filter. */
   protected readonly choices = computed(() =>
     this.errorMessage()
@@ -311,6 +315,7 @@ export class Kanban {
           ticket,
           members: computed(() => this.response()?.members ?? []),
           selfId: this.selfId(),
+          limitBytes: this.limitBytes,
         },
       })
       .afterClosed()
@@ -363,7 +368,10 @@ export class Kanban {
         created.missingFiles
           ? {
               kind: 'error',
-              message: kanbanPartialCreationMessage(created.missingFiles),
+              message: kanbanPartialCreationMessage(
+                created.missingFiles,
+                this.limitBytes(),
+              ),
               ...link,
             }
           : {

@@ -56,6 +56,7 @@ function setup(
           ticket,
           members: signal([CAMILLE, HUGO, INES]),
           selfId: CAMILLE.userId,
+          limitBytes: signal(1_000_000_000),
         } satisfies KanbanTicketDialogData,
       },
       { provide: MatDialogRef, useValue: ref },

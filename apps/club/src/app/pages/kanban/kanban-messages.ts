@@ -3,6 +3,7 @@ import {
   KANBAN_FILE_FORMATS,
   KANBAN_FILE_MAX_BYTES,
   KANBAN_STATUS_LABELS,
+  formatStorage,
   kanbanFileFormatOf,
   type KanbanStatus,
 } from '@pumas/shared-contracts';
@@ -52,14 +53,24 @@ const UPLOAD_REFUSALS: Readonly<Record<string, string>> = {
   [KANBAN_ERROR_CODES.KANBAN_FILE_TYPE_REJECTED]: FILE_TYPE_REJECTED,
   [KANBAN_ERROR_CODES.KANBAN_FILE_CONTENT_REJECTED]:
     'Le contenu du fichier ne correspond pas à son type.',
-  [KANBAN_ERROR_CODES.STORAGE_FULL]:
-    'Espace plein : ce fichier ferait dépasser 1\u00a0Go. Retirez un fichier joint, sur ce ticket ou un autre, pour en ajouter un.',
 };
 
-export function kanbanUploadErrorMessage(err: unknown): string {
-  return (
-    UPLOAD_REFUSALS[apiErrorCode(err) ?? ''] ?? 'L’envoi a échoué. Réessayez.'
-  );
+/** The storage limit as the gauge writes it, unbreakable. */
+function limitText(limitBytes: number): string {
+  return formatStorage(limitBytes).replace(' ', '\u00a0');
+}
+
+/** `limitBytes` is `null` while the board, which gives it, is not loaded. */
+export function kanbanUploadErrorMessage(
+  err: unknown,
+  limitBytes: number | null,
+): string {
+  const code = apiErrorCode(err) ?? '';
+  if (code === KANBAN_ERROR_CODES.STORAGE_FULL) {
+    const limit = limitBytes === null ? 'la limite' : limitText(limitBytes);
+    return `Espace plein : ce fichier ferait dépasser ${limit}. Retirez un fichier joint, sur ce ticket ou un autre, pour en ajouter un.`;
+  }
+  return UPLOAD_REFUSALS[code] ?? 'L’envoi a échoué. Réessayez.';
 }
 
 /** Why a file chosen at creation did not join the new ticket. */
@@ -71,7 +82,7 @@ export interface KanbanMissingFile {
 }
 
 const MISSING_REASONS: Readonly<Record<KanbanMissingReason, string>> = {
-  full: 'espace plein (1\u00a0Go)',
+  full: 'espace plein',
   content: 'contenu refusé',
   failed: 'l’envoi a échoué',
 };
@@ -87,13 +98,16 @@ export function kanbanMissingReason(err: unknown): KanbanMissingReason {
 /** The ticket is created: names the files it lacks, grouped by reason. */
 export function kanbanPartialCreationMessage(
   missing: readonly KanbanMissingFile[],
+  limitBytes: number | null,
 ): string {
+  const limit = limitBytes === null ? '' : ` (${limitText(limitBytes)})`;
   const reasons = [...new Set(missing.map((file) => file.reason))];
   const groups = reasons.map((reason) => {
     const names = missing
       .filter((file) => file.reason === reason)
       .map((file) => `«\u00a0${file.name}\u00a0»`);
-    return `sans ${names.join(' ni ')} : ${MISSING_REASONS[reason]}`;
+    const detail = reason === 'full' ? limit : '';
+    return `sans ${names.join(' ni ')} : ${MISSING_REASONS[reason]}${detail}`;
   });
   return `Ticket créé ${groups.join(' ; ')}.`;
 }

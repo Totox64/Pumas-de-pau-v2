@@ -61,6 +61,8 @@ export interface KanbanTicketDialogData {
   /** Board members; still empty while the board loads. */
   readonly members: Signal<readonly KanbanMemberDto[]>;
   readonly selfId: string | null;
+  /** Storage limit of the Kanban files; `null` while the board loads. */
+  readonly limitBytes: Signal<number | null>;
 }
 
 /**

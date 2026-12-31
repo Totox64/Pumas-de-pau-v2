@@ -8,7 +8,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
-import { MatDialog } from '@angular/material/dialog';
+import { MAT_DIALOG_DATA, MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltip } from '@angular/material/tooltip';
 import { catchError, of, tap } from 'rxjs';
@@ -33,6 +33,7 @@ import {
   kanbanUploadErrorMessage,
 } from './kanban-messages';
 import { kanbanSnack } from './kanban-snack';
+import type { KanbanTicketDialogData } from './kanban-ticket-dialog';
 import { KanbanTicketStore } from './kanban-ticket-store';
 
 /**
@@ -51,6 +52,7 @@ export class KanbanFiles {
   private readonly dialog = inject(MatDialog);
   private readonly snack = inject(SnackService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly data = inject<KanbanTicketDialogData>(MAT_DIALOG_DATA);
 
   protected readonly accept = KANBAN_FILE_ACCEPT;
   protected readonly doneReason = KANBAN_DONE_REASON;
@@ -124,13 +126,13 @@ export class KanbanFiles {
           this.store.gone.next();
           return;
         }
-        this.error.set(kanbanUploadErrorMessage(err));
+        this.error.set(this.uploadRefusal(err));
         // Moved to « Terminé » elsewhere: read it again to show it.
         if (apiErrorCode(err) === KANBAN_ERROR_CODES.KANBAN_TICKET_DONE) {
           this.store
             .write(this.kanban.ticket(this.store.ticket().id))
             .subscribe({
-              next: () => this.error.set(kanbanUploadErrorMessage(err)),
+              next: () => this.error.set(this.uploadRefusal(err)),
               // The message above already says why.
               error: () => undefined,
             });
@@ -157,6 +159,10 @@ export class KanbanFiles {
         next: () => this.finish(),
         error: () => this.finish(),
       });
+  }
+
+  private uploadRefusal(err: unknown): string {
+    return kanbanUploadErrorMessage(err, this.data.limitBytes());
   }
 
   private finish(): void {
