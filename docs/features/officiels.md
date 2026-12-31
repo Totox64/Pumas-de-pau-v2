@@ -129,7 +129,8 @@ minimum par poste et par match). Porté par deux satellites 1:1 (migration
 Une ligne par `(event_id, user_id)` — la **clé primaire impose un seul
 poste** par officiel et par match : répondre présent sur un autre poste
 remplace la réponse précédente (`retained` remis à 0). `retained` n'a de sens
-que verrouillé, posé/effacé uniquement par le verrouillage/déverrouillage.
+que verrouillé, posé/effacé uniquement par le verrouillage/déverrouillage. Le
+verrouillage crée la réponse « présent » d'un retenu qui n'avait pas répondu.
 
 ## Ouverture aux officiels
 Valider le besoin ne sollicite pas les officiels : le match **s'ouvre** ensuite,
@@ -194,9 +195,11 @@ et c'est alors qu'ils peuvent répondre et reçoivent « Match à pourvoir ».
    seul, besoin validé requis sinon `409 OFFICIALS_NOT_VALIDATED`, et non vide sinon
    `409 NO_OFFICIALS_REQUIRED`) :
    sélectionne, par poste, des officiels **présents et encore éligibles** (un
-   besoin durci après coup peut rendre un présent inéligible) ; nombre libre,
-   plus ou moins que le besoin. Fige `locked_at` et `retained` en un seul
-   `batch`. Un match verrouillé fige son **besoin**, son **type** et interdit
+   besoin durci après coup peut rendre un présent inéligible) ou des officiels
+   **éligibles sans réponse**, même sur un match pas encore ouvert ; une
+   personne sur un seul poste, nombre libre, plus ou moins que le besoin. Fige
+   `locked_at` et `retained` en un seul `batch`, qui passe les retenus sans
+   réponse « présent » sur leur poste. Un match verrouillé fige son **besoin**, son **type** et interdit
    sa **suppression** (`409 MATCH_LOCKED`) tant qu'il n'est pas déverrouillé
    (`DELETE .../verrou`, réponses conservées, retenus effacés).
 6. **Effectif** (`computeStaffing`) : `none` (aucun besoin), `insufficient`
@@ -254,7 +257,7 @@ filtré ensuite :
 | `PUT /events/:id/officiels/besoin` | Valide ou modifie le besoin (`{ officials, officialsLeadDays? }`, `officiel-admin` requis sinon `403 FORBIDDEN`) ; renvoie `{ event, officials }`. `404 EVENT_NOT_FOUND` (inexistant ou invisible), `400 NOT_A_MATCH` (entraînement), `400 VALIDATION_ERROR` (besoin ou délai invalide), `409 MATCH_LOCKED` (déverrouiller d'abord). Ouvre le match s'il est dû et notifie alors « Match à pourvoir ». |
 | `GET /events/:id/officiels` | Détail projeté par rôle (`MatchOfficialsDetailDto`) : `retained` nominatif seulement si verrouillé, `admin.candidates` (nominatif, diplômes, éligibilité, réponse) seulement pour `officiel-admin`. `404 EVENT_NOT_FOUND` si inexistant ou invisible ; `400 NOT_A_MATCH` sur un entraînement. |
 | `PUT /events/:id/officiels/reponse` | Réponse de l'appelant (`officiel` requis, sinon `403 FORBIDDEN`). Erreurs : `409 OFFICIALS_NOT_VALIDATED`, `409 OFFICIALS_NOT_OPEN`, `409 MATCH_LOCKED`, `409 MATCH_STARTED`, `403 NOT_ELIGIBLE`, `400 VALIDATION_ERROR`. |
-| `PUT /events/:id/officiels/verrou` | Verrouille (`officiel-admin` requis) ; `404 EVENT_NOT_FOUND` si inexistant ou invisible (entraînement hors périmètre éditable) ; `400 VALIDATION_ERROR` si un retenu n'est plus présent/éligible ; `409 MATCH_LOCKED` si déjà verrouillé ; `409 OFFICIALS_NOT_VALIDATED` si le volet est à valider ; `409 NO_OFFICIALS_REQUIRED` si le besoin validé est vide (0 × 0). |
+| `PUT /events/:id/officiels/verrou` | Verrouille (`officiel-admin` requis) ; `404 EVENT_NOT_FOUND` si inexistant ou invisible (entraînement hors périmètre éditable) ; `400 VALIDATION_ERROR` si un retenu est absent, présent sur un autre poste ou inéligible, ou retenu sur deux postes ; `409 MATCH_LOCKED` si déjà verrouillé ; `409 OFFICIALS_NOT_VALIDATED` si le volet est à valider ; `409 NO_OFFICIALS_REQUIRED` si le besoin validé est vide (0 × 0). |
 | `DELETE /events/:id/officiels/verrou` | Déverrouille (`officiel-admin` requis ; même `404` que le verrouillage) ; réponses conservées, `retained` effacé ; reste permis sur un besoin vide. |
 
 Routes de l'écran Officiels (`apps/api/src/routes/officials.ts`, `officiel-admin`
@@ -541,8 +544,8 @@ visible au seul `officiel-admin`, entrée de menu « Comptes » visible du seul
 - **Ouvrir un match plus tôt** (`officiel-admin`) : sur un besoin validé, « Ouvrir
   maintenant », ou changer le délai par « Modifier le besoin et l'ouverture ».
 - **Verrouiller/déverrouiller les officiels d'un match** : se connecter en
-  `officiel-admin`, ouvrir le match sur `/evenements`, sélectionner les
-  présents éligibles à retenir par poste, « Verrouiller la liste » (ou
+  `officiel-admin`, ouvrir le match sur `/evenements`, cocher par poste les
+  présents ou les éligibles sans réponse à retenir, « Verrouiller la liste » (ou
   « Déverrouiller »). C'est l'action principale (bouton plein) de la consultation, y
   compris pour un compte qui peut aussi modifier l'événement : « Modifier » est
   alors dans le menu « Autres actions » (⋮).
@@ -580,8 +583,11 @@ visible au seul `officiel-admin`, entrée de menu « Comptes » visible du seul
 - **Un seul poste par officiel et par match**, imposé par la clé primaire de
   `event_official_responses` — un officiel double diplômé ne peut pas se
   déclarer présent sur les deux postes du même match.
-- **Un silencieux ou un absent ne peut jamais être retenu** au verrouillage
-  (choix acté, DF-007) — seuls les présents encore éligibles le peuvent.
+- **Un absent ne peut jamais être retenu** au verrouillage (choix acté,
+  DF-007).
+- **Présent posé par le verrouillage** : rien ne le distingue d'une réponse de
+  l'officiel, et il reste après un déverrouillage. Sur un match pas encore
+  ouvert, l'officiel ne peut le changer qu'à l'ouverture.
 - **Notifications limitées** : « Officiels à valider » (match à venir, fenêtre
   anti-rafale de 10 min) et « Match à pourvoir » (à l'ouverture du match) ;
   aucune à la réponse, au verrouillage ni au changement de besoin après
@@ -603,7 +609,7 @@ visible au seul `officiel-admin`, entrée de menu « Comptes » visible du seul
   [`evenements.md`](evenements.md)).
 - **Enveloppe d'erreur sans détail** au refus de verrouillage
   (`400 VALIDATION_ERROR` générique) : le front ne distingue pas *lequel*
-  des retenus n'est plus présent/éligible, seulement qu'il faut revérifier
+  des retenus n'est plus retenable, seulement qu'il faut revérifier
   la sélection.
 - **Liste des diplômes codée** dans `shared-contracts` (poste, niveau, filière)
   avec `CHECK` de migration : ajouter un diplôme est une PR (contrat + migration
