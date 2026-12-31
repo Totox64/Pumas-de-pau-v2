@@ -719,6 +719,23 @@ describe('Officials: retours à la ligne des noms', () => {
     expect(firstName).toContain('overflow-wrap: break-word;');
   });
 
+  it('un prénom composé usuel tient sur une ligne à partir de 1024 px', () => {
+    const firstName = block('.officials__first-name');
+    expect(firstName).toContain('width: max-content;');
+    expect(firstName).toMatch(
+      /@media \(min-width: 1024px\) \{\s*max-width: 160px;/,
+    );
+  });
+
+  it('compact : le prénom, empilé sous le nom, n’est pas plafonné', () => {
+    const compact = /^\.officials__table--compact \{([\s\S]*?)^\}/m.exec(
+      styles,
+    )?.[1];
+    expect(compact).toMatch(
+      /\.officials__first-name \{\s*width: auto;\s*max-width: none;/,
+    );
+  });
+
   it('le filtre « Diplômes » passe à la ligne avec son libellé', () => {
     expect(block('.officials__filter-group')).toContain('display: flex;');
     const { el, flush } = setup();

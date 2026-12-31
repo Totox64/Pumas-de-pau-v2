@@ -57,11 +57,16 @@ td {
   max-width: 240px;
   overflow-wrap: break-word;
 }
-// Same rule as the last name, with a smaller cap so both fit side by side.
+// The whole first name sets the column's minimum width, up to the cap. Below
+// 1024 px the cap is lower, so two very long names still fit the table.
 .officials__first-name {
   display: block;
+  width: max-content;
   max-width: 100px;
   overflow-wrap: break-word;
+  @media (min-width: 1024px) {
+    max-width: 160px;
+  }
 }
 .officials__tag {
   display: table;
@@ -146,6 +151,11 @@ td {
   // Usual names of 13 or 14 letters fit the 117 px of the narrowest column.
   .officials__name {
     font-size: 14px;
+  }
+  // Stacked under the last name: the column width is its only limit.
+  .officials__first-name {
+    width: auto;
+    max-width: none;
   }
   .officials__chip {
     min-width: 0;
