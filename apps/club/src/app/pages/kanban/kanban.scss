@@ -64,6 +64,35 @@
   list-style: none;
 }
 
+// Dragging: the preview follows the pointer, the target column is marked.
+.kanban__item {
+  // CDK moves the placeholder out of the list: no bullet there either.
+  list-style: none;
+}
+
+.kanban__item:not(.cdk-drag-disabled) {
+  cursor: grab;
+}
+
+.cdk-drag-placeholder {
+  opacity: 0.45;
+}
+
+.kanban__column.cdk-drop-list-receiving.cdk-drop-list-dragging,
+.kanban__column.cdk-drop-list-dragging:not(.cdk-drop-list-receiving) {
+  border-color: var(--pumas-gold);
+  background: var(--pumas-gold-pale);
+}
+
+.cdk-drag-preview {
+  cursor: grabbing;
+}
+
+// The dragged card stands for the content of an empty target.
+.cdk-drop-list-dragging .kanban__empty {
+  display: none;
+}
+
 .kanban__empty {
   margin: 0;
   padding: var(--space-2) var(--space-3);

@@ -59,25 +59,26 @@
       [tabs]="tabs()"
       [(value)]="tab"
     />
-    <section
-      class="kanban__column"
-      role="tabpanel"
-      [id]="'kanban-panel-' + tabColumn().status"
-      [attr.aria-labelledby]="'kanban-tab-' + tabColumn().status"
-      [attr.data-column]="tabColumn().status"
-    >
-      <ng-container
-        *ngTemplateOutlet="list; context: { $implicit: tabColumn() }"
-      />
-    </section>
-    } @else {
-    <div class="kanban__board">
-      @for (column of columns(); track column.status) {
+    }
+    <!-- One column at a time in compact, without dragging. -->
+    <div cdkDropListGroup [class.kanban__board]="!isCompact()">
+      @for (column of shownColumns(); track column.status) {
       <section
         class="kanban__column"
+        cdkDropList
+        cdkDropListSortingDisabled
+        [cdkDropListData]="column.status"
+        [cdkDropListDisabled]="isCompact()"
         [attr.data-column]="column.status"
-        [attr.aria-label]="column.label"
+        [attr.role]="isCompact() ? 'tabpanel' : null"
+        [attr.id]="isCompact() ? 'kanban-panel-' + column.status : null"
+        [attr.aria-labelledby]="
+          isCompact() ? 'kanban-tab-' + column.status : null
+        "
+        [attr.aria-label]="isCompact() ? null : column.label"
+        (cdkDropListDropped)="drop($event)"
       >
+        @if (!isCompact()) {
         <h2 class="kanban__column-head">
           <mat-icon class="kanban__column-icon" aria-hidden="true"
             >{{ column.icon }}</mat-icon
@@ -87,38 +88,38 @@
           <span class="kanban__column-count">{{ column.tickets.length }}</span>
           }
         </h2>
-        <ng-container
-          *ngTemplateOutlet="list; context: { $implicit: column }"
-        />
+        } @if (loading()) {
+        <div class="kanban__list" aria-hidden="true">
+          @for (item of placeholders; track item) {
+          <div class="kanban__skeleton"><span></span><span></span></div>
+          }
+        </div>
+        } @else if (column.tickets.length === 0) {
+        <p class="kanban__empty">Aucun ticket.</p>
+        } @else {
+        <ul class="kanban__list">
+          @for (ticket of column.tickets; track ticket.id) {
+          <li
+            cdkDrag
+            class="kanban__item"
+            [cdkDragData]="ticket"
+            [cdkDragDisabled]="isCompact()"
+            [cdkDragStartDelay]="dragDelay"
+          >
+            <app-kanban-card
+              [attr.data-ticket]="ticket.id"
+              [ticket]="ticket"
+              [selfId]="selfId()"
+              (opened)="openTicket(ticket.id)"
+              (moved)="moveFromMenu(ticket, $event)"
+            />
+          </li>
+          }
+        </ul>
+        }
       </section>
       }
     </div>
-    }
   </div>
   }
 </app-page>
-
-<ng-template #list let-column>
-  @if (loading()) {
-  <div class="kanban__list" aria-hidden="true">
-    @for (item of placeholders; track item) {
-    <div class="kanban__skeleton"><span></span><span></span></div>
-    }
-  </div>
-  } @else if (column.tickets.length === 0) {
-  <p class="kanban__empty">Aucun ticket.</p>
-  } @else {
-  <ul class="kanban__list">
-    @for (ticket of column.tickets; track ticket.id) {
-    <li>
-      <app-kanban-card
-        [attr.data-ticket]="ticket.id"
-        [ticket]="ticket"
-        [selfId]="selfId()"
-        (opened)="openTicket(ticket.id)"
-      />
-    </li>
-    }
-  </ul>
-  }
-</ng-template>

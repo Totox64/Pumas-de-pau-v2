@@ -4,7 +4,7 @@
 :host {
   position: relative;
   display: block;
-  padding: var(--space-3);
+  padding: var(--space-3) var(--space-3) var(--space-1);
   background: var(--white);
   border: 1px solid var(--grey-200);
   border-radius: var(--radius-card);
@@ -38,7 +38,7 @@
 }
 
 .kanban-card__who,
-.kanban-card__counts {
+.kanban-card__foot {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -51,8 +51,10 @@
   gap: var(--space-1) var(--space-2);
 }
 
-.kanban-card__counts {
+.kanban-card__foot {
   gap: var(--space-3);
+  min-height: 40px;
+  margin-top: 0;
 
   > span {
     display: inline-flex;
@@ -66,6 +68,23 @@
     height: 16px;
     font-size: 16px;
   }
+}
+
+// Above the stretched title, so that it keeps its own click.
+.kanban-card__move {
+  position: relative;
+  z-index: 1;
+  margin: 0 calc(-1 * var(--space-2)) 0 auto;
+  color: var(--grey-700);
+}
+
+.kanban-card__menu-title {
+  margin: 0;
+  padding: var(--space-1) var(--space-4) var(--space-2);
+  font: 700 12px / 16px var(--font-label);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--grey-700);
 }
 
 .kanban-card__you {

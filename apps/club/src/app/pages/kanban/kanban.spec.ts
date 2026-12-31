@@ -1,3 +1,4 @@
+import { CdkDrag, CdkDropList } from '@angular/cdk/drag-drop';
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { OverlayContainer } from '@angular/cdk/overlay';
 import { provideHttpClient } from '@angular/common/http';
@@ -9,6 +10,7 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { MatDialog } from '@angular/material/dialog';
+import { By } from '@angular/platform-browser';
 import {
   ActivatedRoute,
   Router,
@@ -592,6 +594,166 @@ describe('Kanban', () => {
       expect(document.activeElement).toBe(
         el.querySelector('.kanban__filter mat-select'),
       );
+    });
+  });
+
+  describe('déplacement depuis le tableau', () => {
+    const MOVE_URL = '/api/kanban/tickets/t2/status';
+    const snack = () =>
+      document.querySelector('mat-snack-bar-container')?.textContent ?? '';
+
+    function moving(options: { compact?: boolean } = {}) {
+      const context = setup(options);
+      const { el, fixture, settle, overlay, text } = context;
+      const menu = async (title: string) => {
+        el.querySelector<HTMLButtonElement>(
+          `[aria-label="Changer de colonne : ${title}"]`,
+        )?.click();
+        await settle();
+        return [
+          ...overlay().querySelectorAll<HTMLButtonElement>('[role="menuitem"]'),
+        ];
+      };
+      const moveTo = async (title: string, label: string) => {
+        (await menu(title))
+          .find((item) => text(item)?.endsWith(label))
+          ?.click();
+        await settle();
+      };
+      const drop = (from: string, to: string, id: string) => {
+        const list = (status: string) =>
+          fixture.debugElement.query(By.css(`[data-column="${status}"]`));
+        const data = TICKETS.find((t) => t.id === id);
+        list(to).triggerEventHandler('cdkDropListDropped', {
+          item: { data },
+          previousContainer: list(from).injector.get(CdkDropList),
+          container: list(to).injector.get(CdkDropList),
+        });
+        fixture.detectChanges();
+      };
+      return { ...context, menu, moveTo, drop };
+    }
+
+    it('le menu d’une carte propose les trois autres colonnes', async () => {
+      const { flush, menu, text, overlay } = moving();
+      flush(board({ tickets: TICKETS }));
+      const items = await menu('Commander les balles');
+      expect(items.map((i) => text(i)?.replace(/^\S+ /, ''))).toEqual([
+        'En cours',
+        'Terminé',
+        'Bloqué',
+      ]);
+      expect(text(overlay())).toContain('Déplacer vers');
+    });
+
+    it('déplace la carte tout de suite, en tête, puis recharge et le dit', async () => {
+      const { flush, http, moveTo, titles, el, settle } = moving();
+      flush(board({ tickets: TICKETS }));
+      await moveTo('Commander les balles', 'En cours');
+      expect(titles('doing')).toEqual([
+        'Commander les balles',
+        'Remplacer le filet',
+      ]);
+      expect(titles('todo')).toEqual(['Préparer l’assemblée']);
+      const request = http.expectOne(MOVE_URL);
+      expect(request.request.body).toEqual({ status: 'doing' });
+      request.flush({ ticket: detail({ id: 't2', status: 'doing' }) });
+      flush(
+        board({
+          tickets: [
+            ticket({
+              id: 't2',
+              title: 'Commander les balles',
+              status: 'doing',
+            }),
+          ],
+        }),
+      );
+      await settle();
+      expect(snack()).toContain('Ticket déplacé dans «\u00a0En cours\u00a0».');
+      expect(document.activeElement).toBe(
+        el.querySelector('[data-ticket="t2"] .kanban-card__title'),
+      );
+    });
+
+    it('remet la carte à sa place et le dit quand l’API refuse', async () => {
+      const { flush, http, moveTo, titles, settle } = moving();
+      flush(board({ tickets: TICKETS }));
+      await moveTo('Commander les balles', 'Bloqué');
+      http
+        .expectOne(MOVE_URL)
+        .flush(null, { status: 500, statusText: 'Error' });
+      await settle();
+      expect(titles('todo')).toEqual([
+        'Préparer l’assemblée',
+        'Commander les balles',
+      ]);
+      expect(titles('blocked')).toEqual([]);
+      expect(snack()).toContain('Le ticket n’a pas été déplacé. Réessayez.');
+    });
+
+    it('ticket supprimé entre-temps : le dit et recharge', async () => {
+      const { flush, http, moveTo, titles, settle } = moving();
+      flush(board({ tickets: TICKETS }));
+      await moveTo('Commander les balles', 'Terminé');
+      http
+        .expectOne(MOVE_URL)
+        .flush(
+          { error: { code: 'KANBAN_TICKET_NOT_FOUND', message: 'x' } },
+          { status: 404, statusText: 'Not Found' },
+        );
+      flush(board());
+      await settle();
+      expect(snack()).toContain('Ce ticket n’existe plus.');
+      expect(titles('done')).toEqual([]);
+    });
+
+    it('au dépôt dans une autre colonne, change la colonne', () => {
+      const { flush, http, drop, titles } = moving();
+      flush(board({ tickets: TICKETS }));
+      drop('todo', 'done', 't2');
+      expect(titles('done')).toEqual(['Commander les balles']);
+      http.expectOne(MOVE_URL);
+    });
+
+    it('au dépôt dans la même colonne, n’appelle pas l’API', () => {
+      const { flush, http, drop } = moving();
+      flush(board({ tickets: TICKETS }));
+      drop('todo', 'todo', 't2');
+      http.expectNone(MOVE_URL);
+    });
+
+    it('glisse avec un délai au toucher, sans tri dans la colonne', () => {
+      const { fixture, flush } = moving();
+      flush(board({ tickets: TICKETS }));
+      const drags = fixture.debugElement.queryAll(By.directive(CdkDrag));
+      expect(drags).toHaveLength(3);
+      const drag = drags[0].injector.get(CdkDrag);
+      expect(drag.disabled).toBe(false);
+      expect(drag.dragStartDelay).toEqual({ touch: 200, mouse: 0 });
+      const lists = fixture.debugElement.queryAll(By.directive(CdkDropList));
+      expect(lists).toHaveLength(4);
+      expect(lists[0].injector.get(CdkDropList).sortingDisabled).toBe(true);
+      expect(drag.dropContainer).toBe(lists[0].injector.get(CdkDropList));
+    });
+
+    it('en compact, ne se glisse pas mais garde le menu', async () => {
+      const { fixture, flush, menu } = moving({ compact: true });
+      flush(board({ tickets: TICKETS }));
+      for (const drag of fixture.debugElement.queryAll(By.directive(CdkDrag))) {
+        expect(drag.injector.get(CdkDrag).disabled).toBe(true);
+      }
+      expect(await menu('Commander les balles')).toHaveLength(3);
+    });
+
+    it('avec un filtre actif, déplace le bon ticket et garde le filtre', async () => {
+      const { flush, http, moveTo, pick, titles, selected } = moving();
+      flush(board({ tickets: TICKETS }));
+      await pick('Non assigné');
+      await moveTo('Commander les balles', 'En cours');
+      expect(titles('doing')).toEqual(['Commander les balles']);
+      expect(selected()).toBe('Non assigné');
+      http.expectOne(MOVE_URL);
     });
   });
 });

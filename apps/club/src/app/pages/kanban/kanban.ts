@@ -1,5 +1,10 @@
+import {
+  CdkDrag,
+  CdkDropList,
+  CdkDropListGroup,
+  type CdkDragDrop,
+} from '@angular/cdk/drag-drop';
 import { BreakpointObserver, Breakpoints } from '@angular/cdk/layout';
-import { NgTemplateOutlet } from '@angular/common';
 import {
   Component,
   DestroyRef,
@@ -26,6 +31,7 @@ import {
   type KanbanBoardResponse,
   type KanbanStatus,
   type KanbanTicketDetailDto,
+  type KanbanTicketDto,
 } from '@pumas/shared-contracts';
 import { AuthService } from '../../core/auth/auth.service';
 import { KanbanService } from '../../core/kanban/kanban.service';
@@ -58,7 +64,9 @@ import {
   KANBAN_CREATED_MESSAGE,
   KANBAN_GONE_MESSAGE,
   KANBAN_LOAD_FAILED_MESSAGE,
+  KANBAN_MOVE_FAILED_MESSAGE,
   isTicketGone,
+  kanbanMovedMessage,
 } from './kanban-messages';
 import { kanbanSnack } from './kanban-snack';
 
@@ -68,7 +76,8 @@ const UUID_PATTERN =
 /**
  * Kanban of the board members: four fixed columns, side by side, or one at a
  * time behind tabs below 960 px. A column lists its tickets in API order (the
- * last moved first). The page header shows the storage used by the files and
+ * last moved first). A card changes column by its menu, or by dragging from
+ * 960 px: it moves at once and goes back if the API refuses. The page header shows the storage used by the files and
  * filters the board by person, on screen only and for this visit.
  *
  * `?ticket=<id>` opens one ticket: written by a card and by the push
@@ -77,7 +86,9 @@ const UUID_PATTERN =
 @Component({
   selector: 'app-kanban',
   imports: [
-    NgTemplateOutlet,
+    CdkDrag,
+    CdkDropList,
+    CdkDropListGroup,
     MatButtonModule,
     MatDividerModule,
     MatFormFieldModule,
@@ -111,6 +122,8 @@ export class Kanban {
 
   protected readonly breadcrumb = BUREAU_ADMIN_BREADCRUMB;
   protected readonly placeholders = [1, 2];
+  /** A touch drags only after a pause, so that the board still scrolls. */
+  protected readonly dragDelay = { touch: 200, mouse: 0 };
 
   private readonly response = signal<KanbanBoardResponse | null>(null);
   protected readonly loading = signal(true);
@@ -155,10 +168,12 @@ export class Kanban {
       count: this.loading() ? undefined : c.tickets.length,
     })),
   );
-  protected readonly tabColumn = computed(
-    () =>
-      this.columns().find((c) => c.status === this.tab()) ?? this.columns()[0],
-  );
+  /** All four columns, or the tab's one in compact. */
+  protected readonly shownColumns = computed(() => {
+    const columns = this.columns();
+    if (!this.isCompact()) return columns;
+    return [columns.find((c) => c.status === this.tab()) ?? columns[0]];
+  });
 
   /** Below 960 px (shell compact format). */
   protected readonly isCompact = toSignal(
@@ -204,8 +219,55 @@ export class Kanban {
       });
   }
 
+  /** The whole column is the target: there is no manual order. */
+  protected drop(event: CdkDragDrop<KanbanStatus, unknown, KanbanTicketDto>) {
+    if (event.previousContainer === event.container) return;
+    this.move(event.item.data, event.container.data);
+  }
+
+  protected moveFromMenu(ticket: KanbanTicketDto, status: KanbanStatus): void {
+    this.move(ticket, status);
+    this.refocus(ticket.id);
+  }
+
   protected openTicket(id: string): void {
     void this.router.navigateByUrl(kanbanTicketUrl(id));
+  }
+
+  /** Moves the card at once, then asks the API; a refusal puts it back. */
+  private move(ticket: KanbanTicketDto, status: KanbanStatus): void {
+    const tickets = this.response()?.tickets ?? [];
+    const index = tickets.findIndex((t) => t.id === ticket.id);
+    this.place({ ...ticket, status }, 0);
+    this.kanban
+      .setStatus(ticket.id, status)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          kanbanSnack(this.snack, 'success', kanbanMovedMessage(status));
+          this.load();
+        },
+        error: (err: unknown) => {
+          if (isTicketGone(err)) {
+            kanbanSnack(this.snack, 'error', KANBAN_GONE_MESSAGE);
+            this.load();
+            return;
+          }
+          kanbanSnack(this.snack, 'error', KANBAN_MOVE_FAILED_MESSAGE);
+          this.place(ticket, index);
+          this.refocus(ticket.id);
+        },
+      });
+  }
+
+  /** Puts a card at `index` of the loaded board, replacing its former self. */
+  private place(ticket: KanbanTicketDto, index: number): void {
+    this.response.update((response) => {
+      if (!response) return response;
+      const tickets = response.tickets.filter((t) => t.id !== ticket.id);
+      tickets.splice(index, 0, ticket);
+      return { ...response, tickets };
+    });
   }
 
   private consult(id: string): void {
