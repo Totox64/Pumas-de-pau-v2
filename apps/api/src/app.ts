@@ -28,6 +28,7 @@ import { expenseReportsRoute } from './routes/expense-reports';
 import { followedChampionshipsRoute } from './routes/followed-championships';
 import { statsRoute } from './routes/stats';
 import { kanbanRoute } from './routes/kanban';
+import { kanbanFilesRoute } from './routes/kanban-files';
 
 /**
  * Factory for the `api` Worker's Hono application (single Worker, DT-011).
@@ -89,6 +90,7 @@ export function createApp(): Hono<AppEnv> {
   app.route('/', followedChampionshipsRoute);
   app.route('/', statsRoute);
   app.route('/', kanbanRoute);
+  app.route('/', kanbanFilesRoute);
 
   return app;
 }

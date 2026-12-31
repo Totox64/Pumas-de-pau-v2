@@ -204,6 +204,54 @@ export class KanbanRepository {
     }));
   }
 
+  /** `null` when the ticket has no such file. */
+  async findFile(
+    ticketId: string,
+    fileId: string,
+  ): Promise<KanbanFileDto | null> {
+    const files = await this.listFiles(ticketId);
+    return files.find((f) => f.id === fileId) ?? null;
+  }
+
+  /**
+   * Inserts nothing, and returns `false`, when the ticket is gone or `done`,
+   * or when the file would pass `limitBytes`: checked in the statement itself,
+   * so two concurrent uploads cannot pass the limit together.
+   */
+  async addFile(
+    ticketId: string,
+    file: KanbanFileDto,
+    limitBytes: number,
+    now: string = new Date().toISOString(),
+  ): Promise<boolean> {
+    const { meta } = await this.db
+      .prepare(
+        `INSERT INTO kanban_files (id, ticket_id, file_name, format, size_bytes, created_at)
+         SELECT ?, id, ?, ?, ?, ? FROM kanban_tickets
+         WHERE id = ? AND status <> 'done'
+           AND (SELECT COALESCE(SUM(size_bytes), 0) FROM kanban_files) + ? <= ?`,
+      )
+      .bind(
+        file.id,
+        file.fileName,
+        file.format,
+        file.sizeBytes,
+        now,
+        ticketId,
+        file.sizeBytes,
+        limitBytes,
+      )
+      .run();
+    return meta.changes > 0;
+  }
+
+  async removeFile(ticketId: string, fileId: string): Promise<void> {
+    await this.db
+      .prepare('DELETE FROM kanban_files WHERE id = ? AND ticket_id = ?')
+      .bind(fileId, ticketId)
+      .run();
+  }
+
   /** Total size of the Kanban files, the figure the storage limit applies to. */
   async fileBytesUsed(): Promise<number> {
     const row = await this.db
@@ -218,6 +266,15 @@ export class KanbanRepository {
       .bind(id)
       .first();
     return row !== null;
+  }
+
+  /** `null` when the ticket does not exist. */
+  async ticketStatus(id: string): Promise<KanbanStatus | null> {
+    const row = await this.db
+      .prepare('SELECT status FROM kanban_tickets WHERE id = ?')
+      .bind(id)
+      .first<{ status: KanbanStatus }>();
+    return row?.status ?? null;
   }
 
   /** Stores a new `todo` ticket with its assignees and returns its id. */
