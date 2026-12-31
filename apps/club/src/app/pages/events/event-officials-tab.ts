@@ -237,23 +237,22 @@ export class EventOfficialsTab implements OnInit {
     post: OfficialPost,
   ): boolean => {
     if (!c.eligiblePosts.includes(post)) return false;
-    if (!c.response) return !this.takenElsewhere(c, post);
+    if (!c.response) return !this.takenOn(c, post);
     return c.response.response === 'present' && c.response.post === post;
   };
-  /** Not answered and already ticked on another post: one person, one post. */
-  private takenElsewhere(c: OfficialCandidateDto, post: OfficialPost): boolean {
-    return (
-      !c.response &&
-      OFFICIAL_POSTS.some(
-        (other) => other !== post && this.selection()[other].includes(c.userId),
-      )
+  /** Other post a not-answered candidate is ticked on: one person, one post. */
+  private takenOn(
+    c: OfficialCandidateDto,
+    post: OfficialPost,
+  ): OfficialPost | undefined {
+    if (c.response) return undefined;
+    return OFFICIAL_POSTS.find(
+      (other) => other !== post && this.selection()[other].includes(c.userId),
     );
   }
   protected answerLabel(c: OfficialCandidateDto, post: OfficialPost): string {
-    if (this.takenElsewhere(c, post)) {
-      const other = post === 'arbitre' ? 'scoreur' : 'arbitre';
-      return `Retenu en ${postLabel(other).toLowerCase()}`;
-    }
+    const taken = this.takenOn(c, post);
+    if (taken) return `Retenu en ${postLabel(taken).toLowerCase()}`;
     if (!c.response) return 'Sans réponse';
     if (c.response.response === 'absent') return 'Absent';
     return c.response.post === post
@@ -543,7 +542,7 @@ export class EventOfficialsTab implements OnInit {
             : {
                 tone: 'error',
                 title: 'Verrouillage refusé',
-                text: 'Un officiel retenu n’est plus présent ou éligible. Vérifiez la sélection avant de verrouiller à nouveau.',
+                text: 'Un officiel retenu n’est plus présent ou éligible, ou vient de répondre autrement. Vérifiez la sélection avant de verrouiller à nouveau.',
                 code: 'VALIDATION_ERROR · 400',
               },
         );

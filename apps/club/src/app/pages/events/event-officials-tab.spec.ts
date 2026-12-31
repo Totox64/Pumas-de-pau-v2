@@ -336,6 +336,9 @@ describe('EventOfficialsTab — admin officiels', () => {
     expect(el.querySelector('[data-testid="banner"]')?.textContent).toContain(
       'Un officiel retenu n’est plus présent',
     );
+    expect(el.querySelector('[data-testid="banner"]')?.textContent).toContain(
+      'vient de répondre autrement',
+    );
     http.expectOne('/api/events/e1/officiels').flush({ officials: ADMIN });
   });
 
