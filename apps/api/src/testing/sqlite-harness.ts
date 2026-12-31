@@ -134,6 +134,7 @@ export async function sqliteHarness(): Promise<SqliteHarness> {
     DB: asD1(db),
     MEDIA: media,
     EXPENSE_TICKETS_MAX_BYTES: '1000000000',
+    KANBAN_FILES_MAX_BYTES: '1000000000',
     SESSIONS: sessions,
     CACHE: new FakeKVNamespace(),
     SESSION_SECRET: TEST_SESSION_SECRET,

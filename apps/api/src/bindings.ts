@@ -51,6 +51,9 @@ import type { SessionData } from './auth/session';
  * - `EXPENSE_TICKETS_MAX_BYTES` → total size, in bytes, allowed for the
  *   expense report tickets in R2 (DT-068). Not secret: `[vars]` and
  *   `[env.*.vars]`. Absent or unreadable = 0 = every ticket upload refused.
+ * - `KANBAN_FILES_MAX_BYTES` → total size, in bytes, allowed for the Kanban
+ *   files in R2, counted apart from the tickets above. Not secret: `[vars]`
+ *   and `[env.*.vars]`. Absent or unreadable = 0 = every file upload refused.
  */
 export interface Bindings {
   readonly DB: D1Database;
@@ -69,6 +72,7 @@ export interface Bindings {
   readonly HELLOASSO_ORGANIZATION_SLUG?: string;
   readonly HELLOASSO_API_BASE_URL?: string;
   readonly EXPENSE_TICKETS_MAX_BYTES?: string;
+  readonly KANBAN_FILES_MAX_BYTES?: string;
 }
 
 /**
