@@ -9,8 +9,13 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { MatDialog } from '@angular/material/dialog';
-import { Router, provideRouter } from '@angular/router';
-import { of } from 'rxjs';
+import {
+  ActivatedRoute,
+  Router,
+  convertToParamMap,
+  provideRouter,
+} from '@angular/router';
+import { BehaviorSubject, Subject, of } from 'rxjs';
 import { vi } from 'vitest';
 import type { KanbanBoardResponse } from '@pumas/shared-contracts';
 import { AuthService } from '../../core/auth/auth.service';
@@ -18,9 +23,13 @@ import { dialogRef, type OpenDialog } from '../../shared/dialog/testing';
 import { snackButton } from '../../shared/snack-bar/testing';
 import { Kanban } from './kanban';
 import type { KanbanFormDialogData } from './kanban-form-dialog';
+import type { KanbanTicketDialogData } from './kanban-ticket-dialog';
 import { CAMILLE, HUGO, INES, board, detail, ticket } from './testing';
 
-function setup(options: { compact?: boolean } = {}) {
+function setup(options: { compact?: boolean; query?: object } = {}) {
+  const query = new BehaviorSubject(
+    convertToParamMap({ ...(options.query ?? {}) }),
+  );
   TestBed.configureTestingModule({
     imports: [Kanban],
     providers: [
@@ -28,6 +37,7 @@ function setup(options: { compact?: boolean } = {}) {
       provideHttpClientTesting(),
       provideNoopAnimations(),
       provideRouter([]),
+      { provide: ActivatedRoute, useValue: { queryParamMap: query } },
       {
         provide: AuthService,
         useValue: { currentUser: signal({ id: CAMILLE.userId }) },
@@ -37,10 +47,14 @@ function setup(options: { compact?: boolean } = {}) {
         useValue: {
           observe: () =>
             of({ matches: options.compact ?? false, breakpoints: {} }),
+          isMatched: () => options.compact ?? false,
         },
       },
     ],
   });
+  const navigate = vi
+    .spyOn(TestBed.inject(Router), 'navigate')
+    .mockResolvedValue(true);
   const fixture = TestBed.createComponent(Kanban);
   fixture.detectChanges();
   const el = fixture.nativeElement as HTMLElement;
@@ -81,6 +95,8 @@ function setup(options: { compact?: boolean } = {}) {
   return {
     fixture,
     el,
+    query,
+    navigate,
     http,
     flush,
     text,
@@ -428,6 +444,154 @@ describe('Kanban', () => {
         .flush(null, { status: 500, statusText: 'Server Error' });
       fixture.detectChanges();
       expect(button()).toBeNull();
+    });
+  });
+
+  describe('ticket ouvert', () => {
+    const ID = '11111111-1111-4111-8111-111111111111';
+    const URL = `/api/kanban/tickets/${ID}`;
+    const snack = () =>
+      document.querySelector('mat-snack-bar-container')?.textContent ?? '';
+    const linked = detail({
+      id: ID,
+      title: 'Lié',
+      assignees: [CAMILLE],
+    });
+
+    function opening(options: { query?: object; compact?: boolean } = {}) {
+      const context = setup(options);
+      const closed = new Subject<void>();
+      const open = vi
+        .fn<OpenDialog<KanbanTicketDialogData>>()
+        .mockReturnValue({ afterClosed: () => closed } as never);
+      vi.spyOn(TestBed.inject(MatDialog), 'open').mockImplementation(
+        open as unknown as MatDialog['open'],
+      );
+      const link = (id: string) =>
+        context.query.next(convertToParamMap({ ticket: id }));
+      const close = () => closed.next();
+      return { ...context, open, link, close };
+    }
+
+    it('un clic sur une carte mène à son lien', () => {
+      const { el, flush } = opening();
+      const navigate = vi
+        .spyOn(TestBed.inject(Router), 'navigateByUrl')
+        .mockResolvedValue(true);
+      flush(board({ tickets: [ticket({ id: ID })] }));
+      el.querySelector<HTMLButtonElement>('.kanban-card__title')?.click();
+      expect(navigate).toHaveBeenCalledWith(
+        `/bureau-admin/kanban?ticket=${ID}`,
+      );
+    });
+
+    it('le lien ouvre ce ticket, même masqué par le filtre, et quitte l’adresse', async () => {
+      const { flush, http, open, link, navigate, pick } = opening();
+      flush(board({ tickets: [ticket({ id: ID })] }));
+      await pick('Non assigné');
+      link(ID);
+      http.expectOne(URL).flush({ ticket: linked });
+      expect(open.mock.calls[0][1].data.ticket).toEqual(linked);
+      expect(open.mock.calls[0][1].data.selfId).toBe('ca');
+      expect(open.mock.calls[0][1].data.members()).toEqual([
+        CAMILLE,
+        HUGO,
+        INES,
+      ]);
+      expect(open.mock.calls[0][1]).toMatchObject({ width: '720px' });
+      expect(navigate).toHaveBeenCalledWith([], {
+        queryParams: {},
+        replaceUrl: true,
+      });
+    });
+
+    it('lien suivi à l’arrivée sur la page, en plein écran en compact', () => {
+      const { http, open } = (() => {
+        const context = setup({ query: { ticket: ID }, compact: true });
+        const open = vi
+          .spyOn(TestBed.inject(MatDialog), 'open')
+          .mockReturnValue(dialogRef(undefined) as never);
+        return { ...context, open };
+      })();
+      http.expectOne(URL).flush({ ticket: linked });
+      expect(open.mock.calls[0][1]).toMatchObject({ height: '100dvh' });
+      http.match('/api/kanban');
+    });
+
+    it.each(['abc', ''])(
+      'identifiant « %s » invalide : « Ce ticket n’existe plus. », sans appel',
+      async (id) => {
+        const { flush, http, open, link, settle } = opening();
+        flush();
+        link(id);
+        await settle();
+        expect(snack()).toContain('Ce ticket n’existe plus.');
+        http.expectNone((r) => r.url.includes('/tickets/'));
+        expect(open).not.toHaveBeenCalled();
+      },
+    );
+
+    it('ticket absent : le dit et recharge le tableau', async () => {
+      const { flush, http, open, link, settle } = opening();
+      flush();
+      link(ID);
+      http
+        .expectOne(URL)
+        .flush(
+          { error: { code: 'KANBAN_TICKET_NOT_FOUND', message: 'x' } },
+          { status: 404, statusText: 'Not Found' },
+        );
+      await settle();
+      expect(snack()).toContain('Ce ticket n’existe plus.');
+      expect(open).not.toHaveBeenCalled();
+      flush();
+    });
+
+    it('recharge tableau et barre à la fermeture', () => {
+      const { el, flush, http, link, close, text } = opening();
+      flush(board({ tickets: [ticket({ id: ID })] }));
+      link(ID);
+      http.expectOne(URL).flush({ ticket: linked });
+      http.expectNone('/api/kanban');
+      close();
+      flush(
+        board({
+          storage: { usedBytes: 5_000_000, limitBytes: 1_000_000_000 },
+        }),
+      );
+      expect(text(el.querySelector('.storage-meter__text > span'))).toBe(
+        '5 Mo utilisés sur 1 Go',
+      );
+    });
+
+    it('rend le focus à la carte, déplacée de colonne entre-temps', async () => {
+      const { el, flush, http, link, close, settle } = opening();
+      flush(board({ tickets: [ticket({ id: ID })] }));
+      link(ID);
+      http.expectOne(URL).flush({ ticket: linked });
+      el.querySelector<HTMLElement>('.kanban-card__title')?.focus();
+      close();
+      flush(board({ tickets: [ticket({ id: ID, status: 'doing' })] }));
+      await settle();
+      expect(document.activeElement).toBe(
+        el.querySelector('[data-column="doing"] .kanban-card__title'),
+      );
+    });
+
+    it('ticket désassigné qui quitte le tableau filtré : focus au sélecteur', async () => {
+      const { el, flush, http, link, close, pick, titles, settle } = opening();
+      flush(board({ tickets: [ticket({ id: ID, assignees: [CAMILLE] })] }));
+      await pick('Moi');
+      link(ID);
+      http.expectOne(URL).flush({ ticket: linked });
+      el.querySelector<HTMLElement>('.kanban-card__title')?.focus();
+      close();
+      flush(board({ tickets: [ticket({ id: ID })] }));
+      await settle();
+      expect(titles('todo')).toEqual([]);
+      expect(document.activeElement).toBe(
+        el.querySelector('.kanban__filter mat-select'),
+      );
     });
   });
 });

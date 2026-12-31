@@ -1,4 +1,8 @@
-import type { KanbanMemberDto, KanbanStatus } from '@pumas/shared-contracts';
+import {
+  CLUB_TIME_ZONE,
+  type KanbanMemberDto,
+  type KanbanStatus,
+} from '@pumas/shared-contracts';
 
 export const KANBAN_STATUS_ICONS: Readonly<Record<KanbanStatus, string>> = {
   todo: 'radio_button_unchecked',
@@ -15,4 +19,19 @@ export function memberName(member: KanbanMemberDto): string {
 export function shortMemberName(member: KanbanMemberDto): string {
   const initial = member.lastName.charAt(0);
   return initial ? `${member.firstName} ${initial}.` : member.firstName;
+}
+
+/** Shown for the author of a deleted account. */
+export const DELETED_ACCOUNT = 'Compte supprimé';
+
+const LONG_DATE = new Intl.DateTimeFormat('fr-FR', {
+  timeZone: CLUB_TIME_ZONE,
+  day: 'numeric',
+  month: 'long',
+  year: 'numeric',
+});
+
+/** `29 décembre 2026`, in club time. */
+export function formatKanbanDate(instant: string): string {
+  return LONG_DATE.format(new Date(instant));
 }

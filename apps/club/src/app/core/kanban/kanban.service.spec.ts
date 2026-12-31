@@ -60,4 +60,36 @@ describe('KanbanService', () => {
     request.flush({ ticket: { id: 'a/b' } });
     expect(answer).toEqual({ id: 'a/b' });
   });
+
+  it.each([
+    ['ticket', 'GET', '', null],
+    ['setStatus', 'PUT', '/status', { status: 'done' }],
+    ['assign', 'PUT', '/assignees/u%201', {}],
+    ['unassign', 'DELETE', '/assignees/u%201', null],
+  ] as const)('%s : %s, et rend le ticket', (name, method, path, body) => {
+    const { service, http } = setup();
+    let answer: unknown;
+    const calls = {
+      ticket: () => service.ticket('t1'),
+      setStatus: () => service.setStatus('t1', 'done'),
+      assign: () => service.assign('t1', 'u 1'),
+      unassign: () => service.unassign('t1', 'u 1'),
+    };
+    calls[name]().subscribe((t) => (answer = t));
+    const request = http.expectOne(`/api/kanban/tickets/t1${path}`);
+    expect(request.request.method).toBe(method);
+    expect(request.request.body).toEqual(body);
+    expect(request.request.withCredentials).toBe(true);
+    request.flush({ ticket: { id: 't1' } });
+    expect(answer).toEqual({ id: 't1' });
+  });
+
+  it('supprime un ticket', () => {
+    const { service, http } = setup();
+    service.remove('t1').subscribe();
+    const request = http.expectOne('/api/kanban/tickets/t1');
+    expect(request.request.method).toBe('DELETE');
+    expect(request.request.withCredentials).toBe(true);
+    request.flush(null, { status: 204, statusText: 'No Content' });
+  });
 });

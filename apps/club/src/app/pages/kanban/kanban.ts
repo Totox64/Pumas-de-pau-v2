@@ -1,6 +1,15 @@
 import { BreakpointObserver, Breakpoints } from '@angular/cdk/layout';
 import { NgTemplateOutlet } from '@angular/common';
-import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import {
+  Component,
+  DestroyRef,
+  ElementRef,
+  Injector,
+  afterNextRender,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
@@ -8,7 +17,7 @@ import { MatDividerModule } from '@angular/material/divider';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatSelectModule } from '@angular/material/select';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { map, type Subscription } from 'rxjs';
 import {
   KANBAN_STATUSES,
@@ -41,16 +50,29 @@ import {
   type KanbanFormDialogResult,
 } from './kanban-form-dialog';
 import {
+  KanbanTicketDialog,
+  type KanbanTicketDialogData,
+} from './kanban-ticket-dialog';
+import {
   KANBAN_CREATED_HIDDEN_MESSAGE,
   KANBAN_CREATED_MESSAGE,
+  KANBAN_GONE_MESSAGE,
   KANBAN_LOAD_FAILED_MESSAGE,
+  isTicketGone,
 } from './kanban-messages';
+import { kanbanSnack } from './kanban-snack';
+
+const UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
  * Kanban of the board members: four fixed columns, side by side, or one at a
  * time behind tabs below 960 px. A column lists its tickets in API order (the
  * last moved first). The page header shows the storage used by the files and
  * filters the board by person, on screen only and for this visit.
+ *
+ * `?ticket=<id>` opens one ticket: written by a card and by the push
+ * notifications, and removed from the URL once read.
  */
 @Component({
   selector: 'app-kanban',
@@ -77,6 +99,13 @@ export class Kanban {
   private readonly destroyRef = inject(DestroyRef);
   private readonly dialog = inject(MatDialog);
   private readonly snack = inject(SnackService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly injector = inject(Injector);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  /** Ticket being loaded or open, so a link followed twice opens it once. */
+  private openedId: string | null = null;
+  /** Ticket to give the focus back to after the next board load. */
+  private focusId: string | null = null;
   /** The board load in progress, if any. */
   private boardRequest?: Subscription;
 
@@ -141,6 +170,12 @@ export class Kanban {
 
   constructor() {
     this.load();
+    this.route.queryParamMap.pipe(takeUntilDestroyed()).subscribe((params) => {
+      const id = params.get('ticket');
+      if (id === null) return;
+      void this.router.navigate([], { queryParams: {}, replaceUrl: true });
+      this.consult(id);
+    });
   }
 
   protected retry(): void {
@@ -173,6 +208,79 @@ export class Kanban {
     void this.router.navigateByUrl(kanbanTicketUrl(id));
   }
 
+  private consult(id: string): void {
+    // A value that cannot be an id is a missing ticket, without any request.
+    if (!UUID_PATTERN.test(id)) {
+      kanbanSnack(this.snack, 'error', KANBAN_GONE_MESSAGE);
+      return;
+    }
+    if (id === this.openedId) return;
+    this.openedId = id;
+    this.kanban
+      .ticket(id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (ticket) => this.openDialog(ticket),
+        error: (err: unknown) => {
+          this.openedId = null;
+          const gone = isTicketGone(err);
+          kanbanSnack(
+            this.snack,
+            'error',
+            gone ? KANBAN_GONE_MESSAGE : KANBAN_LOAD_FAILED_MESSAGE,
+          );
+          if (gone) this.load();
+        },
+      });
+  }
+
+  /** The board and the storage gauge are reloaded at every close. */
+  private openDialog(ticket: KanbanTicketDetailDto): void {
+    this.dialog
+      .open<KanbanTicketDialog, KanbanTicketDialogData>(KanbanTicketDialog, {
+        ...frameDialogConfig(this.isCompact(), '720px'),
+        data: {
+          ticket,
+          members: computed(() => this.response()?.members ?? []),
+          selfId: this.selfId(),
+        },
+      })
+      .afterClosed()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => {
+        this.openedId = null;
+        this.focusId = ticket.id;
+        this.load();
+      });
+  }
+
+  /**
+   * The card that had the focus back is gone when its ticket changed column or
+   * left the board: focus its new card, else the filter that hides it, else
+   * the creation button.
+   */
+  private refocus(id: string): void {
+    afterNextRender(
+      () => {
+        if (document.activeElement !== document.body) return;
+        const host = this.host.nativeElement;
+        const card = host.querySelector<HTMLElement>(
+          `[data-ticket="${id}"] .kanban-card__title`,
+        );
+        const ticket = this.response()?.tickets.find((t) => t.id === id);
+        if (card) card.focus();
+        else if (!ticket) {
+          host.querySelector<HTMLElement>('.kanban__new')?.focus();
+        } else if (filterTickets([ticket], this.filter()).length === 0) {
+          host
+            .querySelector<HTMLElement>('.kanban__filter mat-select')
+            ?.focus();
+        }
+      },
+      { injector: this.injector },
+    );
+  }
+
   /** Reloads the board and says where the new ticket is. */
   private showCreated(created: KanbanTicketDetailDto): void {
     this.tab.set(created.status);
@@ -201,6 +309,8 @@ export class Kanban {
           this.dropFilterOfGoneMember(response);
           this.errorMessage.set(null);
           this.loading.set(false);
+          if (this.focusId) this.refocus(this.focusId);
+          this.focusId = null;
         },
         error: () => {
           this.errorMessage.set(KANBAN_LOAD_FAILED_MESSAGE);

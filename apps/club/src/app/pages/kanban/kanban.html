@@ -112,6 +112,7 @@
     @for (ticket of column.tickets; track ticket.id) {
     <li>
       <app-kanban-card
+        [attr.data-ticket]="ticket.id"
         [ticket]="ticket"
         [selfId]="selfId()"
         (opened)="openTicket(ticket.id)"

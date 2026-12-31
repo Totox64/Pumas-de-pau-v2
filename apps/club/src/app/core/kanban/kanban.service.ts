@@ -3,6 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { map, type Observable } from 'rxjs';
 import type {
   KanbanBoardResponse,
+  KanbanStatus,
   KanbanTicketCreation,
   KanbanTicketDetailDto,
   KanbanTicketEdit,
@@ -25,6 +26,12 @@ export class KanbanService {
     );
   }
 
+  ticket(id: string): Observable<KanbanTicketDetailDto> {
+    return this.http
+      .get<KanbanTicketResponse>(this.one(id), this.options)
+      .pipe(map((r) => r.ticket));
+  }
+
   create(input: KanbanTicketCreation): Observable<KanbanTicketDetailDto> {
     return this.http
       .post<KanbanTicketResponse>(
@@ -43,6 +50,40 @@ export class KanbanService {
     return this.http
       .put<KanbanTicketResponse>(this.one(id), edit, this.options)
       .pipe(map((r) => r.ticket));
+  }
+
+  setStatus(
+    id: string,
+    status: KanbanStatus,
+  ): Observable<KanbanTicketDetailDto> {
+    return this.http
+      .put<KanbanTicketResponse>(
+        `${this.one(id)}/status`,
+        { status },
+        this.options,
+      )
+      .pipe(map((r) => r.ticket));
+  }
+
+  assign(id: string, userId: string): Observable<KanbanTicketDetailDto> {
+    return this.http
+      .put<KanbanTicketResponse>(this.assignee(id, userId), {}, this.options)
+      .pipe(map((r) => r.ticket));
+  }
+
+  unassign(id: string, userId: string): Observable<KanbanTicketDetailDto> {
+    return this.http
+      .delete<KanbanTicketResponse>(this.assignee(id, userId), this.options)
+      .pipe(map((r) => r.ticket));
+  }
+
+  /** The ticket with its comments and files. */
+  remove(id: string): Observable<unknown> {
+    return this.http.delete(this.one(id), this.options);
+  }
+
+  private assignee(id: string, userId: string): string {
+    return `${this.one(id)}/assignees/${encodeURIComponent(userId)}`;
   }
 
   private one(id: string): string {

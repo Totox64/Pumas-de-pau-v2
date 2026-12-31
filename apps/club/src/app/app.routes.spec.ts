@@ -626,6 +626,20 @@ describe('appRoutes — navigation intégrée (critères US-001)', () => {
     },
   );
 
+  it('(f1d) le lien d’un ticket est conservé par la connexion', async () => {
+    const harness = await RouterTestingHarness.create();
+    await navigateWithSession(
+      harness,
+      httpMock,
+      authService,
+      '/bureau-admin/kanban?ticket=abc',
+      null,
+    );
+    expect(router.url).toBe(
+      '/login?retour=%2Fbureau-admin%2Fkanban%3Fticket%3Dabc',
+    );
+  });
+
   it('(f2) /comptes est ouvert à un bureau-admin, fermé à un officiel-admin seul', async () => {
     let harness = await RouterTestingHarness.create();
     await navigateWithSession(
