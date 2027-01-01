@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { CdkDrag, CdkDropList } from '@angular/cdk/drag-drop';
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { OverlayContainer } from '@angular/cdk/overlay';
@@ -774,5 +776,18 @@ describe('Kanban', () => {
       expect(selected()).toBe('Non assigné');
       http.expectOne(MOVE_URL);
     });
+  });
+});
+
+// jsdom does not lay out text: the icon size is checked on the stylesheet.
+describe('Kanban, icônes des colonnes', () => {
+  const styles = readFileSync(join(__dirname, 'kanban.scss'), 'utf-8');
+
+  // Below the native 24px, the circle's top and bottom rows are less than half
+  // covered and vanish when text is not smoothed vertically.
+  it('garde la taille native des icônes, pour des cercles entiers', () => {
+    const rule = /^\.kanban__column-icon \{([\s\S]*?)^\}/m.exec(styles)?.[1];
+    expect(rule).toContain('color: var(--grey-700);');
+    expect(rule).not.toMatch(/(^|[\s;{])(width|height|font-size)\s*:/m);
   });
 });
