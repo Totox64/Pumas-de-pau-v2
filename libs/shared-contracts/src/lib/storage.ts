@@ -20,7 +20,7 @@ export function storageLevel(
   return usedBytes > limitBytes * STORAGE_ALERT_RATIO ? 'alert' : 'normal';
 }
 
-/** Whole `Mo` while they round below 1000, else `1,2 Go` (1 Go = 10^9 bytes). */
+/** Whole `Mo` while the value rounds below 1000 Mo, else `1,2 Go` (1 Go = 10^9 bytes). */
 export function formatStorage(bytes: number): string {
   const megabytes = Math.round(bytes / 1e6);
   if (megabytes >= 1000) {
