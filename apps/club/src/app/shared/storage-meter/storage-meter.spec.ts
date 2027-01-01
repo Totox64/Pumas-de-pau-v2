@@ -71,6 +71,21 @@ describe('Indicateur de stockage', () => {
     expect(over.meter.getAttribute('aria-valuenow')).toBe('8000000000');
   });
 
+  it('juste sous le plafond de 1 Go : « 1 Go », palier « alert »', () => {
+    const { host, meter, text, amount } = render(999_999_900, 1_000_000_000);
+    expect(amount).toBe('1 Go');
+    expect(text?.replace(/\s+/g, ' ')).toContain('1 Go utilisés sur 1 Go');
+    expect(meter.getAttribute('aria-valuetext')).toBe('1 Go utilisés sur 1 Go');
+    expect(meter.getAttribute('aria-valuenow')).toBe('999999900');
+    expect(host.getAttribute('data-level')).toBe('alert');
+  });
+
+  it('au plafond de 1 Go : « 1 Go », palier « full »', () => {
+    const { host, text } = render(1_000_000_000, 1_000_000_000);
+    expect(text?.replace(/\s+/g, ' ')).toContain('1 Go utilisés sur 1 Go');
+    expect(host.getAttribute('data-level')).toBe('full');
+  });
+
   it('nomme la jauge avec le libellé reçu', () => {
     const { meter } = render(0, 1_000_000_000, 'Stockage des fichiers joints');
     expect(meter.getAttribute('aria-label')).toBe(
