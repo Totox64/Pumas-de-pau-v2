@@ -4,6 +4,7 @@ import type { Bindings } from './bindings';
 import { runOpeningPass } from './evenements/officials-opening';
 import { SNAPSHOT_MAX_AGE_MS } from './federation-stats/stats-reader';
 import { StatsRepository } from './federation-stats/stats-repository';
+import { purgeKanbanFiles } from './kanban/kanban-purge';
 import { FamilyRepository } from './family/family-repository';
 import { drainOutbox } from './push/send';
 
@@ -15,8 +16,9 @@ import { drainOutbox } from './push/send';
  * horizon. Once an hour
  * (minute 0 of `scheduledTime`) it also deletes the parent links of accounts that
  * came of age with access, so they never outlive the 18th birthday by more
- * than an hour, and purges the copies of the federation site's answers
- * older than 30 days (DT-073).
+ * than an hour, purges the copies of the federation site's answers
+ * older than 30 days (DT-073), and deletes the files of the Kanban tickets
+ * done for a month.
  * Awaited, not `waitUntil`ed: the runtime waits for the returned promise.
  * Never rejects: every task is caught here, so that none prevents another (a
  * failed pass still lets the other, the drain and the hourly purge run). Same handler for every env; the only
@@ -32,6 +34,7 @@ export async function scheduled(
       ? Promise.all([
           purgeIneffectiveLinks(env, at),
           purgeStatsSnapshots(env, at),
+          purgeKanbanFiles(env, at).catch(logFailure),
         ])
       : Promise.resolve();
   const passThenDrain = runAttendancePass(env, { now: at })

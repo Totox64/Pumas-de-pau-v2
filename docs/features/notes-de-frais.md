@@ -330,7 +330,8 @@ confidentialité de la vitrine, voir [`vitrine.md`](vitrine.md)).
   `apps/api/src/referentiel/teams.ts` (`countExpenseReports`).
 - Contrat : `libs/shared-contracts/src/lib/expense-reports.ts`.
 - Front : `apps/club/src/app/pages/expense-reports/`,
-  `apps/club/src/app/pages/expense-reports-admin/` (dont `storage-meter`),
+  `apps/club/src/app/pages/expense-reports-admin/` (jauge :
+  `apps/club/src/app/shared/storage-meter/`),
   `apps/club/src/app/shared/expense-reports/` (formulaire, détail, actions,
   réduction d'image, `export/` : PDF, modèle, archive),
   `apps/club/src/app/core/expense-reports/expense-reports.service.ts`,

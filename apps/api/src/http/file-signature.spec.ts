@@ -33,6 +33,15 @@ describe('matchesSignature', () => {
     expect(matchesSignature(ext, bad)).toBe(false);
   });
 
+  it.each(['xlsx', 'ods'] as const)('%s : archive ZIP attendue', (ext) => {
+    expect(matchesSignature(ext, bytes(0x50, 0x4b, 3, 4))).toBe(true);
+    expect(matchesSignature(ext, text('%PDF-'))).toBe(false);
+  });
+
+  it('csv : aucune signature, tout contenu est admis', () => {
+    expect(matchesSignature('csv', text('a;b\n1;2'))).toBe(true);
+  });
+
   it('accepte un SVG précédé d’un BOM, d’une déclaration, d’un commentaire et d’un doctype', () => {
     const svg = new Uint8Array([
       ...BOM,
@@ -100,6 +109,9 @@ const VALID_FILES: Readonly<Record<SignedExtension, Uint8Array>> = {
     ...text('..Exif..abcd'),
   ]),
   webp: text('RIFF\u0024\u0000\u0000\u0000WEBPVP8 \u0018\u0000\u0000\u0000'),
+  xlsx: text('PK\u0003\u0004\u0014\u0000\u0006\u0000\u0008\u0000abcdef'),
+  ods: text('PK\u0003\u0004\u0014\u0000\u0000\u0008\u0000\u0000abcdef'),
+  csv: text('nom;montant\nbuts;120\n'),
   // The root element starts just before the end of the inspected window.
   svg: text(
     `<?xml version="1.0"?>\n<!--${'x'.repeat(8_100)}-->\n<svg xmlns="x">${'<g/>'.repeat(50)}</svg>`,

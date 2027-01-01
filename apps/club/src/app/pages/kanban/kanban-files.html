@@ -1,0 +1,65 @@
+<h3 class="kanban-files__heading">
+  Fichiers @if (files().length) {
+  <span class="kanban-files__count">{{ files().length }}</span>
+  }
+</h3>
+
+@if (files().length || sending()) {
+<ul class="kanban-files__list">
+  @for (file of files(); track file.id) {
+  <li
+    app-kanban-file-row
+    [name]="file.fileName"
+    [detail]="file.detail"
+    [href]="file.url"
+    [removable]="true"
+    (removed)="remove(file)"
+  ></li>
+  } @if (sending(); as upload) {
+  <li
+    app-kanban-file-row
+    [name]="upload.name"
+    [detail]="'Envoi en cours, ' + upload.percent + '\u00a0%'"
+    [progress]="upload.percent"
+  ></li>
+  }
+</ul>
+} @else {
+<p class="kanban-files__none">Aucun fichier.</p>
+} @if (error(); as message) {
+<p class="kanban-files__error" role="alert">{{ message }}</p>
+}
+
+<input #picker type="file" hidden [accept]="accept" (change)="chosen(picker)" />
+<div>
+  @if (done()) {
+  <!-- The tooltip exists only here: it opens on click and touch too. -->
+  <button
+    mat-stroked-button
+    type="button"
+    data-testid="attach"
+    #reason="matTooltip"
+    disabled
+    disabledInteractive
+    [matTooltip]="doneReason"
+    matTooltipTouchGestures="off"
+    (click)="reason.show()"
+  >
+    <mat-icon>upload_file</mat-icon>
+    Joindre un fichier
+    <mat-icon iconPositionEnd>info</mat-icon>
+  </button>
+  } @else {
+  <button
+    mat-stroked-button
+    type="button"
+    data-testid="attach"
+    [disabled]="!!sending()"
+    disabledInteractive
+    (click)="pick(picker)"
+  >
+    <mat-icon>upload_file</mat-icon>
+    Joindre un fichier
+  </button>
+  }
+</div>

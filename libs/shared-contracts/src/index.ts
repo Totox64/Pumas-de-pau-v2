@@ -29,3 +29,6 @@ export * from './lib/attendance';
 export * from './lib/expense-reports';
 export * from './lib/contact-details';
 export * from './lib/player-stats';
+export * from './lib/file-name';
+export * from './lib/storage';
+export * from './lib/kanban';

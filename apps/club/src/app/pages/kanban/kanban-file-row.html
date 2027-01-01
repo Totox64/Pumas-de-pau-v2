@@ -1,0 +1,34 @@
+<mat-icon class="kanban-file__icon" aria-hidden="true">{{ icon() }}</mat-icon>
+<div class="kanban-file__text">
+  @if (href(); as url) {
+  <a class="kanban-file__name" [href]="url" title="Télécharger">{{ name() }}</a>
+  } @else {
+  <span class="kanban-file__name">{{ name() }}</span>
+  } @if (error(); as message) {
+  <small role="alert">{{ message }}</small>
+  } @else if (detail()) {
+  <small>{{ detail() }}</small>
+  } @if (progress() !== null) {
+  <div
+    class="kanban-file__progress"
+    role="progressbar"
+    aria-valuemin="0"
+    aria-valuemax="100"
+    [attr.aria-valuenow]="progress()"
+    [attr.aria-label]="'Envoi de ' + name()"
+  >
+    <i [style.width.%]="progress()"></i>
+  </div>
+  }
+</div>
+@if (removable()) {
+<button
+  mat-icon-button
+  type="button"
+  title="Retirer"
+  [attr.aria-label]="'Retirer ' + name()"
+  (click)="removed.emit()"
+>
+  <mat-icon>close</mat-icon>
+</button>
+}

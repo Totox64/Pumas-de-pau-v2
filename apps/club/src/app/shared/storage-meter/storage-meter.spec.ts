@@ -1,19 +1,25 @@
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import type { ExpenseStorageDto } from '@pumas/shared-contracts';
+import type { StorageDto } from '@pumas/shared-contracts';
 import { StorageMeter } from './storage-meter';
 
 @Component({
   imports: [StorageMeter],
-  template: `<app-storage-meter [storage]="storage" />`,
+  template: `<app-storage-meter [storage]="storage" [label]="label" />`,
 })
 class Host {
-  storage: ExpenseStorageDto = { usedBytes: 0, limitBytes: 8_000_000_000 };
+  label = 'Stockage des tickets';
+  storage: StorageDto = { usedBytes: 0, limitBytes: 8_000_000_000 };
 }
 
-function render(usedBytes: number, limitBytes = 8_000_000_000) {
+function render(
+  usedBytes: number,
+  limitBytes = 8_000_000_000,
+  label = 'Stockage des tickets',
+) {
   const fixture = TestBed.createComponent(Host);
   fixture.componentInstance.storage = { usedBytes, limitBytes };
+  fixture.componentInstance.label = label;
   fixture.detectChanges();
   const el = fixture.nativeElement as HTMLElement;
   return {
@@ -78,5 +84,12 @@ describe('Indicateur de stockage', () => {
     const { host, text } = render(1_000_000_000, 1_000_000_000);
     expect(text?.replace(/\s+/g, ' ')).toContain('1 Go utilisés sur 1 Go');
     expect(host.getAttribute('data-level')).toBe('full');
+  });
+
+  it('nomme la jauge avec le libellé reçu', () => {
+    const { meter } = render(0, 1_000_000_000, 'Stockage des fichiers joints');
+    expect(meter.getAttribute('aria-label')).toBe(
+      'Stockage des fichiers joints',
+    );
   });
 });

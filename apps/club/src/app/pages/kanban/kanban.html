@@ -1,0 +1,125 @@
+<app-page heading="Kanban" [breadcrumb]="breadcrumb">
+  @if (storage(); as meter) {
+  <app-storage-meter
+    pageActions
+    class="kanban__meter"
+    label="Stockage des fichiers joints"
+    [storage]="meter"
+  />
+  } @if (choices(); as choice) {
+  <mat-form-field
+    pageActions
+    appearance="outline"
+    subscriptSizing="dynamic"
+    class="kanban__filter"
+  >
+    <mat-label>Personne</mat-label>
+    <mat-select
+      [value]="filter()"
+      [disabled]="loading()"
+      (selectionChange)="filter.set($event.value)"
+    >
+      @for (option of choice.fixed; track option.value) {
+      <mat-option [value]="option.value">{{ option.label }}</mat-option>
+      } @if (choice.others.length > 0) {
+      <mat-divider />
+      } @for (option of choice.others; track option.value) {
+      <mat-option [value]="option.value">{{ option.label }}</mat-option>
+      }
+    </mat-select>
+  </mat-form-field>
+  } @if (!errorMessage()) {
+  <button
+    pageActions
+    mat-flat-button
+    type="button"
+    class="kanban__new"
+    [disabled]="loading()"
+    (click)="create()"
+  >
+    <mat-icon>add</mat-icon> Nouveau ticket
+  </button>
+  } @if (errorMessage()) {
+  <div class="kanban__error" role="alert">
+    <span>{{ errorMessage() }}</span>
+    <button mat-stroked-button type="button" (click)="retry()">
+      Réessayer
+    </button>
+  </div>
+  } @else {
+  <div
+    [attr.role]="loading() ? 'status' : null"
+    [attr.aria-label]="loading() ? 'Chargement du Kanban' : null"
+  >
+    @if (isCompact()) {
+    <app-tab-bar
+      class="kanban__tabs"
+      idPrefix="kanban"
+      label="Colonnes"
+      [tabs]="tabs()"
+      [(value)]="tab"
+    />
+    }
+    <!-- One column at a time in compact, without dragging. -->
+    <div cdkDropListGroup [class.kanban__board]="!isCompact()">
+      @for (column of shownColumns(); track column.status) {
+      <section
+        class="kanban__column"
+        cdkDropList
+        cdkDropListSortingDisabled
+        [cdkDropListData]="column.status"
+        [cdkDropListDisabled]="isCompact()"
+        [attr.data-column]="column.status"
+        [attr.role]="isCompact() ? 'tabpanel' : null"
+        [attr.id]="isCompact() ? 'kanban-panel-' + column.status : null"
+        [attr.aria-labelledby]="
+          isCompact() ? 'kanban-tab-' + column.status : null
+        "
+        [attr.aria-label]="isCompact() ? null : column.label"
+        (cdkDropListDropped)="drop($event)"
+      >
+        @if (!isCompact()) {
+        <h2 class="kanban__column-head">
+          <mat-icon class="kanban__column-icon" aria-hidden="true"
+            >{{ column.icon }}</mat-icon
+          >
+          <span class="kanban__column-label">{{ column.label }}</span>
+          @if (!loading()) {
+          <span class="kanban__column-count">{{ column.tickets.length }}</span>
+          }
+        </h2>
+        } @if (loading()) {
+        <div class="kanban__list" aria-hidden="true">
+          @for (item of placeholders; track item) {
+          <div class="kanban__skeleton"><span></span><span></span></div>
+          }
+        </div>
+        } @else if (column.tickets.length === 0) {
+        <p class="kanban__empty">Aucun ticket.</p>
+        } @else {
+        <ul class="kanban__list">
+          @for (ticket of column.tickets; track ticket.id) {
+          <li
+            cdkDrag
+            class="kanban__item"
+            [cdkDragData]="ticket"
+            [cdkDragDisabled]="isCompact()"
+            [cdkDragStartDelay]="dragDelay"
+          >
+            <app-kanban-card
+              [attr.data-ticket]="ticket.id"
+              [ticket]="ticket"
+              [selfId]="selfId()"
+              (opened)="openTicket(ticket.id)"
+              (moved)="moveFromMenu(ticket, $event)"
+            />
+          </li>
+          }
+        </ul>
+        }
+      </section>
+      }
+    </div>
+  </div>
+  }
+</app-page>

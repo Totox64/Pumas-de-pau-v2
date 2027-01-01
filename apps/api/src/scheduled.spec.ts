@@ -14,6 +14,11 @@ vi.mock('./federation-stats/stats-repository', () => ({
   },
 }));
 
+const { purgeKanbanFiles } = vi.hoisted(() => ({
+  purgeKanbanFiles: vi.fn(),
+}));
+vi.mock('./kanban/kanban-purge', () => ({ purgeKanbanFiles }));
+
 vi.mock('./push/send', () => ({ drainOutbox: vi.fn() }));
 vi.mock('./evenements/officials-opening', () => ({ runOpeningPass: vi.fn() }));
 vi.mock('./attendance/attendance-schedule', () => ({
@@ -38,6 +43,7 @@ describe('handler scheduled (Cron Trigger, DT-043)', () => {
 
   beforeEach(async () => {
     purgeSnapshots.mockReset().mockResolvedValue(0);
+    purgeKanbanFiles.mockReset().mockResolvedValue(undefined);
     passMock.mockReset().mockResolvedValue(undefined);
     openingMock.mockReset().mockResolvedValue(undefined);
     drainMock.mockReset().mockResolvedValue({
@@ -217,6 +223,32 @@ describe('handler scheduled (Cron Trigger, DT-043)', () => {
     ).resolves.toBeUndefined();
 
     expect(linkedChildren()).toEqual(['minor', 'adultNoAccess']);
+    spy.mockRestore();
+  });
+
+  it('à la minute 0 seulement, purge les fichiers du Kanban', async () => {
+    await scheduled(at('2026-12-11T12:07:00Z'), env);
+    expect(purgeKanbanFiles).not.toHaveBeenCalled();
+
+    await scheduled(at('2026-12-11T12:00:00Z'), env);
+    expect(purgeKanbanFiles).toHaveBeenCalledExactlyOnceWith(
+      env,
+      new Date('2026-12-11T12:00:00Z'),
+    );
+  });
+
+  it('une panne de la purge du Kanban n’empêche ni les push ni les autres tâches', async () => {
+    purgeKanbanFiles.mockRejectedValue(new Error('D1 down'));
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+    await expect(
+      scheduled(at('2026-10-19T12:00:00Z'), env),
+    ).resolves.toBeUndefined();
+
+    expect(drainMock).toHaveBeenCalledTimes(1);
+    expect(purgeSnapshots).toHaveBeenCalledTimes(1);
+    expect(linkedChildren()).toEqual(['minor', 'adultNoAccess']);
+    expect(spy).toHaveBeenCalled();
     spy.mockRestore();
   });
 });

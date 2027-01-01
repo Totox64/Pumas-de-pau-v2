@@ -1,0 +1,46 @@
+<h3 class="kanban-form-files__heading">
+  Fichiers @if (files().length) {
+  <span class="kanban-form-files__count">{{ files().length }}</span>
+  }
+</h3>
+
+@if (rows().length) {
+<ul class="kanban-form-files__list">
+  @for (row of rows(); track $index) {
+  <li
+    app-kanban-file-row
+    [name]="row.name"
+    [detail]="row.detail"
+    [error]="row.error"
+    [progress]="row.progress"
+    [removable]="!busy()"
+    (removed)="remove($index)"
+  ></li>
+  }
+</ul>
+}
+
+<input
+  #picker
+  type="file"
+  hidden
+  multiple
+  [accept]="accept"
+  (change)="chosen(picker)"
+/>
+<div>
+  <button
+    mat-stroked-button
+    type="button"
+    data-testid="attach"
+    [disabled]="busy()"
+    (click)="picker.click()"
+  >
+    <mat-icon>upload_file</mat-icon>
+    Joindre des fichiers
+  </button>
+</div>
+
+@if (blockedMessage(); as message) {
+<p class="kanban-form-files__blocked" role="alert">{{ message }}</p>
+}

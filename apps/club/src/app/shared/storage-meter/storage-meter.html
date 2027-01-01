@@ -7,7 +7,7 @@
 <span
   class="storage-meter__track"
   role="meter"
-  aria-label="Stockage des tickets"
+  [attr.aria-label]="label()"
   aria-valuemin="0"
   [attr.aria-valuemax]="storage().limitBytes"
   [attr.aria-valuenow]="valueNow()"

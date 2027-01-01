@@ -1,0 +1,168 @@
+// Kanban page. The compact threshold is the shell's (< 960 px).
+.kanban__filter {
+  width: 200px;
+}
+
+.kanban__board {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+
+.kanban__column {
+  display: flex;
+  flex-direction: column;
+  min-height: 440px;
+  background: var(--grey-50);
+  border: 1px solid var(--grey-200);
+  border-radius: var(--radius-card);
+}
+
+.kanban__column-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-3) var(--space-3) var(--space-2);
+  font: 700 13px / 20px var(--font-label);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.kanban__column-icon {
+  width: 18px;
+  height: 18px;
+  font-size: 18px;
+  color: var(--grey-700);
+
+  [data-column='doing'] & {
+    color: var(--pending);
+  }
+
+  [data-column='done'] & {
+    color: var(--win);
+  }
+
+  [data-column='blocked'] & {
+    color: var(--loss);
+  }
+}
+
+.kanban__column-count {
+  margin-left: auto;
+  color: var(--grey-700);
+  letter-spacing: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.kanban__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-1) var(--space-2) var(--space-3);
+  list-style: none;
+}
+
+// Dragging: the preview follows the pointer, the target column is marked.
+.kanban__item {
+  // CDK moves the placeholder out of the list: no bullet there either.
+  list-style: none;
+}
+
+.kanban__item:not(.cdk-drag-disabled) {
+  cursor: grab;
+}
+
+.cdk-drag-placeholder {
+  opacity: 0.45;
+}
+
+.kanban__column.cdk-drop-list-receiving.cdk-drop-list-dragging,
+.kanban__column.cdk-drop-list-dragging:not(.cdk-drop-list-receiving) {
+  border-color: var(--pumas-gold);
+  background: var(--pumas-gold-pale);
+}
+
+.cdk-drag-preview {
+  cursor: grabbing;
+}
+
+// The dragged card stands for the content of an empty target.
+.cdk-drop-list-dragging .kanban__empty {
+  display: none;
+}
+
+.kanban__empty {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  color: var(--grey-700);
+}
+
+.kanban__skeleton {
+  padding: var(--space-4) var(--space-3);
+  background: var(--white);
+  border: 1px solid var(--grey-200);
+  border-radius: var(--radius-card);
+
+  span {
+    display: block;
+    height: 13px;
+    border-radius: 2px;
+    background: var(--grey-200);
+
+    + span {
+      width: 55%;
+      margin-top: var(--space-3);
+      background: var(--grey-50);
+    }
+  }
+}
+
+.kanban__error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-4);
+  background: var(--white);
+  border: 1px solid var(--grey-200);
+  border-left: 3px solid var(--loss);
+  border-radius: var(--radius-card);
+}
+
+@media (max-width: 959.98px) {
+  .kanban__meter {
+    width: 100%;
+  }
+
+  // Under the gauge, sharing the line with the creation button.
+  .kanban__filter {
+    flex: 1 1 150px;
+    min-width: 0;
+    max-width: 320px;
+  }
+
+  .kanban__tabs {
+    margin-bottom: var(--space-4);
+  }
+
+  // One column at a time, without its box.
+  .kanban__column {
+    min-height: 0;
+    background: none;
+    border: 0;
+  }
+
+  .kanban__list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+    gap: var(--space-3);
+    padding: 0;
+  }
+
+  .kanban__empty {
+    padding: var(--space-4) 0;
+  }
+}

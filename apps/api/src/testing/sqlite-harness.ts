@@ -8,6 +8,8 @@ import type {
   ExpenseTicketFormat,
   InvitableRole,
   InviteesMode,
+  KanbanFileFormat,
+  KanbanStatus,
   Role,
 } from '@pumas/shared-contracts';
 import { createApp } from '../app';
@@ -103,6 +105,31 @@ export interface SqliteHarness {
       sizeBytes?: number;
       bytes?: Uint8Array;
     }): void;
+    /** One Kanban ticket and its assignees. */
+    kanbanTicket(t: {
+      id: string;
+      title?: string;
+      description?: string;
+      status?: KanbanStatus;
+      createdBy?: string | null;
+      movedAt?: string;
+      assignees?: string[];
+    }): void;
+    kanbanComment(c: {
+      id: string;
+      ticketId: string;
+      authorId: string | null;
+      body?: string;
+      createdAt?: string;
+    }): void;
+    /** One file row, and its object `kanban-files/<id>.<format>` in `media`. */
+    kanbanFile(f: {
+      id: string;
+      ticketId: string;
+      fileName?: string;
+      format?: KanbanFileFormat;
+      sizeBytes?: number;
+    }): void;
     /** One `push_subscriptions` row, so that an enqueue leaves an outbox row. */
     subscription(userId: string): void;
   };
@@ -134,6 +161,7 @@ export async function sqliteHarness(): Promise<SqliteHarness> {
     DB: asD1(db),
     MEDIA: media,
     EXPENSE_TICKETS_MAX_BYTES: '1000000000',
+    KANBAN_FILES_MAX_BYTES: '1000000000',
     SESSIONS: sessions,
     CACHE: new FakeKVNamespace(),
     SESSION_SECRET: TEST_SESSION_SECRET,
@@ -354,6 +382,51 @@ export async function sqliteHarness(): Promise<SqliteHarness> {
           t.sizeBytes ?? bytes.length,
         );
         void media.put(`expense-tickets/${t.id}.${format}`, bytes);
+      },
+      kanbanTicket(t) {
+        const movedAt = t.movedAt ?? '2026-05-01T10:00:00.000Z';
+        db.prepare(
+          `INSERT INTO kanban_tickets (id, title, description, status, created_by, created_at, moved_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        ).run(
+          t.id,
+          t.title ?? 'Ticket',
+          t.description ?? '',
+          t.status ?? 'todo',
+          t.createdBy ?? null,
+          movedAt,
+          movedAt,
+        );
+        for (const userId of t.assignees ?? []) {
+          db.prepare(
+            'INSERT INTO kanban_ticket_assignees (ticket_id, user_id) VALUES (?, ?)',
+          ).run(t.id, userId);
+        }
+      },
+      kanbanComment(c) {
+        db.prepare(
+          `INSERT INTO kanban_comments (id, ticket_id, author_id, body, created_at) VALUES (?, ?, ?, ?, ?)`,
+        ).run(
+          c.id,
+          c.ticketId,
+          c.authorId,
+          c.body ?? 'Commentaire',
+          c.createdAt ?? '2026-05-01T10:00:00.000Z',
+        );
+      },
+      kanbanFile(f) {
+        const format = f.format ?? 'pdf';
+        const bytes = new Uint8Array([1, 2, 3]);
+        db.prepare(
+          `INSERT INTO kanban_files (id, ticket_id, file_name, format, size_bytes) VALUES (?, ?, ?, ?, ?)`,
+        ).run(
+          f.id,
+          f.ticketId,
+          f.fileName ?? `fichier.${format}`,
+          format,
+          f.sizeBytes ?? bytes.length,
+        );
+        void media.put(`kanban-files/${f.id}.${format}`, bytes);
       },
       subscription(userId) {
         db.prepare(

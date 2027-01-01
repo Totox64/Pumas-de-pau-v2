@@ -2,7 +2,7 @@ import { LegalDocument } from './legal-content';
 
 export const PRIVACY_POLICY: LegalDocument = {
   heading: 'Politique de confidentialité',
-  updatedOn: '27 décembre 2026',
+  updatedOn: '31 décembre 2026',
   sections: [
     {
       id: 'responsable',
@@ -83,6 +83,7 @@ export const PRIVACY_POLICY: LegalDocument = {
             'Présences aux autres évènements du club : réponse présent ou absent de chaque personne invitée, joueur d’une équipe ou titulaire d’un rôle, donnée par elle-même ou par son parent, ou saisie par un coach ou par le bureau.',
             "Notes de frais : nom de la personne à rembourser, de la personne qui dépose la note et de celle qui la marque payée, déplacement, motif en texte libre d'une note du club, dépenses et tickets de caisse joints.",
             "Statistiques de match : lien entre le compte d'un joueur et sa ligne dans l'effectif d'un championnat publié sur le site de la fédération, et copie des chiffres que ce site publie.",
+            'Kanban du bureau : tickets (titre et description en texte libre), nom de la personne qui les crée, personnes assignées, commentaires avec leur auteur, et fichiers joints.',
           ],
         },
         {
@@ -225,6 +226,12 @@ export const PRIVACY_POLICY: LegalDocument = {
             "Les statistiques d'un joueur sont lues par lui-même, par ses parents reliés, et par les joueurs, les coachs et les parents des joueurs des équipes où il est rapproché. L'effectif publié sur le site, noms des joueurs sans compte compris, n'est lu que par les coachs de l'équipe et le bureau, pour rapprocher les joueurs.",
           ],
         },
+        {
+          kind: 'paragraph',
+          segments: [
+            'Les tickets du Kanban, leurs commentaires et leurs fichiers joints sont lus par le bureau seul.',
+          ],
+        },
       ],
     },
     {
@@ -249,6 +256,12 @@ export const PRIVACY_POLICY: LegalDocument = {
           kind: 'paragraph',
           segments: [
             "Les copies des chiffres lus sur le site de la fédération sont conservées 30 jours au plus ; celle de l'effectif d'un championnat suivi, lue seulement par les coachs de l'équipe et le bureau, comprend les noms et années de naissance de personnes sans compte. Le rapprochement d'un joueur est supprimé avec son compte ou quand le club ne suit plus le championnat ; quand un coach ou le bureau relie une ligne à la main, l'orthographe du site (nom, prénom, année de naissance) est gardée pour l'équipe jusqu'à la suppression du compte ou de l'équipe.",
+          ],
+        },
+        {
+          kind: 'paragraph',
+          segments: [
+            'Les fichiers joints à un ticket du Kanban sont supprimés quand le ticket est resté un mois dans « Terminé ». Les tickets et leurs commentaires sont conservés jusqu’à leur suppression par le bureau, y compris après la suppression du compte de leur auteur, dont le nom n’est alors plus affiché.',
           ],
         },
       ],

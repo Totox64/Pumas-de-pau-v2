@@ -1,0 +1,84 @@
+// Comments section of the open ticket.
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.kanban-comments__heading {
+  margin: 0;
+  font: 700 13px / 20px var(--font-label);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.kanban-comments__count {
+  margin-left: var(--space-1);
+  color: var(--grey-700);
+}
+
+.kanban-comments__none {
+  margin: 0;
+  color: var(--grey-700);
+}
+
+.kanban-comments__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin: 0 0 var(--space-2);
+  padding: 0;
+  list-style: none;
+}
+
+.kanban-comments__item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding-bottom: var(--space-4);
+  border-bottom: 1px solid var(--grey-200);
+}
+
+.kanban-comments__head {
+  display: flex;
+  align-items: center;
+  min-height: 40px;
+  font-size: 13px;
+  color: var(--grey-700);
+}
+
+.kanban-comments__who {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--space-2);
+  min-width: 0;
+
+  strong {
+    font-size: 14px;
+    color: var(--ink);
+  }
+}
+
+.kanban-comments__body {
+  max-width: 65ch;
+  margin: 0;
+  line-height: 24px;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.kanban-comments__error {
+  margin: 0;
+  font-size: 12px;
+  color: var(--loss);
+}
+
+.kanban-comments__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-3);
+}
