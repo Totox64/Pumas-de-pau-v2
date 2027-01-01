@@ -788,6 +788,6 @@ describe('Kanban, icônes des colonnes', () => {
   it('garde la taille native des icônes, pour des cercles entiers', () => {
     const rule = /^\.kanban__column-icon \{([\s\S]*?)^\}/m.exec(styles)?.[1];
     expect(rule).toContain('color: var(--grey-700);');
-    expect(rule).not.toMatch(/\b(width|height|font-size):/);
+    expect(rule).not.toMatch(/(^|[\s;{])(width|height|font-size)\s*:/m);
   });
 });
