@@ -175,8 +175,9 @@ Codes d'erreur stables (`EVENT_ERROR_CODES`) : `VALIDATION_ERROR`,
 entraînement en match) déclenche, hors chemin de réponse, « Officiels à valider »
 vers tous les `officiel-admin`, auteur compris, si le volet est à valider et le
 match à venir (un match à valider déjà commencé reste à valider sans push). Un
-match né validé s'ouvre aux officiels à son échéance, ou aussitôt si elle est passée, et
-c'est alors que part « Match à pourvoir » ([`officiels.md`](officiels.md)). Détail dans
+match né validé s'ouvre aux officiels à son échéance, ou aussitôt si elle est
+passée, et c'est alors que part « Match à pourvoir »
+([`officiels.md`](officiels.md)). Détail dans
 [`notifications-push.md`](notifications-push.md).
 
 ## Séries d'entraînements
