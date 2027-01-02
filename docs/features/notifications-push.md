@@ -115,14 +115,14 @@ avec `SubscriptionTimeoutError`. Si l'abonnement finit par arriver après
 coup, il est annulé (`SwPush.unsubscribe()`) pour ne pas laisser l'appareil
 abonné côté navigateur sans être connu du serveur — sauf s'il est déjà
 enregistré par une activation réussie depuis, s'il existait avant une tentative
-qui le garde (`keepExisting`), ou si une activation est en cours : le navigateur partage un seul abonnement entre les demandes, et
-l'activation en cours l'enregistre ou l'annule elle-même. Tout autre échec
-(clé publique, PUT, session expirée) déclenche un rollback (sauf
-l'abonnement gardé par `keepExisting`, § Réenregistrement au démarrage) via
-`SwPush.unsubscribe()` (pas `abonnement.unsubscribe()`, qui ne notifie pas
-`SwPush` et laisserait `state` bloqué sur `enabled`) pour ne jamais laisser un
-appareil abonné côté navigateur mais inconnu du serveur ; l'erreur d'origine
-est toujours re-levée.
+qui le garde (`keepExisting`), ou si une activation est en cours : le navigateur
+partage un seul abonnement entre les demandes, et l'activation en cours
+l'enregistre ou l'annule elle-même. Tout autre échec (clé publique, PUT, session
+expirée) déclenche un rollback (sauf l'abonnement gardé par `keepExisting`,
+§ Réenregistrement au démarrage) via `SwPush.unsubscribe()` (pas
+`abonnement.unsubscribe()`, qui ne notifie pas `SwPush` et laisserait `state`
+bloqué sur `enabled`) pour ne jamais laisser un appareil abonné côté navigateur
+mais inconnu du serveur ; l'erreur d'origine est toujours re-levée.
 
 `disable()` fait l'inverse (`DELETE /push/abonnement` puis
 `SwPush.unsubscribe()`), après avoir attendu une activation en cours (bornée
@@ -139,10 +139,10 @@ pendant ce temps, ne réenregistre pas l'appareil et ne lève pas le marqueur.
 vol (compteur de génération) et libèrent la promesse partagée, si bien qu'un
 `register()` ultérieur (ex. connexion du compte suivant, une fois `disable()`
 terminé) repart d'une nouvelle tentative. Revérifiée après chaque étape (clé
-publique, service worker, abonnement, PUT), l'annulation empêche le PUT, laisse intacts le marqueur
-« désactivé volontairement » et l'endpoint enregistré, désabonne le navigateur
-de l'abonnement créé et, si le PUT était déjà accepté, envoie un
-`DELETE /push/abonnement` compensatoire (best effort, borné à 3 s). Ce
+publique, service worker, abonnement, PUT), l'annulation empêche le PUT, laisse
+intacts le marqueur « désactivé volontairement » et l'endpoint enregistré,
+désabonne le navigateur de l'abonnement créé et, si le PUT était déjà accepté,
+envoie un `DELETE /push/abonnement` compensatoire (best effort, borné à 3 s). Ce
 nettoyage est sauté si une activation plus récente est en cours ou a
 enregistré le même endpoint (abonnement partagé du navigateur) ; le
 désabonnement du navigateur l'est aussi quand celui-ci porte désormais un
@@ -225,8 +225,8 @@ Deux marqueurs `localStorage`, propres à l'appareil (pas au compte), lus et
   automatiquement sur cet appareil ;
 - `notifications.desactive-manuellement` : posé par le seul clic « Désactiver »
   de `/notifications` (ni la déconnexion ni la resynchronisation d'un test
-  purgé), il supprime tout réabonnement automatique (connexion et démarrage) ; levé par
-  la prochaine activation réussie (`register()`).
+  purgé), il supprime tout réabonnement automatique (connexion et démarrage) ;
+  levé par la prochaine activation réussie (`register()`).
 
 ### Réenregistrement au démarrage (DF-008)
 Le serveur peut avoir retiré un appareil depuis la dernière connexion (404/410,
@@ -240,9 +240,10 @@ le démarrage et n'est pas rejoué avant le suivant.
 
 Avec `keepExisting`, un échec garde l'abonnement que le navigateur avait avant
 la tentative (ou dont l'existence n'a pas pu être lue en 3 s) : un appareil qui
-recevait continue de recevoir. Exception : un abonnement que le navigateur refuse de réutiliser (clé VAPID changée) est
-retiré, et le démarrage suivant en crée un bon. À la connexion, tout échec
-désabonne, car l'abonnement antérieur peut être celui d'un autre compte.
+recevait continue de recevoir. Exception : un abonnement que le navigateur
+refuse de réutiliser (clé VAPID changée) est retiré, et le démarrage suivant en
+crée un bon. À la connexion, tout échec désabonne, car l'abonnement antérieur
+peut être celui d'un autre compte.
 
 ### Désabonnement à la déconnexion (`AuthService.logout()`/`clearLocalSession()`, `PushService.unsubscribeOnLogout()`/`unsubscribeLocally()`)
 Sur un appareil partagé, le compte suivant ne doit pas hériter des
@@ -860,10 +861,11 @@ DT-003, au même titre que `SESSION_SECRET`).
   [`presences.md`](presences.md)), les deux des notes de frais
   (DF-023, « note déposée » vers le bureau, « note payée » vers le déposant,
   voir [`notes-de-frais.md`](notes-de-frais.md)) et les deux du Kanban (DF-028,
-  voir [`kanban.md`](kanban.md)) ; tous passent par la file. Les émetteurs à contenu commun déposent par `sendPush`
-  (`enqueueDeliveries`) ; « Match à pourvoir » et les présences, au contenu
-  propre à chaque destinataire, par `enqueuePersonalDeliveries`. L'auto-test
-  `POST /push/test` n'utilise pas la file (`sendToSubscriptions`, envoi direct).
+  voir [`kanban.md`](kanban.md)) ; tous passent par la file. Les émetteurs à
+  contenu commun déposent par `sendPush` (`enqueueDeliveries`) ; « Match à
+  pourvoir » et les présences, au contenu propre à chaque destinataire, par
+  `enqueuePersonalDeliveries`. L'auto-test `POST /push/test` n'utilise pas la
+  file (`sendToSubscriptions`, envoi direct).
 - **Boutons de réponse** (DT-065) : aucun retour visible après le toucher (un
   refus est silencieux : l'invité voit son état à la prochaine ouverture de
   l'application) ; pas de bouton sur iOS/Safari ; un lien est valable jusqu'à 31
@@ -947,7 +949,8 @@ DT-003, au même titre que `SESSION_SECRET`).
   [DT-064](../decisions/decisions-techniques.md#dt-064-présences--invitation-portée-par-lévènement-liste-figée-au-début)
   (passe des présences, avant le vidage du Cron),
   [DF-008](../decisions/decisions-fonctionnelles.md#df-008-notifications-push-activées-à-la-connexion)
-  (activation à la connexion et au démarrage, désabonnement, garde-fou nominatif),
+  (activation à la connexion et au démarrage, désabonnement,
+  garde-fou nominatif),
   [DF-009](../decisions/decisions-fonctionnelles.md#df-009-notification-du-bureau-à-linscription-dun-nouveau-compte)
   (notification du bureau à l'inscription, premier émetteur),
   [DF-020](../decisions/decisions-fonctionnelles.md#df-020-mot-de-passe-oublié--lien-de-réinitialisation-remis-par-le-bureau)
@@ -962,8 +965,8 @@ DT-003, au même titre que `SESSION_SECRET`).
   (volet officiels : notifications « Officiels à valider » et « Match à pourvoir »).
 - Décisions techniques :
   [DT-038](../decisions/decisions-techniques.md#dt-038-socle-web-push)
-  (choix d'implémentation, urgence, TTL, purge, limite free tier, attente du service
-  worker et délai d'abonnement),
+  (choix d'implémentation, urgence, TTL, purge, limite free tier, attente du
+  service worker et délai d'abonnement),
   [DT-006](../decisions/decisions-techniques.md#dt-006-rgpd-et-localisation--tout-en-ue-autorisation-côté-serveur)
   (exception Web Push encadrée),
   [DT-022](../decisions/decisions-techniques.md#dt-022-budgets-front--initial-670-kb-style-par-composant-6-kb)
@@ -1014,10 +1017,10 @@ DT-003, au même titre que `SESSION_SECRET`).
 - Front : `apps/club/src/app/core/push/push.service.ts` (`state`, `enable()`,
   `register()`, `disable()`, `sendTest()`, `unsubscribeOnLogout()`,
   `unsubscribeLocally()`, `SubscriptionTimeoutError`, `SUBSCRIBE_TIMEOUT_MS`,
-  `DISABLE_TIMEOUT_MS`, `SERVICE_WORKER_CONTROL`), `apps/club/src/app/core/push/push-login-trigger.ts`
-  (`PushLoginTrigger`, `LOAD_PUSH_AUTO_ENABLE`), `apps/club/src/main.ts`
-  (`onSessionHydrated` au démarrage),
-  `apps/club/src/app/core/push/displayed-notifications.ts`
+  `DISABLE_TIMEOUT_MS`, `SERVICE_WORKER_CONTROL`),
+  `apps/club/src/app/core/push/push-login-trigger.ts` (`PushLoginTrigger`,
+  `LOAD_PUSH_AUTO_ENABLE`), `apps/club/src/main.ts` (`onSessionHydrated` au
+  démarrage), `apps/club/src/app/core/push/displayed-notifications.ts`
   (`CLOSE_DISPLAYED_NOTIFICATIONS`, fermeture des notifications affichées),
   `apps/club/src/app/core/push/push-device-markers.ts` (marqueurs d'appareil),
   `apps/club/src/app/shared/push-prompts/` (`push-auto-enable.ts`, chunk différé ;

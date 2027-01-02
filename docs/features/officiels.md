@@ -145,8 +145,9 @@ et c'est alors qu'ils peuvent répondre et reçoivent « Match à pourvoir ».
   besoin validé et non vide, liste non verrouillée, match non commencé, pas
   encore ouvert, délai à 0 ou échéance atteinte.
 - **Qui ouvre** : la validation du besoin et la création, aussitôt quand c'est dû
-  (son auteur reçoit « Match à pourvoir » s'il est éligible) ; sinon le Cron, **un match par minute**
-  (`runOpeningPass`), y compris après un déverrouillage ou une date avancée.
+  (son auteur reçoit « Match à pourvoir » s'il est éligible) ; sinon le Cron,
+  **un match par minute** (`runOpeningPass`), y compris après un déverrouillage
+  ou une date avancée.
 - **Une seule fois** : l'`UPDATE` qui pose `opened_at` est atomique et précède
   l'envoi ; une panne peut perdre une notification, jamais la doubler. Un match
   ouvert ne se referme pas, et une nouvelle date ne notifie pas de nouveau.
@@ -155,8 +156,8 @@ et c'est alors qu'ils peuvent répondre et reçoivent « Match à pourvoir ».
 1. **Proposition** : un `coach`/`bureau-admin` crée un match (écran
    Évènements) ; le serveur propose le défaut de l'équipe (0 × 0 sinon) et le
    match est « à valider » (`pendingFacets`, `officialsValidatedAt = null`). Les
-   `officiel-admin`, créateur compris, reçoivent « Officiels à valider » (seulement si le match est à venir), au plus
-   une fois par fenêtre de 10 min.
+   `officiel-admin`, créateur compris, reçoivent « Officiels à valider »
+   (seulement si le match est à venir), au plus une fois par fenêtre de 10 min.
 2. **Validation** (`PUT /events/:id/officiels/besoin`, `officiel-admin` seul) :
    dans la fenêtre de consultation, l'admin ajuste le besoin proposé puis le
    valide (« Valider le besoin ») ; il peut ensuite le modifier tant que le match

@@ -228,8 +228,8 @@ instruction** quel que soit le nombre de destinataires et de contenus
 **Arrivée dans une équipe** (`attendance/team-joined-convocation.ts`) : quand le
 bureau donne le rôle ou une équipe jouée à un compte (`PUT /users/:id`), il est
 invité aux évènements déjà lancés, à venir et non figés de ces équipes et reçoit **une seule
-convocation regroupée** (au plus 50 évènements, y compris si l'on s'attribue soi-même
-l'équipe ou le rôle ; un enfant sans accès
+convocation regroupée** (au plus 50 évènements, y compris si l'on s'attribue
+soi-même l'équipe ou le rôle ; un enfant sans accès
 est remplacé par ses parents). De même, un parent qui gagne le rôle « Parent » par
 son enfant (rôle posé sur l'enfant, ou rattachement d'un enfant qui en porte un)
 est convoqué aux « Autre » déjà lancés qui l'invitent. Perdre le rôle ou l'équipe
