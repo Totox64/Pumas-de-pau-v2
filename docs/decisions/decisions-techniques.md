@@ -363,26 +363,27 @@ courant**, pas l'historique du raisonnement.
   en œuvre.
 
 ### [DT-022] Budgets front : initial 670 kB, style par composant 6 kB
-- 2026-08-17 · actée (révisée 2026-10-25) · liens : DT-010 · arbitrage humain
+- 2026-08-17 · actée (révisée 2027-01-02) · liens : DT-010 · arbitrage humain
 - **Décision** : `apps/club/project.json` : initial `maximumWarning` **670 kB**,
   `maximumError` **1 Mo** ; `anyComponentStyle` **6 kB** / **8 kB**. Vitrine
   (`apps/web/project.json`) : initial **400 kB** / **600 kB**, mêmes seuils de
   style. Tout relèvement est justifié en revue et escaladé s'il traduit une
   dérive ; priorité aux mitigations (lazy-loading, imports Material ciblés,
-  `@defer (on idle)` du menu de compte et des tooltips du shell). Style
+  `@defer (on idle)` du menu de compte et des tooltips du shell). Une garde de
+  route est dans l'initial : elle n'importe ni Material ni sa page. Style
   partagé par des écrans lazy : mixin inclus par ces écrans, de la charte
   (`shared/styles/_components`) ou d'un partial du domaine
   (`shared/<domaine>/_*.scss`) ; `styles.scss` ne garde que la base Material ;
   overlay stylé par un écran lazy : `ViewEncapsulation.None`, préfixe BEM.
-- **Pourquoi** : couplage Material ↔ Forms non tree-shakable (`MatNavList`
-  du shell) et runtime `@defer` dans l'initial ; six feuilles d'écrans lazy
-  dépassaient 4 kB (jusqu'à 5,8 kB), l'avertissement ne signalait plus rien.
+- **Pourquoi** : couplage Material ↔ Forms non tree-shakable (`MatNavList` du
+  shell) et runtime `@defer` dans l'initial ; le seuil de style laisse passer
+  les écrans lazy les plus denses sans taire l'avertissement.
 - **Écarté** : abandonner Material/Reactive Forms ; désactiver les budgets ;
   `MatMenu` sans `@defer` ; `title` natif pour le tooltip (aucun détail au tap
   mobile) ; shell natif (Material partout) ; styles métier dans la charte.
-- **Impact** : initial ~639 kB (marge ~31 kB) ; feuille la plus lourde
-  `events-month.scss` ~5,9 kB (marge ~0,1 kB) ; dette assumée ~75 kB
-  `MatNavList` + Forms ; `libs/shared-contracts` en `"sideEffects": false`.
+- **Impact** : initial ~645 kB (marge ~25 kB), dont ~90 kB de dette assumée
+  (`MatNavList` + Forms) ; `officials.scss` (~6,7 kB) dépasse le seuil de
+  style ; `libs/shared-contracts` en `"sideEffects": false`.
 
 ### [DT-023] `MIN_PASSWORD_LENGTH` centralisé dans `shared-contracts`
 - 2026-08-17 · actée · liens : DT-006, DT-013, DT-046, PO-T9
