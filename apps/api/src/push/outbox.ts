@@ -25,7 +25,8 @@ export const CLAIM_TIMEOUT_MS = 2 * 60_000;
 export const RETRY_BASE_MS = 60_000;
 export const RETRY_FACTOR = 4;
 
-/** Horizon of a row (push TTL): no retry beyond, purge by the Cron. */
+/** Horizon of a row: no retry beyond, purge by the Cron. Covers an outage of
+ * the push service, not an unreachable device (the push TTL does). */
 export const OUTBOX_MAX_AGE_MS = 24 * 60 * 60_000;
 
 /** Number of attempts the backoff fits in the horizon (at 0, 1, 5, 21, 85,
