@@ -367,17 +367,15 @@ courant**, pas l'historique du raisonnement.
 - **Décision** : `apps/club/project.json` : initial `maximumWarning` **670 kB**,
   `maximumError` **1 Mo** ; `anyComponentStyle` **6 kB** / **8 kB**. Vitrine
   (`apps/web/project.json`) : initial **400 kB** / **600 kB**, mêmes seuils de
-  style. Tout relèvement est justifié en revue et escaladé s'il traduit une
-  dérive ; priorité aux mitigations (lazy-loading, imports Material ciblés,
-  `@defer (on idle)` du menu de compte et des tooltips du shell). Une garde de
-  route est dans l'initial : elle n'importe ni Material ni sa page. Style
-  partagé par des écrans lazy : mixin inclus par ces écrans, de la charte
-  (`shared/styles/_components`) ou d'un partial du domaine
-  (`shared/<domaine>/_*.scss`) ; `styles.scss` ne garde que la base Material ;
-  overlay stylé par un écran lazy : `ViewEncapsulation.None`, préfixe BEM.
-- **Pourquoi** : couplage Material ↔ Forms non tree-shakable (`MatNavList` du
-  shell) et runtime `@defer` dans l'initial ; le seuil de style laisse passer
-  les écrans lazy les plus denses sans taire l'avertissement.
+  style. Tout relèvement est justifié en revue et escaladé s'il traduit une dérive ;
+  priorité aux mitigations (lazy-loading, imports Material ciblés, `@defer (on idle)`
+  du menu de compte et des tooltips du shell). Une garde de route est dans l'initial :
+  elle n'importe ni Material ni sa page. Style partagé par des écrans lazy : mixin de la
+  charte (`shared/styles/_components`) ou d'un partial du domaine
+  (`shared/<domaine>/_*.scss`) ; `styles.scss` ne garde que la base Material ; overlay
+  stylé par un écran lazy : `ViewEncapsulation.None`, préfixe BEM.
+- **Pourquoi** : couplage Material ↔ Forms non tree-shakable (`MatNavList` du shell) et
+  runtime `@defer` dans l'initial ; six feuilles d'écrans lazy dépassaient 4 kB.
 - **Écarté** : abandonner Material/Reactive Forms ; désactiver les budgets ;
   `MatMenu` sans `@defer` ; `title` natif pour le tooltip (aucun détail au tap
   mobile) ; shell natif (Material partout) ; styles métier dans la charte.
