@@ -335,23 +335,19 @@ describe('envoi', () => {
     expect(ids()).toEqual(['mum']);
   });
 
-  it('l’auteur du geste ne reçoit rien, y compris comme parent', async () => {
+  it('un coach invité et parent d’un enfant invité reçoit une seule notification, comme les autres', async () => {
     person('k1', { email: null });
     person('coach');
     person('p1');
     h.seed.link('k1', 'coach');
-    await sendAttendanceNotifications(
-      h.env,
-      [
-        {
-          notice: 'invitation',
-          event: REF,
-          inviteeIds: ['coach', 'k1', 'p1'],
-        },
-      ],
-      { actorId: 'coach' },
-    );
-    expect(ids()).toEqual(['p1']);
+    await sendAttendanceNotifications(h.env, [
+      {
+        notice: 'invitation',
+        event: REF,
+        inviteeIds: ['coach', 'k1', 'p1'],
+      },
+    ]);
+    expect(ids().sort()).toEqual(['coach', 'p1']);
   });
 
   it('drain seulement sur demande', async () => {
@@ -691,18 +687,18 @@ describe('envoi', () => {
       person('other', { roles: ['coach'], coached: ['t2'] });
       person('p1');
     });
-    it('notifie les coachs de l’équipe, pas ceux d’une autre, pas l’auteur', async () => {
-      await notifyWithdrawal(h.env, REF, 'c1');
-      expect(ids()).toEqual(['c2']);
+    it('notifie tous les coachs de l’équipe, pas ceux d’une autre', async () => {
+      await notifyWithdrawal(h.env, REF);
+      expect(ids().sort()).toEqual(['c1', 'c2']);
       expect(h.outbox()[0].notification).toEqual(withdrawalNotification(REF));
       expect(drainOutbox).toHaveBeenCalledTimes(1);
     });
     it('deux désistements du même évènement en moins de 10 minutes : une notification', async () => {
       expect(WITHDRAWAL_MIN_INTERVAL_MS).toBe(600_000);
-      await notifyWithdrawal(h.env, REF, 'p1');
-      await notifyWithdrawal(h.env, REF, 'p1');
+      await notifyWithdrawal(h.env, REF);
+      await notifyWithdrawal(h.env, REF);
       expect(ids().sort()).toEqual(['c1', 'c2']);
-      await notifyWithdrawal(h.env, { ...REF, id: 'e2' }, 'p1');
+      await notifyWithdrawal(h.env, { ...REF, id: 'e2' });
       expect(h.outbox()).toHaveLength(4);
     });
     it('ne rejette pas en cas d’échec', async () => {
@@ -712,7 +708,7 @@ describe('envoi', () => {
       vi.spyOn(h.env.DB, 'prepare').mockImplementation(() => {
         throw new Error('boom');
       });
-      await expect(notifyWithdrawal(h.env, REF, 'p1')).resolves.toBeUndefined();
+      await expect(notifyWithdrawal(h.env, REF)).resolves.toBeUndefined();
       err.mockRestore();
     });
   });

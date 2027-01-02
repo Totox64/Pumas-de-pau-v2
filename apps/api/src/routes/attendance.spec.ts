@@ -434,6 +434,7 @@ describe('routes des présences', () => {
     expect(outbox()).toEqual([
       ['coach', 'desistement'],
       ['coach2', 'desistement'],
+      ['cp', 'desistement'],
     ]);
   });
 

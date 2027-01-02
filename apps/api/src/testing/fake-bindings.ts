@@ -719,17 +719,6 @@ export class FakeStatement {
     // ── attendance reads of the event routes ─────────────────────────────
     if (
       sql.startsWith(
-        'SELECT id FROM events WHERE series_id = ? AND starts_at >= ?',
-      )
-    ) {
-      const [seriesId, from] = a as [string, string];
-      const rows = db.events
-        .filter((r) => r.series_id === seriesId && r.starts_at >= from)
-        .map((r) => ({ id: r.id }));
-      return { results: rows as T[] };
-    }
-    if (
-      sql.startsWith(
         'SELECT id, team_id, type, starts_at, ends_at, meeting_at, location, launched_at, reminder_sent_at FROM events WHERE series_id = ?',
       )
     ) {

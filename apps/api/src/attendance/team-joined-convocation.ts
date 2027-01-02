@@ -34,14 +34,13 @@ export function otherEventsInviting(
  * events of that team (team mode: the live list follows the played teams).
  * An account that gains a team or a role is also convened to the « Autre »
  * events it was not a guest of (`before`, read before the change; `null` when
- * nothing was gained). One grouped convocation; the actor gets none; a child
+ * nothing was gained). One grouped convocation; a child
  * without access is replaced by their parents. Never rejects.
  */
 export async function convenePlayerOfGainedTeams(
   env: Bindings,
   userId: string,
   gainedTeams: readonly string[],
-  actorId: string,
   before: readonly DueEvent[] | null = null,
 ): Promise<void> {
   try {
@@ -66,7 +65,7 @@ export async function convenePlayerOfGainedTeams(
         event,
         inviteeIds: [userId],
       })),
-      { actorId, drain: true },
+      { drain: true },
     );
   } catch (cause) {
     console.error(

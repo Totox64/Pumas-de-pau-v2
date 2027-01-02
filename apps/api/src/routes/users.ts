@@ -292,13 +292,7 @@ export const usersRoute = new Hono<AppEnv>()
         );
       runInBackground(
         c,
-        convenePlayerOfGainedTeams(
-          c.env,
-          id,
-          gained,
-          session.userId,
-          invitedBefore,
-        ),
+        convenePlayerOfGainedTeams(c.env, id, gained, invitedBefore),
       );
       // A parent who did not get the role (ineffective link) is invited to
       // nothing new.
@@ -309,7 +303,6 @@ export const usersRoute = new Hono<AppEnv>()
             c.env,
             parent.id,
             [],
-            session.userId,
             parent.invitedBefore,
           ),
         );

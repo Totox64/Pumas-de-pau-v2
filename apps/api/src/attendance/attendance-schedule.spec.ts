@@ -382,26 +382,6 @@ describe('passe planifiée des présences', () => {
     expect(recipients()).toContain('p1');
     expect(row('e1').launched_at).toBe(NOW_LOCAL);
   });
-
-  it('celui qui déclenche la passe n’est pas convoqué à l’évènement qu’il a écrit, mais l’est aux autres', async () => {
-    h.seed.event({ id: 'e1', teamId: 't1', startsAt: '2026-11-28T14:00' });
-    h.seed.event({ id: 'e2', teamId: 't1', startsAt: '2026-11-28T13:00' });
-
-    await runAttendancePass(h.env, {
-      now: NOW,
-      actor: { id: 'p1', eventIds: new Set(['e1']) },
-    });
-
-    const byUser = new Map(
-      h.outbox().map((o) => [o.userId, o.notification] as const),
-    );
-    expect([...byUser.keys()].sort()).toEqual(['p1', 'p2']);
-    expect(byUser.get('p1')).toMatchObject({
-      title: 'Convocation',
-      url: expect.stringContaining('e2'),
-    });
-    expect(byUser.get('p2')?.title).toBe('2 convocations');
-  });
 });
 
 describe('briques de la passe', () => {

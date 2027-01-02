@@ -134,7 +134,7 @@ describe('convocation regroupée à l’arrivée dans une équipe', () => {
     expect(outbox()).toEqual([]);
   });
 
-  it('le bureau qui s’attribue une équipe ne se notifie pas', async () => {
+  it('le bureau qui s’attribue une équipe reçoit sa convocation', async () => {
     h.db.exec(
       `INSERT INTO user_roles (user_id, role) VALUES ('admin', 'joueur')`,
     );
@@ -143,7 +143,9 @@ describe('convocation regroupée à l’arrivée dans une équipe', () => {
       roles: ['bureau-admin', 'joueur'],
       playedTeamIds: ['t1'],
     });
-    expect(outbox()).toEqual([]);
+    expect(outbox()).toEqual([
+      ['admin', 'Convocation', expect.stringContaining('e1')],
+    ]);
   });
 
   it('un compte qui reçoit le rôle joueur avec une équipe déjà portée est convoqué', async () => {
