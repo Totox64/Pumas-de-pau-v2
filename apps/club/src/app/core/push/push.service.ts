@@ -483,6 +483,7 @@ export class PushService {
         timeout(UNSUBSCRIBE_TIMEOUT_MS),
         catchError(() => of(null)),
       ),
+      { defaultValue: null },
     );
   }
 
