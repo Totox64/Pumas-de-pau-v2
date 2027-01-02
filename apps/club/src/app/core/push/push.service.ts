@@ -86,6 +86,22 @@ export interface RegisterOptions {
 }
 
 /**
+ * Endpoint the browser held before an activation that keeps it: `null` for
+ * none (or nothing to keep), `undefined` when it could not be read.
+ */
+type ExistingEndpoint = string | null | undefined;
+
+/** An unreadable previous state counts as kept: it may be a working device. */
+function isKept(endpoint: string, existing: ExistingEndpoint): boolean {
+  return existing === undefined || endpoint === existing;
+}
+
+/** `pushManager.subscribe` with another VAPID key than the subscription held. */
+function isKeyMismatch(cause: unknown): boolean {
+  return cause instanceof DOMException && cause.name === 'InvalidStateError';
+}
+
+/**
  * Wraps `SwPush` (ngsw — no custom service worker, DT-038) and the
  * `/api/push/*` API. The state is a UX mirror; the source of truth for the
  * subscription is `PushManager` in the browser + the `push_subscriptions`
@@ -218,19 +234,14 @@ export class PushService {
       // push registration.
       await this.serviceWorkerControl();
       if (cancelled()) return false;
-      const existing = keepExisting
-        ? ((await this.readSubscription())?.endpoint ?? null)
-        : null;
+      const existing = keepExisting ? await this.readEndpoint() : null;
       if (cancelled()) return false;
-      // A browser that refuses to reuse its subscription (VAPID key changed)
-      // must drop it: the next attempt then creates a valid one.
-      rollBackOnFailure = true;
       const subscription = await this.subscribeWithinTimeout(
         publicKey,
         existing,
       );
       endpoint = subscription.endpoint;
-      rollBackOnFailure = endpoint !== existing;
+      rollBackOnFailure = !isKept(endpoint, existing);
       if (cancelled()) {
         await this.rollBackCancelled(endpoint, false);
         return false;
@@ -265,13 +276,17 @@ export class PushService {
       // expired session): do not leave a device subscribed in the browser but
       // unknown to the server, including a late subscription from a previous
       // attempt left to this one. Exception: the subscription kept by
-      // `keepExisting`. The exceeded timeout is handled separately
-      // (`subscribeWithinTimeout`). Rollback through `swPush.unsubscribe()`
-      // (not `subscription.unsubscribe()`): it is the one that pushes `null`
-      // on `subscriptionChanges`/`subscription` and thus brings `state` back
-      // to 'disabled' (`subscription.unsubscribe()` unsubscribes the
-      // PushManager but does not notify SwPush).
-      if (rollBackOnFailure && !(cause instanceof SubscriptionTimeoutError)) {
+      // `keepExisting`, unless the browser refuses to reuse it (VAPID key
+      // changed): dropped, the next attempt creates a valid one. The exceeded
+      // timeout is handled separately (`subscribeWithinTimeout`). Rollback
+      // through `swPush.unsubscribe()` (not `subscription.unsubscribe()`): it
+      // is the one that pushes `null` on `subscriptionChanges`/`subscription`
+      // and thus brings `state` back to 'disabled' (`subscription.unsubscribe()`
+      // unsubscribes the PushManager but does not notify SwPush).
+      if (
+        (rollBackOnFailure || isKeyMismatch(cause)) &&
+        !(cause instanceof SubscriptionTimeoutError)
+      ) {
         try {
           await this.swPush.unsubscribe();
         } catch {
@@ -349,7 +364,7 @@ export class PushService {
    */
   private async subscribeWithinTimeout(
     serverPublicKey: string,
-    existing: string | null,
+    existing: ExistingEndpoint,
   ): Promise<PushSubscription> {
     const request = this.swPush.requestSubscription({ serverPublicKey });
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -366,7 +381,7 @@ export class PushService {
         request
           .then((late) =>
             this.activation !== null ||
-            late.endpoint === existing ||
+            isKept(late.endpoint, existing) ||
             late.endpoint === this.registeredEndpoint
               ? undefined
               : this.swPush.unsubscribe(),
@@ -473,18 +488,23 @@ export class PushService {
   }
 
   /**
-   * The real subscription of the browser (the `state` mirror may lag), or
-   * `null` when there is none or the service worker does not answer within
-   * {@link UNSUBSCRIBE_TIMEOUT_MS}.
+   * The real subscription of the browser (the `state` mirror may lag), `null`
+   * when there is none, `undefined` when the service worker does not answer
+   * within {@link UNSUBSCRIBE_TIMEOUT_MS}.
    */
-  private readSubscription(): Promise<PushSubscription | null> {
+  private readSubscription(): Promise<PushSubscription | null | undefined> {
     return firstValueFrom(
       this.swPush.subscription.pipe(
         timeout(UNSUBSCRIBE_TIMEOUT_MS),
-        catchError(() => of(null)),
+        catchError(() => of(undefined)),
       ),
-      { defaultValue: null },
+      { defaultValue: undefined },
     );
+  }
+
+  private async readEndpoint(): Promise<ExistingEndpoint> {
+    const subscription = await this.readSubscription();
+    return subscription ? subscription.endpoint : subscription;
   }
 
   /** Resolves once the activation in flight settles, or after `maxMs`. */

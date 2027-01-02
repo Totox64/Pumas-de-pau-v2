@@ -1,6 +1,7 @@
 import { Injector, effect } from '@angular/core';
 import type { Observable } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
+import { isManuallyDisabled } from '../../core/push/push-device-markers';
 import {
   PushService,
   type RegisterOptions,
@@ -24,7 +25,8 @@ export async function registerSilently(
   injector: Injector,
   options: RegisterOptions = {},
 ): Promise<void> {
-  if (!isSessionOpen(injector)) return;
+  // The device may have been disabled by hand while this chunk was loading.
+  if (!isSessionOpen(injector) || isManuallyDisabled()) return;
   try {
     await injector.get(PushService).register(options);
   } catch {

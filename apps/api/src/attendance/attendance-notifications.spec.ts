@@ -693,6 +693,10 @@ describe('envoi', () => {
       expect(h.outbox()[0].notification).toEqual(withdrawalNotification(REF));
       expect(drainOutbox).toHaveBeenCalledTimes(1);
     });
+    it('seul coach de l’équipe : il reçoit l’avis, même de son propre désistement', async () => {
+      await notifyWithdrawal(h.env, { ...REF, teamId: 't2' });
+      expect(ids()).toEqual(['other']);
+    });
     it('deux désistements du même évènement en moins de 10 minutes : une notification', async () => {
       expect(WITHDRAWAL_MIN_INTERVAL_MS).toBe(600_000);
       await notifyWithdrawal(h.env, REF);

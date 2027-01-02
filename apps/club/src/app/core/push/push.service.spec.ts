@@ -914,6 +914,38 @@ describe('PushService — register() (activation unique, service worker, marqueu
       expect(service.state()).toBe('disabled');
     });
 
+    it('keepExisting, échec passager de l’abonnement (AbortError) : l’abonnement est gardé', async () => {
+      const { service, http, swPush } = alreadySubscribed();
+      swPush.requestSubscription.mockRejectedValue(
+        new DOMException('push service error', 'AbortError'),
+      );
+
+      const registration = service.register({ keepExisting: true });
+      answerKey(http);
+
+      await expect(registration).rejects.toThrow('push service error');
+      expect(swPush.unsubscribe).not.toHaveBeenCalled();
+      expect(service.state()).toBe('enabled');
+    });
+
+    it('keepExisting, abonnement antérieur illisible à temps puis PUT en échec : rien n’est désabonné', async () => {
+      vi.useFakeTimers();
+      const { service, http, swPush } = setup({}, {}, 'granted');
+      // The service worker never hands over the subscription it holds.
+      swPush.subscription = NEVER as unknown as typeof swPush.subscription;
+      swPush.requestSubscription.mockResolvedValue(fakeSubscription);
+
+      const outcome = expect(
+        service.register({ keepExisting: true }),
+      ).rejects.toMatchObject({ status: 500 });
+      answerKey(http);
+      await vi.advanceTimersByTimeAsync(UNSUBSCRIBE_TIMEOUT_MS);
+      failPut(http);
+
+      await outcome;
+      expect(swPush.unsubscribe).not.toHaveBeenCalled();
+    });
+
     it('keepExisting, navigateur muet puis abonnement existant rendu après le délai : gardé', async () => {
       vi.useFakeTimers();
       const { service, http, swPush } = alreadySubscribed();

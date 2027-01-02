@@ -113,8 +113,8 @@ erreur. L'attente du service worker comme le délai d'abonnement rejettent
 avec `SubscriptionTimeoutError`. Si l'abonnement finit par arriver après
 coup, il est annulé (`SwPush.unsubscribe()`) pour ne pas laisser l'appareil
 abonné côté navigateur sans être connu du serveur — sauf s'il est déjà
-enregistré par une activation réussie depuis, ou si une activation est en
-cours : le navigateur partage un seul abonnement entre les demandes, et
+enregistré par une activation réussie depuis, s'il existait avant une tentative
+qui le garde (`keepExisting`), ou si une activation est en cours : le navigateur partage un seul abonnement entre les demandes, et
 l'activation en cours l'enregistre ou l'annule elle-même. Tout autre échec
 (clé publique, PUT, session expirée) déclenche un rollback (sauf
 l'abonnement gardé par `keepExisting`, § Réenregistrement au démarrage) via
@@ -232,8 +232,8 @@ et jamais de fenêtre native. Il passe par
 le démarrage et n'est pas rejoué avant le suivant.
 
 Avec `keepExisting`, un échec garde l'abonnement que le navigateur avait avant
-la tentative : un appareil qui recevait continue de recevoir. Exception : un
-abonnement que le navigateur refuse de réutiliser (clé VAPID changée) est
+la tentative (ou dont l'existence n'a pas pu être lue en 3 s) : un appareil qui
+recevait continue de recevoir. Exception : un abonnement que le navigateur refuse de réutiliser (clé VAPID changée) est
 retiré, et le démarrage suivant en crée un bon. À la connexion, tout échec
 désabonne, car l'abonnement antérieur peut être celui d'un autre compte.
 
@@ -806,10 +806,10 @@ Provisionnement d'une paire par environnement :
    `403` à une clé qui ne correspond plus, et `403` n'est jamais une purge
    (une clé privée mal posée viderait sinon toute la table au premier
    envoi). Les appareils ne le savent pas : chacun reste affiché `active`
-   et ne reçoit plus rien jusqu'à son prochain auto-test, qui répond
-   « n'était plus inscrit » et désabonne le navigateur, réabonnable ensuite.
-   Le réenregistrement au démarrage le répare aussi : le navigateur refuse de
-   réutiliser l'abonnement, qui est retiré, puis recréé au démarrage suivant.
+   et ne reçoit plus rien jusqu'à son second démarrage : au premier, le
+   navigateur refuse de réutiliser l'abonnement, qui est retiré ; le suivant en
+   crée un bon. L'auto-test le débloque aussi : il répond « n'était plus
+   inscrit » et désabonne le navigateur, réabonnable ensuite.
 
 Le `[vars]` top-level de `wrangler.toml` porte une paire de dev local
 (`wrangler dev`/miniflare) déjà valide. `infra/terraform/README.md` détaille
@@ -928,9 +928,9 @@ DT-003, au même titre que `SESSION_SECRET`).
   `/notifications` prennent le relais. Les marqueurs étant en `localStorage`,
   un stockage indisponible ou vidé rouvre la proposition ; ils sont propres à
   l'appareil, pas au compte.
-- **Réabonnement silencieux au compte qui se connecte** : sur un navigateur
-  déjà autorisé, l'appareil est rattaché sans message au dernier compte
-  connecté (upsert par `endpoint`).
+- **Réabonnement silencieux au compte de la session** : sur un navigateur
+  déjà autorisé, l'appareil est rattaché sans message au compte qui se connecte,
+  ou dont la session est ouverte au démarrage (upsert par `endpoint`).
 
 ## Références
 - Décision technique : [DT-065](../decisions/decisions-techniques.md#dt-065-réponse-depuis-la-notification--lien-signé-sans-état) (réponse depuis la notification).
