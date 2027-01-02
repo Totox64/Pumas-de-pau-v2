@@ -375,13 +375,13 @@ courant**, pas l'historique du raisonnement.
   (`shared/<domaine>/_*.scss`) ; `styles.scss` ne garde que la base Material ; overlay
   stylé par un écran lazy : `ViewEncapsulation.None`, préfixe BEM.
 - **Pourquoi** : couplage Material ↔ Forms non tree-shakable (`MatNavList` du shell) et
-  runtime `@defer` dans l'initial ; six feuilles d'écrans lazy dépassaient 4 kB.
+  runtime `@defer` dans l'initial ; à 4 kB, l'avertissement de style ne signalait plus rien.
 - **Écarté** : abandonner Material/Reactive Forms ; désactiver les budgets ;
   `MatMenu` sans `@defer` ; `title` natif pour le tooltip (aucun détail au tap
   mobile) ; shell natif (Material partout) ; styles métier dans la charte.
 - **Impact** : initial ~645 kB (marge ~25 kB), dont ~90 kB de dette assumée
-  (`MatNavList` + Forms) ; `officials.scss` (~6,7 kB) dépasse le seuil de
-  style ; `libs/shared-contracts` en `"sideEffects": false`.
+  (`MatNavList` + Forms) ; `officials.scss` (~6,7 kB) dépasse l'avertissement
+  de 6 kB ; `libs/shared-contracts` en `"sideEffects": false`.
 
 ### [DT-023] `MIN_PASSWORD_LENGTH` centralisé dans `shared-contracts`
 - 2026-08-17 · actée · liens : DT-006, DT-013, DT-046, PO-T9
