@@ -1,6 +1,7 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { SwPush } from '@angular/service-worker';
+import type { UserDto } from '@pumas/shared-contracts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { InstallationService } from '../pwa/installation.service';
 import type { Plateforme } from '../pwa/plateforme';
@@ -398,5 +399,89 @@ describe('PushLoginTrigger', () => {
     expect(requestPermission).not.toHaveBeenCalled();
     expect(wasAutoPromptOffered()).toBe(false);
     expect(closeNotifications).toHaveBeenCalledOnce();
+  });
+});
+
+describe('PushLoginTrigger — démarrage de l’application (DF-008)', () => {
+  const USER = { id: 'u1' } as UserDto;
+
+  beforeEach(() => localStorage.clear());
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+    localStorage.clear();
+  });
+
+  it('session et permission accordée : réenregistrement silencieux, qui garde l’abonnement existant en cas d’échec', async () => {
+    const { trigger, chunk, requestPermission, closeNotifications } = setup({
+      permission: 'granted',
+    });
+
+    trigger.onSessionHydrated(USER);
+    await flushPendingTasks();
+
+    expect(chunk.registerSilently).toHaveBeenCalledExactlyOnceWith(
+      expect.anything(),
+      { keepExisting: true },
+    );
+    expect(requestPermission).not.toHaveBeenCalled();
+    expect(closeNotifications).not.toHaveBeenCalled();
+  });
+
+  it.each<[string, UserDto | null, TriggerSetup, (() => void)?]>([
+    ['pas de session', null, { permission: 'granted' }],
+    [
+      'service worker inactif',
+      USER,
+      { permission: 'granted', swEnabled: false },
+    ],
+    [
+      'iPhone hors application installée',
+      USER,
+      { permission: 'granted', plateforme: 'ios' },
+    ],
+    ['permission refusée', USER, { permission: 'denied' }],
+    [
+      'désactivé volontairement',
+      USER,
+      { permission: 'granted' },
+      () => localStorage.setItem(MANUALLY_DISABLED_KEY, '1'),
+    ],
+    ['permission jamais demandée', USER, { permission: 'default' }],
+  ])('%s : aucune action', async (_label, user, options, arrange) => {
+    arrange?.();
+    const { trigger, loadChunk, requestPermission } = setup(options);
+
+    trigger.onSessionHydrated(user);
+    await flushPendingTasks();
+
+    expect(loadChunk).not.toHaveBeenCalled();
+    expect(requestPermission).not.toHaveBeenCalled();
+    expect(wasAutoPromptOffered()).toBe(false);
+  });
+
+  it('démarrage sans session puis connexion : la fenêtre native reste proposée', async () => {
+    const { trigger, requestPermission } = setup();
+
+    trigger.onSessionHydrated(null);
+    trigger.onLoginSucceeded();
+    await flushPendingTasks();
+
+    expect(requestPermission).toHaveBeenCalledOnce();
+  });
+
+  it('module différé introuvable : aucune exception, aucun rejet non géré', async () => {
+    const { trigger } = setup({
+      permission: 'granted',
+      loadChunk: () => Promise.reject(new Error('ChunkLoadError')),
+    });
+    const unhandled = vi.fn();
+    process.on('unhandledRejection', unhandled);
+
+    expect(() => trigger.onSessionHydrated(USER)).not.toThrow();
+    await flushPendingTasks();
+
+    process.off('unhandledRejection', unhandled);
+    expect(unhandled).not.toHaveBeenCalled();
   });
 });

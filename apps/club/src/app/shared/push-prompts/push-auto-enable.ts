@@ -1,7 +1,10 @@
 import { Injector, effect } from '@angular/core';
 import type { Observable } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
-import { PushService } from '../../core/push/push.service';
+import {
+  PushService,
+  type RegisterOptions,
+} from '../../core/push/push.service';
 import {
   openPushFallbackPrompt,
   openPushResult,
@@ -9,18 +12,21 @@ import {
 } from './push-prompts';
 
 /**
- * Lazy chunk of the login push activation (`PushLoginTrigger`, DF-008),
- * loaded through `LOAD_PUSH_AUTO_ENABLE` (provided by `app.config.ts`): holds
+ * Lazy chunk of the login and startup push activation (`PushLoginTrigger`,
+ * DF-008), loaded through `LOAD_PUSH_AUTO_ENABLE` (provided by `app.config.ts`): holds
  * `PushService` and the snack-bars out of the initial bundle (DT-022). No
  * activation starts once the session is closing or closed: a registration
  * must not follow the logout unsubscription.
  */
 
 /** Permission already granted (DF-008): no message, success or failure. */
-export async function registerSilently(injector: Injector): Promise<void> {
+export async function registerSilently(
+  injector: Injector,
+  options: RegisterOptions = {},
+): Promise<void> {
   if (!isSessionOpen(injector)) return;
   try {
-    await injector.get(PushService).register();
+    await injector.get(PushService).register(options);
   } catch {
     // Silent by design: /notifications shows the real state.
   }

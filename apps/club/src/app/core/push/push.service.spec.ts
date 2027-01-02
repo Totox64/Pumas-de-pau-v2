@@ -829,6 +829,112 @@ describe('PushService — register() (activation unique, service worker, marqueu
     expect(isManuallyDisabled()).toBe(true);
   });
 
+  describe('échec alors que le navigateur est déjà abonné', () => {
+    function alreadySubscribed() {
+      const context = setup(
+        { initialSubscription: fakeSubscription },
+        {},
+        'granted',
+      );
+      simulateSubscriptionSuccess(context.swPush, fakeSubscription);
+      return context;
+    }
+    const answerKey = (http: HttpTestingController) =>
+      http
+        .expectOne({ method: 'GET', url: '/api/push/cle-publique' })
+        .flush({ publicKey: 'clePublique123' });
+    const failPut = (http: HttpTestingController) =>
+      http
+        .expectOne({ method: 'PUT', url: '/api/push/abonnement' })
+        .flush(null, { status: 500, statusText: 'Internal Server Error' });
+
+    it('keepExisting, clé publique injoignable : l’abonnement est gardé', async () => {
+      const { service, http, swPush } = alreadySubscribed();
+
+      const registration = service.register({ keepExisting: true });
+      http
+        .expectOne({ method: 'GET', url: '/api/push/cle-publique' })
+        .error(new ProgressEvent('error'));
+
+      await expect(registration).rejects.toMatchObject({ status: 0 });
+      expect(swPush.unsubscribe).not.toHaveBeenCalled();
+      expect(service.state()).toBe('enabled');
+    });
+
+    it('keepExisting, PUT en échec : l’abonnement est gardé', async () => {
+      const { service, http, swPush } = alreadySubscribed();
+
+      const registration = service.register({ keepExisting: true });
+      answerKey(http);
+      await flushPendingTasks();
+      failPut(http);
+
+      await expect(registration).rejects.toMatchObject({ status: 500 });
+      expect(swPush.unsubscribe).not.toHaveBeenCalled();
+      expect(service.state()).toBe('enabled');
+    });
+
+    it('sans keepExisting (connexion), PUT en échec : désabonné, l’abonnement peut être celui d’un autre compte', async () => {
+      const { service, http, swPush } = alreadySubscribed();
+
+      const registration = service.register();
+      answerKey(http);
+      await flushPendingTasks();
+      failPut(http);
+
+      await expect(registration).rejects.toMatchObject({ status: 500 });
+      expect(swPush.unsubscribe).toHaveBeenCalledOnce();
+    });
+
+    it('keepExisting, abonnement créé par la tentative puis PUT en échec : désabonné', async () => {
+      const { service, http, swPush } = setup({}, {}, 'granted');
+      simulateSubscriptionSuccess(swPush, fakeSubscription);
+
+      const registration = service.register({ keepExisting: true });
+      answerKey(http);
+      await flushPendingTasks();
+      failPut(http);
+
+      await expect(registration).rejects.toMatchObject({ status: 500 });
+      expect(swPush.unsubscribe).toHaveBeenCalledOnce();
+      expect(service.state()).toBe('disabled');
+    });
+
+    it('keepExisting, abonnement refusé par le navigateur (clé VAPID changée) : désabonné, le prochain démarrage repart de zéro', async () => {
+      const { service, http, swPush } = alreadySubscribed();
+      swPush.requestSubscription.mockRejectedValue(
+        new DOMException('different applicationServerKey', 'InvalidStateError'),
+      );
+
+      const registration = service.register({ keepExisting: true });
+      answerKey(http);
+
+      await expect(registration).rejects.toThrow('applicationServerKey');
+      expect(swPush.unsubscribe).toHaveBeenCalledOnce();
+      expect(service.state()).toBe('disabled');
+    });
+
+    it('keepExisting, navigateur muet puis abonnement existant rendu après le délai : gardé', async () => {
+      vi.useFakeTimers();
+      const { service, http, swPush } = alreadySubscribed();
+      let resolve: (subscription: PushSubscription) => void = () => undefined;
+      swPush.requestSubscription.mockReturnValue(
+        new Promise<PushSubscription>((r) => (resolve = r)),
+      );
+
+      const outcome = expect(
+        service.register({ keepExisting: true }),
+      ).rejects.toBeInstanceOf(SubscriptionTimeoutError);
+      answerKey(http);
+      await vi.advanceTimersByTimeAsync(SUBSCRIBE_TIMEOUT_MS);
+      await outcome;
+      resolve(fakeSubscription);
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(swPush.unsubscribe).not.toHaveBeenCalled();
+    });
+  });
+
   it('unsubscribeOnLogout() et unsubscribeLocally() ne posent jamais le marqueur « désactivé volontairement »', async () => {
     const { service, http } = setup(
       { initialSubscription: fakeSubscription },

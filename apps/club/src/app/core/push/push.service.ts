@@ -8,7 +8,7 @@ import {
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { SwPush } from '@angular/service-worker';
-import { firstValueFrom, timeout } from 'rxjs';
+import { catchError, firstValueFrom, of, timeout } from 'rxjs';
 import type {
   PushPublicKeyResponse,
   PushSubscriptionRequest,
@@ -75,6 +75,15 @@ export type PushState =
   | 'permission-denied'
   | 'disabled'
   | 'enabled';
+
+export interface RegisterOptions {
+  /**
+   * A failure leaves alone a browser subscription older than the attempt
+   * (startup, DF-008): a device that was receiving keeps receiving. Not for a
+   * login: that subscription may belong to another account.
+   */
+  readonly keepExisting?: boolean;
+}
 
 /**
  * Wraps `SwPush` (ngsw — no custom service worker, DT-038) and the
@@ -147,12 +156,16 @@ export class PushService {
    * once registered, after lifting the device's "manually disabled" marker.
    * Resolves `false` when cancelled by {@link disable},
    * {@link unsubscribeOnLogout} or {@link unsubscribeLocally}: nothing
-   * registered, marker untouched, no error to display. Rejects (after
-   * rolling back the browser subscription) on timeout or HTTP failure.
+   * registered, marker untouched, no error to display. Rejects on timeout or
+   * HTTP failure, after rolling back the browser subscription (see
+   * {@link RegisterOptions} for the one it may keep). A call that joins an
+   * activation in flight runs under the options of that activation.
    */
-  register(): Promise<boolean> {
+  register(options: RegisterOptions = {}): Promise<boolean> {
     if (!this.activation) {
-      const run: Promise<boolean> = this.subscribeAndRegister().finally(() => {
+      const run: Promise<boolean> = this.subscribeAndRegister(
+        options.keepExisting === true,
+      ).finally(() => {
         // A cancelled run must not detach the attempt that replaced it.
         if (this.activation === run) this.activation = null;
         this.refreshPermission();
@@ -188,10 +201,11 @@ export class PushService {
    * marker and `registeredEndpoint` are left alone, and what this attempt
    * did is undone ({@link rollBackCancelled}).
    */
-  private async subscribeAndRegister(): Promise<boolean> {
+  private async subscribeAndRegister(keepExisting: boolean): Promise<boolean> {
     const generation = this.generation;
     const cancelled = () => generation !== this.generation;
     let endpoint: string | null = null;
+    let rollBackOnFailure = !keepExisting;
     try {
       const { publicKey } = await firstValueFrom(
         this.http.get<PushPublicKeyResponse>(
@@ -204,8 +218,19 @@ export class PushService {
       // push registration.
       await this.serviceWorkerControl();
       if (cancelled()) return false;
-      const subscription = await this.subscribeWithinTimeout(publicKey);
+      const existing = keepExisting
+        ? ((await this.readSubscription())?.endpoint ?? null)
+        : null;
+      if (cancelled()) return false;
+      // A browser that refuses to reuse its subscription (VAPID key changed)
+      // must drop it: the next attempt then creates a valid one.
+      rollBackOnFailure = true;
+      const subscription = await this.subscribeWithinTimeout(
+        publicKey,
+        existing,
+      );
       endpoint = subscription.endpoint;
+      rollBackOnFailure = endpoint !== existing;
       if (cancelled()) {
         await this.rollBackCancelled(endpoint, false);
         return false;
@@ -239,13 +264,14 @@ export class PushService {
       // Failure before or after the browser subscription (public key, PUT,
       // expired session): do not leave a device subscribed in the browser but
       // unknown to the server, including a late subscription from a previous
-      // attempt left to this one. The exceeded timeout is handled separately
+      // attempt left to this one. Exception: the subscription kept by
+      // `keepExisting`. The exceeded timeout is handled separately
       // (`subscribeWithinTimeout`). Rollback through `swPush.unsubscribe()`
       // (not `subscription.unsubscribe()`): it is the one that pushes `null`
       // on `subscriptionChanges`/`subscription` and thus brings `state` back
       // to 'disabled' (`subscription.unsubscribe()` unsubscribes the
       // PushManager but does not notify SwPush).
-      if (!(cause instanceof SubscriptionTimeoutError)) {
+      if (rollBackOnFailure && !(cause instanceof SubscriptionTimeoutError)) {
         try {
           await this.swPush.unsubscribe();
         } catch {
@@ -317,12 +343,13 @@ export class PushService {
    * `swPush.requestSubscription` bounded by {@link SUBSCRIBE_TIMEOUT_MS}. A
    * subscription arriving after the timeout is cancelled as soon as it is
    * created (the device must not stay subscribed in the browser without being
-   * known to the server), unless it is already registered or an activation is
-   * in progress: the browser sharing a single subscription, that activation
-   * registers or cancels it.
+   * known to the server), unless it is the `existing` one to keep, it is
+   * already registered or an activation is in progress: the browser sharing a
+   * single subscription, that activation registers or cancels it.
    */
   private async subscribeWithinTimeout(
     serverPublicKey: string,
+    existing: string | null,
   ): Promise<PushSubscription> {
     const request = this.swPush.requestSubscription({ serverPublicKey });
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -339,6 +366,7 @@ export class PushService {
         request
           .then((late) =>
             this.activation !== null ||
+            late.endpoint === existing ||
             late.endpoint === this.registeredEndpoint
               ? undefined
               : this.swPush.unsubscribe(),
@@ -420,15 +448,8 @@ export class PushService {
     // removed too: wait for it (bounded) before reading the subscription.
     if (this.activation) await this.activationSettled(UNSUBSCRIBE_TIMEOUT_MS);
     this.cancelActivation();
-    let subscription: PushSubscription | null;
-    try {
-      subscription = await firstValueFrom(
-        this.swPush.subscription.pipe(timeout(UNSUBSCRIBE_TIMEOUT_MS)),
-      );
-    } catch {
-      return; // Service worker not ready: nothing safe to unsubscribe.
-    }
-    if (!subscription) return;
+    const subscription = await this.readSubscription();
+    if (!subscription) return; // None, or nothing safe to unsubscribe.
     const body: PushUnsubscribeRequest = { endpoint: subscription.endpoint };
     try {
       await firstValueFrom(
@@ -449,6 +470,20 @@ export class PushService {
     } catch {
       // Already unsubscribed or SW unavailable: the logout goes on.
     }
+  }
+
+  /**
+   * The real subscription of the browser (the `state` mirror may lag), or
+   * `null` when there is none or the service worker does not answer within
+   * {@link UNSUBSCRIBE_TIMEOUT_MS}.
+   */
+  private readSubscription(): Promise<PushSubscription | null> {
+    return firstValueFrom(
+      this.swPush.subscription.pipe(
+        timeout(UNSUBSCRIBE_TIMEOUT_MS),
+        catchError(() => of(null)),
+      ),
+    );
   }
 
   /** Resolves once the activation in flight settles, or after `maxMs`. */

@@ -119,6 +119,16 @@ describe('push-auto-enable', () => {
       expect(openPushFallbackPrompt).not.toHaveBeenCalled();
     });
 
+    it('transmet keepExisting à l’activation (démarrage)', async () => {
+      const { injector, push } = setup();
+
+      await registerSilently(injector, { keepExisting: true });
+
+      expect(push.register).toHaveBeenCalledExactlyOnceWith({
+        keepExisting: true,
+      });
+    });
+
     it('abonnement en échec : aucun message, aucune exception', async () => {
       const { injector, push } = setup();
       push.register.mockRejectedValue(new Error('PUT failed'));

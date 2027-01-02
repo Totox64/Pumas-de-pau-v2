@@ -1,5 +1,6 @@
 import { Injectable, InjectionToken, Injector, inject } from '@angular/core';
 import { SwPush } from '@angular/service-worker';
+import type { UserDto } from '@pumas/shared-contracts';
 import { InstallationService } from '../pwa/installation.service';
 import {
   CLOSE_DISPLAYED_NOTIFICATIONS,
@@ -10,6 +11,7 @@ import {
   markAutoPromptOffered,
   wasAutoPromptOffered,
 } from './push-device-markers';
+import type { RegisterOptions } from './push.service';
 
 /** What a successful login does about push notifications on this device. */
 export type LoginPushAction = 'none' | 'register' | 'prompt';
@@ -41,7 +43,10 @@ export function decideLoginPushAction(
  * (`shared/push-prompts/push-auto-enable.ts`).
  */
 export interface PushAutoEnableChunk {
-  registerSilently(injector: Injector): Promise<void>;
+  registerSilently(
+    injector: Injector,
+    options?: RegisterOptions,
+  ): Promise<void>;
   /** `answer` rejects when the native prompt could not be requested. */
   handlePromptAnswer(
     injector: Injector,
@@ -59,7 +64,8 @@ export const LOAD_PUSH_AUTO_ENABLE = new InjectionToken<
 >('Loads the push auto-enable chunk');
 
 /**
- * Tries to enable push notifications right after a successful login (DF-008).
+ * Tries to enable push notifications right after a successful login, and
+ * registers an already allowed device again at each app startup (DF-008).
  * Eager and light: imports neither `PushService` nor Material; everything that
  * follows the native prompt lives in the lazy chunk.
  */
@@ -95,18 +101,43 @@ export class PushLoginTrigger {
     closeQuietly(this.closeDisplayedNotifications);
   }
 
+  /**
+   * App startup, once the session is hydrated (`main.ts`; `null` without a
+   * session). The server may have dropped this device since the last login
+   * (404/410 of the push service, eviction): same decision as a login, but
+   * only its silent registration applies. The native prompt stays reserved for
+   * the login, and a failure keeps the subscription the browser already holds.
+   * Never throws, never awaited.
+   */
+  onSessionHydrated(user: UserDto | null): void {
+    const loadChunk = this.loadChunk;
+    if (!user || !loadChunk) return;
+    try {
+      if (this.currentAction() !== 'register') return;
+      this.runChunk(loadChunk, (chunk) =>
+        chunk.registerSilently(this.injector, { keepExisting: true }),
+      );
+    } catch {
+      // The startup goes on whatever happens here.
+    }
+  }
+
+  private currentAction(): LoginPushAction {
+    const pushAvailable = this.isPushAvailable();
+    return decideLoginPushAction({
+      pushAvailable,
+      // Only read when the API exists (row 1 wins otherwise).
+      permission: pushAvailable ? Notification.permission : 'default',
+      manuallyDisabled: isManuallyDisabled(),
+      autoPromptOffered: wasAutoPromptOffered(),
+    });
+  }
+
   private decidePush(): void {
     const loadChunk = this.loadChunk;
     if (!loadChunk) return;
     try {
-      const pushAvailable = this.isPushAvailable();
-      const action = decideLoginPushAction({
-        pushAvailable,
-        // Only read when the API exists (row 1 wins otherwise).
-        permission: pushAvailable ? Notification.permission : 'default',
-        manuallyDisabled: isManuallyDisabled(),
-        autoPromptOffered: wasAutoPromptOffered(),
-      });
+      const action = this.currentAction();
       if (action === 'register') {
         this.runChunk(loadChunk, (chunk) =>
           chunk.registerSilently(this.injector),
