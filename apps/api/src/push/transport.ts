@@ -54,12 +54,20 @@ const ICON = '/icons/icon-192x192.png';
 const BADGE = '/icons/badge-96x96.png';
 
 /**
- * Explicit TTL (seconds) passed to `buildPushPayload`: the library applies an
- * implicit 60 s default when `options.ttl` is omitted, not enough for a
- * device offline or asleep. 24 h leaves time to reconnect before the push
- * service gives up.
+ * How long (seconds) the push service keeps a message for an unreachable
+ * device: a phone switched off or offline gets the last seven days on its
+ * return. Explicit, because the library defaults to 60 s. Unrelated to the
+ * outbox retry horizon (`OUTBOX_MAX_AGE_MS`), which only covers an outage of
+ * the push service itself.
  */
-const TTL_SECONDS = 24 * 60 * 60;
+const TTL_SECONDS = 7 * 24 * 60 * 60;
+
+/**
+ * Sent with every message: without it the push service assumes `normal`, and
+ * Android holds the message of a sleeping phone or a rarely used app until the
+ * app is opened.
+ */
+const URGENCY = 'high';
 
 /** Origin of the push service only (never the path, a pseudo-identifier of
  * the device, DT-006): safe to log. */
@@ -152,7 +160,10 @@ export async function deliver(
   let request: Awaited<ReturnType<typeof buildPushPayload>>;
   try {
     request = await buildPushPayload(
-      { data: ngswPayload(notification), options: { ttl: TTL_SECONDS } },
+      {
+        data: ngswPayload(notification),
+        options: { ttl: TTL_SECONDS, urgency: URGENCY },
+      },
       {
         endpoint: target.endpoint,
         expirationTime: null,

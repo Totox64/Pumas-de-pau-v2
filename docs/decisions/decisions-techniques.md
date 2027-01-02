@@ -363,26 +363,25 @@ courant**, pas l'historique du raisonnement.
   en œuvre.
 
 ### [DT-022] Budgets front : initial 670 kB, style par composant 6 kB
-- 2026-08-17 · actée (révisée 2026-10-25) · liens : DT-010 · arbitrage humain
+- 2026-08-17 · actée (révisée 2027-01-02) · liens : DT-010 · arbitrage humain
 - **Décision** : `apps/club/project.json` : initial `maximumWarning` **670 kB**,
   `maximumError` **1 Mo** ; `anyComponentStyle` **6 kB** / **8 kB**. Vitrine
   (`apps/web/project.json`) : initial **400 kB** / **600 kB**, mêmes seuils de
-  style. Tout relèvement est justifié en revue et escaladé s'il traduit une
-  dérive ; priorité aux mitigations (lazy-loading, imports Material ciblés,
-  `@defer (on idle)` du menu de compte et des tooltips du shell). Style
-  partagé par des écrans lazy : mixin inclus par ces écrans, de la charte
-  (`shared/styles/_components`) ou d'un partial du domaine
-  (`shared/<domaine>/_*.scss`) ; `styles.scss` ne garde que la base Material ;
-  overlay stylé par un écran lazy : `ViewEncapsulation.None`, préfixe BEM.
-- **Pourquoi** : couplage Material ↔ Forms non tree-shakable (`MatNavList`
-  du shell) et runtime `@defer` dans l'initial ; six feuilles d'écrans lazy
-  dépassaient 4 kB (jusqu'à 5,8 kB), l'avertissement ne signalait plus rien.
+  style. Tout relèvement est justifié en revue et escaladé s'il traduit une dérive ;
+  priorité aux mitigations (lazy-loading, imports Material ciblés, `@defer (on idle)`
+  du menu de compte et des tooltips du shell). Une garde de route est dans l'initial :
+  elle n'importe ni Material ni sa page. Style partagé par des écrans lazy : mixin de la
+  charte (`shared/styles/_components`) ou d'un partial du domaine
+  (`shared/<domaine>/_*.scss`) ; `styles.scss` ne garde que la base Material ; overlay
+  stylé par un écran lazy : `ViewEncapsulation.None`, préfixe BEM.
+- **Pourquoi** : couplage Material ↔ Forms non tree-shakable (`MatNavList` du shell) et
+  runtime `@defer` dans l'initial ; à 4 kB, l'avertissement de style ne signalait plus rien.
 - **Écarté** : abandonner Material/Reactive Forms ; désactiver les budgets ;
   `MatMenu` sans `@defer` ; `title` natif pour le tooltip (aucun détail au tap
   mobile) ; shell natif (Material partout) ; styles métier dans la charte.
-- **Impact** : initial ~639 kB (marge ~31 kB) ; feuille la plus lourde
-  `events-month.scss` ~5,9 kB (marge ~0,1 kB) ; dette assumée ~75 kB
-  `MatNavList` + Forms ; `libs/shared-contracts` en `"sideEffects": false`.
+- **Impact** : initial ~645 kB (marge ~25 kB), dont ~90 kB de dette assumée
+  (`MatNavList` + Forms) ; `officials.scss` (~6,7 kB) dépasse l'avertissement
+  de 6 kB ; `libs/shared-contracts` en `"sideEffects": false`.
 
 ### [DT-023] `MIN_PASSWORD_LENGTH` centralisé dans `shared-contracts`
 - 2026-08-17 · actée · liens : DT-006, DT-013, DT-046, PO-T9
@@ -659,25 +658,24 @@ courant**, pas l'historique du raisonnement.
   l'événement est consommé : seul un rechargement peut le réobtenir.
 
 ### [DT-038] Socle Web Push
-- 2026-09-25 · actée (révisée 2026-12-05) · liens : DT-002, DT-004, DT-006, DT-009, DT-013, DT-020, DT-022, DT-042, DT-043, DT-065, DF-008 · arbitrage humain
-- **Décision** : émission via `@block65/webcrypto-web-push` (WebCrypto pur, auditée) ;
-  clés VAPID par env (privée en secret de l'environnement GitHub posé par le pipeline, publique
-  en `[env.*.vars]`) ; payload ngsw (jusqu'à deux boutons `sendRequest`, DT-065), pas de SW custom. Émission
-  par la file `push_outbox` (DT-043), TTL 24 h ; `sendPush` ne rejette jamais. D1
-  `push_subscriptions` : 10 abonnements par compte (le plus ancien évincé), purge en cascade
-  et sur 404/410, jamais sur 403. Anti-SSRF : endpoint limité à FCM, Mozilla, WNS
-  et Apple (sous-domaine sur frontière de point), 2048 caractères, clés aux tailles
-  exactes, aucune redirection suivie. Auto-test : 1 envoi par compte / 10 s (KV `CACHE`).
-  Logs sans endpoint complet (DT-006). Front : permission demandée à la réponse de connexion,
-  hors délai, avant tout chargement différé (fenêtre native si l'activation du clic dure
-  encore, sinon repli) ; SW attendu 60 s, abonnement borné à 15 s ; marqueurs en `localStorage`.
-- **Pourquoi** : free tier, Worker unique, aucun relais vers des hôtes arbitraires.
-- **Écarté** : Queues (plan payant, DT-002) ; service worker custom (perd ngsw, DT-009) ;
-  libs dépendant de Node ; auto-test en KV `SESSIONS` ou D1 ; purge sur 403 (clé mal posée =
-  table vidée ; rotation de paire = purge manuelle) ; refus de réassigner un endpoint connu
-  (casse le navigateur partagé ; risque accepté : déni silencieux si un endpoint fuite).
-- **Impact** : nouveau push service = liste à étendre ; `/notifications` et l'activation
-  automatique lazy (DT-022) ; après rotation, appareils muets jusqu'à leur auto-test.
+- 2026-09-25 · actée (révisée 2027-01-02) · liens : DT-002, DT-004, DT-006, DT-009, DT-013, DT-020, DT-022, DT-042, DT-043, DT-065, DF-008 · arbitrage humain
+- **Décision** : émission via `@block65/webcrypto-web-push` (WebCrypto pur, auditée) ; clés VAPID par env
+  (privée en secret de l'environnement GitHub, publique en `[env.*.vars]`) ; payload ngsw (jusqu'à deux
+  boutons `sendRequest`, DT-065), pas de SW custom. Émission par la file `push_outbox` (DT-043), urgence
+  `high` et TTL de 7 jours pour tous les types ; `sendPush` ne rejette jamais. D1 `push_subscriptions` :
+  10 abonnements par compte (le plus ancien évincé), purge en cascade et sur 404/410, jamais sur 403.
+  Anti-SSRF : endpoint limité à FCM, Mozilla, WNS et Apple (sous-domaine sur frontière de point), 2048
+  caractères, clés aux tailles exactes, aucune redirection suivie. Auto-test : 1 envoi par compte / 10 s
+  (KV `CACHE`). Logs sans endpoint complet (DT-006). Front : permission demandée à la réponse de
+  connexion, avant tout chargement différé ; SW attendu 60 s, abonnement borné à 15 s ; marqueurs en
+  `localStorage`. Au démarrage avec session, réenregistrement dont l'échec garde l'abonnement existant.
+- **Pourquoi** : free tier, Worker unique, aucun relais vers des hôtes arbitraires ; sans urgence haute,
+  Android retient les messages d'un téléphone en veille.
+- **Écarté** : Queues (payant) ; service worker custom (perd ngsw, DT-009) ; libs dépendant de Node ; purge
+  sur 403 (clé mal posée = table vidée) ; refus de réassigner un endpoint connu (casse le navigateur
+  partagé ; risque accepté : déni silencieux si un endpoint fuite) ; urgence ou TTL par type.
+- **Impact** : nouveau push service = liste à étendre ; activation automatique lazy (DT-022) ; rotation de
+  paire = purge manuelle ; un téléphone longtemps injoignable reçoit d'un coup des avis périmés.
 
 ### [DT-039] Retour à la page demandée après connexion
 - 2026-10-07 · actée (révisée 2026-11-14) · liens : DT-006, DT-032, DT-048, DF-009
@@ -760,7 +758,7 @@ courant**, pas l'historique du raisonnement.
   une notification, sans jamais en envoyer deux (comme DT-064).
 
 ### [DT-043] File d'envoi push : `push_outbox` D1 + Cron Trigger
-- 2026-10-11 · actée (révisée 2026-12-31) · liens : DT-002, DT-003, DT-004, DT-006, DT-038, DT-042, DT-064, DT-076, DF-008, DF-009, DF-010 · arbitrage humain
+- 2026-10-11 · actée (révisée 2027-01-02) · liens : DT-002, DT-003, DT-004, DT-006, DT-038, DT-042, DT-064, DT-076, DF-008, DF-009, DF-010 · arbitrage humain
 - **Décision** : les émetteurs (`sendPush`) déposent une ligne `push_outbox` par appareil, par
   `INSERT … SELECT` sur les abonnements à l'heure du Worker, puis vident un premier lot dans leur
   `waitUntil` ; un Cron Trigger (`* * * * *`, handler `scheduled`) exécute la passe des présences
@@ -774,8 +772,8 @@ courant**, pas l'historique du raisonnement.
 - **Pourquoi** : 50 sous-requêtes par invocation en free tier (DT-002) : un envoi large ne tient pas
   dans une requête entrante ; une ouverture coûte plusieurs lectures D1.
 - **Écarté** : Queues (payant) ; alarme de Durable Object (un composant de plus) ; Cron seul (un envoi
-  unique attendrait 1 min) ; une ligne par compte (budget de fetchs imprécis) ; barème de retry fixe
-  (horizon décorrélé du TTL) ; tous les matchs dus en une passe (budget D1).
+  unique attendrait 1 min) ; une ligne par compte (budget de fetchs imprécis) ; rejeu aussi long
+  que le TTL push (il ne couvre qu'une panne du service de push) ; tous les matchs dus en une passe.
 - **Impact** : ~2 400 envois/h ; matchs dus ouverts un par minute ; 1 Cron par env (5 en free) ;
   10 ms CPU par Cron (baisser `OUTBOX_BATCH_SIZE`) ; payload en clair en D1 (UE, jamais nominatif de
   mineur, DF-008).

@@ -59,17 +59,17 @@ describe('notifyOfficialsAdminsOfPendingMatch (DF-010)', () => {
     return user.id;
   }
 
-  it('pousse la notification fixe à tous les officiel-admin sauf l’appelant', async () => {
+  it('pousse la notification fixe à tous les officiel-admin, et à eux seuls', async () => {
     const oa1 = await createAccount('oa1@x.fr', ['officiel-admin']);
     const oa2 = await createAccount('oa2@x.fr', ['officiel-admin', 'coach']);
     await createAccount('b@x.fr', ['bureau-admin']);
     await createAccount('o@x.fr', ['officiel']);
 
-    await notifyOfficialsAdminsOfPendingMatch(env, oa2);
+    await notifyOfficialsAdminsOfPendingMatch(env);
 
     expect(sendPushMock).toHaveBeenCalledTimes(1);
     const [, ids, notification] = sendPushMock.mock.calls[0];
-    expect([...ids]).toEqual([oa1]);
+    expect([...ids].sort()).toEqual([oa1, oa2].sort());
     expect(notification).toBe(PENDING_MATCH_NOTIFICATION);
     expect(notification).toEqual({
       type: 'match-a-valider',
@@ -79,9 +79,9 @@ describe('notifyOfficialsAdminsOfPendingMatch (DF-010)', () => {
     });
   });
 
-  it('sans destinataire (aucun admin, ou seul l’appelant) : aucun envoi, fenêtre KV vide', async () => {
-    const only = await createAccount('oa@x.fr', ['officiel-admin']);
-    await notifyOfficialsAdminsOfPendingMatch(env, only);
+  it('sans destinataire (aucun officiel-admin) : aucun envoi, fenêtre KV vide', async () => {
+    await createAccount('b@x.fr', ['bureau-admin']);
+    await notifyOfficialsAdminsOfPendingMatch(env);
     expect(sendPushMock).not.toHaveBeenCalled();
     expect(cache.size).toBe(0);
     expect(errorSpy).not.toHaveBeenCalled();
@@ -90,12 +90,12 @@ describe('notifyOfficialsAdminsOfPendingMatch (DF-010)', () => {
   it('un second appel dans la fenêtre de 10 min n’envoie pas ; après, oui', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     await createAccount('oa@x.fr', ['officiel-admin']);
-    await notifyOfficialsAdminsOfPendingMatch(env, 'coach-1');
+    await notifyOfficialsAdminsOfPendingMatch(env);
     vi.advanceTimersByTime(PENDING_MATCH_MIN_INTERVAL_MS - 1);
-    await notifyOfficialsAdminsOfPendingMatch(env, 'coach-1');
+    await notifyOfficialsAdminsOfPendingMatch(env);
     expect(sendPushMock).toHaveBeenCalledTimes(1);
     vi.advanceTimersByTime(1);
-    await notifyOfficialsAdminsOfPendingMatch(env, 'coach-1');
+    await notifyOfficialsAdminsOfPendingMatch(env);
     expect(sendPushMock).toHaveBeenCalledTimes(2);
     expect(cache.keys()).toEqual([PENDING_MATCH_LAST_SENT_KEY]);
   });
@@ -104,7 +104,7 @@ describe('notifyOfficialsAdminsOfPendingMatch (DF-010)', () => {
     await createAccount('oa@x.fr', ['officiel-admin']);
     sendPushMock.mockRejectedValueOnce(new Error('boom'));
     await expect(
-      notifyOfficialsAdminsOfPendingMatch(env, 'coach-1'),
+      notifyOfficialsAdminsOfPendingMatch(env),
     ).resolves.toBeUndefined();
     expect(errorSpy).toHaveBeenCalled();
     const broken = {
@@ -116,7 +116,7 @@ describe('notifyOfficialsAdminsOfPendingMatch (DF-010)', () => {
       },
     } as unknown as Bindings;
     await expect(
-      notifyOfficialsAdminsOfPendingMatch(broken, 'coach-1'),
+      notifyOfficialsAdminsOfPendingMatch(broken),
     ).resolves.toBeUndefined();
   });
 });

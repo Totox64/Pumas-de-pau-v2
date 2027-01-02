@@ -56,7 +56,7 @@ describe('transport push (chiffrement réel, une tentative par appareil)', () =>
     return row;
   }
 
-  it('poste un corps chiffré et signé VAPID, TTL 24 h, fetch borné par un signal', async () => {
+  it('poste un corps chiffré et signé VAPID, en urgence haute, TTL 7 jours, fetch borné par un signal', async () => {
     const target = await subscribe(
       'https://fcm.googleapis.com/fcm/send/a',
       'u1',
@@ -72,7 +72,8 @@ describe('transport push (chiffrement réel, une tentative par appareil)', () =>
     const headers = new Headers(init.headers);
     expect(headers.get('authorization')).toMatch(/^vapid t=.+, k=.+$/i);
     expect(headers.get('content-encoding')).toBe('aes128gcm');
-    expect(headers.get('ttl')).toBe('86400');
+    expect(headers.get('urgency')).toBe('high');
+    expect(headers.get('ttl')).toBe('604800');
     expect(new TextDecoder().decode(init.body as Uint8Array)).not.toContain(
       'notification',
     );
@@ -321,6 +322,20 @@ describe('transport push (chiffrement réel, une tentative par appareil)', () =>
       expect(fetchMock.mock.calls[0][0]).toBe(
         'https://fcm.googleapis.com/fcm/send/cible',
       );
+    });
+
+    it('part aussi en urgence haute, TTL 7 jours', async () => {
+      const target = await subscribe(
+        'https://fcm.googleapis.com/fcm/send/cible',
+        'u1',
+      );
+
+      await sendToSubscriptions(env, [target], notification);
+
+      const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+      const headers = new Headers(init.headers);
+      expect(headers.get('urgency')).toBe('high');
+      expect(headers.get('ttl')).toBe('604800');
     });
 
     it.each([404, 410])(

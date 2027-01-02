@@ -148,25 +148,25 @@ pas l'historique du raisonnement.
   réservé à l'admin ; validité des diplômes : DF-011.
 
 ### [DF-008] Notifications push activées à la connexion
-- 2026-09-25 · actée (révisée 2026-12-31) · liens : DF-006, DF-007, DF-009, DF-010, DF-020, DF-022, DF-023, DF-028, DT-006, DT-038, DT-065 · arbitrage humain
-- **Décision** : socle de notifications push dont les émetteurs métier sont la notification du
-  bureau à l'inscription et celle du mineur sans parent relié (DF-009), les deux du volet officiels
-  des matchs (DF-010), « mot de passe oublié » (DF-020) et les six émetteurs des présences (DF-022 :
-  convocation, relance, modifié, désistement, retirée, annulé), les deux des notes de frais (DF-023 :
-  déposée, payée) et les deux du Kanban (DF-028 : commentaire, changement d'état), sans nom. À chaque connexion réussie depuis `/login`, l'appareil est réabonné sans
-  message si la permission est déjà accordée (rattaché au compte connecté) ; sinon la fenêtre native du
-  navigateur s'ouvre une fois par appareil, avec un repli « Activer » si elle n'a pas pu s'ouvrir. Un
-  message confirme l'activation après un oui seulement. Gestion manuelle sur `/notifications` ; sa désactivation est retenue par l'appareil (plus
-  de réabonnement automatique tant que personne ne réactive). La déconnexion désabonne l'appareil ;
-  connexion, déconnexion et ouverture sans session ferment ses notifications. Aucun nominatif de
-  mineur (DF-006) ; seul un `type` transite.
-- **Pourquoi** : les notifications n'atteignaient pas leurs destinataires faute de démarche ; sur un
-  appareil partagé, le compte suivant ne doit pas recevoir celles du précédent.
-- **Écarté** : activation manuelle seule ; proposition maison avant la fenêtre native ; reproposer à
-  chaque connexion ; désactivation valable jusqu'à la prochaine connexion ; opt-in par compte ;
-  catégories filtrables (YAGNI).
-- **Impact** : tout futur émetteur respecte l'absence de nominatif de mineur ; aucune granularité de
-  catégorie ; boutons de réponse à libellés fixes, sans nom.
+- 2026-09-25 · actée (révisée 2027-01-02) · liens : DF-006, DF-007, DF-009, DF-010, DF-020, DF-022, DF-023, DF-028, DT-006, DT-038, DT-065 · arbitrage humain
+- **Décision** : socle push dont les émetteurs métier, sans nom, sont : nouveau compte et mineur sans
+  parent relié (DF-009), les deux du volet officiels (DF-010), « mot de passe oublié » (DF-020), les six
+  des présences (DF-022), les deux des notes de frais (DF-023) et les deux du Kanban (DF-028). L'auteur
+  d'une action est notifié comme les autres destinataires pour les présences et les officiels, jamais
+  pour les notes de frais et le Kanban. À chaque connexion depuis `/login` et à chaque démarrage avec une
+  session, l'appareil est réabonné sans message si la permission est accordée. Sinon, à la connexion
+  seulement, la fenêtre native s'ouvre une fois par appareil, avec un repli « Activer » si elle n'a pas pu
+  s'ouvrir ; un message confirme l'activation après un oui seulement. Gestion manuelle sur
+  `/notifications` : sa désactivation bloque tout réabonnement automatique jusqu'à une réactivation. La
+  déconnexion désabonne l'appareil ; connexion, déconnexion et ouverture sans session ferment ses
+  notifications. Aucun nominatif de mineur (DF-006) ; seul un `type` transite.
+- **Pourquoi** : sans démarche automatique, les notifications n'atteignaient pas leurs destinataires ; sur
+  un appareil partagé, le compte suivant ne doit pas recevoir celles du précédent.
+- **Écarté** : activation manuelle seule ; proposition maison avant la fenêtre native ; reproposer à chaque
+  connexion ; désactivation valable jusqu'à la prochaine connexion ; opt-in par compte ; catégories
+  filtrables (YAGNI) ; auteur écarté partout, ou nulle part.
+- **Impact** : tout futur émetteur respecte l'absence de nominatif de mineur et choisit s'il écarte
+  l'auteur ; aucune granularité de catégorie ; boutons de réponse à libellés fixes, sans nom.
 
 ### [DF-009] Notification du bureau à l'inscription d'un nouveau compte
 - 2026-10-07 · actée · liens : DF-008, DF-021, DT-032, DT-038, DT-043 · arbitrage humain
@@ -190,7 +190,7 @@ pas l'historique du raisonnement.
   rejoués par la file, DT-043).
 
 ### [DF-010] Évènements : volets validés par leur rôle propriétaire (volet officiels)
-- 2026-10-11 · actée (révisée 2026-12-28) · liens : DF-007, DF-008, DF-022, DT-032, DT-034, DT-035, DT-038, DT-042, DT-043, DT-065 · arbitrage humain
+- 2026-10-11 · actée (révisée 2027-01-02) · liens : DF-007, DF-008, DF-022, DT-032, DT-034, DT-035, DT-038, DT-042, DT-043, DT-065 · arbitrage humain
 - **Décision** : un évènement est découpé en **volets**, chacun à un rôle propriétaire, seul à le voir
   à la création et à le valider ; un volet non validé rend l'évènement « à valider ». Premier volet :
   officiels d'un match, propriétaire `officiel-admin` seul (pas le `bureau-admin` sans ce rôle). Créé
@@ -199,9 +199,9 @@ pas l'historique du raisonnement.
   entraînement le supprime. Le match validé **s'ouvre** aux officiels N jours avant son début (1 à 365,
   15 par défaut, même heure) ou tout de suite, au choix du propriétaire, match par match. Avant, ils le
   voient sans répondre ; verrouillé ou au besoin vide, il ne s'ouvre pas ; ouvert, il le reste.
-  Push sans titre libre, match à venir seulement : « Officiels à valider » aux `officiel-admin` (hors
-  appelant), au plus un par 10 min ; « Match à pourvoir » aux officiels éligibles (hors appelant) à
-  l'ouverture, réponse d'un geste si un seul poste éligible (DT-065). Pas de dévalidation.
+  Push sans titre libre, match à venir seulement : « Officiels à valider » aux `officiel-admin`, au plus
+  un par 10 min ; « Match à pourvoir » aux officiels éligibles à l'ouverture, réponse d'un geste si un
+  seul poste éligible (DT-065) ; l'auteur n'est jamais écarté. Pas de dévalidation.
 - **Pourquoi** : les officiels relèvent de l'admin officiels, pas du coach ; il valide tôt sans les
   solliciter des mois à l'avance.
 - **Écarté** : `bureau-admin` co-propriétaire (DT-032) ; besoin vide jusqu'à l'admin ; retour « à

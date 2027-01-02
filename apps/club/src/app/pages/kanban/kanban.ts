@@ -201,6 +201,14 @@ export class Kanban {
     });
   }
 
+  /**
+   * A dialog is saving or sending a file, which it says by `disableClose`
+   * (asked by `kanbanLeaveGuard`).
+   */
+  isBusy(): boolean {
+    return this.dialog.openDialogs.some((dialog) => dialog.disableClose);
+  }
+
   protected retry(): void {
     this.errorMessage.set(null);
     this.loading.set(true);

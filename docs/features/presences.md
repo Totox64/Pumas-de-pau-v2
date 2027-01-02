@@ -213,9 +213,8 @@ Module `apps/api/src/attendance/attendance-notifications.ts` ; détail dans
 
 Règles communes : un invité sans accès est remplacé par chacun de ses parents ;
 un parent reçoit **une notification par évènement**, quel nombre d'enfants ;
-**celui qui déclenche par son geste ne la reçoit pas, pour les seuls évènements
-qu'il a écrits** (il reçoit les convocations et relances des autres évènements
-lancés par la même passe) ; aucune notification pour
+l'auteur du geste est notifié comme les autres destinataires ; aucune
+notification pour
 un évènement commencé ; le désistement est limité à une par évènement par
 fenêtre de 10 minutes (KV). **Regroupement** : plusieurs avis dus au même moment
 pour une même personne donnent **une seule notification** (« N convocations »,
@@ -229,7 +228,8 @@ instruction** quel que soit le nombre de destinataires et de contenus
 **Arrivée dans une équipe** (`attendance/team-joined-convocation.ts`) : quand le
 bureau donne le rôle ou une équipe jouée à un compte (`PUT /users/:id`), il est
 invité aux évènements déjà lancés, à venir et non figés de ces équipes et reçoit **une seule
-convocation regroupée** (au plus 50 évènements, hors acteur ; un enfant sans accès
+convocation regroupée** (au plus 50 évènements, y compris si l'on s'attribue
+soi-même l'équipe ou le rôle ; un enfant sans accès
 est remplacé par ses parents). De même, un parent qui gagne le rôle « Parent » par
 son enfant (rôle posé sur l'enfant, ou rattachement d'un enfant qui en porte un)
 est convoqué aux « Autre » déjà lancés qui l'invitent. Perdre le rôle ou l'équipe
@@ -432,4 +432,4 @@ soit le rôle, que si la période chargée contient une réponse attendue ou don
   [`profil.md`](profil.md), [`notifications-push.md`](notifications-push.md).
 
 ## Dernière mise à jour
-2026-12-28
+2027-01-02

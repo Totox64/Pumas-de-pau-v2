@@ -18,7 +18,7 @@ describe('convocation d’arrivée dans une équipe', () => {
     } as unknown as Bindings;
 
     await expect(
-      convenePlayerOfGainedTeams(env, 'p1', ['t1'], 'admin'),
+      convenePlayerOfGainedTeams(env, 'p1', ['t1']),
     ).resolves.toBeUndefined();
 
     expect(err.mock.calls).toEqual([
@@ -64,12 +64,12 @@ describe('convocation d’un compte qui gagne le rôle « Parent »', () => {
     vi.useRealTimers();
   });
 
-  it('envoie la convocation au parent, sauf s’il est l’acteur', async () => {
+  it('envoie la convocation au parent', async () => {
     const { h, grant, recipients } = await launchedForParents();
     const before = await otherEventsInviting(h.env.DB, 'p1');
     grant();
 
-    await convenePlayerOfGainedTeams(h.env, 'p1', [], 'bureau', before);
+    await convenePlayerOfGainedTeams(h.env, 'p1', [], before);
 
     expect(recipients()).toEqual(['p1']);
     h.db.close();
@@ -80,7 +80,7 @@ describe('convocation d’un compte qui gagne le rôle « Parent »', () => {
     grant();
     const before = await otherEventsInviting(h.env.DB, 'p1');
 
-    await convenePlayerOfGainedTeams(h.env, 'p1', [], 'bureau', before);
+    await convenePlayerOfGainedTeams(h.env, 'p1', [], before);
 
     expect(recipients()).toEqual([]);
     h.db.close();

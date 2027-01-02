@@ -1,4 +1,5 @@
-/** Device-level markers (localStorage) driving the push activation at login. */
+/** Device-level markers (localStorage) driving the push activation at login
+ * and startup. */
 export const AUTO_PROMPT_OFFERED_KEY = 'notifications.proposition-auto';
 export const MANUALLY_DISABLED_KEY = 'notifications.desactive-manuellement';
 

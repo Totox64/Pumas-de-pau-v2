@@ -140,6 +140,17 @@ describe('évènements et présences', () => {
     });
   };
 
+  /** `cp` coaches t1 and plays in it: author and guest of its events. */
+  const coachPlayer = () => {
+    h.seed.account({
+      id: 'cp',
+      roles: ['coach', 'joueur'],
+      coached: ['t1'],
+      played: ['t1'],
+    });
+    h.seed.subscription('cp');
+  };
+
   beforeEach(async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date(NOW));
@@ -343,53 +354,35 @@ describe('évènements et présences', () => {
       ]);
     });
 
-    it('le créateur invité ne reçoit pas sa propre convocation', async () => {
-      h.seed.account({
-        id: 'cp',
-        roles: ['coach', 'joueur'],
-        coached: ['t1'],
-        played: ['t1'],
-      });
-      h.seed.subscription('cp');
+    it('le créateur invité reçoit sa propre convocation', async () => {
+      coachPlayer();
 
       expect((await as('cp', 'POST', '/events', body())).status).toBe(201);
       await h.flush();
 
-      const recipients = outbox().map(([userId]) => userId);
-      expect(recipients).toContain('p1');
-      expect(recipients).not.toContain('cp');
+      expect(outbox()).toEqual([
+        ['cp', 'convocation'],
+        ['dad', 'convocation'],
+        ['p1', 'convocation'],
+        ['p2', 'convocation'],
+        ['teen', 'convocation'],
+      ]);
     });
 
-    it('le créateur invité reste convoqué aux autres évènements lancés par la même passe', async () => {
-      h.seed.account({
-        id: 'cp',
-        roles: ['coach', 'joueur'],
-        coached: ['t1'],
-        played: ['t1'],
-      });
-      h.seed.subscription('cp');
+    it('le créateur invité reçoit en une notification sa convocation et celles lancées par la même passe', async () => {
+      coachPlayer();
       // Due since 30 November, not launched yet: the next pass launches it.
       h.seed.event({ id: 'other', teamId: 't1', startsAt: '2026-12-07T18:00' });
 
       expect((await as('cp', 'POST', '/events', body())).status).toBe(201);
       await h.flush();
 
-      const mine = h.outbox().filter((o) => o.userId === 'cp');
-      expect(mine).toHaveLength(1);
-      expect(mine[0].notification).toMatchObject({
-        title: 'Convocation',
-        url: expect.stringContaining('other'),
-      });
+      expect(titles()).toContainEqual(['cp', '2 convocations']);
+      expect(h.outbox().filter((o) => o.userId === 'cp')).toHaveLength(1);
     });
 
-    it('une série créée par un coach joueur ne le convoque pas à ses séances', async () => {
-      h.seed.account({
-        id: 'cp',
-        roles: ['coach', 'joueur'],
-        coached: ['t1'],
-        played: ['t1'],
-      });
-      h.seed.subscription('cp');
+    it('une série créée par un coach joueur le convoque à ses séances lancées', async () => {
+      coachPlayer();
 
       const res = await as('cp', 'POST', '/events/series', {
         ...body({ startsAt: '2026-12-02T18:00' }),
@@ -399,8 +392,8 @@ describe('évènements et présences', () => {
       expect(res.status).toBe(201);
       await h.flush();
 
-      expect(h.outbox().some((o) => o.userId === 'cp')).toBe(false);
-      expect(h.outbox().some((o) => o.userId === 'p1')).toBe(true);
+      expect(titles()).toContainEqual(['cp', 'Convocation']);
+      expect(titles()).toContainEqual(['p1', 'Convocation']);
     });
 
     it('un bureau admin non coach règle le délai mais pas la sélection', async () => {
@@ -939,6 +932,61 @@ describe('évènements et présences', () => {
 
       expect(column('e2', 'invitees_mode')).toBe('selection');
       expect(rows('e2')).toEqual([['p1', null]]);
+    });
+  });
+
+  describe('l’auteur est notifié comme les autres invités', () => {
+    beforeEach(() => coachPlayer());
+
+    it.each([
+      [
+        'report',
+        'evenement-modifie',
+        () =>
+          as('cp', 'PUT', '/events/e1', body({ startsAt: '2026-12-06T18:00' })),
+      ],
+      [
+        'suppression',
+        'evenement-annule',
+        () => as('cp', 'DELETE', '/events/e1'),
+      ],
+      [
+        'retrait de sa propre ligne',
+        'convocation-retiree',
+        () =>
+          as('cp', 'PUT', '/events/e1/presences/invites', {
+            mode: 'selection',
+            inviteeIds: ['p1'],
+          }),
+      ],
+    ])('%s', async (_label, type, act) => {
+      seedLaunched('e1');
+
+      expect((await act()).ok).toBe(true);
+      await h.flush();
+
+      expect(outbox()).toContainEqual(['cp', type]);
+    });
+
+    it('suppression des séances suivantes', async () => {
+      seedSeries('s1', ['2026-12-02', '2026-12-03'], [true, true]);
+
+      expect((await as('cp', 'DELETE', '/events/s1-0/suivantes')).status).toBe(
+        200,
+      );
+      await h.flush();
+
+      expect(titles()).toContainEqual(['cp', '2 évènements annulés']);
+    });
+
+    it('auteur non invité : rien pour lui', async () => {
+      seedLaunched('e1');
+
+      expect((await as('coach', 'DELETE', '/events/e1')).status).toBe(204);
+      await h.flush();
+
+      expect(outbox().map(([userId]) => userId)).not.toContain('coach');
+      expect(outbox()).toContainEqual(['cp', 'evenement-annule']);
     });
   });
 

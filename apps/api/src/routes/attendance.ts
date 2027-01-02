@@ -233,7 +233,6 @@ export const attendanceRoute = new Hono<AppEnv>()
         notifyWithdrawalOfEvent(
           c.env,
           event,
-          access.userId,
           loaded.invitees.find((i) => i.userId === input.userId),
         ),
       );
@@ -263,20 +262,12 @@ export const attendanceRoute = new Hono<AppEnv>()
     const nowLocal = clubNow();
     const outcome =
       event.type === 'autre'
-        ? await setOtherInvitees(
-            c.env,
-            event,
-            manager,
-            input,
-            access.userId,
-            nowLocal,
-          )
+        ? await setOtherInvitees(c.env, event, manager, input, nowLocal)
         : await setInvitees(
             c.env,
             event,
             (await eventRefs(c.env.DB, [event]))[0].teamName,
             input,
-            access.userId,
             nowLocal,
           );
     if (outcome === 'invalid')
@@ -332,9 +323,6 @@ export const attendanceRoute = new Hono<AppEnv>()
       !asGuest && input.status !== null,
     );
     if (asGuest && previous === 'present' && input.status === 'absent')
-      runInBackground(
-        c,
-        notifyWithdrawalOfEvent(c.env, event, access.userId, target),
-      );
+      runInBackground(c, notifyWithdrawalOfEvent(c.env, event, target));
     return respond(c, access, event, nowLocal);
   });

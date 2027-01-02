@@ -231,23 +231,15 @@ export function remindersStatement(
   return db.prepare(SET_REMINDERS).bind(json, json, json);
 }
 
-/** The account whose gesture runs the pass, and the events that gesture wrote. */
-export interface PassActor {
-  readonly id: string;
-  readonly eventIds: ReadonlySet<string>;
-}
-
 /**
  * Freeze, launch, remind, notify. `deliveries` (notices of the gesture that
  * runs the pass) leave in the same send as the pass's own: one notification
- * per recipient. The actor is spared only the notices about the events they
- * wrote, not those of unrelated events due in the same pass. Never rejects.
+ * per recipient. Never rejects.
  */
 export async function runAttendancePass(
   env: Bindings,
   options: {
     now?: Date;
-    actor?: PassActor;
     drain?: boolean;
     deliveries?: readonly AttendanceDelivery[];
   } = {},
@@ -266,11 +258,7 @@ export async function runAttendancePass(
   } catch (cause) {
     console.error('passe-presences: échec', errorKind(cause));
   }
-  await sendAttendanceNotifications(env, deliveries, {
-    actorId: options.actor?.id,
-    actorEventIds: options.actor?.eventIds ?? new Set(),
-    drain: options.drain,
-  });
+  await sendAttendanceNotifications(env, deliveries, { drain: options.drain });
 }
 
 /** Claims the due launches and reminders, and returns their notices. */

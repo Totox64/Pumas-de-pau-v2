@@ -157,12 +157,27 @@ describe('désistement', () => {
     expect(withdrawals()).toEqual(['bureau', 'bureau2']);
   });
 
-  it('jamais à l’auteur', async () => {
+  it('un membre du bureau qui se désiste est notifié comme les autres', async () => {
     seed({ roles: ['bureau-admin'] });
 
     await withdraw('bureau');
 
-    expect(withdrawals()).toEqual(['bureau2']);
+    expect(withdrawals()).toEqual(['bureau', 'bureau2']);
+  });
+
+  it('un coach joueur qui se désiste est notifié comme les autres coachs', async () => {
+    h.seed.account({
+      id: 'coach-player',
+      roles: ['coach', 'joueur'],
+      played: ['t-u11'],
+      coached: ['t-u11'],
+    });
+    h.seed.subscription('coach-player');
+    seed();
+
+    await withdraw('coach-player');
+
+    expect(withdrawals()).toEqual(['coach-both', 'coach-player', 'coach11']);
   });
 
   it('un joueur aussi invité par rôle prévient ses coachs', async () => {

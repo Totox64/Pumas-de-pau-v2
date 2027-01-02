@@ -66,7 +66,6 @@ import {
 import { openIfDue } from '../evenements/officials-opening';
 import { buildAttendanceSummary } from '../attendance/attendance-access';
 import {
-  errorKind,
   eventRefs,
   sendAttendanceNotifications,
   type AttendanceDelivery,
@@ -412,10 +411,7 @@ async function createOtherEvent(
     mode: invitees?.mode ?? 'team',
     inviteeIds: invitees?.inviteeIds ?? [],
   });
-  runInBackground(
-    c,
-    settleAttendance(c.env, access.userId, { eventIds: [event.id] }),
-  );
+  runInBackground(c, settleAttendance(c.env));
   return c.json({ event }, 201);
 }
 
@@ -448,46 +444,17 @@ async function refuseOtherTargets(
   return null;
 }
 
-/** Events a route wrote: these ids, or the sessions of a series from a date on. */
-type WrittenEvents =
-  | { readonly eventIds: readonly string[] }
-  | { readonly seriesId: string; readonly fromDate: string };
-
 /**
  * Background part of an event write: runs the attendance pass (launches what
  * is due, freezes what has started), which sends the route's notices with its
  * own (one notification per recipient), then drains the outbox once, notices
- * of `setInvitees` included. The actor is spared the notices of the `written`
- * events (and of the route's) only. Never rejects.
+ * of `setInvitees` included. Never rejects.
  */
 async function settleAttendance(
   env: Bindings,
-  actorId: string,
-  written: WrittenEvents,
   deliveries: readonly AttendanceDelivery[] = [],
 ): Promise<void> {
-  let eventIds: readonly string[] = [];
-  try {
-    eventIds =
-      'eventIds' in written
-        ? written.eventIds
-        : await new EventRepository(env.DB).seriesSessionIds(
-            written.seriesId,
-            written.fromDate,
-          );
-  } catch (cause) {
-    console.error(
-      'passe-presences: séances écrites illisibles',
-      errorKind(cause),
-    );
-  }
-  await runAttendancePass(env, {
-    actor: {
-      id: actorId,
-      eventIds: new Set([...eventIds, ...deliveries.map((d) => d.event.id)]),
-    },
-    deliveries,
-  });
+  await runAttendancePass(env, { deliveries });
   await drainOutbox(env);
 }
 
@@ -535,27 +502,22 @@ function updateNotices(
  * (officiel-admin) to validate it, off the response path. Already started, it
  * stays pending but triggers no push (nothing left to validate in time).
  */
-function askForValidation(
-  c: Context<AppEnv>,
-  event: MatchEventDto,
-  callerId: string,
-): void {
+function askForValidation(c: Context<AppEnv>, event: MatchEventDto): void {
   if (event.officialsValidatedAt === null && event.startsAt > clubNow())
-    runInBackground(c, notifyOfficialsAdminsOfPendingMatch(c.env, callerId));
+    runInBackground(c, notifyOfficialsAdminsOfPendingMatch(c.env));
 }
 
-/** Tells the eligible officials, but the caller, of a match just opened. */
+/** Tells the eligible officials of a match just opened. */
 async function announceOpening(
   c: Context<AppEnv>,
   event: MatchEventDto,
-  callerId: string,
 ): Promise<void> {
   const team = await new TeamRepository(c.env.DB).findById(event.teamId);
   // Unknown team: skip the push rather than send a nameless notification.
   if (team)
     runInBackground(
       c,
-      notifyEligibleOfficialsOfOpenMatch(c.env, event, team.name, callerId),
+      notifyEligibleOfficialsOfOpenMatch(c.env, event, team.name),
     );
 }
 
@@ -1012,7 +974,7 @@ export const eventsRoute = new Hono<AppEnv>()
         EVENT_ERROR_CODES.EVENT_NOT_FOUND,
         'Évènement introuvable.',
       );
-    if (opened) await announceOpening(c, updated, access.userId);
+    if (opened) await announceOpening(c, updated);
     const responses = new OfficialResponseRepository(c.env.DB);
     return c.json(
       {
@@ -1139,16 +1101,12 @@ export const eventsRoute = new Hono<AppEnv>()
       inviteeIds: invitees?.inviteeIds ?? [],
     });
     // Created less than its lead days ahead: convened at once by the pass.
-    runInBackground(
-      c,
-      settleAttendance(c.env, access.userId, { eventIds: [event.id] }),
-    );
+    runInBackground(c, settleAttendance(c.env));
     if (event.type === 'match') {
-      askForValidation(c, event, access.userId);
+      askForValidation(c, event);
       if (await openIfDue(c.env.DB, event.id, clubNow())) {
         event = (await events.findById(event.id)) ?? event;
-        if (event.type === 'match')
-          await announceOpening(c, event, access.userId);
+        if (event.type === 'match') await announceOpening(c, event);
       }
     }
     return c.json({ event: eventForReader(access, event) }, 201);
@@ -1194,13 +1152,7 @@ export const eventsRoute = new Hono<AppEnv>()
       },
     );
     // The sessions already due are convened at once, grouped per recipient.
-    runInBackground(
-      c,
-      settleAttendance(c.env, access.userId, {
-        seriesId: series.seriesId,
-        fromDate: series.firstStartsAt.slice(0, 10),
-      }),
-    );
+    runInBackground(c, settleAttendance(c.env));
     return c.json({ series }, 201);
   })
   .get('/events/:id/suivantes', signedIn, async (c) => {
@@ -1294,16 +1246,7 @@ export const eventsRoute = new Hono<AppEnv>()
       event,
       inviteeIds: lists.get(event.id) ?? [],
     }));
-    runInBackground(
-      c,
-      settleAttendance(
-        c.env,
-        access.userId,
-        // Every session keeps its date: those of that day on were written.
-        { seriesId, fromDate: session.startsAt.slice(0, 10) },
-        deliveries,
-      ),
-    );
+    runInBackground(c, settleAttendance(c.env, deliveries));
     const event = await events.findById(session.id);
     if (!event)
       return error(
@@ -1317,7 +1260,7 @@ export const eventsRoute = new Hono<AppEnv>()
   .delete('/events/:id/suivantes', signedIn, async (c) => {
     const target = await loadSeriesSession(c);
     if (target instanceof Response) return target;
-    const { events, seriesId, session, access } = target;
+    const { events, seriesId, session } = target;
     // Read before the delete: the invitees of the notifiable sessions.
     const launched = await events.launchedFollowing(
       seriesId,
@@ -1342,7 +1285,7 @@ export const eventsRoute = new Hono<AppEnv>()
             event,
             inviteeIds: lists.get(event.id) ?? [],
           })),
-          { actorId: access.userId, drain: true },
+          { drain: true },
         ),
       );
     return c.json({ count }, 200);
@@ -1500,32 +1443,14 @@ export const eventsRoute = new Hono<AppEnv>()
     // (the response shows the mode as written).
     if (invitees) {
       if (event.type === 'autre')
-        await setOtherInvitees(
-          c.env,
-          event,
-          'all',
-          invitees,
-          access.userId,
-          nowLocal,
-        );
+        await setOtherInvitees(c.env, event, 'all', invitees, nowLocal);
       else if (team)
-        await setInvitees(
-          c.env,
-          event,
-          team.name,
-          invitees,
-          access.userId,
-          nowLocal,
-        );
+        await setInvitees(c.env, event, team.name, invitees, nowLocal);
     }
     // Also freezes at once a started event that changed team.
-    runInBackground(
-      c,
-      settleAttendance(c.env, access.userId, { eventIds: [id] }, deliveries),
-    );
+    runInBackground(c, settleAttendance(c.env, deliveries));
     // A training turned into a match is born pending: nothing to open.
-    if (becomesMatch && event.type === 'match')
-      askForValidation(c, event, access.userId);
+    if (becomesMatch && event.type === 'match') askForValidation(c, event);
     const written = invitees ? await events.findById(id) : event;
     return c.json({ event: eventForReader(access, written ?? event) }, 200);
   })
@@ -1568,7 +1493,6 @@ export const eventsRoute = new Hono<AppEnv>()
       runInBackground(
         c,
         sendAttendanceNotifications(c.env, deliveries, {
-          actorId: access.userId,
           drain: true,
         }),
       );

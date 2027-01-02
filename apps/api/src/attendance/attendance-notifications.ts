@@ -344,9 +344,8 @@ async function withAnswerButtons(
 /**
  * Invitees without access are replaced by each of their parents (effective
  * link); one notification per recipient, where an event counts once (its most
- * relevant notice, `NOTICE_PRIORITY`); the actor gets none, even as a
- * parent: about every delivery, or only about `actorEventIds` when given (the
- * events their own gesture wrote). A notification about one event asking for
+ * relevant notice, `NOTICE_PRIORITY`). Whoever made the gesture is a
+ * recipient like any other. A notification about one event asking for
  * an answer carries Présent / Absent buttons when the recipient answers for a
  * single invitee of that event. Five statements at most whatever the number
  * of recipients (accounts and invitee lists, parents, session generations,
@@ -355,11 +354,7 @@ async function withAnswerButtons(
 export async function sendAttendanceNotifications(
   env: Bindings,
   deliveries: readonly AttendanceDelivery[],
-  options: {
-    actorId?: string;
-    actorEventIds?: ReadonlySet<string>;
-    drain?: boolean;
-  } = {},
+  options: { drain?: boolean } = {},
 ): Promise<void> {
   try {
     const inviteeIds = [...new Set(deliveries.flatMap((d) => d.inviteeIds))];
@@ -419,11 +414,6 @@ export async function sendAttendanceNotifications(
 
     const perRecipient = new Map<string, Map<string, RecipientItem>>();
     for (const { notice, event, inviteeIds: ids } of deliveries) {
-      const actorId =
-        options.actorEventIds === undefined ||
-        options.actorEventIds.has(event.id)
-          ? options.actorId
-          : undefined;
       for (const id of ids) {
         const targets =
           hasAccess.get(id) === true
@@ -433,7 +423,6 @@ export async function sendAttendanceNotifications(
               ? (parents.get(id) ?? [])
               : [];
         for (const target of targets) {
-          if (target === actorId) continue;
           // An event counts once per recipient: its most relevant notice.
           const items = perRecipient.get(target) ?? new Map();
           const kept = items.get(event.id) ?? {
@@ -475,21 +464,20 @@ export async function sendAttendanceNotifications(
 
 /**
  * A guest turned absent: the coaches of the team (role coach and team among
- * their coached teams) are told, except the actor, at most once per event per
- * window (KV). Never rejects.
+ * their coached teams) are told, the guest included when they are one of them,
+ * at most once per event per window (KV). Never rejects.
  */
 export async function notifyWithdrawal(
   env: Bindings,
   event: EventRef,
-  actorId: string,
 ): Promise<void> {
   try {
     const { results } = await env.DB.prepare(
       `SELECT ut.user_id AS id FROM user_teams ut
        JOIN user_roles r ON r.user_id = ut.user_id AND r.role = 'coach'
-       WHERE ut.team_id = ? AND ut.user_id <> ?`,
+       WHERE ut.team_id = ?`,
     )
-      .bind(event.teamId, actorId)
+      .bind(event.teamId)
       .all<{ id: string }>();
     if (results.length === 0) return;
     const allowed = await reserveKvSlot(
@@ -511,37 +499,32 @@ export async function notifyWithdrawal(
   }
 }
 
-/** Coaches of the teams of an event a player plays in, the actor excepted. */
+/** Coaches of the teams of an event a player plays in. */
 const COACHES_OF_PLAYER_IN_EVENT = `
 SELECT ut.team_id, ut.user_id AS id FROM event_teams et
 JOIN user_played_teams upt ON upt.team_id = et.team_id AND upt.user_id = ?2
 JOIN user_teams ut ON ut.team_id = et.team_id
 JOIN user_roles r ON r.user_id = ut.user_id AND r.role = 'coach'
-WHERE et.event_id = ?1 AND ut.user_id <> ?3`;
+WHERE et.event_id = ?1`;
 
 const BOARD_MEMBERS =
-  "SELECT 'bureau' AS team_id, user_id AS id FROM user_roles WHERE role = 'bureau-admin' AND user_id <> ?";
+  "SELECT 'bureau' AS team_id, user_id AS id FROM user_roles WHERE role = 'bureau-admin'";
 
 /**
  * A guest of an « Autre » event turned absent: a player is the business of the
  * coaches of their teams of the event, a guest by role alone that of the board.
- * One notification per recipient, the actor excepted; the window (KV) is per
+ * One notification per recipient; the window (KV) is per
  * event and per team, plus one for the board. Never rejects.
  */
 export async function notifyOtherWithdrawal(
   env: Bindings,
   event: EventRef,
-  actorId: string,
   guest: { readonly userId: string; readonly asPlayer?: boolean },
 ): Promise<void> {
   try {
     const statement = guest.asPlayer
-      ? env.DB.prepare(COACHES_OF_PLAYER_IN_EVENT).bind(
-          event.id,
-          guest.userId,
-          actorId,
-        )
-      : env.DB.prepare(BOARD_MEMBERS).bind(actorId);
+      ? env.DB.prepare(COACHES_OF_PLAYER_IN_EVENT).bind(event.id, guest.userId)
+      : env.DB.prepare(BOARD_MEMBERS);
     const { results } = await statement.all<{ team_id: string; id: string }>();
     const recipients = new Set<string>();
     for (const group of new Set(results.map((r) => r.team_id))) {

@@ -68,7 +68,6 @@ async function answerPresence(
       notifyWithdrawalOfEvent(
         c.env,
         visible.event,
-        access.userId,
         visible.invitees.find((i) => i.userId === claim.inviteeId),
       ),
     );

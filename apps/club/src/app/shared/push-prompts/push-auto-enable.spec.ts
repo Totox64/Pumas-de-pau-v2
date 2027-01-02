@@ -10,6 +10,7 @@ import {
   LOAD_PUSH_AUTO_ENABLE,
   type PushAutoEnableChunk,
 } from '../../core/push/push-login-trigger';
+import { setManuallyDisabled } from '../../core/push/push-device-markers';
 import { PushService } from '../../core/push/push.service';
 import { SnackService } from '../snack-bar/snack.service';
 import * as autoEnable from './push-auto-enable';
@@ -90,6 +91,7 @@ describe('push-auto-enable', () => {
   afterEach(() => {
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
+    localStorage.clear();
   });
 
   it("est le chunk que l'application charge (appConfig)", async () => {
@@ -119,6 +121,16 @@ describe('push-auto-enable', () => {
       expect(openPushFallbackPrompt).not.toHaveBeenCalled();
     });
 
+    it('transmet keepExisting à l’activation (démarrage)', async () => {
+      const { injector, push } = setup();
+
+      await registerSilently(injector, { keepExisting: true });
+
+      expect(push.register).toHaveBeenCalledExactlyOnceWith({
+        keepExisting: true,
+      });
+    });
+
     it('abonnement en échec : aucun message, aucune exception', async () => {
       const { injector, push } = setup();
       push.register.mockRejectedValue(new Error('PUT failed'));
@@ -126,6 +138,15 @@ describe('push-auto-enable', () => {
       await expect(registerSilently(injector)).resolves.toBeUndefined();
 
       expect(openPushResult).not.toHaveBeenCalled();
+    });
+
+    it('désactivé à la main pendant le chargement du module : aucun abonnement', async () => {
+      const { injector, push } = setup();
+      setManuallyDisabled(true);
+
+      await registerSilently(injector, { keepExisting: true });
+
+      expect(push.register).not.toHaveBeenCalled();
     });
 
     it('déconnexion en cours au chargement du module : aucun abonnement', async () => {

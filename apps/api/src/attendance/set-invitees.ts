@@ -30,7 +30,6 @@ export async function setInvitees(
   event: TeamEventDto,
   teamName: string,
   request: InviteesRequest,
-  actorId: string,
   nowLocal: string,
 ): Promise<'ok' | 'invalid'> {
   const repository = new AttendanceRepository(env.DB);
@@ -66,7 +65,7 @@ export async function setInvitees(
     { notice: 'invitation', event: ref, inviteeIds: entered },
     { notice: 'withdrawn', event: ref, inviteeIds: left },
   ];
-  await sendAttendanceNotifications(env, deliveries, { actorId });
+  await sendAttendanceNotifications(env, deliveries);
   return 'ok';
 }
 
@@ -84,7 +83,6 @@ export async function setOtherInvitees(
   event: OtherEventDto,
   managed: 'all' | ReadonlySet<string>,
   request: InviteesRequest,
-  actorId: string,
   nowLocal: string,
 ): Promise<'ok' | 'invalid'> {
   const repository = new AttendanceRepository(env.DB);
@@ -134,13 +132,9 @@ export async function setOtherInvitees(
     (await list()).map((i) => i.userId),
   );
   const [ref] = await eventRefs(env.DB, [dueEventOf(event)]);
-  await sendAttendanceNotifications(
-    env,
-    [
-      { notice: 'invitation', event: ref, inviteeIds: entered },
-      { notice: 'withdrawn', event: ref, inviteeIds: left },
-    ],
-    { actorId },
-  );
+  await sendAttendanceNotifications(env, [
+    { notice: 'invitation', event: ref, inviteeIds: entered },
+    { notice: 'withdrawn', event: ref, inviteeIds: left },
+  ]);
   return 'ok';
 }

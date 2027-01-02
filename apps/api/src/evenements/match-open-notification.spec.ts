@@ -115,25 +115,29 @@ describe('notifyEligibleOfficialsOfOpenMatch (DF-010)', () => {
     return user.id;
   }
 
-  it('cible les officiels éligibles sur un poste du besoin, sauf l’appelant ; ignore les autres', async () => {
+  it('cible les officiels éligibles sur un poste du besoin, un officiel-admin compris ; ignore les autres', async () => {
     const af2 = await official('af2@x.fr', ['AF2_B']);
     await official('af1@x.fr', ['AF1']); // insufficient level
     await official('sf2@x.fr', ['SF2']); // post not requested
-    const self = await official(
-      'self@x.fr',
+    const admin = await official(
+      'admin@x.fr',
       ['AF2_B'],
       ['officiel', 'officiel-admin'],
     );
     await official('nodiploma@x.fr', []);
 
-    await notifyEligibleOfficialsOfOpenMatch(env, MATCH, 'U15', self, NOW);
+    await notifyEligibleOfficialsOfOpenMatch(env, MATCH, 'U15', NOW);
 
     expect(enqueueMock).toHaveBeenCalledTimes(1);
     const [, items] = enqueueMock.mock.calls[0];
-    expect(items.map((i) => i.userId)).toEqual([af2]);
+    expect(items.map((i) => i.userId).sort()).toEqual([af2, admin].sort());
     expect(items[0].notification).toMatchObject(
       matchOpenNotification(MATCH, 'U15'),
     );
+    expect((await actionsFor(items, admin)).titles).toEqual([
+      'Présent (arbitre)',
+      'Absent',
+    ]);
   });
 
   it('éligibilité sur les diplômes effectifs à la date du jour : un périmé n’est plus destinataire, une date manquante l’est', async () => {
@@ -152,7 +156,7 @@ describe('notifyEligibleOfficialsOfOpenMatch (DF-010)', () => {
     });
     const undated = await official('undated@x.fr', ['AF2_B']);
 
-    await notifyEligibleOfficialsOfOpenMatch(env, MATCH, 'U15', 'x', NOW);
+    await notifyEligibleOfficialsOfOpenMatch(env, MATCH, 'U15', NOW);
 
     const [, items] = enqueueMock.mock.calls[0];
     expect(items.map((i) => i.userId).sort()).toEqual([fresh, undated].sort());
@@ -167,12 +171,11 @@ describe('notifyEligibleOfficialsOfOpenMatch (DF-010)', () => {
         scoreur: { count: 0, minLevel: null },
       },
     };
-    await notifyEligibleOfficialsOfOpenMatch(env, empty, 'U15', 'x', NOW);
+    await notifyEligibleOfficialsOfOpenMatch(env, empty, 'U15', NOW);
     await notifyEligibleOfficialsOfOpenMatch(
       env,
       MATCH,
       'U15',
-      'x',
       '2026-09-26T14:00',
     );
     await notifyEligibleOfficialsOfOpenMatch(
@@ -182,7 +185,6 @@ describe('notifyEligibleOfficialsOfOpenMatch (DF-010)', () => {
         officials: { ...MATCH.officials, arbitre: { count: 1, minLevel: 3 } },
       },
       'U15',
-      'x',
       NOW,
     );
     expect(enqueueMock).not.toHaveBeenCalled();
@@ -194,7 +196,7 @@ describe('notifyEligibleOfficialsOfOpenMatch (DF-010)', () => {
     await official('af2@x.fr', ['AF2_B']);
     enqueueMock.mockRejectedValueOnce(new Error('boom'));
     await expect(
-      notifyEligibleOfficialsOfOpenMatch(env, MATCH, 'U15', 'x', NOW),
+      notifyEligibleOfficialsOfOpenMatch(env, MATCH, 'U15', NOW),
     ).resolves.toBeUndefined();
     const broken = {
       ...env,
@@ -205,7 +207,7 @@ describe('notifyEligibleOfficialsOfOpenMatch (DF-010)', () => {
       },
     } as unknown as Bindings;
     await expect(
-      notifyEligibleOfficialsOfOpenMatch(broken, MATCH, 'U15', 'x', NOW),
+      notifyEligibleOfficialsOfOpenMatch(broken, MATCH, 'U15', NOW),
     ).resolves.toBeUndefined();
     expect(errorSpy).toHaveBeenCalledTimes(2);
   });
@@ -238,7 +240,7 @@ describe('notifyEligibleOfficialsOfOpenMatch (DF-010)', () => {
 
   it('éligible sur un seul poste : Présent (arbitre) / Absent signés pour lui', async () => {
     const af2 = await official('af2@x.fr', ['AF2_B']);
-    await notifyEligibleOfficialsOfOpenMatch(env, MATCH, 'U15', 'x', NOW);
+    await notifyEligibleOfficialsOfOpenMatch(env, MATCH, 'U15', NOW);
     const [, items] = enqueueMock.mock.calls[0];
     const { titles, claims } = await actionsFor(items, af2);
     expect(titles).toEqual(['Présent (arbitre)', 'Absent']);
@@ -271,7 +273,7 @@ describe('notifyEligibleOfficialsOfOpenMatch (DF-010)', () => {
         scoreur: { count: 1, minLevel: 2 },
       },
     };
-    await notifyEligibleOfficialsOfOpenMatch(env, event, 'U15', 'x', NOW);
+    await notifyEligibleOfficialsOfOpenMatch(env, event, 'U15', NOW);
     const [, items] = enqueueMock.mock.calls[0];
     expect((await actionsFor(items, sf2)).titles).toEqual([
       'Présent (scoreur)',
@@ -282,7 +284,7 @@ describe('notifyEligibleOfficialsOfOpenMatch (DF-010)', () => {
   it('éligible sur les deux postes : sans boutons, texte identique', async () => {
     const both = await official('both@x.fr', ['AF2_B', 'SF2']);
     const event = { ...MATCH, officials: BOTH };
-    await notifyEligibleOfficialsOfOpenMatch(env, event, 'U15', 'x', NOW);
+    await notifyEligibleOfficialsOfOpenMatch(env, event, 'U15', NOW);
     const [, items] = enqueueMock.mock.calls[0];
     expect(items).toEqual([
       {
@@ -296,7 +298,7 @@ describe('notifyEligibleOfficialsOfOpenMatch (DF-010)', () => {
     await official('a@x.fr', ['AF2_B']);
     await official('b@x.fr', ['AF2_B']);
     await official('c@x.fr', ['AF2_B']);
-    await notifyEligibleOfficialsOfOpenMatch(env, MATCH, 'U15', 'x', NOW);
+    await notifyEligibleOfficialsOfOpenMatch(env, MATCH, 'U15', NOW);
     expect(enqueueMock).toHaveBeenCalledTimes(1);
     expect(enqueueMock.mock.calls[0][1]).toHaveLength(3);
     expect(drainMock).toHaveBeenCalledTimes(1);
@@ -305,7 +307,7 @@ describe('notifyEligibleOfficialsOfOpenMatch (DF-010)', () => {
   it('aucune ligne déposée : pas de drain', async () => {
     await official('a@x.fr', ['AF2_B']);
     enqueueMock.mockResolvedValue(0);
-    await notifyEligibleOfficialsOfOpenMatch(env, MATCH, 'U15', 'x', NOW);
+    await notifyEligibleOfficialsOfOpenMatch(env, MATCH, 'U15', NOW);
     expect(drainMock).not.toHaveBeenCalled();
   });
 
@@ -315,7 +317,7 @@ describe('notifyEligibleOfficialsOfOpenMatch (DF-010)', () => {
       ...env,
       SESSION_SECRET: undefined,
     } as unknown as Bindings;
-    await notifyEligibleOfficialsOfOpenMatch(noSecret, MATCH, 'U15', 'x', NOW);
+    await notifyEligibleOfficialsOfOpenMatch(noSecret, MATCH, 'U15', NOW);
     const [, items] = enqueueMock.mock.calls[0];
     expect(items).toEqual([
       { userId: af2, notification: matchOpenNotification(MATCH, 'U15') },
@@ -331,7 +333,7 @@ describe('notifyEligibleOfficialsOfOpenMatch (DF-010)', () => {
     vi.spyOn(crypto.subtle, 'sign').mockRejectedValue(
       new Error(`boom ${af2} ${event.id} /api/notifications/reponse/x`),
     );
-    await notifyEligibleOfficialsOfOpenMatch(env, event, 'U15', 'x', NOW);
+    await notifyEligibleOfficialsOfOpenMatch(env, event, 'U15', NOW);
     const [, items] = enqueueMock.mock.calls[0];
     expect(items).toEqual([
       { userId: af2, notification: matchOpenNotification(event, 'U15') },
@@ -347,7 +349,7 @@ describe('notifyEligibleOfficialsOfOpenMatch (DF-010)', () => {
   it('payload avec ids UUID : moins de 2 500 octets', async () => {
     const af2 = await official('af2@x.fr', ['AF2_B']);
     const event = { ...MATCH, id: crypto.randomUUID() };
-    await notifyEligibleOfficialsOfOpenMatch(env, event, 'U15', 'x', NOW);
+    await notifyEligibleOfficialsOfOpenMatch(env, event, 'U15', NOW);
     const [, items] = enqueueMock.mock.calls[0];
     expect(items.map((i) => i.userId)).toEqual([af2]);
     const notification = items[0].notification;

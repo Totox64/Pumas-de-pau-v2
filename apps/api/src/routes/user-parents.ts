@@ -100,13 +100,7 @@ export const userParentsRoute = new Hono<AppEnv>()
         if (await linkOnce(family, id, parentId, now)) {
           runInBackground(
             c,
-            convenePlayerOfGainedTeams(
-              c.env,
-              parentId,
-              [],
-              c.get('session').userId,
-              invitedBefore,
-            ),
+            convenePlayerOfGainedTeams(c.env, parentId, [], invitedBefore),
           );
           return accountResponse(c, id);
         }

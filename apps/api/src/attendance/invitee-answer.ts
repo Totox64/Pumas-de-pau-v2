@@ -102,13 +102,12 @@ export async function applyInviteeAnswer(
 export async function notifyWithdrawalOfEvent(
   env: Bindings,
   event: EventDto,
-  actorId: string,
   guest: InviteeRecord | undefined,
 ): Promise<void> {
   try {
     const [ref] = await eventRefs(env.DB, [dueEventOf(event)]);
-    if (event.type !== 'autre') await notifyWithdrawal(env, ref, actorId);
-    else if (guest) await notifyOtherWithdrawal(env, ref, actorId, guest);
+    if (event.type !== 'autre') await notifyWithdrawal(env, ref);
+    else if (guest) await notifyOtherWithdrawal(env, ref, guest);
   } catch (cause) {
     console.error('push-desistement: envoi en échec', errorKind(cause));
   }

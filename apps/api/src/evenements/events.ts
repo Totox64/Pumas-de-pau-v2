@@ -330,10 +330,6 @@ const SELECT_FOLLOWING_SUMMARY =
 const SELECT_LAUNCHED_FOLLOWING =
   'SELECT id, team_id, type, starts_at, ends_at, meeting_at, location, launched_at, reminder_sent_at FROM events WHERE series_id = ? AND starts_at >= ? AND launched_at IS NOT NULL AND starts_at > ? ORDER BY starts_at, id';
 
-/** Ids of the sessions of a series from a date (`YYYY-MM-DD`) or an instant on. */
-const SELECT_SERIES_SESSION_IDS =
-  'SELECT id FROM events WHERE series_id = ? AND starts_at >= ?';
-
 interface LaunchedSessionRow {
   id: string;
   team_id: string;
@@ -554,15 +550,6 @@ export class EventRepository {
       lastStartsAt: row?.last_starts_at ?? fromStartsAt,
       hasStatuses: row?.has_statuses === 1,
     };
-  }
-
-  /** Ids of the sessions of the series starting from `from` (a date or an instant) on (one read). */
-  async seriesSessionIds(seriesId: string, from: string): Promise<string[]> {
-    const { results } = await this.db
-      .prepare(SELECT_SERIES_SESSION_IDS)
-      .bind(seriesId, from)
-      .all<{ id: string }>();
-    return results.map((r) => r.id);
   }
 
   /** Launched sessions of the series from `fromStartsAt` on that have not started (one read). */
