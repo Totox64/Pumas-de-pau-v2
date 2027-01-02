@@ -91,6 +91,7 @@ describe('push-auto-enable', () => {
   afterEach(() => {
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
+    localStorage.clear();
   });
 
   it("est le chunk que l'application charge (appConfig)", async () => {
@@ -146,7 +147,6 @@ describe('push-auto-enable', () => {
       await registerSilently(injector, { keepExisting: true });
 
       expect(push.register).not.toHaveBeenCalled();
-      setManuallyDisabled(false);
     });
 
     it('déconnexion en cours au chargement du module : aucun abonnement', async () => {

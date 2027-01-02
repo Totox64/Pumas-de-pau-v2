@@ -91,13 +91,14 @@ Deux méthodes d'activation :
   du service worker → création de l'abonnement (`SwPush.requestSubscription`),
   puis lève le marqueur « désactivé volontairement » de l'appareil (§ Marqueurs
   d'appareil). Renvoie `true` une fois enregistré, `false` si l'activation a
-  été annulée (§ Annulation d'une activation en cours).
+  été annulée (§ Annulation d'une activation en cours) ou si une désactivation
+  est en cours.
 - `enable()` : demande d'abord la permission
   (`Notification.requestPermission()`, appelée de façon synchrone dans le geste
   utilisateur et hors de tout délai, sautée si déjà `granted`) puis appelle
   `register()`. Renvoie `true` une fois enregistré, `false` si la permission
-  est refusée, le prompt fermé sans choix ou l'activation annulée (aucune
-  erreur, `state` reflétant seul le résultat).
+  est refusée, le prompt fermé sans choix, l'activation annulée ou une
+  désactivation en cours (aucune erreur, `state` reflétant seul le résultat).
 
 **Attente du service worker** (jeton `SERVICE_WORKER_CONTROL`, au plus
 `SERVICE_WORKER_CONTROL_TIMEOUT_MS` = 60 s) : `SwPush` n'atteint
@@ -126,13 +127,19 @@ est toujours re-levée.
 `disable()` fait l'inverse (`DELETE /push/abonnement` puis
 `SwPush.unsubscribe()`), après avoir attendu une activation en cours (bornée
 à 3 s, `UNSUBSCRIBE_TIMEOUT_MS`) puis l'avoir annulée si elle tourne encore.
+Le `DELETE` est borné à 15 s (`DISABLE_TIMEOUT_MS`) ; au-delà, ou s'il échoue,
+`disable()` rejette et le navigateur reste abonné. Un navigateur déjà désabonné
+entre-temps (déconnexion) n'est pas un échec.
+Les appels concurrents partagent une seule désactivation. Tant qu'elle dure,
+`register()` résout `false` sans rien demander : le module du démarrage, chargé
+pendant ce temps, ne réenregistre pas l'appareil et ne lève pas le marqueur.
 
 **Annulation d'une activation en cours** : `disable()`,
 `unsubscribeOnLogout()` et `unsubscribeLocally()` annulent l'activation en
 vol (compteur de génération) et libèrent la promesse partagée, si bien qu'un
-`register()` ultérieur (ex. connexion du compte suivant) repart d'une nouvelle
-tentative. Revérifiée après chaque étape (clé publique, service worker,
-abonnement, PUT), l'annulation empêche le PUT, laisse intacts le marqueur
+`register()` ultérieur (ex. connexion du compte suivant, une fois `disable()`
+terminé) repart d'une nouvelle tentative. Revérifiée après chaque étape (clé
+publique, service worker, abonnement, PUT), l'annulation empêche le PUT, laisse intacts le marqueur
 « désactivé volontairement » et l'endpoint enregistré, désabonne le navigateur
 de l'abonnement créé et, si le PUT était déjà accepté, envoie un
 `DELETE /push/abonnement` compensatoire (best effort, borné à 3 s). Ce
@@ -1007,7 +1014,7 @@ DT-003, au même titre que `SESSION_SECRET`).
 - Front : `apps/club/src/app/core/push/push.service.ts` (`state`, `enable()`,
   `register()`, `disable()`, `sendTest()`, `unsubscribeOnLogout()`,
   `unsubscribeLocally()`, `SubscriptionTimeoutError`, `SUBSCRIBE_TIMEOUT_MS`,
-  `SERVICE_WORKER_CONTROL`), `apps/club/src/app/core/push/push-login-trigger.ts`
+  `DISABLE_TIMEOUT_MS`, `SERVICE_WORKER_CONTROL`), `apps/club/src/app/core/push/push-login-trigger.ts`
   (`PushLoginTrigger`, `LOAD_PUSH_AUTO_ENABLE`), `apps/club/src/main.ts`
   (`onSessionHydrated` au démarrage),
   `apps/club/src/app/core/push/displayed-notifications.ts`

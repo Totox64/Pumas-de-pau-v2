@@ -17,6 +17,7 @@ import {
 } from './push-device-markers';
 import { CLOSE_DISPLAYED_NOTIFICATIONS } from './displayed-notifications';
 import {
+  DISABLE_TIMEOUT_MS,
   SERVICE_WORKER_CONTROL,
   SERVICE_WORKER_CONTROL_TIMEOUT_MS,
   SubscriptionTimeoutError,
@@ -46,6 +47,7 @@ interface SwPushFakeOptions {
  * subscription — pushes the new value on `subscription`
  * (`subscriptionChanges.next(sub)` / `next(null)`). A double ignoring this
  * would leave `state()` out of sync with the real subscription.
+ * `unsubscribe` rejects when there is nothing left to unsubscribe.
  */
 function createSwPushFake(options: SwPushFakeOptions = {}) {
   const subscription = new BehaviorSubject<PushSubscription | null>(
@@ -56,6 +58,7 @@ function createSwPushFake(options: SwPushFakeOptions = {}) {
     subscription,
     requestSubscription: vi.fn(),
     unsubscribe: vi.fn().mockImplementation(async () => {
+      if (!subscription.value) throw new Error('Not subscribed');
       subscription.next(null);
     }),
   };
@@ -1474,6 +1477,158 @@ describe('PushService — activation annulée (désactivation, déconnexion)', (
     http.expectNone({ method: 'PUT', url: '/api/push/abonnement' });
     expect(isManuallyDisabled()).toBe(true);
     expect(service.state()).toBe('disabled');
+  });
+
+  it('register() pendant le DELETE de disable() (module du démarrage chargé tard) : résout false sans rien demander, le marqueur reste posé', async () => {
+    const { service, http, swPush } = setup(
+      { initialSubscription: fakeSubscription },
+      {},
+      'granted',
+    );
+    simulateSubscriptionSuccess(swPush, fakeSubscription);
+    // As the /notifications page does: marker set once disable() resolves.
+    const deactivation = service
+      .disable()
+      .then(() => setManuallyDisabled(true));
+    const deleteReq = http.expectOne({
+      method: 'DELETE',
+      url: '/api/push/abonnement',
+    });
+
+    const registration = service.register({ keepExisting: true });
+
+    http.expectNone({ method: 'GET', url: '/api/push/cle-publique' });
+    await expect(registration).resolves.toBe(false);
+    deleteReq.flush(null, noContent);
+    await deactivation;
+    expect(swPush.requestSubscription).not.toHaveBeenCalled();
+    expect(isManuallyDisabled()).toBe(true);
+    expect(service.state()).toBe('disabled');
+  });
+
+  it('disable() en échec : register() est de nouveau possible', async () => {
+    const { service, http } = setup(
+      { initialSubscription: fakeSubscription },
+      {},
+      'granted',
+    );
+    const deactivation = service.disable();
+    http
+      .expectOne({ method: 'DELETE', url: '/api/push/abonnement' })
+      .flush(null, { status: 500, statusText: 'Server Error' });
+    await expect(deactivation).rejects.toMatchObject({ status: 500 });
+
+    void service.register().catch(() => undefined);
+
+    http.expectOne({ method: 'GET', url: '/api/push/cle-publique' });
+  });
+
+  it('deux disable() simultanés : un seul DELETE, register() refusé jusqu’à sa fin', async () => {
+    const { service, http, swPush } = setup(
+      { initialSubscription: fakeSubscription },
+      {},
+      'granted',
+    );
+
+    const deactivations = Promise.all([service.disable(), service.disable()]);
+
+    http
+      .expectOne({ method: 'DELETE', url: '/api/push/abonnement' })
+      .flush(null, noContent);
+    await expect(service.register()).resolves.toBe(false);
+    await deactivations;
+    expect(swPush.unsubscribe).toHaveBeenCalledOnce();
+  });
+
+  it('register() pendant que disable() attend une activation en vol : résout false, sans la rejoindre', async () => {
+    const { service, http, swPush } = setup({}, {}, 'granted');
+    simulateSubscriptionSuccess(swPush, fakeSubscription);
+    const inFlight = service.register();
+    const keyReq = http.expectOne({
+      method: 'GET',
+      url: '/api/push/cle-publique',
+    });
+    const deactivation = service.disable();
+
+    await expect(service.register()).resolves.toBe(false);
+
+    keyReq.flush({ publicKey: 'clePublique123' });
+    await flushPendingTasks();
+    http
+      .expectOne({ method: 'PUT', url: '/api/push/abonnement' })
+      .flush(null, noContent);
+    await expect(inFlight).resolves.toBe(true);
+    await flushPendingTasks();
+    http
+      .expectOne({ method: 'DELETE', url: '/api/push/abonnement' })
+      .flush(null, noContent);
+    await deactivation;
+    expect(service.state()).toBe('disabled');
+  });
+
+  it('DELETE de disable() sans réponse : rejette après DISABLE_TIMEOUT_MS, register() redevient possible', async () => {
+    vi.useFakeTimers();
+    const { service, http, swPush } = setup(
+      { initialSubscription: fakeSubscription },
+      {},
+      'granted',
+    );
+    const outcome = vi.fn();
+    void service.disable().catch(outcome);
+    http.expectOne({ method: 'DELETE', url: '/api/push/abonnement' });
+
+    await vi.advanceTimersByTimeAsync(DISABLE_TIMEOUT_MS - 1);
+    expect(outcome).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+
+    expect(outcome).toHaveBeenCalledOnce();
+    expect(swPush.unsubscribe).not.toHaveBeenCalled();
+    void service.register().catch(() => undefined);
+    http.expectOne({ method: 'GET', url: '/api/push/cle-publique' });
+  });
+
+  it('déconnexion puis connexion suivante pendant le DELETE de disable() : navigateur désabonné sans attendre, register() refusé, disable() aboutit', async () => {
+    const { service, http, swPush } = setup(
+      { initialSubscription: fakeSubscription },
+      {},
+      'granted',
+    );
+    const deactivation = service.disable();
+    const disableReq = http.expectOne({
+      method: 'DELETE',
+      url: '/api/push/abonnement',
+    });
+
+    const logout = service.unsubscribeOnLogout();
+    await flushPendingTasks();
+    http
+      .expectOne((req) => req.method === 'DELETE' && req !== disableReq.request)
+      .flush(null, noContent);
+    await logout;
+    expect(service.state()).toBe('disabled');
+
+    await expect(service.register()).resolves.toBe(false);
+    disableReq.flush(null, noContent);
+
+    // The browser no longer holds anything: not a failure of disable().
+    await expect(deactivation).resolves.toBeUndefined();
+    expect(swPush.requestSubscription).not.toHaveBeenCalled();
+  });
+
+  it('disable() : le navigateur refuse de se désabonner, l’erreur remonte', async () => {
+    const { service, http, swPush } = setup(
+      { initialSubscription: fakeSubscription },
+      {},
+      'granted',
+    );
+    swPush.unsubscribe.mockRejectedValue(new Error('Unsubscribe failed!'));
+    const deactivation = service.disable();
+    http
+      .expectOne({ method: 'DELETE', url: '/api/push/abonnement' })
+      .flush(null, noContent);
+
+    await expect(deactivation).rejects.toThrow('Unsubscribe failed!');
+    expect(service.state()).toBe('enabled');
   });
 
   it('PUT parti avant la fin de l’attente bornée de disable() puis accepté : DELETE compensatoire, navigateur désabonné, marqueur conservé', async () => {

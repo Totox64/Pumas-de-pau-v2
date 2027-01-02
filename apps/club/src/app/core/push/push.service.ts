@@ -29,6 +29,13 @@ import { setManuallyDisabled } from './push-device-markers';
 export const UNSUBSCRIBE_TIMEOUT_MS = 3000;
 
 /**
+ * Maximum delay for the DELETE of {@link PushService.disable}: longer than
+ * {@link UNSUBSCRIBE_TIMEOUT_MS}, the user waits for the outcome of their
+ * click.
+ */
+export const DISABLE_TIMEOUT_MS = 15000;
+
+/**
  * Maximum delay for the browser to create the subscription
  * (`pushManager.subscribe`) once the permission is granted: some browsers
  * never answer (neither success nor error).
@@ -150,6 +157,9 @@ export class PushService {
    */
   private activation: Promise<boolean> | null = null;
 
+  /** {@link disable} in progress: no activation starts until it settles. */
+  private deactivation: Promise<void> | null = null;
+
   /**
    * Incremented by {@link cancelActivation}: an activation started under an
    * older value is cancelled.
@@ -171,13 +181,17 @@ export class PushService {
    * browser subscription by {@link SUBSCRIBE_TIMEOUT_MS}. Resolves `true`
    * once registered, after lifting the device's "manually disabled" marker.
    * Resolves `false` when cancelled by {@link disable},
-   * {@link unsubscribeOnLogout} or {@link unsubscribeLocally}: nothing
-   * registered, marker untouched, no error to display. Rejects on timeout or
-   * HTTP failure, after rolling back the browser subscription (see
-   * {@link RegisterOptions} for the one it may keep). A call that joins an
-   * activation in flight runs under the options of that activation.
+   * {@link unsubscribeOnLogout} or {@link unsubscribeLocally}, or when called
+   * while {@link disable} is in progress: nothing registered, marker
+   * untouched, no error to display. Rejects on timeout or HTTP failure, after
+   * rolling back the browser subscription (see {@link RegisterOptions} for the
+   * one it may keep). A call that joins an activation in flight runs under the
+   * options of that activation.
    */
   register(options: RegisterOptions = {}): Promise<boolean> {
+    // Nothing would cancel an activation started after `cancelActivation()`:
+    // it would undo the deactivation and lift the marker set by its caller.
+    if (this.deactivation) return Promise.resolve(false);
     if (!this.activation) {
       const run: Promise<boolean> = this.subscribeAndRegister(
         options.keepExisting === true,
@@ -194,7 +208,7 @@ export class PushService {
   /**
    * Permission → {@link register}. Resolves `true` once registered, `false`
    * when the prompt is denied or dismissed without a choice (`state` reflects
-   * a denial), or when the activation is cancelled: no error to display.
+   * a denial), or when {@link register} does: no error to display.
    */
   async enable(): Promise<boolean> {
     try {
@@ -399,22 +413,39 @@ export class PushService {
    * Waits first for an activation in flight (bounded by
    * {@link UNSUBSCRIBE_TIMEOUT_MS}), then cancels it if still running: it
    * must neither register the device again nor lift the "manually disabled"
-   * marker set by the caller once this resolves.
+   * marker set by the caller once this resolves. Single flight, and
+   * {@link register} is refused meanwhile. Rejects when the DELETE fails or
+   * exceeds {@link DISABLE_TIMEOUT_MS}, or when the browser stays subscribed.
    */
-  async disable(): Promise<void> {
+  disable(): Promise<void> {
+    this.deactivation ??= this.unsubscribeDevice().finally(() => {
+      this.deactivation = null;
+    });
+    return this.deactivation;
+  }
+
+  private async unsubscribeDevice(): Promise<void> {
     if (this.activation) await this.activationSettled(UNSUBSCRIBE_TIMEOUT_MS);
     this.cancelActivation();
     const subscription = this.subscription();
     if (!subscription) return;
     const body: PushUnsubscribeRequest = { endpoint: subscription.endpoint };
     await firstValueFrom(
-      this.http.delete(`${this.baseUrl}/push/abonnement`, {
-        body,
-        withCredentials: true,
-      }),
+      this.http
+        .delete(`${this.baseUrl}/push/abonnement`, {
+          body,
+          withCredentials: true,
+        })
+        .pipe(timeout(DISABLE_TIMEOUT_MS)),
     );
     this.registeredEndpoint = null;
-    await this.swPush.unsubscribe();
+    try {
+      await this.swPush.unsubscribe();
+    } catch (cause) {
+      // Already unsubscribed meanwhile (logout, cancelled activation rolled
+      // back): the device is disabled, as requested.
+      if (this.subscription()) throw cause;
+    }
   }
 
   /**
