@@ -765,7 +765,7 @@ describe('POST /events — volet officiels (DF-010)', () => {
     scoreur: { count: 1, minLevel: 1 },
   };
 
-  it('coach : besoin proposé = défaut d’équipe, à valider, admins notifiés (sans l’appelant)', async () => {
+  it('coach : besoin proposé = défaut d’équipe, à valider, admins notifiés', async () => {
     const h = harness();
     h.db.teamOfficialDefaults.push({
       team_id: 't1',
@@ -788,9 +788,6 @@ describe('POST /events — volet officiels (DF-010)', () => {
       locked: false,
     });
     expect(pendingMock).toHaveBeenCalledTimes(1);
-    const coachId = h.db.users.find((u) => u.email === 'c@x.fr')?.id;
-    expect(coachId).toBeDefined();
-    expect(pendingMock.mock.calls[0][1]).toBe(coachId);
     expect(openMock).not.toHaveBeenCalled();
   });
 
@@ -1778,7 +1775,7 @@ describe('PUT /events/:id/officiels/besoin (DF-010)', () => {
     scoreur: { count: 0, minLevel: null },
   } as const;
 
-  it('officiel-admin seul valide un match à valider : besoin enregistré, validé, officiels notifiés sans l’appelant', async () => {
+  it('officiel-admin seul valide un match à valider : besoin enregistré, validé, officiels notifiés', async () => {
     const h = harness();
     const pending = await h.events.create(
       { ...INPUT, ...FUTURE, type: 'match' },
@@ -1800,10 +1797,9 @@ describe('PUT /events/:id/officiels/besoin (DF-010)', () => {
     expect(b.officials.validated).toBe(true);
     expect(b.officials.admin).not.toBeNull();
     expect(openMock).toHaveBeenCalledTimes(1);
-    const [, event, teamName, caller] = openMock.mock.calls[0];
+    const [, event, teamName] = openMock.mock.calls[0];
     expect(event.id).toBe(pending.id);
     expect(teamName).toBe('U13');
-    expect(caller).toBe(h.db.users.find((u) => u.email === 'oa@x.fr')?.id);
   });
 
   it('modification après validation : besoin remplacé, aucune notification', async () => {
@@ -1897,9 +1893,6 @@ describe('PUT /events/:id/officiels/besoin (DF-010)', () => {
     );
     expect(second.status).toBe(200);
     expect(openMock).toHaveBeenCalledTimes(1);
-    expect(openMock.mock.calls[0][3]).toBe(
-      h.db.users.find((u) => u.email === 'oa1@x.fr')?.id,
-    );
     expect(
       h.db.matchOfficials.find((r) => r.event_id === pending.id)?.validated_by,
     ).toBe(h.db.users.find((u) => u.email === 'oa1@x.fr')?.id);
@@ -2112,7 +2105,7 @@ describe('ouverture aux officiels à la validation et à la création (DF-010)',
       extra: { officialsLeadDays: 0 },
     },
   ])(
-    'validation, $name : ouvert dans la réponse, une notification sans l’appelant',
+    'validation, $name : ouvert dans la réponse, une notification',
     async ({ slot, extra }) => {
       const h = harness();
       const m = await pendingMatch(h, slot);
@@ -2122,10 +2115,9 @@ describe('ouverture aux officiels à la validation et à la création (DF-010)',
       const event = await eventOf(res);
       expect(event.officialsOpening!.openedAt).not.toBeNull();
       expect(openMock).toHaveBeenCalledTimes(1);
-      const [, notified, teamName, caller] = openMock.mock.calls[0];
+      const [, notified, teamName] = openMock.mock.calls[0];
       expect(notified.officialsOpening!.openedAt).not.toBeNull();
       expect(teamName).toBe('U13');
-      expect(caller).toBe(h.db.users.find((u) => u.email === 'oa@x.fr')?.id);
     },
   );
 
@@ -2304,15 +2296,12 @@ describe('ouverture aux officiels à la validation et à la création (DF-010)',
       extra: { officialsLeadDays: 0 },
     },
   ])(
-    'création, $name : ouvert dans la réponse, une notification sans l’appelant',
+    'création, $name : ouvert dans la réponse, une notification',
     async ({ slot, extra }) => {
-      const { h, res } = await create(slot, extra);
+      const { res } = await create(slot, extra);
       expect(res.status).toBe(201);
       expect((await eventOf(res)).officialsOpening!.openedAt).not.toBeNull();
       expect(openMock).toHaveBeenCalledTimes(1);
-      expect(openMock.mock.calls[0][3]).toBe(
-        h.db.users.find((u) => u.email === 'b@x.fr')?.id,
-      );
     },
   );
 

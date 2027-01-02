@@ -10,8 +10,7 @@ import { reserveKvSlot } from '../push/kv-window';
  * an `officiel-admin`. Same posture as the new-account emitter (DF-009):
  * - **fixed, anonymous** content, link to the events list filtered on
  *   "à valider";
- * - recipients: every `officiel-admin` except the caller (an admin who left
- *   the facet empty already knows it is pending);
+ * - recipients: every `officiel-admin`;
  * - **anti-burst window** of {@link PENDING_MATCH_MIN_INTERVAL_MS}: a coach
  *   entering ten matches in a row produces one notification. Recipients are
  *   resolved before the window: with nobody to notify, nothing is consumed;
@@ -32,13 +31,10 @@ const RECIPIENT_ROLE: Role = 'officiel-admin';
 
 export async function notifyOfficialsAdminsOfPendingMatch(
   env: Bindings,
-  excludeUserId: string,
 ): Promise<void> {
   let recipients: string[];
   try {
-    recipients = (
-      await new UserRepository(env.DB).idsWithRole(RECIPIENT_ROLE)
-    ).filter((id) => id !== excludeUserId);
+    recipients = await new UserRepository(env.DB).idsWithRole(RECIPIENT_ROLE);
   } catch (cause) {
     console.error('push-match-a-valider: destinataires illisibles', cause);
     return;

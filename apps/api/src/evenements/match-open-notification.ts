@@ -18,9 +18,9 @@ import { drainOutbox, type PushNotification } from '../push/send';
 /**
  * Push emitter (DF-010): a match just opened to the officials. Targets the
  * `officiel` accounts eligible on at least one requested post with their
- * effective diplomas (same `eligiblePosts` as the API projection), except the
- * caller when a request opened it. No anti-burst window: each match opens once
- * and the group is small and filtered by diploma.
+ * effective diplomas (same `eligiblePosts` as the API projection), the admin
+ * who opens it included when eligible. No anti-burst window: each match opens
+ * once and the group is small and filtered by diploma.
  *
  * Content rule (DF-008): never the free title of the event (typed by a
  * coach, it could carry a name); only the team name and the date.
@@ -63,7 +63,6 @@ export async function notifyEligibleOfficialsOfOpenMatch(
   env: Bindings,
   event: MatchEventDto,
   teamName: string,
-  excludeUserId: string | null,
   now: string = clubNow(),
   /** `false` leaves the outbox to the caller's own drain (the Cron). */
   drain = true,
@@ -77,7 +76,6 @@ export async function notifyEligibleOfficialsOfOpenMatch(
     const effective = await EffectiveDiplomas.load(env.DB, now.slice(0, 10));
     recipients = (await new UserRepository(env.DB).listOfficials()).flatMap(
       (u) => {
-        if (u.id === excludeUserId) return [];
         const posts = eligiblePosts(
           heldLevels(effective.codes(u.diplomas)),
           event.officials,

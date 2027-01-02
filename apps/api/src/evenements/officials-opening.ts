@@ -70,12 +70,5 @@ export async function runOpeningPass(
   if (event?.type !== 'match') return;
   const team = await new TeamRepository(env.DB).findById(event.teamId);
   if (!team) return;
-  await notifyEligibleOfficialsOfOpenMatch(
-    env,
-    event,
-    team.name,
-    null,
-    local,
-    false,
-  );
+  await notifyEligibleOfficialsOfOpenMatch(env, event, team.name, local, false);
 }

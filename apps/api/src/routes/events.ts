@@ -502,27 +502,22 @@ function updateNotices(
  * (officiel-admin) to validate it, off the response path. Already started, it
  * stays pending but triggers no push (nothing left to validate in time).
  */
-function askForValidation(
-  c: Context<AppEnv>,
-  event: MatchEventDto,
-  callerId: string,
-): void {
+function askForValidation(c: Context<AppEnv>, event: MatchEventDto): void {
   if (event.officialsValidatedAt === null && event.startsAt > clubNow())
-    runInBackground(c, notifyOfficialsAdminsOfPendingMatch(c.env, callerId));
+    runInBackground(c, notifyOfficialsAdminsOfPendingMatch(c.env));
 }
 
-/** Tells the eligible officials, but the caller, of a match just opened. */
+/** Tells the eligible officials of a match just opened. */
 async function announceOpening(
   c: Context<AppEnv>,
   event: MatchEventDto,
-  callerId: string,
 ): Promise<void> {
   const team = await new TeamRepository(c.env.DB).findById(event.teamId);
   // Unknown team: skip the push rather than send a nameless notification.
   if (team)
     runInBackground(
       c,
-      notifyEligibleOfficialsOfOpenMatch(c.env, event, team.name, callerId),
+      notifyEligibleOfficialsOfOpenMatch(c.env, event, team.name),
     );
 }
 
@@ -979,7 +974,7 @@ export const eventsRoute = new Hono<AppEnv>()
         EVENT_ERROR_CODES.EVENT_NOT_FOUND,
         'Évènement introuvable.',
       );
-    if (opened) await announceOpening(c, updated, access.userId);
+    if (opened) await announceOpening(c, updated);
     const responses = new OfficialResponseRepository(c.env.DB);
     return c.json(
       {
@@ -1108,11 +1103,10 @@ export const eventsRoute = new Hono<AppEnv>()
     // Created less than its lead days ahead: convened at once by the pass.
     runInBackground(c, settleAttendance(c.env));
     if (event.type === 'match') {
-      askForValidation(c, event, access.userId);
+      askForValidation(c, event);
       if (await openIfDue(c.env.DB, event.id, clubNow())) {
         event = (await events.findById(event.id)) ?? event;
-        if (event.type === 'match')
-          await announceOpening(c, event, access.userId);
+        if (event.type === 'match') await announceOpening(c, event);
       }
     }
     return c.json({ event: eventForReader(access, event) }, 201);
@@ -1456,8 +1450,7 @@ export const eventsRoute = new Hono<AppEnv>()
     // Also freezes at once a started event that changed team.
     runInBackground(c, settleAttendance(c.env, deliveries));
     // A training turned into a match is born pending: nothing to open.
-    if (becomesMatch && event.type === 'match')
-      askForValidation(c, event, access.userId);
+    if (becomesMatch && event.type === 'match') askForValidation(c, event);
     const written = invitees ? await events.findById(id) : event;
     return c.json({ event: eventForReader(access, written ?? event) }, 200);
   })
