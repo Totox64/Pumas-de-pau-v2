@@ -2,7 +2,8 @@
 
 ## Résumé
 Un socle Web Push par appareil : l'application tente d'activer les
-notifications de l'appareil à chaque connexion réussie, le compte connecté les
+notifications de l'appareil à chaque connexion réussie et réenregistre sans
+message un appareil déjà autorisé à chaque démarrage ; le compte connecté les
 règle ensuite depuis `/notifications`, et un service interne (`sendPush`) permet aux émetteurs métier d'y envoyer du
 contenu via une file d'envoi D1 vidée par un Cron Trigger ; quinze émetteurs
 métier l'utilisent : « nouveau compte », « mineur sans parent » et « mot de
@@ -54,8 +55,9 @@ conditionne les choix de chargement différé décrits ci-dessous.
    navigateur puis abonnement `PushSubscription` (ngsw), enregistré côté
    serveur et rattaché au compte connecté. Le compte peut aussi les régler à
    la main : menu « Mon compte » (nom du compte dans le shell) → « Notifications » → page
-   `/notifications`.
-2. Connexion et page partagent une même activation unique (§ Front).
+   `/notifications`. À chaque démarrage avec une session ouverte, un appareil
+   déjà autorisé est réenregistré (§ Réenregistrement au démarrage).
+2. Connexion, démarrage et page partagent une même activation unique (§ Front).
 3. Un émetteur métier résout les `userId` concernés puis appelle
    `sendPush(env, userIds, notification)`, qui dépose une ligne par appareil
    abonné dans `push_outbox` puis vide un premier lot ; le Cron vide le reste
@@ -83,8 +85,9 @@ Deux méthodes d'activation :
 - `register()` : la permission doit être déjà accordée. Abonne le navigateur
   (ou réutilise son abonnement) puis `PUT /push/abonnement`, ce qui rattache
   l'appareil au compte connecté. **Activation unique partagée** : les appels
-  concurrents (connexion, page `/notifications`) partagent une seule promesse,
-  qui décide seule de l'abonnement. Enchaîne `GET /push/cle-publique` → attente
+  concurrents (connexion, démarrage, page `/notifications`) partagent une seule
+  promesse, qui décide seule de l'abonnement, avec les options de l'appel qui
+  l'a lancée. Enchaîne `GET /push/cle-publique` → attente
   du service worker → création de l'abonnement (`SwPush.requestSubscription`),
   puis lève le marqueur « désactivé volontairement » de l'appareil (§ Marqueurs
   d'appareil). Renvoie `true` une fois enregistré, `false` si l'activation a
@@ -113,7 +116,8 @@ abonné côté navigateur sans être connu du serveur — sauf s'il est déjà
 enregistré par une activation réussie depuis, ou si une activation est en
 cours : le navigateur partage un seul abonnement entre les demandes, et
 l'activation en cours l'enregistre ou l'annule elle-même. Tout autre échec
-(clé publique, PUT, session expirée) déclenche un rollback via
+(clé publique, PUT, session expirée) déclenche un rollback (sauf
+l'abonnement gardé par `keepExisting`, § Réenregistrement au démarrage) via
 `SwPush.unsubscribe()` (pas `abonnement.unsubscribe()`, qui ne notifie pas
 `SwPush` et laisserait `state` bloqué sur `enabled`) pour ne jamais laisser un
 appareil abonné côté navigateur mais inconnu du serveur ; l'erreur d'origine
@@ -214,8 +218,24 @@ Deux marqueurs `localStorage`, propres à l'appareil (pas au compte), lus et
   automatiquement sur cet appareil ;
 - `notifications.desactive-manuellement` : posé par le seul clic « Désactiver »
   de `/notifications` (ni la déconnexion ni la resynchronisation d'un test
-  purgé), il supprime tout réabonnement automatique à la connexion ; levé par
+  purgé), il supprime tout réabonnement automatique (connexion et démarrage) ; levé par
   la prochaine activation réussie (`register()`).
+
+### Réenregistrement au démarrage (DF-008)
+Le serveur peut avoir retiré un appareil depuis la dernière connexion (404/410,
+éviction). Une fois la session hydratée, `main.ts` appelle donc
+`PushLoginTrigger.onSessionHydrated(user)`. La décision est celle de la
+connexion, mais seul le réabonnement silencieux s'applique : rien sans session,
+et jamais de fenêtre native. Il passe par
+`registerSilently(injector, { keepExisting: true })` puis
+`PushService.register({ keepExisting: true })`. Il n'affiche rien, ne bloque pas
+le démarrage et n'est pas rejoué avant le suivant.
+
+Avec `keepExisting`, un échec garde l'abonnement que le navigateur avait avant
+la tentative : un appareil qui recevait continue de recevoir. Exception : un
+abonnement que le navigateur refuse de réutiliser (clé VAPID changée) est
+retiré, et le démarrage suivant en crée un bon. À la connexion, tout échec
+désabonne, car l'abonnement antérieur peut être celui d'un autre compte.
 
 ### Désabonnement à la déconnexion (`AuthService.logout()`/`clearLocalSession()`, `PushService.unsubscribeOnLogout()`/`unsubscribeLocally()`)
 Sur un appareil partagé, le compte suivant ne doit pas hériter des
@@ -441,8 +461,10 @@ sous la limite de ~50 sous-requêtes, marge pour D1) :
 3. **Envoi en parallèle** (`deliver`, `push/transport.ts`) : un `fetch` par
    appareil, borné à 10 s (`PUSH_FETCH_TIMEOUT_MS`), sans redirection suivie,
    endpoint revalidé contre la liste blanche avant chaque envoi (second garde
-   anti-SSRF), TTL push explicite 24 h (la lib `@block65/webcrypto-web-push`
-   applique 60 s si omis).
+   anti-SSRF). Chaque envoi, auto-test compris, porte l'urgence `high` (sans
+   elle, Android retient le message d'un téléphone en veille) et un TTL de
+   7 jours (604 800 s ; la lib `@block65/webcrypto-web-push` applique 60 s si
+   omis).
 4. **Solde du lot** (`settle`, un `batch` D1) selon l'issue :
 
 | Issue | Cas | Effet |
@@ -455,7 +477,7 @@ sous la limite de ~50 sous-requêtes, marge pour D1) :
    Le backoff (`RETRY_BASE_MS` = 1 min, `RETRY_FACTOR` = 4) donne des
    rejeux à 1 min, 4 min, 16 min, ~1 h, ~4 h 15 puis ~17 h après les
    tentatives 1 à 6. Dès que le prochain rejeu dépasserait 24 h après le
-   dépôt (`OUTBOX_MAX_AGE_MS`, aligné sur le TTL push), la ligne est
+   dépôt (`OUTBOX_MAX_AGE_MS`), la ligne est
    abandonnée (loggée) : 7 tentatives au plus, interruptions comprises.
 5. **Purge** (Cron seulement, `purgeExpired`) : les lignes de plus de 24 h
    disparaissent, filet de sécurité.
@@ -552,7 +574,7 @@ avant la fenêtre, fenêtre KV, `sendPush`, jamais de rejet).
 ### Émetteurs du volet officiels (DF-010, DT-042)
 Deux émetteurs dans `apps/api/src/evenements/`, même posture que le précédent
 (contenu sans titre libre, lancés via `runInBackground`, jamais rejetés,
-destinataires exclus de l'appelant) :
+auteur de l'action compris s'il est destinataire) :
 - **« Officiels à valider »** (`pending-match-notification.ts`,
   `notifyOfficialsAdminsOfPendingMatch`) : type `match-a-valider`, texte fixe
   et anonyme, `url` `eventsUrl({ staffing: 'a-valider' })`
@@ -560,7 +582,7 @@ destinataires exclus de l'appelant) :
   non-`officiel-admin` (ou au passage d'un entraînement en match), **uniquement si
   le match est à venir** (`startsAt` après maintenant) : un match à valider déjà
   commencé reste à valider sans push. Destinataires :
-  les `officiel-admin` hors appelant ; **fenêtre anti-rafale de 10 min**
+  tous les `officiel-admin` ; **fenêtre anti-rafale de 10 min**
   (`PENDING_MATCH_MIN_INTERVAL_MS`, clé KV `push-match-a-valider:dernier-envoi`,
   `reserveKvSlot`), consommée seulement s'il existe au moins un destinataire.
 - **« Match à pourvoir »** (`match-open-notification.ts`,
@@ -574,7 +596,7 @@ destinataires exclus de l'appelant) :
   match par minute), besoin non vide et match à venir. Destinataires : les
   comptes `officiel` éligibles sur au moins un poste demandé (`eligiblePosts`,
   calculé sur les
-  diplômes non périmés), hors appelant quand une requête ouvre le match ;
+  diplômes non périmés) ;
   pas de fenêtre anti-rafale (groupe restreint par diplôme, une ouverture par
   match). Pas de re-notification quand le besoin ou la date changent ensuite. Un
   officiel éligible sur un seul poste reçoit les boutons « Présent (poste) » /
@@ -607,8 +629,7 @@ touche au socle :
   communs, sinon « Plusieurs évènements ».
 - **Destinataires** : un invité sans accès est remplacé par chacun de ses parents
   reliés ; un parent reçoit **une notification par évènement**, quel que soit le
-  nombre d'enfants ; celui qui a déclenché le geste n'est pas destinataire des
-  avis des évènements qu'il a écrits.
+  nombre d'enfants ; l'auteur du geste est destinataire comme les autres.
 - **Dépôt en une instruction** : `enqueuePersonalDeliveries` (`push/outbox.ts`)
   crée une ligne par appareil de chaque destinataire, avec le contenu propre à
   chacun, en un seul `INSERT … SELECT` alimenté par un paramètre JSON (DT-002) ;
@@ -787,6 +808,8 @@ Provisionnement d'une paire par environnement :
    envoi). Les appareils ne le savent pas : chacun reste affiché `active`
    et ne reçoit plus rien jusqu'à son prochain auto-test, qui répond
    « n'était plus inscrit » et désabonne le navigateur, réabonnable ensuite.
+   Le réenregistrement au démarrage le répare aussi : le navigateur refuse de
+   réutiliser l'abonnement, qui est retiré, puis recréé au démarrage suivant.
 
 Le `[vars]` top-level de `wrangler.toml` porte une paire de dev local
 (`wrangler dev`/miniflare) déjà valide. `infra/terraform/README.md` détaille
@@ -797,14 +820,15 @@ DT-003, au même titre que `SESSION_SECRET`).
 - **Activation automatique** (compte connecté, tout rôle) : se connecter
   depuis `/login` ; accepter la fenêtre native proposée une fois par
   appareil, ou « Activer » dans le message de repli. Un appareil déjà autorisé
-  est réabonné sans message au compte qui se connecte.
+  est réabonné sans message au compte qui se connecte, puis à chaque démarrage
+  avec une session.
 - **Activer à la main** : menu « Mon compte » (nom du compte dans le shell) → « Notifications »
   → « Activer les notifications » → accepter la demande du navigateur.
 - **Tester** : sur `/notifications` en état « Activées sur cet appareil » →
   « M'envoyer une notification de test ».
 - **Désactiver** : sur `/notifications` en état « Activées » → « Désactiver ».
-  L'appareil ne se réabonne alors plus à la connexion tant qu'il n'est pas
-  réactivé.
+  L'appareil ne se réabonne alors plus, ni à la connexion ni au démarrage, tant
+  qu'il n'est pas réactivé.
 - **Se déconnecter** : le menu de compte désabonne automatiquement
   l'appareil avant de fermer la session (best effort, aucune action requise).
 - **Sur iPhone/iPad** : installer l'app d'abord (`/installation?os=ios`,
@@ -821,15 +845,15 @@ DT-003, au même titre que `SESSION_SECRET`).
   `runInBackground(c, sendPush(c.env, userIds, notification))`.
 
 ## Périmètre & limites connues
-- **Treize émetteurs métier** : « nouveau compte » (`bureau-admin`, DF-009, y
+- **Quinze émetteurs métier** : « nouveau compte » (`bureau-admin`, DF-009, y
   compris pour l'enfant créé par un parent, DF-021), « mineur sans parent »
   (`bureau-admin`, DF-009), « Mot de passe oublié » (`bureau-admin`, DF-020), « Officiels à valider »
   (`officiel-admin`) et « Match à pourvoir » (officiels éligibles), ces deux
-  derniers étant ceux de DF-010, et les six émetteurs de présences (DF-022, voir
-  [`presences.md`](presences.md)), et les deux émetteurs des notes de frais
+  derniers étant ceux de DF-010, les six émetteurs de présences (DF-022, voir
+  [`presences.md`](presences.md)), les deux des notes de frais
   (DF-023, « note déposée » vers le bureau, « note payée » vers le déposant,
-  voir [`notes-de-frais.md`](notes-de-frais.md)) ; tous passent
-  par la file. Les émetteurs à contenu commun déposent par `sendPush`
+  voir [`notes-de-frais.md`](notes-de-frais.md)) et les deux du Kanban (DF-028,
+  voir [`kanban.md`](kanban.md)) ; tous passent par la file. Les émetteurs à contenu commun déposent par `sendPush`
   (`enqueueDeliveries`) ; « Match à pourvoir » et les présences, au contenu
   propre à chaque destinataire, par `enqueuePersonalDeliveries`. L'auto-test
   `POST /push/test` n'utilise pas la file (`sendToSubscriptions`, envoi direct).
@@ -860,6 +884,12 @@ DT-003, au même titre que `SESSION_SECRET`).
   (loggée) sans envoi.
 - **Rejeu borné à 24 h** : une ligne non livrée après 7 tentatives ou 24 h
   après son dépôt est abandonnée (loggée) sans notification à personne.
+- **Notifications périmées possibles** : le service de push garde un message
+  7 jours pour un appareil injoignable, qui peut recevoir d'un coup l'avis
+  d'évènements passés (jusqu'à 8 jours après l'action avec le rejeu).
+- **Démarrage seul** : pas de réenregistrement au retour au premier plan. Après
+  un échec au démarrage, un appareil inconnu du serveur peut rester affiché
+  « activé » jusqu'au démarrage suivant.
 - **Vérification uniquement manuelle sur un environnement déployé** : en
   `ng serve`, le service worker est désactivé, donc `SwPush.isEnabled` est
   `false` et l'état retombe sur `unsupported` — seul un déploiement
@@ -910,7 +940,7 @@ DT-003, au même titre que `SESSION_SECRET`).
   [DT-064](../decisions/decisions-techniques.md#dt-064-présences--invitation-portée-par-lévènement-liste-figée-au-début)
   (passe des présences, avant le vidage du Cron),
   [DF-008](../decisions/decisions-fonctionnelles.md#df-008-notifications-push-activées-à-la-connexion)
-  (activation à la connexion, désabonnement, garde-fou nominatif),
+  (activation à la connexion et au démarrage, désabonnement, garde-fou nominatif),
   [DF-009](../decisions/decisions-fonctionnelles.md#df-009-notification-du-bureau-à-linscription-dun-nouveau-compte)
   (notification du bureau à l'inscription, premier émetteur),
   [DF-020](../decisions/decisions-fonctionnelles.md#df-020-mot-de-passe-oublié--lien-de-réinitialisation-remis-par-le-bureau)
@@ -925,7 +955,7 @@ DT-003, au même titre que `SESSION_SECRET`).
   (volet officiels : notifications « Officiels à valider » et « Match à pourvoir »).
 - Décisions techniques :
   [DT-038](../decisions/decisions-techniques.md#dt-038-socle-web-push)
-  (choix d'implémentation, TTL, purge, limite free tier, attente du service
+  (choix d'implémentation, urgence, TTL, purge, limite free tier, attente du service
   worker et délai d'abonnement),
   [DT-006](../decisions/decisions-techniques.md#dt-006-rgpd-et-localisation--tout-en-ue-autorisation-côté-serveur)
   (exception Web Push encadrée),
@@ -978,7 +1008,8 @@ DT-003, au même titre que `SESSION_SECRET`).
   `register()`, `disable()`, `sendTest()`, `unsubscribeOnLogout()`,
   `unsubscribeLocally()`, `SubscriptionTimeoutError`, `SUBSCRIBE_TIMEOUT_MS`,
   `SERVICE_WORKER_CONTROL`), `apps/club/src/app/core/push/push-login-trigger.ts`
-  (`PushLoginTrigger`, `LOAD_PUSH_AUTO_ENABLE`),
+  (`PushLoginTrigger`, `LOAD_PUSH_AUTO_ENABLE`), `apps/club/src/main.ts`
+  (`onSessionHydrated` au démarrage),
   `apps/club/src/app/core/push/displayed-notifications.ts`
   (`CLOSE_DISPLAYED_NOTIFICATIONS`, fermeture des notifications affichées),
   `apps/club/src/app/core/push/push-device-markers.ts` (marqueurs d'appareil),
@@ -1007,4 +1038,4 @@ DT-003, au même titre que `SESSION_SECRET`).
   `ios-not-installed` et le guide de déblocage).
 
 ## Dernière mise à jour
-2026-12-28
+2027-01-02

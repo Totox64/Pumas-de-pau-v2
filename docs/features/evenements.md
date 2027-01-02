@@ -173,7 +173,7 @@ Codes d'erreur stables (`EVENT_ERROR_CODES`) : `VALIDATION_ERROR`,
 
 **Notifications push** : la création d'un match (ou le passage d'un
 entraînement en match) déclenche, hors chemin de réponse, « Officiels à valider »
-vers les `officiel-admin` hors appelant si le volet est à valider et le match à
+vers tous les `officiel-admin`, auteur compris, si le volet est à valider et le match à
 venir (un match à valider déjà commencé reste à valider sans push). Un match né
 validé s'ouvre aux officiels à son échéance, ou aussitôt si elle est passée, et
 c'est alors que part « Match à pourvoir » ([`officiels.md`](officiels.md)). Détail dans
@@ -685,4 +685,4 @@ de menu « Évènements » affichée dans les mêmes conditions. Consomme `apps/
   [`presences.md`](presences.md) (convocations, réponses, taux).
 
 ## Dernière mise à jour
-2026-12-28
+2027-01-02
